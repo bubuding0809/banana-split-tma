@@ -212,4 +212,74 @@ export const chatCommands: Command[] = [
         return trpc.chat.updateChat.mutate(updateData);
       }),
   },
+
+  {
+    name: "add-member",
+    description:
+      "Add an existing Banana Splitz user to a chat/group by Telegram username or numeric user ID",
+    agentGuidance:
+      "Use this when asked to add someone to a group. The person must already be a Banana Splitz user (have opened the bot or mini app once); otherwise they have to join via the bot/mini app themselves. Prefer --user-id when you know it; --username is case-insensitive and the leading @ is optional. Provide exactly one of the two.",
+    examples: [
+      "banana add-member --chat-id 123456789 --username chastina",
+      "banana add-member --chat-id 123456789 --user-id 987654321",
+    ],
+    options: {
+      "chat-id": {
+        type: "string",
+        description: "The numeric chat ID (optional if API key is chat-scoped)",
+        required: false,
+      },
+      username: {
+        type: "string",
+        description: "Telegram username of the user to add (with or without @)",
+        required: false,
+      },
+      "user-id": {
+        type: "string",
+        description: "Numeric Telegram user ID of the user to add",
+        required: false,
+      },
+    },
+    execute: (opts, trpc) => {
+      const username = opts.username as string | undefined;
+      const userIdRaw = opts["user-id"] as string | undefined;
+      if (!username && !userIdRaw) {
+        return error(
+          "missing_option",
+          "Provide --username or --user-id",
+          "add-member"
+        );
+      }
+      if (username && userIdRaw) {
+        return error(
+          "invalid_option",
+          "Provide only one of --username or --user-id",
+          "add-member"
+        );
+      }
+      if (userIdRaw && !/^\d+$/.test(String(userIdRaw))) {
+        return error(
+          "invalid_option",
+          "--user-id must be a numeric Telegram user ID",
+          "add-member"
+        );
+      }
+      return run("add-member", async () => {
+        const chatId = await resolveChatId(
+          trpc,
+          opts["chat-id"] as string | undefined
+        );
+        if (username) {
+          return trpc.chat.addMemberByUsername.mutate({
+            chatId,
+            username: String(username),
+          });
+        }
+        return trpc.chat.addMember.mutate({
+          chatId,
+          userId: Number(userIdRaw),
+        });
+      });
+    },
+  },
 ];

@@ -1,6 +1,7 @@
 import { createTRPCRouter } from "../../trpc.js";
 import getNetShare from "../expenseShare/getNetShare.js";
 import addMember from "./addMember.js";
+import addMemberByUsername from "./addMemberByUsername.js";
 import createChat from "./createChat.js";
 import getAllChats from "./getAllChats.js";
 import getBulkChatDebts from "./getBulkChatDebts.js";
@@ -26,6 +27,7 @@ export const chatRouter = createTRPCRouter({
   updateChat,
   migrateChat,
   addMember,
+  addMemberByUsername,
   removeMember,
   getMembers,
   getMemberBalanceSummary,
