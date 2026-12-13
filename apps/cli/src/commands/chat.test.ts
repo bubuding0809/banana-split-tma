@@ -101,4 +101,38 @@ describe("chat commands", () => {
       baseCurrency: "GBP",
     });
   });
+
+  describe("add-member", () => {
+    const cmd = chatCommands.find((c) => c.name === "add-member")!;
+
+    it("uses addMemberByUsername for --username", async () => {
+      const mutate = vi.fn().mockResolvedValue({ userId: "42" });
+      const trpc = { chat: { addMemberByUsername: { mutate } } } as any;
+      await cmd.execute({ "chat-id": "111", username: "@chastina" }, trpc);
+      expect(mutate).toHaveBeenCalledWith({
+        chatId: 111,
+        username: "@chastina",
+      });
+    });
+
+    it("uses addMember for --user-id", async () => {
+      const mutate = vi.fn().mockResolvedValue({});
+      const trpc = { chat: { addMember: { mutate } } } as any;
+      await cmd.execute({ "chat-id": "111", "user-id": "42" }, trpc);
+      expect(mutate).toHaveBeenCalledWith({ chatId: 111, userId: 42 });
+    });
+
+    it("rejects missing, both, and non-numeric identifiers", async () => {
+      const trpc = {} as any;
+      expect(await cmd.execute({}, trpc)).toMatchObject({
+        code: "missing_option",
+      });
+      expect(
+        await cmd.execute({ username: "a", "user-id": "1" }, trpc)
+      ).toMatchObject({ code: "invalid_option" });
+      expect(await cmd.execute({ "user-id": "abc" }, trpc)).toMatchObject({
+        code: "invalid_option",
+      });
+    });
+  });
 });

@@ -116,6 +116,7 @@ banana list-my-spending --month 2026-04
 | `install-skill`        | Print path to bundled Agent Skill                |
 | `list-chats`           | List all expense-tracking chats/groups           |
 | `get-chat`             | Get chat details and members                     |
+| `add-member`           | Add an existing user to a chat by username or ID |
 | `get-debts`            | Get outstanding debts                            |
 | `get-simplified-debts` | Get optimized debt graph                         |
 | `update-chat-settings` | Update chat configuration                        |

@@ -4,6 +4,12 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-13
+
+### Added
+
+- feat: `add-member` (`--chat-id`, plus exactly one of `--username` or `--user-id`) — add an existing Banana Splitz user to a group. `--username` is case-insensitive and the leading `@` is optional; it errors if the username is unknown or ambiguous. The person must already be a Banana Splitz user (opened the bot or mini app once). Works with chat-scoped API keys for their own chat.
+
 ## [0.17.3] - 2026-06-10
 
 ### Fixed
