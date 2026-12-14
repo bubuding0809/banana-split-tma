@@ -4,6 +4,12 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-14
+
+### Changed
+
+- docs: list `delete-expense` (`--expense-id`) and `delete-settlement` (`--settlement-id`, from `list-settlements`) in the `banana-cli` skill and README. The skill flags both as permanent, tells agents to confirm the exact item with the user first, and adds Common Mistake 15 (prefer `update-expense` to fix a wrong expense). Docs-only; no command behavior changed.
+
 ## [0.18.0] - 2026-12-13
 
 ### Added
