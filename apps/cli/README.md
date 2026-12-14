@@ -123,12 +123,14 @@ banana list-my-spending --month 2026-04
 | `list-expenses`        | List expenses in a chat                          |
 | `get-expense`          | Get expense details                              |
 | `create-expense`       | Create a new expense                             |
+| `delete-expense`       | Permanently delete an expense                    |
 | `get-net-share`        | Get balance between two users                    |
 | `get-totals`           | Get total borrowed/lent for a user               |
 | `list-my-balances`     | Outstanding balances across all chats (user key) |
 | `list-my-spending`     | Monthly expense-share damage per chat (user key) |
 | `list-settlements`     | List debt settlements                            |
 | `create-settlement`    | Record a payment                                 |
+| `delete-settlement`    | Permanently delete a settlement                  |
 | `send-group-reminder`  | Send group debt reminder message                 |
 | `send-debt-reminder`   | Send individual debt reminder message            |
 | `list-snapshots`       | List expense snapshots                           |
