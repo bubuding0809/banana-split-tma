@@ -1,0 +1,84 @@
+import {
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+
+/** Fails a test on any page error or console error. */
+export const test = base.extend<{ noErrors: void }>({
+  noErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(String(error)));
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      await use();
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
+
+export const open = async (
+  page: Page,
+  id: string,
+  theme: "dark" | "light" = "dark"
+) => {
+  await page.goto(`/?theme=${theme}#/${id}`);
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+};
+
+export const box = async (locator: Locator) => {
+  const result = await locator.boundingBox();
+  if (!result) throw new Error("Element has no box");
+  return result;
+};
+
+export const settle = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          ({ effect }) => effect?.getComputedTiming().iterations !== Infinity
+        )
+        .map((animation) => animation.finished.catch(() => undefined))
+    )
+  );
+
+/** Samples an element's top edge and opacity on every frame while `act` runs. */
+export const recordFrames = async (
+  page: Page,
+  selector: string,
+  act: () => Promise<void>,
+  ms = 900
+) => {
+  await page.evaluate(
+    ([selector, ms]) => {
+      const frames: { top: number; opacity: number }[] = [];
+      (window as unknown as { frames: typeof frames }).frames = frames;
+      const start = performance.now();
+      const step = () => {
+        const element = document.querySelector(selector);
+        if (element)
+          frames.push({
+            top: element.getBoundingClientRect().top,
+            opacity: Number(getComputedStyle(element).opacity),
+          });
+        if (performance.now() - start < ms) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    },
+    [selector, ms] as const
+  );
+  await act();
+  await page.waitForTimeout(ms + 50);
+  return page.evaluate(
+    () =>
+      (window as unknown as { frames: { top: number; opacity: number }[] })
+        .frames
+  );
+};

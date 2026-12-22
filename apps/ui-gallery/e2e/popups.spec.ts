@@ -1,0 +1,165 @@
+import { box, expect, open, recordFrames, settle, test } from "./helpers";
+
+const DRAWER = '[data-slot="drawer-content"]';
+const OVERLAY = '[data-slot="drawer-overlay"]';
+
+for (const name of ["Long drawer", "Mounted already open"]) {
+  test(`drawer slides both ways: ${name}`, async ({ page }) => {
+    await open(page, "drawer");
+    const opening = await recordFrames(page, DRAWER, () =>
+      page.getByRole("button", { name }).click()
+    );
+    const { height } = page.viewportSize()!;
+    expect(opening[0]!.top).toBeGreaterThan(height * 0.9);
+    expect(new Set(opening.map(({ top }) => Math.round(top))).size)
+      // An instant jump has one or two positions.
+      .toBeGreaterThan(8);
+
+    const closing = await recordFrames(page, OVERLAY, () =>
+      page.getByRole("button", { name: "Close" }).click()
+    );
+    // The backdrop only ever gets lighter. A flash back is a visible flicker.
+    for (let i = 1; i < closing.length; i++)
+      expect(closing[i]!.opacity).toBeLessThanOrEqual(
+        closing[i - 1]!.opacity + 0.001
+      );
+    await expect(page.locator(DRAWER)).toHaveCount(0);
+  });
+}
+
+test("drawer follows a drag, snaps back, and dismisses", async ({ page }) => {
+  await open(page, "drawer");
+  const trigger = page.getByRole("button", { name: "Long drawer" });
+  await trigger.click();
+  await settle(page);
+  const drawer = page.locator(DRAWER);
+  const start = (await box(drawer)).y;
+  const drag = async (distance: number, steps: number, pause: number) => {
+    await page.mouse.move(201, start + 12);
+    await page.mouse.down();
+    for (let i = 1; i <= steps; i++) {
+      await page.mouse.move(201, start + 12 + (distance * i) / steps);
+      await page.waitForTimeout(pause);
+    }
+  };
+  await drag(60, 10, 30);
+  expect((await box(drawer)).y - start).toBeGreaterThan(30);
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await expect
+    .poll(async () => Math.round((await box(drawer)).y))
+    .toBe(Math.round(start));
+  await drag(500, 14, 16);
+  await page.mouse.up();
+  await expect(drawer).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("drawer closes with Escape and a tap outside", async ({ page }) => {
+  await open(page, "drawer");
+  const trigger = page.getByRole("button", { name: "Long drawer" });
+  await trigger.click();
+  await expect(
+    page.getByRole("dialog", { name: "Transactions" })
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(DRAWER)).toHaveCount(0);
+  await trigger.click();
+  await settle(page);
+  await page.mouse.click(201, 20);
+  await expect(page.locator(DRAWER)).toHaveCount(0);
+});
+
+test("long drawer scrolls to its last row", async ({ page }) => {
+  await open(page, "drawer");
+  await page.getByRole("button", { name: "Long drawer" }).click();
+  await settle(page);
+  expect((await box(page.locator(DRAWER))).height).toBeLessThanOrEqual(
+    874 * 0.88 + 1
+  );
+  const last = page.getByText("Item 30", { exact: true });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+});
+
+test("alert over a drawer dims it and leaves it open", async ({ page }) => {
+  await open(page, "drawer");
+  await page.getByRole("button", { name: /With a form/ }).click();
+  await settle(page);
+  await page.getByRole("button", { name: "Delete" }).click();
+  const alert = page.getByRole("alertdialog");
+  await expect(alert).toHaveAccessibleName("Delete this expense?");
+  await settle(page);
+  await expect(page.locator('[data-slot="alert-dialog-overlay"]')).toHaveCSS(
+    "opacity",
+    "0.5"
+  );
+  await alert.getByRole("button", { name: "Cancel" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Expense" })).toBeVisible();
+});
+
+test("alert needs an answer", async ({ page }) => {
+  await open(page, "alert-dialog");
+  const trigger = page.getByRole("button", { name: "Delete expense" });
+  await trigger.click();
+  const alert = page.getByRole("alertdialog");
+  await settle(page);
+  await page.mouse.click(10, 400);
+  await expect(alert).toBeVisible();
+  await alert.getByRole("button", { name: "Delete" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByText("Deleted 1 times")).toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
+test("dropdown menu", async ({ page }) => {
+  await open(page, "dropdown-menu");
+  const trigger = page.getByRole("button", { name: "More" });
+  await trigger.click();
+  const menu = page.getByRole("menu");
+  await settle(page);
+  const { x, width } = await box(menu);
+  expect(x).toBeGreaterThanOrEqual(16);
+  expect(x + width).toBeLessThanOrEqual(402 - 16 + 0.5);
+  await page.getByRole("menuitem", { name: "Currency" }).click();
+  await expect(page.getByText("Picked: currency")).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await trigger.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Picked: delete")).toBeVisible();
+});
+
+test("popover", async ({ page }) => {
+  await open(page, "popover");
+  await page.getByRole("button", { name: "More info" }).click();
+  const popup = page.getByText("We convert everything");
+  await expect(popup).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+});
+
+test("snackbar", async ({ page }) => {
+  await open(page, "snackbar");
+  await page.getByRole("button", { name: "Plain" }).click();
+  const snackbars = page.locator('[data-slot="snackbar"]:not([data-limited])');
+  await expect(snackbars).toHaveText(/Link copied/);
+  await expect(page.locator('[data-slot="snackbar-action"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "With an action" }).click();
+  await expect(snackbars.first()).toContainText("Expense deleted");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("Undone 1 times")).toBeVisible();
+  await expect(page.getByText("Expense deleted")).toHaveCount(0);
+});
+
+test("snackbar leaves on its own", async ({ page }) => {
+  await open(page, "snackbar");
+  await page.getByRole("button", { name: "Plain" }).click();
+  await expect(page.getByText("Link copied")).toBeVisible();
+  await page.mouse.move(200, 500);
+  await expect(page.getByText("Link copied")).toHaveCount(0, {
+    timeout: 8000,
+  });
+});
