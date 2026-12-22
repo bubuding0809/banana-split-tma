@@ -281,13 +281,17 @@
       > [data-slot="cell-media"]
     ) {
     --cell-line-start: 96px;
-    /* Outranks the avatar padding, which is meant for a leading avatar. */
-    --cell-pl: 16px;
   }
   [data-slot="cell"]:has(> [data-slot="cell-media"][data-variant="avatar"]) {
     --cell-line-end: 0px;
     --cell-pl: 11px;
     --cell-py: 9px;
+  }
+  /* The avatar padding above is for an avatar that comes first. */
+  [data-slot="cell"]:has(> [data-slot="cell-control"]):has(
+      > [data-slot="cell-media"][data-variant]
+    ) {
+    --cell-pl: 16px;
   }
   [data-slot="cell"]:has(> [data-slot="cell-control"]) {
     --cell-pl: 16px;
