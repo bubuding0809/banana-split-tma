@@ -81,6 +81,7 @@ export const InputDemo = () => {
 export const AmountDemo = () => {
   const [dollars, setDollars] = useState("48.60");
   const [yen, setYen] = useState("");
+  const [share, setShare] = useState("");
   return (
     <>
       <Section>
@@ -103,6 +104,26 @@ export const AmountDemo = () => {
             decimals={0}
           />
         </SectionContent>
+      </Section>
+      <Section>
+        <SectionContent>
+          <Cell render={<label />}>
+            <CellContent className="flex-none">
+              <CellTitle>Alex Carter</CellTitle>
+            </CellContent>
+            <AmountInput
+              size="row"
+              aria-label="Amount for Alex Carter"
+              aria-invalid={share === ""}
+              value={share}
+              onValueChange={setShare}
+              currency="SGD"
+            />
+          </Cell>
+        </SectionContent>
+        <SectionFooter variant={share ? "default" : "error"}>
+          {share ? "Looks good" : "Enter an amount"}
+        </SectionFooter>
       </Section>
     </>
   );

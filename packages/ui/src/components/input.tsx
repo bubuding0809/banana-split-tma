@@ -5,7 +5,7 @@ import type { PartProps } from "@repo/ui/lib/types";
 import { cn } from "@repo/ui/lib/utils";
 
 const fieldClass =
-  "caret-primary placeholder:text-muted-foreground/80 aria-invalid:text-destructive text-body min-w-0 flex-1 bg-transparent text-inherit outline-none disabled:opacity-40";
+  "caret-primary placeholder:text-muted-foreground/80 aria-invalid:text-destructive aria-invalid:placeholder:text-destructive text-body min-w-0 flex-1 bg-transparent text-inherit outline-none disabled:opacity-40";
 
 /** Borderless, for use inside a `<Cell render={<label />}>`. */
 function Input({ className, ...props }: PartProps<typeof InputPrimitive>) {

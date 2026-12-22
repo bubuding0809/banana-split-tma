@@ -30,7 +30,6 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { Slider } from "@repo/ui/components/slider";
-import { Spinner } from "@repo/ui/components/spinner";
 import { Stepper } from "@repo/ui/components/stepper";
 import { Switch } from "@repo/ui/components/switch";
 import {
@@ -54,8 +53,10 @@ export const ButtonDemo = () => {
         <Button variant="destructive-secondary">Destructive secondary</Button>
         <Button variant="ghost">Ghost</Button>
         <Button disabled onClick={() => setTaps(taps + 1)}>
-          <Spinner className="size-5" aria-label="Saving" />
           Disabled
+        </Button>
+        <Button loading onClick={() => setTaps(taps + 1)}>
+          Saving
         </Button>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="glass" size="icon" aria-label="Share">
@@ -185,6 +186,16 @@ export const TabsDemo = () => (
         </Section>
       </TabsContent>
     ))}
+    <Section>
+      <SectionContent className="p-3">
+        <Tabs defaultValue="food">
+          <TabsList variant="muted" aria-label="On a card">
+            <TabsTrigger value="food">Food</TabsTrigger>
+            <TabsTrigger value="travel">Travel</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </SectionContent>
+    </Section>
   </Tabs>
 );
 
@@ -209,6 +220,15 @@ export const ChipDemo = () => {
         </ChipGroup>
       </SectionContent>
       <SectionFooter>{value.length} on</SectionFooter>
+      <SectionContent className="mt-6 px-4 py-2">
+        <ChipGroup scroll aria-label="One line">
+          {["January", "February", "March", "April", "May"].map((month) => (
+            <Chip key={month} value={month}>
+              {month}
+            </Chip>
+          ))}
+        </ChipGroup>
+      </SectionContent>
     </Section>
   );
 };

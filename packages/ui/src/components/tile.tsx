@@ -30,7 +30,10 @@ function Tile({ className, render, selected, dashed, ...props }: TileProps) {
     props: mergeProps<"div">(
       {
         className: cn(
-          "text-foreground focus-visible:ring-primary/60 relative flex aspect-square min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] bg-[color-mix(in_srgb,var(--muted-foreground)_14%,var(--card))] outline-none transition-opacity focus-visible:ring-[3px] active:opacity-60 disabled:opacity-40",
+          "text-foreground focus-visible:ring-primary/60 relative flex aspect-square min-w-0 flex-col items-center justify-center gap-1 rounded-tile bg-[color-mix(in_srgb,var(--muted-foreground)_14%,var(--card))] outline-none transition-opacity focus-visible:ring-[3px] disabled:opacity-40",
+          // Only when the tile itself is the button. A draggable tile, or one
+          // with a button in its corner, stays solid.
+          "[button&]:active:opacity-60 [a&]:active:opacity-60",
           selected && "ring-primary ring-2 ring-inset",
           dashed &&
             "border-primary/50 text-primary border-[1.5px] border-dashed bg-transparent",
@@ -70,4 +73,34 @@ function TileTitle({ className, ...props }: ComponentProps<"span">) {
   );
 }
 
-export { Tile, TileGrid, TileMedia, TileTitle };
+/** A small round button on the top right corner. The tile must not be a button. */
+function TileAction({ className, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      data-slot="tile-action"
+      className={cn(
+        "bg-muted text-foreground focus-visible:ring-primary/60 z-1 absolute -right-1 -top-1 grid size-6 cursor-pointer place-items-center rounded-full shadow-[0_0_0_2px_var(--card)] outline-none before:absolute before:-right-2 before:-top-2 before:size-11 focus-visible:ring-[3px] [&>svg]:size-3.5",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Marks a tile, e.g. as custom. Say what it means in the tile's name too. */
+function TileDot({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="tile-dot"
+      aria-hidden
+      className={cn(
+        "bg-primary absolute left-2 top-2 size-[7px] rounded-full",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export { Tile, TileAction, TileDot, TileGrid, TileMedia, TileTitle };

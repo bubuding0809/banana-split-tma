@@ -95,7 +95,7 @@ test("tabs", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByText("Panel: stats")).toBeVisible();
   await settle(page);
-  const lens = await box(page.locator('[data-slot="tabs-indicator"]'));
+  const lens = await box(page.locator('[data-slot="tabs-indicator"]').first());
   const tab = await box(page.getByRole("tab", { name: "Stats" }));
   expect(Math.abs(lens.x - tab.x)).toBeLessThan(0.5);
 });
@@ -401,4 +401,93 @@ test("menu items are padded", async ({ page }) => {
   const item = page.getByRole("menuitem", { name: "Currency" });
   await expect(item).toHaveCSS("padding-left", "20px");
   await expect(item).toHaveCSS("column-gap", "14px");
+});
+
+test("indeterminate checkbox is visible", async ({ page }) => {
+  await page.goto("/?theme=light#/blocks/edit-snapshot");
+  const all = page.getByRole("checkbox", { name: "Select all expenses" });
+  await expect(all).toHaveAttribute("aria-checked", "mixed");
+  await expect(all).toHaveCSS("background-color", "rgb(0, 136, 255)");
+});
+
+test("bar chart draws nothing for zero", async ({ page }) => {
+  await open(page, "bar-chart");
+  await page.getByRole("tab", { name: "Date" }).click();
+  await settle(page);
+  const zero = page.getByRole("button", { name: /8 Dec, \$0\.00/ });
+  expect(
+    await zero
+      .locator('[data-slot="bar-chart-mark"]')
+      .evaluate((mark) => mark.getBoundingClientRect().height)
+  ).toBe(0);
+});
+
+test("a long select value truncates and keeps its label", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?theme=dark#/blocks/edit-reminder");
+  const row = page.getByRole("combobox", { name: /TZ|zone/i });
+  await row.click();
+  await page.getByRole("option", { name: /Buenos/ }).click();
+  await settle(page);
+  const label = await box(row.locator('[data-slot="cell-title"]'));
+  expect(label.width).toBeGreaterThan(15);
+  const { x, width } = await box(row);
+  const value = await box(row.locator('[data-slot="select-value"]'));
+  expect(value.x + value.width).toBeLessThanOrEqual(x + width - 15);
+});
+
+test("a loading button keeps its name and blocks taps", async ({ page }) => {
+  await open(page, "button");
+  const button = page.getByRole("button", { name: "Saving", exact: true });
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAttribute("aria-busy", "true");
+});
+
+test("selectable rows", async ({ page }) => {
+  await open(page, "cell");
+  const rows = page.getByTestId("pick-rows").locator('[data-slot="cell"]');
+  await expect(rows.nth(1)).toHaveAttribute("data-selected", "");
+  const row = await box(rows.nth(1));
+  const media = await box(rows.nth(1).locator('[data-slot="emoji-tile"]'));
+  const text = await box(rows.nth(1).locator('[data-slot="cell-title"]'));
+  expect(media.x - row.x).toBe(52);
+  const line = await rows
+    .nth(1)
+    .evaluate((cell) => parseFloat(getComputedStyle(cell, "::before").left));
+  expect(Math.abs(text.x - row.x - line)).toBeLessThan(10);
+});
+
+test("action bar", async ({ page }) => {
+  await open(page, "action-bar");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByText("edit", { exact: true })).toBeVisible();
+  const line = await box(page.getByRole("separator"));
+  expect(line.width).toBe(1);
+  expect(line.height).toBeGreaterThan(20);
+});
+
+test("row amount input shows its error state", async ({ page }) => {
+  await open(page, "amount-input");
+  const input = page.getByRole("textbox", { name: "Amount for Alex Carter" });
+  await expect(page.getByRole("alert")).toHaveText("Enter an amount");
+  const placeholder = await input.evaluate(
+    (field) => getComputedStyle(field, "::placeholder").color
+  );
+  await input.pressSequentially("12.50x");
+  await expect(input).toHaveValue("12.50");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const normal = await input.evaluate(
+    (field) => getComputedStyle(field, "::placeholder").color
+  );
+  expect(placeholder).not.toBe(normal);
+});
+
+test("the largest amount fits a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await open(page, "amount-input");
+  const input = page.getByRole("textbox", { name: "Amount in dollars" });
+  await input.fill("9999999999.99");
+  expect(
+    await input.evaluate((field) => field.scrollWidth - field.clientWidth)
+  ).toBeLessThanOrEqual(1);
 });

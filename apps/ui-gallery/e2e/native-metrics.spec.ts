@@ -86,10 +86,10 @@ test.describe("native metrics", () => {
 
   test("controls", async ({ page }) => {
     await open(page, "tabs");
-    const list = page.getByRole("tablist");
+    const list = page.getByRole("tablist", { name: "Group" });
     expect((await box(list)).height).toBe(40);
     await settle(page);
-    const indicator = page.locator('[data-slot="tabs-indicator"]');
+    const indicator = list.locator('[data-slot="tabs-indicator"]');
     const active = page.getByRole("tab", { name: "Balances" });
     const [lens, tab] = [await box(indicator), await box(active)];
     expect(lens.height).toBe(34);

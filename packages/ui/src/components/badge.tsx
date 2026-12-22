@@ -12,12 +12,15 @@ const badgeVariants = cva(
         success: "bg-success/15 text-success",
         destructive: "bg-destructive/15 text-destructive",
         info: "bg-primary/15 text-primary",
+        purple: "bg-[#8f63e0]/18 text-[#9d75e8]",
+        warning: "bg-warning/18 text-warning",
       },
       size: {
         count:
           "h-5 min-w-5 rounded-full px-1.5 text-[14px] leading-5 tabular-nums",
         label:
           "rounded-[10px] px-2 py-0.5 text-[13px] leading-[17px] font-medium",
+        lg: "text-callout rounded-full px-3.5 py-1.5 font-medium",
       },
     },
     defaultVariants: { variant: "default", size: "count" },

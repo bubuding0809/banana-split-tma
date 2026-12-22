@@ -27,6 +27,7 @@
   --destructive: #ff3b30;
   --destructive-foreground: #ffffff;
   --success: #35c759;
+  --warning: #e08600;
   --border: #c8c7cc;
   --press: #e5e5ea;
   --chevron: #bab9be;
@@ -54,6 +55,7 @@
   --destructive: #eb5545;
   --destructive-foreground: #ffffff;
   --success: #67ce67;
+  --warning: #ff9f0a;
   --border: rgb(84 84 88 / 0.55);
   --press: #313135;
   --chevron: rgb(255 255 255 / 0.28);
@@ -80,6 +82,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-border: var(--border);
   --color-press: var(--press);
   --color-chevron: var(--chevron);
@@ -90,6 +93,7 @@
 @theme static {
   --radius-card: 26px;
   --radius-sheet: 38px;
+  --radius-tile: 18px;
 
   --text-hero: 44px;
   --text-hero--line-height: 50px;
@@ -181,10 +185,22 @@
 
   --animate-ui-pulse: ui-pulse 1.2s ease-in-out infinite alternate;
   --animate-ui-spin: ui-spin 0.9s linear infinite;
+  --animate-ui-grow-x: ui-grow-x 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-ui-grow-y: ui-grow-y 0.5s cubic-bezier(0.32, 0.72, 0, 1);
 
   @keyframes ui-pulse {
     to {
       opacity: 0.45;
+    }
+  }
+  @keyframes ui-grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes ui-grow-y {
+    from {
+      transform: scaleY(0);
     }
   }
   @keyframes ui-spin {
@@ -243,7 +259,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   :is(button, a, label)[data-slot="cell"]:active:not(:disabled) {
-    background-color: var(--press);
+    background-color: var(--press) !important;
     transition: background-color 0s 0.04s;
   }
 
@@ -254,8 +270,50 @@
   [data-slot="cell"]:has(> [data-slot="cell-media"]) {
     --cell-line-start: 60px;
   }
+  [data-slot="cell"]:has(> [data-slot="cell-media"][data-variant="avatar-lg"]) {
+    --cell-pl: 12px;
+    --cell-py: 10px;
+  }
+  [data-slot="cell"]:has(> [data-slot="cell-control"]) {
+    --cell-line-start: 52px;
+  }
+  [data-slot="cell"]:has(> [data-slot="cell-control"]):has(
+      > [data-slot="cell-media"]
+    ) {
+    --cell-line-start: 96px;
+    /* Outranks the avatar padding, which is meant for a leading avatar. */
+    --cell-pl: 16px;
+  }
   [data-slot="cell"]:has(> [data-slot="cell-media"][data-variant="avatar"]) {
     --cell-line-end: 0px;
+    --cell-pl: 11px;
+    --cell-py: 9px;
+  }
+  [data-slot="cell"]:has(> [data-slot="cell-control"]) {
+    --cell-pl: 16px;
+  }
+
+  [data-slot="snackbar-viewport"] {
+    bottom: var(--snackbar-bottom, max(16px, env(safe-area-inset-bottom)));
+  }
+  [data-slot="snackbar"] {
+    bottom: 0;
+  }
+  :root:has([data-slot="floating-bar"]) [data-slot="snackbar-viewport"] {
+    bottom: calc(
+      max(16px, env(safe-area-inset-bottom)) + var(--floating-bar-bottom, 0px) +
+        64px
+    );
+  }
+  /* A drawer has its own buttons at the bottom, so snackbars go to the top. */
+  :root:has([data-slot="drawer-content"][data-open])
+    [data-slot="snackbar-viewport"] {
+    top: calc(max(12px, env(safe-area-inset-top)) + 8px);
+    bottom: auto;
+  }
+  :root:has([data-slot="drawer-content"][data-open]) [data-slot="snackbar"] {
+    top: 0;
+    bottom: auto;
   }
 
   /*
@@ -266,7 +324,7 @@
   [data-slot="cell"][data-separator="true"]::before,
   *
     ~ :is([data-slot="accordion-item"], [data-slot="swipe-actions"])
-    [data-slot="cell"]::before {
+    [data-slot="cell"]:not([data-separator="false"])::before {
     content: "";
     position: absolute;
     top: 0;
@@ -283,7 +341,7 @@
     [data-slot="cell"][data-separator="true"]::before,
     *
       ~ :is([data-slot="accordion-item"], [data-slot="swipe-actions"])
-      [data-slot="cell"]::before {
+      [data-slot="cell"]:not([data-separator="false"])::before {
       transform: scaleY(0.33333);
     }
   }

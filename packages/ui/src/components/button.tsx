@@ -1,6 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { usePressGrow } from "@repo/ui/hooks/use-press-grow";
+import { Spinner } from "@repo/ui/components/spinner";
 import type { PartProps } from "@repo/ui/lib/types";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -15,6 +16,8 @@ const buttonVariants = cva(
         destructive: "bg-destructive text-destructive-foreground font-semibold",
         "destructive-secondary":
           "bg-destructive/15 text-destructive font-semibold",
+        success:
+          "bg-[color-mix(in_srgb,var(--success)_78%,black)] text-white font-semibold",
         ghost: "text-primary",
         glass: "glass text-foreground font-medium",
       },
@@ -32,13 +35,19 @@ const buttonVariants = cva(
 );
 
 type ButtonProps = PartProps<typeof ButtonPrimitive> &
-  VariantProps<typeof buttonVariants>;
+  VariantProps<typeof buttonVariants> & {
+    /** Shows a spinner and blocks taps. Keep the label, it names the button. */
+    loading?: boolean;
+  };
 
 /** For links, put `buttonVariants()` on the `<a>`, so it is announced as a link. */
 function Button({
   className,
   variant,
   size,
+  loading = false,
+  disabled,
+  children,
   onPointerDown,
   ...props
 }: ButtonProps) {
@@ -50,8 +59,13 @@ function Button({
       data-slot="button"
       className={cn(buttonVariants({ variant, size }), className)}
       onPointerDown={grow}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading && <Spinner aria-hidden className="size-5" />}
+      {children}
+    </ButtonPrimitive>
   );
 }
 

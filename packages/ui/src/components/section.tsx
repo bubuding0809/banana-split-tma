@@ -47,11 +47,20 @@ function SectionContent({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function SectionFooter({ className, ...props }: ComponentProps<"p">) {
+function SectionFooter({
+  className,
+  variant = "default",
+  ...props
+}: ComponentProps<"p"> & { variant?: "default" | "error" }) {
   return (
     <p
       data-slot="section-footer"
-      className={cn("text-caption text-section-label px-4 pt-[7px]", className)}
+      role={variant === "error" ? "alert" : undefined}
+      className={cn(
+        "text-caption text-section-label px-4 pt-[7px]",
+        variant === "error" && "text-destructive",
+        className
+      )}
       {...props}
     />
   );

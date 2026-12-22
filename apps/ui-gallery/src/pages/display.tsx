@@ -1,5 +1,11 @@
+import { ActionBar, ActionBarItem } from "@repo/ui/components/action-bar";
 import { useState } from "react";
-import { BellIcon } from "lucide-react";
+import {
+  BellIcon,
+  ChartColumnIcon,
+  PencilIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
 import { Badge } from "@repo/ui/components/badge";
 import {
@@ -28,6 +34,7 @@ import {
 import { FloatingBar } from "@repo/ui/components/floating-bar";
 import {
   PageHeader,
+  PageHeaderAmount,
   PageHeaderDescription,
   PageHeaderMedia,
   PageHeaderTitle,
@@ -113,9 +120,12 @@ export const BannerDemo = () => {
           </Banner>
         )}
         <div className="p-4">
-          <Quote>
-            Wanna bring those friends who refuse to open the mini app?
-          </Quote>
+          <div className="grid gap-3">
+            <Quote>
+              Wanna bring those friends who refuse to open the mini app?
+            </Quote>
+            <Quote variant="destructive">Settle up before you leave.</Quote>
+          </div>
         </div>
       </SectionContent>
     </Section>
@@ -177,6 +187,8 @@ export const HeaderDemo = () => (
     </PageHeaderMedia>
     <PageHeaderTitle>Japan Trip</PageHeaderTitle>
     <PageHeaderDescription>Group · 4 members</PageHeaderDescription>
+    <PageHeaderAmount className="text-destructive">$74.70</PageHeaderAmount>
+    <PageHeaderDescription>you owe</PageHeaderDescription>
   </PageHeader>
 );
 
@@ -231,3 +243,32 @@ export const CodeDemo = () => (
     </SectionContent>
   </Section>
 );
+
+export const ActionDemo = () => {
+  const [last, setLast] = useState("nothing");
+  return (
+    <>
+      <ActionBar>
+        <ActionBarItem onClick={() => setLast("charts")}>
+          <ChartColumnIcon />
+          Charts
+        </ActionBarItem>
+        <ActionBarItem onClick={() => setLast("edit")}>
+          <PencilIcon />
+          Edit
+        </ActionBarItem>
+        <ActionBarItem variant="destructive" onClick={() => setLast("delete")}>
+          <Trash2Icon />
+          Delete
+        </ActionBarItem>
+      </ActionBar>
+      <Section>
+        <SectionContent className="flex h-11 items-center justify-center gap-4">
+          <span>Tapped</span>
+          <Separator orientation="vertical" />
+          <span>{last}</span>
+        </SectionContent>
+      </Section>
+    </>
+  );
+};

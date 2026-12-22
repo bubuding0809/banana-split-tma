@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@repo/ui/lib/utils";
 
 const cellVariants = cva(
-  "text-body relative flex min-h-13 w-full items-center px-4 py-[15px] text-left outline-none focus-visible:bg-press disabled:opacity-40 has-[>[data-slot=cell-media][data-variant=avatar]]:py-[9px] has-[>[data-slot=cell-media][data-variant=avatar]]:pl-[11px]",
+  "text-body relative flex min-h-13 w-full items-center text-left outline-none focus-visible:bg-press disabled:opacity-40 py-(--cell-py,15px) pr-4 pl-(--cell-pl,16px) data-selected:bg-primary/10",
   {
     variants: {
       tone: {
@@ -25,10 +25,19 @@ type CellProps = useRender.ComponentProps<"div"> &
      * rows that each have a wrapper, as in a virtualized list.
      */
     separator?: boolean;
+    /** Tints the row. */
+    selected?: boolean;
   };
 
 /** A row. Pass `render={<button type="button" />}` to make it tappable. */
-function Cell({ className, tone, render, separator, ...props }: CellProps) {
+function Cell({
+  className,
+  tone,
+  render,
+  separator,
+  selected,
+  ...props
+}: CellProps) {
   return useRender({
     defaultTagName: "div",
     render,
@@ -37,7 +46,7 @@ function Cell({ className, tone, render, separator, ...props }: CellProps) {
       props
     ),
     // Strings, because Base UI drops `false` and writes `true` as "".
-    state: { slot: "cell", separator: separator?.toString() },
+    state: { slot: "cell", separator: separator?.toString(), selected },
   });
 }
 
@@ -45,16 +54,25 @@ function CellMedia({
   className,
   variant = "icon",
   ...props
-}: ComponentProps<"span"> & { variant?: "icon" | "avatar" }) {
+}: ComponentProps<"span"> & {
+  /** `emoji` is for a bare emoji or flag, without a tile. */
+  variant?: "icon" | "emoji" | "avatar" | "avatar-lg";
+}) {
   return (
     <span
       data-slot="cell-media"
       data-variant={variant}
       className={cn(
         "flex flex-none",
-        variant === "icon"
-          ? "-my-1 w-[45px] [&>svg]:mx-[3px] [&>svg]:size-6"
-          : "w-[51px] self-start",
+        {
+          avatar:
+            "w-[51px] self-start [&>svg]:mx-2 [&>svg]:my-2 [&>svg]:size-6",
+          // For a 52px avatar.
+          "avatar-lg": "w-16",
+          emoji:
+            "-my-1 w-[45px] justify-center pr-[15px] text-[26px] leading-[30px]",
+          icon: "-my-1 w-[45px] [&>svg]:mx-[3px] [&>svg]:size-6",
+        }[variant],
         className
       )}
       {...props}
@@ -72,6 +90,17 @@ function CellContent({ className, ...props }: ComponentProps<"span">) {
   );
 }
 
+/** Leading checkbox or radio. Goes before `CellMedia`. */
+function CellControl({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="cell-control"
+      className={cn("flex w-9 flex-none items-center self-center", className)}
+      {...props}
+    />
+  );
+}
+
 /** Small label above the title, as in Telegram's profile rows. */
 function CellLabel({ className, ...props }: ComponentProps<"span">) {
   return (
@@ -83,11 +112,15 @@ function CellLabel({ className, ...props }: ComponentProps<"span">) {
   );
 }
 
-function CellTitle({ className, ...props }: ComponentProps<"span">) {
+function CellTitle({
+  className,
+  wrap = false,
+  ...props
+}: ComponentProps<"span"> & { wrap?: boolean }) {
   return (
     <span
       data-slot="cell-title"
-      className={cn("truncate", className)}
+      className={cn(wrap ? "wrap-anywhere" : "truncate", className)}
       {...props}
     />
   );
@@ -98,6 +131,17 @@ function CellDescription({ className, ...props }: ComponentProps<"span">) {
     <span
       data-slot="cell-description"
       className={cn("text-callout text-muted-foreground", className)}
+      {...props}
+    />
+  );
+}
+
+/** Smallest line: a date, a note. Works in `CellContent` and `CellAside`. */
+function CellCaption({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="cell-caption"
+      className={cn("text-footnote text-muted-foreground", className)}
       {...props}
     />
   );
@@ -122,7 +166,7 @@ function CellAction({ className, ...props }: ComponentProps<"span">) {
     <span
       data-slot="cell-action"
       className={cn(
-        "text-muted-foreground ml-3 flex flex-none items-center gap-1.5",
+        "text-muted-foreground ml-3 flex min-w-0 max-w-[70%] flex-none items-center gap-1.5",
         className
       )}
       {...props}
@@ -157,8 +201,10 @@ export {
   Cell,
   CellAction,
   CellAside,
+  CellCaption,
   CellChevron,
   CellContent,
+  CellControl,
   CellDescription,
   CellLabel,
   CellMedia,

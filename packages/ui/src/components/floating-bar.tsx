@@ -1,16 +1,32 @@
+import { useEffect } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cn } from "@repo/ui/lib/utils";
 
-/**
- * A glass bar that floats at the bottom, for running totals. Set
- * `--floating-bar-bottom` when something else is docked under it.
- */
+type FloatingBarProps = useRender.ComponentProps<"div"> & {
+  /**
+   * Pixels to lift the bar: 62 above a docked button, or the result of
+   * `useKeyboardHeight()`.
+   */
+  offset?: number;
+};
+
+/** A glass bar that floats at the bottom, for running totals. */
 function FloatingBar({
   className,
   render,
+  offset = 0,
   ...props
-}: useRender.ComponentProps<"div">) {
+}: FloatingBarProps) {
+  // On <html>, because snackbars read it too, to stay above the bar.
+  useEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--floating-bar-bottom", `${offset}px`);
+    return () => {
+      style.removeProperty("--floating-bar-bottom");
+    };
+  }, [offset]);
+
   return useRender({
     defaultTagName: "div",
     render,

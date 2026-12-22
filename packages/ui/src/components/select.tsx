@@ -28,7 +28,10 @@ function SelectValue({
   ...props
 }: PartProps<typeof SelectPrimitive.Value>) {
   return (
-    <span data-slot="select-value" className="flex items-center gap-1.5">
+    <span
+      data-slot="select-value"
+      className="flex min-w-0 items-center gap-1.5"
+    >
       <SelectPrimitive.Value className={cn("truncate", className)} {...props} />
       <SelectPrimitive.Icon className="flex">
         <ChevronsUpDownIcon className="size-4" />

@@ -26,6 +26,7 @@ export const PAGE_IDS = [
   "popover",
   "snackbar",
   "page-header",
+  "action-bar",
   "timeline",
   "split-bar",
   "bar-chart",

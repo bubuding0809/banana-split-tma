@@ -10,7 +10,10 @@ function Separator({
   return (
     <SeparatorPrimitive
       data-slot="separator"
-      className={cn("hairline", className)}
+      className={cn(
+        "data-[orientation=horizontal]:hairline data-[orientation=vertical]:bg-border data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
+        className
+      )}
       {...props}
     />
   );

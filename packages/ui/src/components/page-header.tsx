@@ -25,12 +25,17 @@ function PageHeaderMedia({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function PageHeaderTitle({ className, ...props }: ComponentProps<"h1">) {
+function PageHeaderTitle({
+  className,
+  size = "default",
+  ...props
+}: ComponentProps<"h1"> & { size?: "default" | "sm" }) {
   return (
     <h1
       data-slot="page-header-title"
       className={cn(
-        "text-title wrap-anywhere max-w-full font-semibold",
+        "wrap-anywhere max-w-full font-semibold",
+        size === "default" ? "text-title" : "text-heading",
         className
       )}
       {...props}
@@ -48,4 +53,24 @@ function PageHeaderDescription({ className, ...props }: ComponentProps<"p">) {
   );
 }
 
-export { PageHeader, PageHeaderDescription, PageHeaderMedia, PageHeaderTitle };
+/** The big number on a balance or summary page. */
+function PageHeaderAmount({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="page-header-amount"
+      className={cn(
+        "text-hero wrap-anywhere mb-0.5 mt-3 max-w-full font-semibold tabular-nums",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export {
+  PageHeader,
+  PageHeaderAmount,
+  PageHeaderDescription,
+  PageHeaderMedia,
+  PageHeaderTitle,
+};

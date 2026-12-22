@@ -1,5 +1,6 @@
 import {
   BookmarkIcon,
+  EyeIcon,
   FolderIcon,
   PencilIcon,
   PhoneIcon,
@@ -17,6 +18,8 @@ import {
 } from "@repo/ui/components/accordion";
 import {
   Avatar,
+  AvatarBadge,
+  AvatarFrame,
   AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,
@@ -26,13 +29,16 @@ import {
   Cell,
   CellAction,
   CellAside,
+  CellCaption,
   CellChevron,
   CellContent,
+  CellControl,
   CellDescription,
   CellLabel,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
+import { Checkbox } from "@repo/ui/components/checkbox";
 import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import { IconTile, type IconTileColor } from "@repo/ui/components/icon-tile";
 import {
@@ -41,7 +47,14 @@ import {
   SectionFooter,
   SectionHeader,
 } from "@repo/ui/components/section";
-import { Tile, TileGrid, TileMedia, TileTitle } from "@repo/ui/components/tile";
+import {
+  Tile,
+  TileAction,
+  TileDot,
+  TileGrid,
+  TileMedia,
+  TileTitle,
+} from "@repo/ui/components/tile";
 import { SwipeAction, SwipeActions } from "@repo/ui/components/swipe-actions";
 
 const PEOPLE = [
@@ -131,9 +144,7 @@ export const CellDemo = () => (
               <CellDescription className="text-foreground">
                 🍜 Ramen dinner
               </CellDescription>
-              <span className="text-footnote text-muted-foreground">
-                14 Dec 8:12 PM
-              </span>
+              <CellCaption>14 Dec 8:12 PM</CellCaption>
             </CellContent>
             <CellAction className="text-destructive">−$24.50</CellAction>
           </Cell>
@@ -156,6 +167,33 @@ export const CellDemo = () => (
           <CellContent>
             <CellLabel>birthday</CellLabel>
             <CellTitle>1 Jan 2000</CellTitle>
+          </CellContent>
+        </Cell>
+      </SectionContent>
+    </Section>
+    <Section data-testid="pick-rows">
+      <SectionHeader>Selectable rows</SectionHeader>
+      <SectionContent>
+        {PEOPLE.map(({ id, name }, index) => (
+          <Cell key={id} selected={index === 1} render={<label />}>
+            <CellControl>
+              <Checkbox defaultChecked={index === 1} />
+            </CellControl>
+            <CellMedia variant="avatar">
+              <EmojiTile>🍜</EmojiTile>
+            </CellMedia>
+            <CellContent>
+              <CellTitle>{name}</CellTitle>
+              <CellCaption>14 Dec</CellCaption>
+            </CellContent>
+          </Cell>
+        ))}
+        <Cell>
+          <CellMedia variant="emoji">🇸🇬</CellMedia>
+          <CellContent>
+            <CellTitle wrap>
+              A bare flag, and a title that is long enough to wrap
+            </CellTitle>
           </CellContent>
         </Cell>
       </SectionContent>
@@ -187,8 +225,11 @@ export const AvatarDemo = () => (
           <AvatarImage src="data:image/png;base64,broken" alt="" />
           <AvatarFallback seed="alex">A</AvatarFallback>
         </Avatar>
-        {PEOPLE.map((person) => (
-          <PersonAvatar key={person.id} {...person} />
+        {PEOPLE.map((person, index) => (
+          <AvatarFrame key={person.id}>
+            <PersonAvatar {...person} />
+            <AvatarBadge>{index + 1}</AvatarBadge>
+          </AvatarFrame>
         ))}
       </div>
       <Cell>
@@ -359,6 +400,14 @@ export const TileDemo = () => {
               <TileTitle>{name}</TileTitle>
             </Tile>
           ))}
+          <Tile>
+            <TileDot />
+            <TileMedia>🏝️</TileMedia>
+            <TileTitle>Bali Trip</TileTitle>
+            <TileAction aria-label="Hide Bali Trip">
+              <EyeIcon />
+            </TileAction>
+          </Tile>
           <Tile dashed render={<button type="button" />}>
             <TileMedia>
               <PlusIcon />
@@ -391,13 +440,11 @@ export const VirtualDemo = () => (
               <CellDescription className="text-foreground">
                 Alex Carter
               </CellDescription>
-              <span className="text-footnote text-muted-foreground">
-                14 Dec
-              </span>
+              <CellCaption>14 Dec</CellCaption>
             </CellContent>
             <CellAside>
               <span className="text-destructive">$24.50</span>
-              <span className="text-footnote text-muted-foreground">share</span>
+              <CellCaption>share</CellCaption>
             </CellAside>
           </Cell>
         </div>

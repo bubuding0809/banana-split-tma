@@ -41,7 +41,7 @@ function SnackbarList({ dismissLabel }: { dismissLabel: string }) {
       toast={toast}
       swipeDirection={["down", "left", "right"]}
       data-slot="snackbar"
-      className="glass-popover rounded-card text-foreground translate-x-(--toast-swipe-movement-x,0px) translate-y-(--toast-swipe-movement-y,0px) duration-400 data-ending-style:translate-y-5 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:translate-y-[30px] data-starting-style:scale-[0.94] data-starting-style:opacity-0 data-swiping:transition-none pointer-events-auto absolute inset-x-0 bottom-0 transition-[translate,scale,opacity] ease-[cubic-bezier(0.2,1.1,0.4,1)]"
+      className="glass-popover rounded-card text-foreground translate-x-(--toast-swipe-movement-x,0px) translate-y-(--toast-swipe-movement-y,0px) duration-400 data-ending-style:translate-y-5 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:translate-y-[30px] data-starting-style:scale-[0.94] data-starting-style:opacity-0 data-swiping:transition-none pointer-events-auto absolute inset-x-0 transition-[translate,scale,opacity] ease-[cubic-bezier(0.2,1.1,0.4,1)]"
     >
       <Toast.Content className="min-h-13 flex items-center gap-1 py-1 pl-[18px] pr-1">
         <div className="text-callout min-w-0 flex-1 py-1.5">
@@ -56,6 +56,8 @@ function SnackbarList({ dismissLabel }: { dismissLabel: string }) {
           className="text-callout text-primary focus-visible:ring-primary/60 h-11 cursor-pointer rounded-full px-2.5 font-semibold outline-none focus-visible:ring-[3px]"
         />
         <Toast.Close
+          // Base UI hides it from assistive tech until the snackbar has focus.
+          aria-hidden={false}
           aria-label={dismissLabel}
           className="text-muted-foreground focus-visible:ring-primary/60 grid size-11 flex-none cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-[3px]"
         >
@@ -72,7 +74,10 @@ function SnackbarProvider({
   dismissLabel = "Dismiss",
 }: {
   children: ReactNode;
-  /** Positions the snackbar, e.g. `bottom-24` above a docked button. */
+  /**
+   * For one screen with something docked at the bottom, set
+   * `--snackbar-bottom` on `<html>` instead.
+   */
   className?: string;
   dismissLabel?: string;
 }) {
@@ -83,7 +88,7 @@ function SnackbarProvider({
         <Toast.Viewport
           data-slot="snackbar-viewport"
           className={cn(
-            "z-80 pointer-events-none fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] mx-auto max-w-[608px] outline-none",
+            "z-80 pointer-events-none fixed inset-x-4 mx-auto max-w-[608px] outline-none",
             className
           )}
         >

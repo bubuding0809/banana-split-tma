@@ -132,7 +132,9 @@ export const BlockApp = ({
 
   const top = stack.at(-1);
   const screen = screens.find(({ id }) => id === top?.id);
-  useEffect(() => scrollTo(0, 0), [top?.key]);
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, [top?.key]);
   if (!top || !screen) throw new Error(`Unknown screen "${top?.id}"`);
 
   return (

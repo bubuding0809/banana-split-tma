@@ -62,6 +62,7 @@ export const GROUPS: { title: string; pages: Page[] }[] = [
     title: "Display",
     pages: [
       { id: "page-header", title: "Page header", Demo: display.HeaderDemo },
+      { id: "action-bar", title: "Action bar", Demo: display.ActionDemo },
       { id: "timeline", title: "Timeline", Demo: display.TimelineDemo },
       { id: "split-bar", title: "Split bar", Demo: charts.SplitDemo },
       { id: "bar-chart", title: "Bar chart", Demo: charts.BarDemo },

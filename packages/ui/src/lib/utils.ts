@@ -15,7 +15,7 @@ const twMerge = extendTailwindMerge({
         "footnote",
         "caption",
       ],
-      radius: ["card", "sheet"],
+      radius: ["card", "sheet", "tile"],
     },
   },
 });

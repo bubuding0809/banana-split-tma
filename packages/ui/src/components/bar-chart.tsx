@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, useState } from "react";
 import {
   Popover,
   PopoverContent,
@@ -17,8 +17,8 @@ interface BarChartProps<T extends BarChartDatum> {
   /** Horizontal suits names. Vertical suits dates. */
   orientation?: "horizontal" | "vertical";
   formatValue: (value: number) => string;
-  /** Extra line in the popup, e.g. "3 expenses, 24% of total". */
-  renderDetail?: (datum: T) => ReactNode;
+  /** Extra line in the popup and the bar's name, e.g. "3 expenses, 24%". */
+  getDetail?: (datum: T) => string;
   className?: string;
   "aria-label": string;
 }
@@ -30,7 +30,7 @@ function BarChart<T extends BarChartDatum>({
   data,
   orientation = "horizontal",
   formatValue,
-  renderDetail,
+  getDetail,
   className,
   "aria-label": label,
 }: BarChartProps<T>) {
@@ -59,7 +59,11 @@ function BarChart<T extends BarChartDatum>({
       )}
     >
       {data.map((datum, index) => {
-        const size = Math.max((datum.value / max) * 100, MIN_PERCENT);
+        const size =
+          datum.value > 0
+            ? Math.max((datum.value / max) * 100, MIN_PERCENT)
+            : 0;
+        const detail = getDetail?.(datum);
         const style = { "--bar-size": `${size}%` } as CSSProperties;
         const value = formatValue(datum.value);
         return (
@@ -74,7 +78,9 @@ function BarChart<T extends BarChartDatum>({
           >
             <PopoverTrigger
               data-slot="bar-chart-bar"
-              aria-label={`${datum.label}, ${value}`}
+              aria-label={[datum.label, value, detail]
+                .filter(Boolean)
+                .join(", ")}
               style={style}
               className={cn(
                 "focus-visible:bg-press cursor-pointer outline-none transition-opacity duration-200",
@@ -95,7 +101,7 @@ function BarChart<T extends BarChartDatum>({
                   <span className="bg-muted block h-2 w-full overflow-hidden rounded-full">
                     <span
                       data-slot="bar-chart-mark"
-                      className="bg-primary ease-ios w-(--bar-size) block h-full rounded-r-full transition-[width] duration-500"
+                      className="bg-primary ease-ios animate-ui-grow-x w-(--bar-size) block h-full origin-left rounded-r-full transition-[width] duration-500"
                     />
                   </span>
                 </>
@@ -104,7 +110,7 @@ function BarChart<T extends BarChartDatum>({
                   <span className="border-border flex h-40 items-end justify-center border-b-[0.5px] pt-5">
                     <span
                       data-slot="bar-chart-mark"
-                      className="bg-primary ease-ios h-(--bar-size) relative w-[min(24px,70%)] rounded-t-[4px] transition-[height] duration-500"
+                      className="bg-primary ease-ios animate-ui-grow-y h-(--bar-size) relative w-[min(24px,70%)] origin-bottom rounded-t-[4px] transition-[height] duration-500"
                     >
                       {index === peak && (
                         <span
@@ -134,9 +140,9 @@ function BarChart<T extends BarChartDatum>({
             >
               <span className="text-caption">{datum.label}</span>
               <span className="text-body font-semibold">{value}</span>
-              {renderDetail && (
+              {detail && (
                 <span className="text-caption text-muted-foreground">
-                  {renderDetail(datum)}
+                  {detail}
                 </span>
               )}
             </PopoverContent>

@@ -79,6 +79,31 @@ function AvatarFallback({
   );
 }
 
+/** Holds an `Avatar` and an `AvatarBadge`. The avatar itself clips. */
+function AvatarFrame({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="avatar-frame"
+      className={cn("relative inline-flex flex-none", className)}
+      {...props}
+    />
+  );
+}
+
+/** A count or an icon on the top right corner. */
+function AvatarBadge({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="avatar-badge"
+      className={cn(
+        "bg-primary text-primary-foreground ring-card absolute -right-1.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[13px] font-medium tabular-nums leading-none ring-2 [&>svg]:size-3",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 function AvatarGroup({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
@@ -114,7 +139,9 @@ function AvatarGroupCount({
 export {
   Avatar,
   avatarColor,
+  AvatarBadge,
   AvatarFallback,
+  AvatarFrame,
   AvatarGroup,
   AvatarGroupCount,
   AvatarImage,

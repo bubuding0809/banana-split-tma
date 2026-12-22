@@ -12,13 +12,25 @@ function Tabs({ className, ...props }: PartProps<typeof TabsPrimitive.Root>) {
 function TabsList({
   className,
   children,
+  variant = "glass",
   ...props
-}: PartProps<typeof TabsPrimitive.List>) {
+}: PartProps<typeof TabsPrimitive.List> & {
+  /**
+   * `muted` is for tabs on a card, where white glass would not show. `solid`
+   * is for tabs that stick over scrolling rows.
+   */
+  variant?: "glass" | "muted" | "solid";
+}) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "glass group/tabs text-foreground relative isolate flex h-10 rounded-full p-[3px]",
+        "group/tabs text-foreground relative isolate flex h-10 rounded-full p-[3px]",
+        {
+          glass: "glass",
+          muted: "bg-muted [--lens:var(--card)]",
+          solid: "glass-popover",
+        }[variant],
         className
       )}
       {...props}

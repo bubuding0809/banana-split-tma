@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { avatarColor } from "@repo/ui/components/avatar";
 import { cn } from "@repo/ui/lib/utils";
 
 const tones = {
@@ -8,10 +9,11 @@ const tones = {
   success: "bg-success",
 };
 
-interface SplitBarSegment {
-  value: number;
-  tone: keyof typeof tones;
-}
+type SplitBarSegment = { value: number } & (
+  | { tone: keyof typeof tones; seed?: never }
+  /** Colors the part like the avatar with the same seed. */
+  | { seed: string; tone?: never }
+);
 
 /** Shows parts of a whole. A tiny part stays visible. */
 function SplitBar({
@@ -39,11 +41,14 @@ function SplitBar({
       {total === 0 ? (
         <span className="bg-muted flex-1 rounded-full" />
       ) : (
-        visible.map(({ value, tone }, index) => (
+        visible.map(({ value, tone, seed }, index) => (
           <span
             key={index}
             data-slot="split-bar-segment"
-            className={cn("min-w-1.5 basis-0 rounded-full", tones[tone])}
+            className={cn(
+              "min-w-1.5 basis-0 rounded-full",
+              tone ? tones[tone] : cn("bg-linear-to-b", avatarColor(seed ?? ""))
+            )}
             // Percentages: flex-grow values that sum below 1 leave a gap.
             style={{ flexGrow: (value / total) * 100 }}
           />

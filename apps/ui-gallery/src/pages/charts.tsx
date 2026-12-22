@@ -64,7 +64,7 @@ export const BarDemo = () => {
           orientation={view === "category" ? "horizontal" : "vertical"}
           data={data}
           formatValue={dollars}
-          renderDetail={({ value, count }) =>
+          getDetail={({ value, count }) =>
             `${count} expenses, ${Math.round((value / total) * 100)}% of total`
           }
         />

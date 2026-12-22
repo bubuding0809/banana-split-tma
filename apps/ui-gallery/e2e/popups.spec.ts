@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { box, expect, open, recordFrames, settle, test } from "./helpers";
 
 const DRAWER = '[data-slot="drawer-content"]';
@@ -162,4 +163,55 @@ test("snackbar leaves on its own", async ({ page }) => {
   await expect(page.getByText("Link copied")).toHaveCount(0, {
     timeout: 8000,
   });
+});
+
+const inView = async (page: Page) => {
+  const { y, height } = await box(
+    page.locator('[data-slot="snackbar"]').first()
+  );
+  const viewport = page.viewportSize()!;
+  expect(y).toBeGreaterThanOrEqual(8);
+  expect(y + height).toBeLessThanOrEqual(viewport.height - 8);
+  return { y, height };
+};
+
+test("snackbar moves to the top while a drawer is open", async ({ page }) => {
+  await page.goto("/?theme=dark#/blocks/pay");
+  await page.getByRole("button", { name: "Save QR Code" }).click();
+  await settle(page);
+  const { y, height } = await inView(page);
+  expect(y + height).toBeLessThan(120);
+  const close = page.getByRole("button", { name: "Dismiss" });
+  await expect(close).toBeVisible();
+  await close.click();
+  await expect(page.locator('[data-slot="snackbar"]')).toHaveCount(0);
+});
+
+test("snackbar sits at the bottom without a drawer", async ({ page }) => {
+  await open(page, "snackbar");
+  await page.getByRole("button", { name: "Plain" }).click();
+  await settle(page);
+  const { y } = await inView(page);
+  expect(y).toBeGreaterThan(780);
+});
+
+test("snackbar clears a floating bar", async ({ page }) => {
+  await page.goto("/?theme=dark#/blocks/add-expense");
+  await page
+    .getByRole("textbox", { name: /amount/i })
+    .first()
+    .fill("30");
+  await page
+    .getByRole("textbox", { name: /description|details/i })
+    .fill("Ramen");
+  await page.getByRole("button", { name: /Next/ }).click();
+  await page.getByRole("button", { name: /Next/ }).click();
+  const bar = page.locator('[data-slot="floating-bar"]');
+  await expect(bar).toBeVisible();
+  const snackbar = page.locator('[data-slot="snackbar"]').first();
+  await expect(snackbar).toBeVisible();
+  await settle(page);
+  const top = (await box(bar)).y;
+  const { y, height } = await box(snackbar);
+  expect(y + height).toBeLessThanOrEqual(top);
 });
