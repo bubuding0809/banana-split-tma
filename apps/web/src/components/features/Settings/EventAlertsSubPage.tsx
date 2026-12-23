@@ -10,6 +10,7 @@ import {
 } from "@repo/ui/components/section";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
+import { useSaveChat } from "@/hooks/useSaveSettings";
 import { trpc } from "@/utils/trpc";
 import SwitchRow from "./SwitchRow";
 
@@ -39,17 +40,9 @@ export default function EventAlertsSubPage({
   chatId,
 }: EventAlertsSubPageProps) {
   const navigate = useNavigate();
-  const trpcUtils = trpc.useUtils();
   const { data: chat, isPending } = trpc.chat.getChat.useQuery({ chatId });
 
-  const updateChat = trpc.chat.updateChat.useMutation({
-    onMutate: (input) => {
-      trpcUtils.chat.getChat.setData({ chatId }, (prev) =>
-        prev ? { ...prev, ...input } : prev
-      );
-    },
-    onSuccess: () => trpcUtils.chat.getChat.invalidate({ chatId }),
-  });
+  const updateChat = useSaveChat(chatId);
 
   useBackButton(() => {
     hapticFeedback.notificationOccurred("success");
@@ -63,13 +56,7 @@ export default function EventAlertsSubPage({
     (key: NotifyKey) => {
       const next = !(chat?.[key] ?? true);
       const patch: NotifyPatch = { [key]: next };
-      updateChat.mutate(
-        { chatId, ...patch },
-        {
-          onSuccess: () => hapticFeedback.notificationOccurred("success"),
-          onError: () => hapticFeedback.notificationOccurred("error"),
-        }
-      );
+      updateChat.mutate({ chatId, ...patch });
     },
     [chat, chatId, updateChat]
   );

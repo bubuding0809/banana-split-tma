@@ -19,6 +19,7 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import CurrencyFlag from "@/components/ui/CurrencyFlag";
 import { useBackButton } from "@/hooks/useBackButton";
+import { useSaveChat } from "@/hooks/useSaveSettings";
 import { trpc } from "@/utils/trpc";
 
 interface CurrencySubPageProps {
@@ -27,22 +28,12 @@ interface CurrencySubPageProps {
 
 export default function CurrencySubPage({ chatId }: CurrencySubPageProps) {
   const navigate = useNavigate();
-  const trpcUtils = trpc.useUtils();
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   const { data: currencies, status } =
     trpc.currency.getSupportedCurrencies.useQuery({});
 
-  const updateChat = trpc.chat.updateChat.useMutation({
-    onMutate: ({ baseCurrency }) => {
-      trpcUtils.chat.getChat.setData({ chatId }, (prev) =>
-        prev
-          ? { ...prev, baseCurrency: baseCurrency ?? prev.baseCurrency }
-          : prev
-      );
-    },
-    onSuccess: () => trpcUtils.chat.getChat.invalidate({ chatId }),
-  });
+  const updateChat = useSaveChat(chatId);
 
   useBackButton(() => {
     hapticFeedback.notificationOccurred("success");
@@ -54,7 +45,6 @@ export default function CurrencySubPage({ chatId }: CurrencySubPageProps) {
 
   const select = (code: string) => {
     if (chat?.baseCurrency === code) return;
-    hapticFeedback.notificationOccurred("success");
     updateChat.mutate({ chatId, baseCurrency: code });
   };
 

@@ -4,7 +4,7 @@ import { formatSnapshotDateRange } from "./date";
 describe("formatSnapshotDateRange", () => {
   it("returns a single date when earliest and latest are the same day", () => {
     const d = new Date("2026-04-05T10:00:00");
-    expect(formatSnapshotDateRange(d, d)).toBe("5–5 Apr 2026");
+    expect(formatSnapshotDateRange(d, d)).toBe("5 Apr 2026");
   });
 
   it("formats a same-month range as `D1–D2 Mon YYYY`", () => {

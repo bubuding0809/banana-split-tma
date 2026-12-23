@@ -1,4 +1,5 @@
 export const assetUrls = {
+  bananaShrug: "https://xelene.me/telegram.gif",
   bananaGun:
     "https://orodqkvkgttuahfmlajx.supabase.co/storage/v1/object/public/assets/gifs/banana-gun.gif",
   bananaLoudSpeaker:

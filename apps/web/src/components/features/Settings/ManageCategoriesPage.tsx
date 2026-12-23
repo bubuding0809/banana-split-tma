@@ -22,6 +22,7 @@ import {
   TileMedia,
   TileTitle,
 } from "@repo/ui/components/tile";
+import { CATEGORY_TITLES } from "@/components/features/Category";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
@@ -68,6 +69,7 @@ export default function ManageCategoriesPage({ chatId }: { chatId: number }) {
               <Link
                 to="/chat/$chatId/settings/categories/organize"
                 params={{ chatId: String(chatId) }}
+                search={{ title: CATEGORY_TITLES.organize }}
               />
             }
           >
@@ -119,6 +121,7 @@ export default function ManageCategoriesPage({ chatId }: { chatId: number }) {
               navigate({
                 to: "/chat/$chatId/settings/categories/new",
                 params: { chatId: String(chatId) },
+                search: { title: CATEGORY_TITLES.create },
               });
               hapticFeedback.notificationOccurred("success");
             }}
@@ -153,6 +156,7 @@ export default function ManageCategoriesPage({ chatId }: { chatId: number }) {
                       chatId: String(chatId),
                       categoryId: c.id.replace(/^chat:/, ""),
                     }}
+                    search={{ title: CATEGORY_TITLES.edit }}
                   />
                 }
               >

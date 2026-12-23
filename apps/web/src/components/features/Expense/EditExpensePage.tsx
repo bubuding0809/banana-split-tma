@@ -8,7 +8,7 @@ import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useBackButton } from "@/hooks/useBackButton";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { formatDateKey } from "@/utils/date";
-import { clearFormDraft, readFormDraft } from "@/utils/formDraft";
+import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
@@ -96,11 +96,11 @@ const EditForm = ({
       utils.expense.getExpenseByChat.invalidate({ chatId });
       utils.currency.getCurrenciesWithBalance.invalidate({ userId, chatId });
       utils.expense.getExpenseDetails.invalidate({ expenseId });
-      clearFormDraft(draftKey);
+      finishDraft();
       leave({ selectedTab: "transaction", selectedExpense: expenseId });
     },
   });
-  useFormDraftCache(draftKey, form);
+  const finishDraft = useFormDraftCache(draftKey, form);
 
   return (
     <ExpenseForm

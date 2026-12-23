@@ -110,7 +110,12 @@ Filter by `level`: 30 = info (request lifecycle), 40 = warn (recoverable, e.g. a
 
 ### UI Framework & Components
 
-- **Primary UI Library**: `@telegram-apps/telegram-ui` - Use this as the primary component library for consistent Telegram native look and feel
+- **Primary UI Library**: `@repo/ui` (`packages/ui`) - our own iOS-look components, built shadcn-style on Base UI. `apps/web` no longer has `@telegram-apps/telegram-ui`; do not add it back
+  - Components: `@repo/ui/components/<name>` (e.g. `section`, `cell`, `button`, `snackbar`)
+  - Telegram parts: `TelegramScreen`, `TelegramDrawer`, `ConfirmDialog`, `useBackButton`, `useBottomButton` from `@repo/ui/telegram`
+  - See every component in `apps/ui-gallery`. If something is missing, add it to `packages/ui`, not to a feature folder
+  - Style with its tokens (`text-primary`, `text-muted-foreground`, `rounded-card`), not inline `themeParams` colours
+  - Also published to npm as `@banananasplitz/ui`, so library changes need a version bump
 - **Icons**: `lucide-react` - Use for all iconography needs
 - **Styling**: Tailwind CSS v4 with `@tailwindcss/vite` integration
 - **Utility Functions**:
@@ -193,44 +198,25 @@ src/components/
 ### Navigation Patterns
 
 ```typescript
-// Back button setup
-useEffect(() => {
-  backButton.show();
-  return backButton.onClick(() => {
-    navigate({ to: "/previous-route" });
-  });
-}, []);
+useBackButton(() => navigate({ to: "/previous-route" }));
 
-// Main button for primary actions
-useEffect(() => {
-  mainButton.setText("Continue");
-  mainButton.setParams({ isVisible: true });
-  return mainButton.onClick(handlePrimaryAction);
-}, []);
+// Telegram's own button at the bottom. Hides itself while a drawer is open.
+useBottomButton("main", { text: "Continue", onClick: handlePrimaryAction });
 ```
 
 ### Theme Integration
 
-- Use `themeParams` for dynamic styling
+- `@repo/ui` maps `themeParams` to its colour tokens; use the tokens
 - Leverage Telegram's native color scheme
 - Ensure proper contrast and accessibility
 
 ### Modal Patterns
 
-#### Header Icon Buttons
+#### Drawers
 
-- Use `IconButton` from `@telegram-apps/telegram-ui` for modal header actions
-- Pattern: Pencil icon (`lucide-react`) for edit, X icon for close
-- Always style with `themeParams` colors for native consistency
-- Include haptic feedback on button interactions
-
-```typescript
-const tButtonColor = useSignal(themeParams.buttonColor);
-
-<IconButton size="s" mode="gray" onClick={handleEdit} className="p-1">
-  <Pencil size={20} strokeWidth={3} style={{ color: tButtonColor }} />
-</IconButton>
-```
+- Use `TelegramDrawer` with `DrawerBody` and `DrawerFooter`. It has the title, the close button and Telegram's Back button built in
+- Put actions in the footer or an action bar, not as icons in the header
+- Use `ConfirmDialog` before anything that cannot be undone, and `useSnackbar` for results and errors
 
 #### Modal State Management
 
@@ -250,40 +236,30 @@ expectations and reduces drop-off vs. plain text.
 
 **Structure:**
 
-1. **Quote block at the top** — short, humanist prompt with a left accent bar
-   (`border-l-[3px]` themed via `themeParams.buttonColor`). Tone: name the
+1. **Quote block at the top** (`Quote`) — short, humanist prompt. Tone: name the
    actual pain point, not generic ("Wanna bring those friends who refuse to
    open the mini app?" beats "Add members to your group"). Don't describe
    mechanics — that's what the steps are for.
 
-2. **Vertical step path** below the quote:
-   - Each step has a `size-5 border-2` outlined circle with a `size-2` filled
-     inner dot, both colored via `themeParams.buttonColor`. Same style for
-     all steps — this is not a progress tracker.
-   - Connector line runs absolute (`absolute bottom-0 left-[9px] top-6 w-[2px]`,
-     `opacity: 0.5`) so it spans the full height of variable-sized step content.
-   - Title is a `<div className="text-[15px] font-medium leading-snug">`, not
-     `<Text>`, for explicit weight control. Allow `labelNode?: ReactNode` on
-     the StepDef so titles can include inline elements like a styled pill
-     referencing the actual CTA button below.
+2. **Vertical step path** below the quote: `Timeline`, `TimelineItem`,
+   `TimelineTitle`. Every step looks the same; this is not a progress tracker.
+   Titles can hold inline elements, like a `Badge` that looks like the actual
+   CTA button below.
 
 3. **Mini-mockups under steps** (only where they add value — skip for
    self-explanatory steps like "swipe back"):
-   - Cards: `themeParams.secondaryBackgroundColor` for the surface; inner
-     elements use subtle `bg-white/5` overlays.
+   - Cards: `StepMockup`; use `bg-muted` for the parts inside.
    - Stack multiple cards under one step when it spans multiple UI surfaces
      (e.g., a reply-keyboard button THEN the contact picker it opens).
    - Each card gets a **numbered sub-instruction** above it
      (`1. Tap the keyboard button to open the contact picker`,
-     `2. Pick your friends`) in `text-[12px]` muted color
-     (`themeParams.subtitleTextColor`).
+     `2. Pick your friends`), as a `TimelineDescription`.
    - Use random placeholder names ("Alex Carter", "Sam Wilson") in mockups —
      not skeleton bars, not real-looking names that suggest specific people.
 
-4. **Single primary CTA** (`<Button stretched size="l" mode="filled">`).
-   No Cancel button — the modal's X icon handles dismissal. Trailing
-   `ArrowRight` icon via the `after` prop is consistent with the "let's go"
-   feel.
+4. **Single primary CTA** (`Button` in the `DrawerFooter`). No Cancel button:
+   the drawer's X handles dismissal. A trailing `ArrowRight` icon suits the
+   "let's go" feel.
 
 **Skip this pattern for:** simple confirmation modals, multi-step forms (use
 the form-step convention instead), or anything where the user already knows
@@ -772,7 +748,7 @@ const virtualizer = useVirtualizer({
 
 ```json
 {
-  "@telegram-apps/telegram-ui": "UI components",
+  "@repo/ui": "UI components (packages/ui)",
   "@telegram-apps/sdk-react": "Telegram SDK",
   "@tanstack/react-form": "Form handling",
   "@tanstack/react-router": "Routing",

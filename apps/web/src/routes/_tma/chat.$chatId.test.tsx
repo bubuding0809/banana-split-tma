@@ -36,9 +36,12 @@ vi.mock("@/components/features/Chat/InvalidChatScreen", () => ({
   default: () => <div data-testid="invalid-chat" />,
 }));
 
-vi.mock("@telegram-apps/telegram-ui", () => ({
-  Caption: () => <span />,
-  Spinner: () => <span />,
+vi.mock("@/components/telegram/LoadingScreen", () => ({
+  default: () => <div data-testid="loading" />,
+}));
+
+vi.mock("@/components/telegram/LoadErrorScreen", () => ({
+  default: () => <div data-testid="load-error" />,
 }));
 
 // Setup global mock for sessionStorage

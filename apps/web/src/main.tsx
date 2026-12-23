@@ -1,9 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
-import { AppRoot } from "@telegram-apps/telegram-ui";
 import "./index.css";
-import "@telegram-apps/telegram-ui/dist/styles.css";
 
 // Initialize eruda (mobile debugger) in development mode
 if (process.env.NODE_ENV === "development") {
@@ -16,8 +14,6 @@ if (process.env.NODE_ENV === "development") {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AppRoot platform="ios">
-      <App />
-    </AppRoot>
+    <App />
   </StrictMode>
 );

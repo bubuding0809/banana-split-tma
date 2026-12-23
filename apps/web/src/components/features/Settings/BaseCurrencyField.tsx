@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { hapticFeedback, popup } from "@telegram-apps/sdk-react";
 import {
   getCurrencyName,
   getCurrencySymbol,
@@ -18,7 +17,7 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import CurrencyDrawer from "@/components/ui/CurrencyDrawer";
-import { trpc } from "@/utils/trpc";
+import { useSaveUser } from "@/hooks/useSaveSettings";
 
 interface BaseCurrencyFieldProps {
   userId: number;
@@ -30,27 +29,8 @@ export default function BaseCurrencyField({
   currentBaseCurrency,
 }: BaseCurrencyFieldProps) {
   const [open, setOpen] = useState(false);
-  const trpcUtils = trpc.useUtils();
 
-  const updateUser = trpc.user.updateUser.useMutation({
-    onMutate: ({ baseCurrency }) => {
-      if (!baseCurrency) return;
-      trpcUtils.user.getUser.setData({ userId }, (prev) =>
-        prev ? { ...prev, baseCurrency } : prev
-      );
-    },
-    onSuccess: () => {
-      hapticFeedback.notificationOccurred.ifAvailable("success");
-      trpcUtils.user.getUser.invalidate({ userId });
-    },
-    onError: (e) => {
-      hapticFeedback.notificationOccurred.ifAvailable("error");
-      popup.open.ifAvailable({
-        title: "Couldn't update base currency",
-        message: e.message,
-      });
-    },
-  });
+  const updateUser = useSaveUser(userId);
 
   const subtitle = `${getCurrencySymbol(currentBaseCurrency)} · ${getCurrencyName(currentBaseCurrency)}`;
 

@@ -14,9 +14,11 @@ export const createTrpcMock = () => {
       const loaded = path in queries && options?.enabled !== false;
       return {
         data: loaded ? queries[path] : undefined,
+        status: loaded ? "success" : "pending",
         isLoading: !loaded,
         isPending: !loaded,
         isError: false,
+        error: null,
       };
     };
   const useMutation =

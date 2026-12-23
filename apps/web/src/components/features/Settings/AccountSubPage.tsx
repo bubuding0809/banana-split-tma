@@ -32,6 +32,7 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useRequestContact } from "@/hooks";
 import { useBackButton } from "@/hooks/useBackButton";
+import { useSaveUser } from "@/hooks/useSaveSettings";
 import { trpc } from "@/utils/trpc";
 import BaseCurrencyField from "./BaseCurrencyField";
 
@@ -46,19 +47,11 @@ export default function AccountSubPage({ chatId }: AccountSubPageProps) {
   const { requestContactInfo, isSupported } = useRequestContact();
   const [busy, setBusy] = useState(false);
 
-  const trpcUtils = trpc.useUtils();
   const { data: userData, isPending: userPending } = trpc.user.getUser.useQuery(
     { userId },
     { enabled: userId !== 0 }
   );
-  const updateUser = trpc.user.updateUser.useMutation({
-    onMutate: ({ phoneNumber }) => {
-      trpcUtils.user.getUser.setData({ userId }, (prev) =>
-        prev ? { ...prev, phoneNumber: phoneNumber ?? prev.phoneNumber } : prev
-      );
-    },
-    onSuccess: () => trpcUtils.user.getUser.invalidate({ userId }),
-  });
+  const updateUser = useSaveUser(userId);
 
   useBackButton(() => {
     hapticFeedback.notificationOccurred("success");
@@ -75,7 +68,6 @@ export default function AccountSubPage({ chatId }: AccountSubPageProps) {
       const phone = await requestContactInfo();
       if (phone && userId) {
         await updateUser.mutateAsync({ userId, phoneNumber: phone });
-        hapticFeedback.notificationOccurred("success");
       }
     } catch (err) {
       console.error("Failed to add phone:", err);
@@ -89,7 +81,6 @@ export default function AccountSubPage({ chatId }: AccountSubPageProps) {
     try {
       setBusy(true);
       await updateUser.mutateAsync({ userId, phoneNumber: null });
-      hapticFeedback.notificationOccurred("success");
     } catch (err) {
       console.error("Failed to remove phone:", err);
       hapticFeedback.notificationOccurred("error");

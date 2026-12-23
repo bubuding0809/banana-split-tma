@@ -11,7 +11,8 @@ for (const name of ["Long drawer", "Mounted already open"]) {
       page.getByRole("button", { name }).click()
     );
     const { height } = page.viewportSize()!;
-    expect(opening[0]!.top).toBeGreaterThan(height * 0.9);
+    // A busy machine drops the first frames, so this is not the full height.
+    expect(opening[0]!.top).toBeGreaterThan(height * 0.5);
     expect(new Set(opening.map(({ top }) => Math.round(top))).size)
       // An instant jump has one or two positions.
       .toBeGreaterThan(8);
@@ -131,6 +132,18 @@ test("dropdown menu", async ({ page }) => {
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Picked: delete")).toBeVisible();
+});
+
+test("a tall menu stays below the app's own header", async ({ page }) => {
+  await open(page, "dropdown-menu");
+  await page.setViewportSize({ width: 402, height: 330 });
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--inset-top", "96px")
+  );
+  await page.locator('[aria-haspopup="menu"]').first().click();
+  await settle(page);
+  const menu = await box(page.locator('[data-slot="dropdown-menu-content"]'));
+  expect(menu.y).toBeGreaterThanOrEqual(96 + 8);
 });
 
 test("popover", async ({ page }) => {

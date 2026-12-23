@@ -7,7 +7,8 @@ import { GroupPage } from "@components/features";
 import { useStartParams } from "@/hooks";
 import { trpc } from "@/utils/trpc";
 import InvalidGroupScreen from "@/components/features/Chat/InvalidChatScreen";
-import { Caption, Spinner } from "@telegram-apps/telegram-ui";
+import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
+import LoadingScreen from "@/components/telegram/LoadingScreen";
 
 const searchSchema = z.object({
   selectedTab: z.enum(["balance", "transaction"]).catch("balance"),
@@ -122,23 +123,18 @@ function ChatIdRoute() {
     }
   }, [startParams?.entity_type, startParams?.entity_id, chatId, navigate]);
 
-  // Validate chat existence and handle errors
-  const { data: dChatData, status: dChatDataStatus } =
-    trpc.chat.getChat.useQuery({ chatId });
+  const chatQuery = trpc.chat.getChat.useQuery({ chatId });
 
-  if (dChatDataStatus === "pending") {
-    return (
-      <main className="flex h-[80vh] flex-col items-center justify-center gap-2.5 pb-4">
-        <Spinner size="l" />
-        <Caption weight="1">Preparing bananas</Caption>
-      </main>
-    );
-  }
-
-  if (dChatDataStatus === "error" || dChatData === undefined) {
+  if (chatQuery.data) return <GroupPage chatData={chatQuery.data} />;
+  if (chatQuery.status === "pending")
+    return <LoadingScreen>Preparing bananas</LoadingScreen>;
+  if (chatQuery.error?.data?.code === "NOT_FOUND")
     return <InvalidGroupScreen />;
-  }
-
-  // Render the main GroupPage component
-  return <GroupPage chatData={dChatData} />;
+  return (
+    <LoadErrorScreen
+      error={chatQuery.error}
+      retrying={chatQuery.isFetching}
+      onRetry={() => void chatQuery.refetch()}
+    />
+  );
 }

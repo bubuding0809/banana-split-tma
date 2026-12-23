@@ -52,6 +52,8 @@ const formatShortDate = (d: Date): string =>
 const formatDateRange = (earliest: Date, latest: Date): string => {
   const sameYear = earliest.getFullYear() === latest.getFullYear();
   const sameMonth = sameYear && earliest.getMonth() === latest.getMonth();
+  if (sameMonth && earliest.getDate() === latest.getDate())
+    return `${formatShortDate(latest)} ${latest.getFullYear()}`;
   if (sameMonth) {
     return `${earliest.getDate()}–${latest.getDate()} ${MONTH_SHORT[latest.getMonth()]} ${latest.getFullYear()}`;
   }

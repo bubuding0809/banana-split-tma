@@ -62,7 +62,7 @@ export const recordFrames = async (
       (window as unknown as { frames: typeof frames }).frames = frames;
       const start = performance.now();
       let height = 0;
-      const sample = () => {
+      const sample = (opacity: number) => {
         const element = document.querySelector<HTMLElement>(selector);
         if (!element) return;
         // This read can come before resize observers have run for the frame,
@@ -72,11 +72,15 @@ export const recordFrames = async (
         if (!resized)
           frames.push({
             top: element.getBoundingClientRect().top,
-            opacity: Number(getComputedStyle(element).opacity),
+            opacity,
           });
       };
       const step = () => {
-        setTimeout(sample);
+        // Read here, before the frame is drawn. Between frames, WebKit can
+        // report the start of a transition that has just ended.
+        const element = document.querySelector(selector);
+        const opacity = element ? Number(getComputedStyle(element).opacity) : 0;
+        setTimeout(() => sample(opacity));
         if (performance.now() - start < ms) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);

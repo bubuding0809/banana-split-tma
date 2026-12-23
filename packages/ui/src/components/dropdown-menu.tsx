@@ -1,6 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { itemClass, popupClass } from "@repo/ui/lib/menu-styles";
 import type { PartProps } from "@repo/ui/lib/types";
+import { CollisionPadding } from "@repo/ui/lib/collision-padding";
 import { cn } from "@repo/ui/lib/utils";
 
 const DropdownMenu = Menu.Root;
@@ -16,19 +17,23 @@ function DropdownMenuContent({
   Pick<Menu.Positioner.Props, "align" | "side" | "sideOffset">) {
   return (
     <Menu.Portal>
-      <Menu.Positioner
-        className="z-60 outline-none"
-        align={align}
-        side={side}
-        sideOffset={sideOffset}
-        collisionPadding={16}
-      >
-        <Menu.Popup
-          data-slot="dropdown-menu-content"
-          className={cn(popupClass, "min-w-[230px]", className)}
-          {...props}
-        />
-      </Menu.Positioner>
+      <CollisionPadding>
+        {(padding) => (
+          <Menu.Positioner
+            className="z-60 outline-none"
+            align={align}
+            side={side}
+            sideOffset={sideOffset}
+            collisionPadding={padding}
+          >
+            <Menu.Popup
+              data-slot="dropdown-menu-content"
+              className={cn(popupClass, "min-w-[230px]", className)}
+              {...props}
+            />
+          </Menu.Positioner>
+        )}
+      </CollisionPadding>
     </Menu.Portal>
   );
 }

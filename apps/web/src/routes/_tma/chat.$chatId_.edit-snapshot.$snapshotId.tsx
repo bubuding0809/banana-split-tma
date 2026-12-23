@@ -18,13 +18,6 @@ export const Route = createFileRoute(
 
 function RouteComponent() {
   const { chatId, snapshotId } = Route.useParams();
-  const { prevTab } = Route.useSearch();
 
-  return (
-    <EditSnapshotPage
-      chatId={Number(chatId)}
-      snapshotId={snapshotId}
-      prevTab={prevTab}
-    />
-  );
+  return <EditSnapshotPage chatId={Number(chatId)} snapshotId={snapshotId} />;
 }

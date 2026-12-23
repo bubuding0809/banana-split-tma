@@ -15,7 +15,10 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { Spinner } from "@repo/ui/components/spinner";
-import { CategoryPickerSheet } from "@/components/features/Category";
+import {
+  CATEGORY_TITLES,
+  CategoryPickerSheet,
+} from "@/components/features/Category";
 import { ClearableCell } from "@/components/form/FormCells";
 import { useChatCategories } from "@/hooks/useChatCategories";
 import { markPickerForReopen } from "./categoryPickerReopen";
@@ -48,12 +51,13 @@ const CategorySection = ({
   const leaveTo = (
     to:
       | "/chat/$chatId/settings/categories/organize"
-      | "/chat/$chatId/settings/categories/new"
+      | "/chat/$chatId/settings/categories/new",
+    title: string
   ) => {
     onPickerOpenChange(false);
     // The picker opens again when the user comes back.
     markPickerForReopen(chatId);
-    navigate({ to, params: { chatId: String(chatId) } });
+    navigate({ to, params: { chatId: String(chatId) }, search: { title } });
   };
 
   return (
@@ -106,8 +110,18 @@ const CategorySection = ({
         categories={visible}
         selectedId={categoryId}
         onSelect={onPick}
-        onCreate={() => leaveTo("/chat/$chatId/settings/categories/new")}
-        onOrganize={() => leaveTo("/chat/$chatId/settings/categories/organize")}
+        onCreate={() =>
+          leaveTo(
+            "/chat/$chatId/settings/categories/new",
+            CATEGORY_TITLES.create
+          )
+        }
+        onOrganize={() =>
+          leaveTo(
+            "/chat/$chatId/settings/categories/organize",
+            CATEGORY_TITLES.organize
+          )
+        }
       />
     </Section>
   );

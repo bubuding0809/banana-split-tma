@@ -18,6 +18,7 @@ import {
   SectionFooter,
   SectionHeader,
 } from "@repo/ui/components/section";
+import { useSnackbar } from "@repo/ui/components/snackbar";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
@@ -32,6 +33,7 @@ export default function RecurringReminderSubPage({
   chatId,
 }: RecurringReminderSubPageProps) {
   const navigate = useNavigate();
+  const { show } = useSnackbar();
   const trpcUtils = trpc.useUtils();
   const [editOpen, setEditOpen] = useState(false);
 
@@ -40,7 +42,10 @@ export default function RecurringReminderSubPage({
   });
   const update = trpc.aws.updateGroupReminderSchedule.useMutation({
     onSuccess: () => trpcUtils.aws.getChatSchedule.invalidate({ chatId }),
-    onError: () => hapticFeedback.notificationOccurred("error"),
+    onError: () => {
+      hapticFeedback.notificationOccurred("error");
+      show({ title: "Couldn't save the change. Please try again." });
+    },
   });
 
   useBackButton(() => {
