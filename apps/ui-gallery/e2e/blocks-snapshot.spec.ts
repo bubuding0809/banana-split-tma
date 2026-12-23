@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, settle, test } from "./helpers";
 
 const go = (page: Page, id: string, query = "") =>
-  page.goto(`/?theme=dark${query}#/blocks/${id}`);
+  page.goto(`/gallery.html?theme=dark${query}#/blocks/${id}`);
 const sheet = (page: Page) =>
   page.getByRole("dialog", { name: "Snapshot Details" });
 const cents = (text: string) =>

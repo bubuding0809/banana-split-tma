@@ -3,7 +3,7 @@ import { box, expect, open, settle, test } from "./helpers";
 import { PAGE_IDS } from "./pages";
 
 test("the gallery lists every page", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/gallery.html");
   const links = page.locator('a[data-slot="cell"]:not([href^="#/blocks/"])');
   await expect(links).toHaveCount(PAGE_IDS.length);
   const ids = await links.evaluateAll((items) =>
@@ -386,7 +386,7 @@ test("every class in the library has CSS", async ({ page }) => {
       )
   );
   expect(classes.size).toBeGreaterThan(150);
-  await page.goto("/");
+  await page.goto("/gallery.html");
   const missing = await page.evaluate(
     (names) => {
       const css = [...document.styleSheets]
@@ -409,7 +409,7 @@ test("menu items are padded", async ({ page }) => {
 });
 
 test("indeterminate checkbox is visible", async ({ page }) => {
-  await page.goto("/?theme=light#/blocks/edit-snapshot");
+  await page.goto("/gallery.html?theme=light#/blocks/edit-snapshot");
   const all = page.getByRole("checkbox", { name: "Select all expenses" });
   await expect(all).toHaveAttribute("aria-checked", "mixed");
   await expect(all).toHaveCSS("background-color", "rgb(0, 136, 255)");
@@ -429,7 +429,7 @@ test("bar chart draws nothing for zero", async ({ page }) => {
 
 test("a long select value truncates and keeps its label", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/?theme=dark#/blocks/edit-reminder");
+  await page.goto("/gallery.html?theme=dark#/blocks/edit-reminder");
   const row = page.getByRole("combobox", { name: /TZ|zone/i });
   await row.click();
   await page.getByRole("option", { name: /Buenos/ }).click();
@@ -513,7 +513,7 @@ test("the caret starts before an empty amount", async ({ page }) => {
 });
 
 test("a short vertical separator is centered", async ({ page }) => {
-  await page.goto("/?theme=dark#/blocks/group");
+  await page.goto("/gallery.html?theme=dark#/blocks/group");
   await page.getByRole("tab", { name: "Transactions" }).click();
   const bar = page.locator('[data-slot="floating-bar"]');
   const middle = (part: { y: number; height: number }) =>

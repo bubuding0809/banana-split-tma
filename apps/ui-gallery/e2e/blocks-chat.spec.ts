@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, settle, test } from "./helpers";
 
 const openBlock = async (page: Page, id: string) => {
-  await page.goto(`/?theme=dark#/blocks/${id}`);
+  await page.goto(`/gallery.html?theme=dark#/blocks/${id}`);
   await expect(page.locator("[data-screen]")).toBeVisible();
 };
 const button = (page: Page, name: string | RegExp) =>

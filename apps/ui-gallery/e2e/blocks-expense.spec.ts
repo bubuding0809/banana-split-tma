@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 import { allocate, minorToInput, toMinor } from "../src/blocks/expense-lib";
 import { expect, settle, test } from "./helpers";
 
-const go = (page: Page, id: string) => page.goto(`/?theme=dark#/blocks/${id}`);
+const go = (page: Page, id: string) =>
+  page.goto(`/gallery.html?theme=dark#/blocks/${id}`);
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name });
 const next = (page: Page) => button(page, "Next »").click();

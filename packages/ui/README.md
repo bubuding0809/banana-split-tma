@@ -2,7 +2,9 @@
 
 Components that look like native Telegram for iOS. shadcn-style: small parts you compose, Base UI for behavior, Tailwind v4 for styling.
 
-See them all with `pnpm --filter ui-gallery dev` (http://127.0.0.1:5180). The gallery source in `apps/ui-gallery/src` is also the usage documentation: `pages/` has one page per component, `blocks/` has whole Banana Split screens.
+`pnpm --filter ui-gallery dev` opens the docs site (http://127.0.0.1:5180) and the gallery (`/gallery.html`). Merging to main puts both on https://bubuding0809.github.io/banana-split-tma/ through `docs.yml`.
+
+In `apps/ui-gallery/src`, `docs/examples/` has the example shown and copied on each component's page. `pages/` shows every variant, and `blocks/` has whole Banana Split screens. A new component needs an example and an entry in `docs/content.ts`; a test checks this.
 
 ## Set up in an app
 
@@ -94,7 +96,7 @@ Light is the default. Put `dark` on `<html>` for dark; popups render into `<body
 
 The same source is published as `@banananasplitz/ui`. `pnpm --filter @repo/ui build:package` writes it to `dist/`, with the README and license from `npm/`.
 
-To release, raise `version` in `package.json` and merge to main. The `publish-ui` job in `deploy.yml` publishes a version that npm does not have yet.
+To release, raise `version` in `package.json`, add it to `npm/CHANGELOG.md` and merge to main. The `publish-ui` job in `deploy.yml` publishes a version that npm does not have yet.
 
 npm only lets the pipeline publish a package that already exists, so the first version is published by hand:
 
@@ -107,4 +109,4 @@ Before the first release through the pipeline, open the package settings on npmj
 
 - `pnpm --filter @repo/ui test`: unit tests.
 - `pnpm --filter ui-gallery test:e2e`: layout against native measurements, behavior, keyboard, animation and accessibility, in WebKit and Chromium. CI does not run these.
-- Headless WebKit does not draw glass blur. Check it on a phone: `pnpm --filter ui-gallery bundle` writes one HTML file you can upload.
+- Headless WebKit does not draw glass blur. Check it on a phone, on the docs site.

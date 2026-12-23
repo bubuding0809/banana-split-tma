@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "bundle": "vite build && node scripts/bundle.mjs",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
     "test:e2e": "playwright test"
@@ -23,11 +22,13 @@
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@tailwindcss/vite": "^4.1.10",
+    "@telegram-apps/sdk-react": "^2.0.25",
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react-swc": "^3.8.0",
     "eslint": "^9.21.0",
+    "shiki": "^3",
     "tailwindcss": "^4.1.10",
     "typescript": "5.8.2",
     "vite": "^6.2.0"

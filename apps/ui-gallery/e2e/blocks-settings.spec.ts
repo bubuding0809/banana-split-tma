@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { box, expect, settle, test } from "./helpers";
 
 const go = async (page: Page, id: string, query = "") => {
-  await page.goto(`/?theme=dark${query}#/blocks/${id}`);
+  await page.goto(`/gallery.html?theme=dark${query}#/blocks/${id}`);
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
 };
 const button = (page: Page, name: string | RegExp) =>

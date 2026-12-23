@@ -1,0 +1,27 @@
+@import "../index.css";
+
+/* Shiki writes both themes into each token as variables. */
+.docs-code pre {
+  padding: 18px 20px;
+  overflow-x: auto;
+  font-size: 13.5px;
+  line-height: 21px;
+}
+
+.docs-code code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.docs-code span {
+  color: var(--shiki-light);
+}
+
+.dark .docs-code span {
+  color: var(--shiki-dark);
+}
+
+@media (width < 40rem) {
+  .docs-code pre {
+    padding-top: 4px;
+  }
+}

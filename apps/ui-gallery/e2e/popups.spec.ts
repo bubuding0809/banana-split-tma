@@ -189,7 +189,7 @@ const inView = async (page: Page) => {
 };
 
 test("snackbar moves to the top while a drawer is open", async ({ page }) => {
-  await page.goto("/?theme=dark#/blocks/pay");
+  await page.goto("/gallery.html?theme=dark#/blocks/pay");
   await page.getByRole("button", { name: "Save QR Code" }).click();
   await settle(page);
   const { y, height } = await inView(page);
@@ -209,7 +209,7 @@ test("snackbar sits at the bottom without a drawer", async ({ page }) => {
 });
 
 test("snackbar clears a floating bar", async ({ page }) => {
-  await page.goto("/?theme=dark#/blocks/add-expense");
+  await page.goto("/gallery.html?theme=dark#/blocks/add-expense");
   await page
     .getByRole("textbox", { name: /amount/i })
     .first()

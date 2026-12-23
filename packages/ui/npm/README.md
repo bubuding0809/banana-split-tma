@@ -2,6 +2,8 @@
 
 React components that look like native Telegram for iOS, for Telegram Mini Apps. Behavior comes from [Base UI](https://base-ui.com), styling from Tailwind CSS v4. The parts are small and you compose them, like in shadcn/ui.
 
+[Docs and live examples](https://bubuding0809.github.io/banana-split-tma/)
+
 This is an early version, so names can still change. It is not affiliated with Telegram.
 
 ## Install
@@ -62,7 +64,7 @@ For dark mode, put the class `dark` on `<html>`. Drawers and menus render into `
 
 `accordion`, `action-bar`, `alert-dialog`, `amount-input`, `avatar`, `badge`, `banner`, `bar-chart`, `button`, `cell`, `checkbox`, `chip-group`, `code-block`, `date-input`, `drawer`, `dropdown-menu`, `emoji-grid`, `emoji-tile`, `empty`, `floating-bar`, `icon-tile`, `input`, `option-card`, `page-header`, `popover`, `progress`, `quote`, `radio-group`, `screen`, `section`, `select`, `separator`, `skeleton`, `slider`, `snackbar`, `spinner`, `split-bar`, `stepper`, `steps`, `swipe-actions`, `switch`, `tabs`, `tile`, `timeline`.
 
-[See them all in the gallery](https://blob-cli.vercel.app/banana-ui-gallery-RoNNOl9twfMPofUVrwcUm7A7XQjGdT.html). The [gallery source](https://github.com/bubuding0809/banana-split-tma/tree/main/apps/ui-gallery/src) has an example of each one.
+Every component has a live example with code to copy in the [docs](https://bubuding0809.github.io/banana-split-tma/).
 
 ## Telegram
 
