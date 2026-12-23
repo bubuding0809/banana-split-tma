@@ -21,10 +21,10 @@ export const RowDate = ({
   <CellControl
     className={cn("flex-col self-start pr-3 pt-px", repeated && "opacity-0")}
   >
-    <span className="text-[22px] font-medium tabular-nums leading-6">
+    <span className="text-heading/6 font-medium tabular-nums">
       {format(date, "d")}
     </span>
-    <CellCaption className="text-caption leading-4">
+    <CellCaption className="text-caption/4">
       {format(date, under === "weekday" ? "EEE" : "MMM")}
     </CellCaption>
   </CellControl>
@@ -74,6 +74,9 @@ export const relationOf = (
           .map((share) => share.amount ?? 0)
       ).toNumber()
     : (own?.amount ?? 0);
+  // Nobody else has a part in it, like most expenses in a personal chat.
+  if (isPayer && own?.amount && amount === 0)
+    return { note: "just you", amount: own.amount };
   if (amount === 0) return { note: "even" };
   return isPayer
     ? { note: "lent", amount, tone: "text-success" }

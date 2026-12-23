@@ -257,6 +257,16 @@ describe("ChatTransactionTab", () => {
     expect(row("sushi")).toMatch(/^5Sat.*Ramen.*You · .*3,000.*1,500.*lent/);
   });
 
+  it("shows the amount of an expense that is only yours", () => {
+    mocks.expenses = [
+      { ...ramen, payerId: ME, shares: [{ userId: ME, amount: 3000 }] },
+    ];
+    tab();
+    expect(
+      document.querySelector('[data-transaction-id="ramen"]')!.textContent
+    ).toMatch(/3,000.*3,000.*just you/);
+  });
+
   it("shows a date once for the rows of one day", () => {
     const next = new Date(2026, 11, 4);
     mocks.expenses = [
