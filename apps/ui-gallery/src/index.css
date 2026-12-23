@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@import "@repo/ui/globals.css";
+
+html,
+body,
+#root {
+  min-height: 100dvh;
+}

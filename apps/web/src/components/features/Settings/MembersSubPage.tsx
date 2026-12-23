@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  backButton,
-  hapticFeedback,
-  initData,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import {
-  Avatar,
-  ButtonCell,
-  Cell,
-  Section,
-  Skeleton,
-} from "@telegram-apps/telegram-ui";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { Plus } from "lucide-react";
+import {
+  Cell,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import {
+  Section,
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
 import MemberRow from "./MemberRow";
 import AddMemberSheet from "./AddMemberSheet";
@@ -42,20 +45,13 @@ export default function MembersSubPage({ chatId }: MembersSubPageProps) {
   const trpcUtils = trpc.useUtils();
   const didStartAddFlow = useRef(false);
 
-  useEffect(() => {
-    backButton.show();
-    return () => backButton.hide();
-  }, []);
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      navigate({
-        to: "/chat/$chatId/settings",
-        params: { chatId: String(chatId) },
-      });
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    navigate({
+      to: "/chat/$chatId/settings",
+      params: { chatId: String(chatId) },
     });
-    return () => off();
-  }, [chatId, navigate]);
+  });
 
   // When the user returns from the bot DM after launching the add-member
   // flow, re-fetch the members list so newly-added members appear without
@@ -74,42 +70,49 @@ export default function MembersSubPage({ chatId }: MembersSubPageProps) {
   }, [chatId, trpcUtils]);
 
   return (
-    <main className="px-3 pb-8">
-      <Section
-        header={members ? `${members.length} members` : "Members"}
-        footer='Tap "Add Member" to pick people from your Telegram contacts via the bot.'
-      >
-        <ButtonCell
-          before={<Plus size={20} />}
-          onClick={() => setSheetOpen(true)}
-        >
-          Add Member
-        </ButtonCell>
+    <TelegramScreen className="pb-8">
+      <Section>
+        <SectionHeader>
+          {members ? `${members.length} members` : "Members"}
+        </SectionHeader>
+        <SectionContent>
+          <Cell
+            tone="primary"
+            render={<button type="button" onClick={() => setSheetOpen(true)} />}
+          >
+            <CellMedia variant="avatar">
+              <Plus />
+            </CellMedia>
+            <CellContent>
+              <CellTitle>Add Member</CellTitle>
+            </CellContent>
+          </Cell>
 
-        {status === "pending"
-          ? Array.from({ length: 4 }).map((_, i) => (
-              <Cell
-                key={`skeleton-${i}`}
-                before={<Avatar size={40} />}
-                subtitle={
-                  <Skeleton visible>
-                    <span>@username</span>
-                  </Skeleton>
-                }
-              >
-                <Skeleton visible>
-                  <span>Loading member</span>
-                </Skeleton>
-              </Cell>
-            ))
-          : (members ?? []).map((m) => (
-              <MemberRow
-                key={m.id}
-                member={m}
-                isYou={m.id === youId}
-                onRequestRemove={setRemoveTarget}
-              />
-            ))}
+          {status === "pending"
+            ? Array.from({ length: 4 }, (_, i) => (
+                <Cell key={`skeleton-${i}`}>
+                  <CellMedia variant="avatar">
+                    <Skeleton className="size-10 rounded-full" />
+                  </CellMedia>
+                  <CellContent className="gap-2 py-1">
+                    <Skeleton className="w-32" />
+                    <Skeleton className="w-20" />
+                  </CellContent>
+                </Cell>
+              ))
+            : (members ?? []).map((m) => (
+                <MemberRow
+                  key={m.id}
+                  member={m}
+                  isYou={m.id === youId}
+                  onRequestRemove={setRemoveTarget}
+                />
+              ))}
+        </SectionContent>
+        <SectionFooter>
+          Tap &quot;Add Member&quot; to pick people from your Telegram contacts
+          via the bot.
+        </SectionFooter>
       </Section>
 
       <AddMemberSheet
@@ -135,6 +138,6 @@ export default function MembersSubPage({ chatId }: MembersSubPageProps) {
           }
         }}
       />
-    </main>
+    </TelegramScreen>
   );
 }

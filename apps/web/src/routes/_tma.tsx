@@ -14,6 +14,7 @@ import {
 } from "@telegram-apps/sdk-react";
 import { Subheadline } from "@telegram-apps/telegram-ui";
 import { useEffect } from "react";
+import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { cn } from "@/utils/cn";
 import { z } from "zod";
 
@@ -104,11 +105,19 @@ function LayoutComponent() {
         {(title || isFullScreen) && (
           <div className={cn(isFullScreen && "h-24")}>
             <div className="flex h-full items-center justify-center pt-12">
-              <Subheadline weight="1">{title}</Subheadline>
+              {/* Pages on @repo/ui set the color. Others inherit AppRoot's. */}
+              <Subheadline
+                weight="1"
+                style={{ color: "var(--screen-title-color, inherit)" }}
+              >
+                {title}
+              </Subheadline>
             </div>
           </div>
         )}
-        <Outlet />
+        <SnackbarProvider>
+          <Outlet />
+        </SnackbarProvider>
       </div>
     </div>
   );

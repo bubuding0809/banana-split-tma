@@ -80,7 +80,7 @@ function CreateCategoryTile({ onClick }: { onClick: () => void }) {
       <span className="flex h-10 items-center justify-center">
         <Plus size={26} strokeWidth={2.25} />
       </span>
-      <span className="block w-full truncate text-center text-[13px] font-medium leading-tight">
+      <span className="text-caption/tight block w-full truncate text-center font-medium">
         Create
       </span>
     </button>

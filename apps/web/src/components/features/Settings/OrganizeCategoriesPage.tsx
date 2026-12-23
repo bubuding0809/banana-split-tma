@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  backButton,
   hapticFeedback,
   mainButton,
   secondaryButton,
@@ -21,7 +20,6 @@ import {
   useSensors,
   type CollisionDetection,
 } from "@dnd-kit/core";
-import clsx from "clsx";
 import {
   SortableContext,
   arrayMove,
@@ -30,10 +28,27 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Snackbar } from "@telegram-apps/telegram-ui";
-import { Eye, Move } from "lucide-react";
+import { Eye, EyeOff, Move } from "lucide-react";
+import { Quote } from "@repo/ui/components/quote";
+import {
+  Section,
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import {
+  Tile,
+  TileAction,
+  TileDot,
+  TileGrid,
+  TileMedia,
+  TileTitle,
+} from "@repo/ui/components/tile";
+import { cn } from "@repo/ui/lib/utils";
+import ConfirmDialog from "@/components/telegram/ConfirmDialog";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
-import CategoryTile from "@/components/features/Category/CategoryTile";
 
 interface OrganizeItem {
   categoryKey: string;
@@ -50,9 +65,6 @@ const ZONE_HIDDEN_ID = "zone:hidden";
 function DroppableZone({
   id,
   isTargetZone,
-  className,
-  targetClassName,
-  overClassName,
   children,
 }: {
   id: string;
@@ -62,66 +74,56 @@ function DroppableZone({
    * stays neutral because dropping into your own zone is just reorder.
    */
   isTargetZone: boolean;
-  className: string;
-  /** Applied while this zone is a valid target (pointer not yet on it). */
-  targetClassName?: string;
-  /** Applied while the pointer is directly over this zone AND it's target. */
-  overClassName?: string;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
-  const showOver = isOver && isTargetZone;
   return (
-    <div
-      ref={setNodeRef}
-      className={clsx(
-        className,
-        isTargetZone && !showOver && targetClassName,
-        showOver && overClassName
-      )}
-    >
-      {children}
-    </div>
+    <SectionContent>
+      <TileGrid
+        ref={setNodeRef}
+        className={cn(
+          "rounded-card min-h-[108px] ring-2 ring-inset ring-transparent transition-[box-shadow,background-color] duration-200",
+          isTargetZone && "ring-primary/45",
+          isTargetZone && isOver && "ring-primary bg-primary/10"
+        )}
+      >
+        {children}
+      </TileGrid>
+    </SectionContent>
   );
 }
 
 function IdleEmptyLabel({ text }: { text: string }) {
   return (
-    <div className="text-(--tg-theme-subtitle-text-color) col-span-4 px-3 py-7 text-center text-[11px] italic opacity-70">
+    <p className="text-callout text-muted-foreground col-span-full self-center px-5 text-center">
       {text}
-    </div>
+    </p>
   );
 }
 
 /**
  * Rendered inside the target zone while dragging. Shows a ghost of the
  * dragged tile where it will land (append to end of zone on empty-area
- * drop). Color matches the zone's own tone — green in the Visible zone
- * ("bring it back / in use"), amber in the Hidden zone ("park it").
+ * drop).
  */
-function DropPlaceholder({
-  emoji,
-  tone,
-}: {
-  emoji: string;
-  tone: "amber" | "green";
-}) {
+function DropPlaceholder({ emoji }: { emoji: string }) {
   return (
-    <div
-      className={clsx(
-        "relative flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed px-1 py-2",
-        tone === "green"
-          ? "border-[#22c55e]/70 bg-[#22c55e]/10"
-          : "border-[#f59e0b]/70 bg-[#f59e0b]/10"
-      )}
-    >
-      <span className="flex h-10 items-center text-3xl leading-none opacity-40 grayscale">
-        {emoji}
-      </span>
-      <span className="block w-full truncate text-center text-[10px] italic opacity-60">
-        Drop here
-      </span>
-    </div>
+    <Tile dashed>
+      <TileMedia className="opacity-40 grayscale">{emoji}</TileMedia>
+      <TileTitle>Drop here</TileTitle>
+    </Tile>
+  );
+}
+
+function TileFace({ item, dim }: { item: OrganizeItem; dim?: boolean }) {
+  return (
+    <>
+      {item.kind === "custom" && <TileDot />}
+      <TileMedia className={cn(dim && "opacity-50 grayscale")}>
+        {item.emoji}
+      </TileMedia>
+      <TileTitle className={cn(dim && "opacity-50")}>{item.title}</TileTitle>
+    </>
   );
 }
 
@@ -154,20 +156,26 @@ function SortableTile({
   };
 
   return (
-    <CategoryTile
-      emoji={item.emoji}
-      title={item.title}
-      showCustomDot={item.kind === "custom"}
-      hideToggle={item.hidden ? "hidden" : "visible"}
-      dim={item.hidden}
-      onToggleHide={onToggleHide}
-      sortableRef={setNodeRef}
-      sortableStyle={style}
-      sortableListeners={listeners as Record<string, unknown>}
-      sortableAttributes={attributes as unknown as Record<string, unknown>}
-      // isDragging intentionally NOT passed — source tile shouldn't scale
-      // or shadow since the DragOverlay handles that visual.
-    />
+    <Tile
+      ref={setNodeRef}
+      style={style}
+      className="cursor-grab select-none [-webkit-touch-callout:none]"
+      {...attributes}
+      {...listeners}
+    >
+      <TileFace item={item} dim={item.hidden} />
+      <TileAction
+        aria-label={item.hidden ? "Show category" : "Hide category"}
+        className={cn(item.hidden && "bg-primary text-primary-foreground")}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleHide();
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {item.hidden ? <EyeOff /> : <Eye />}
+      </TileAction>
+    </Tile>
   );
 }
 
@@ -225,20 +233,28 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
   const hidden = items.filter((i) => i.hidden);
 
   const utils = trpc.useUtils();
-  const [error, setError] = useState<string | null>(null);
+  const { show, dismiss } = useSnackbar();
+  const [error, setError] = useState<{ message: string } | null>(null);
+  const [asking, setAsking] = useState<"reset" | "discard" | null>(null);
+  // Shows the error, and takes it away when it is cleared or the page closes.
+  useEffect(() => {
+    if (!error) return;
+    const id = show({ title: "Error", description: error.message });
+    return () => dismiss(id);
+  }, [error, show, dismiss]);
   const setOrderingMut = trpc.category.setOrdering.useMutation({
     onSuccess: () => utils.category.listByChat.invalidate({ chatId }),
     onError: (e) => {
       // Most likely: a concurrent member deleted a custom category the draft
       // still references. Re-invalidate to surface the fresh data.
-      setError(e.message || "Couldn't save changes. Try again.");
+      setError({ message: e.message || "Couldn't save changes. Try again." });
       utils.category.listByChat.invalidate({ chatId });
     },
   });
   const resetOrderingMut = trpc.category.resetOrdering.useMutation({
     onSuccess: () => utils.category.listByChat.invalidate({ chatId }),
     onError: (e) => {
-      setError(e.message || "Couldn't reset. Try again.");
+      setError({ message: e.message || "Couldn't reset. Try again." });
       utils.category.listByChat.invalidate({ chatId });
     },
   });
@@ -260,6 +276,8 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
   }, [initial, items]);
 
   const onSave = () => {
+    // Telegram's buttons stay tappable behind the dialog.
+    if (asking) return;
     setOrderingMut.mutate(
       {
         chatId,
@@ -276,14 +294,7 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
   };
 
   const onReset = () => {
-    const confirmMessage = isDirty
-      ? "Reset to defaults? Custom order and hidden tiles will be cleared, and this also discards your unsaved changes."
-      : "Reset to defaults? Custom order and hidden tiles will be cleared.";
-    if (!window.confirm(confirmMessage)) return;
-    // Stay on the page; the listByChat invalidate in the mutation's
-    // onSuccess triggers a refetch that rewrites `initial` -> `items`
-    // with the post-reset default order.
-    resetOrderingMut.mutate({ chatId });
+    if (!asking) setAsking("reset");
   };
 
   const onSaveRef = useRef(onSave);
@@ -468,34 +479,22 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
     });
   };
 
-  const isDirtyRef = useRef(isDirty);
-  isDirtyRef.current = isDirty;
-
-  useEffect(() => {
-    backButton.mount();
-    backButton.show();
-    const off = backButton.onClick(() => {
-      if (isDirtyRef.current && !window.confirm("Discard changes?")) return;
-      leaveOrganize();
-    });
-    return () => {
-      off();
-      backButton.hide();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatId]);
+  useBackButton(() => {
+    if (isDirty) setAsking("discard");
+    else leaveOrganize();
+  });
 
   return (
-    <main className="flex flex-col gap-4 px-3 pb-24 pt-2">
-      <p className="text-(--tg-theme-subtitle-text-color) px-1 text-[12px] leading-snug">
+    <TelegramScreen>
+      <p className="text-callout text-muted-foreground mx-8 mb-5">
         This grid pops up when you add an expense. Move the ones your chat uses
         most to the top; the rest can hide out of the way.
       </p>
 
-      {visible.length === 0 && (
-        <p className="text-(--tg-theme-text-color) rounded-lg border border-[rgba(232,148,60,0.3)] bg-[rgba(232,148,60,0.08)] px-3 py-2 text-[12px] leading-snug">
+      {data && items.length > 0 && visible.length === 0 && (
+        <Quote variant="destructive" className="mx-4 mb-5">
           All tiles are hidden — the picker will be empty.
-        </p>
+        </Quote>
       )}
 
       <DndContext
@@ -505,16 +504,13 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
         onDragEnd={onDragEnd}
         onDragCancel={() => setActiveId(null)}
       >
-        <section>
-          <div className="text-(--tg-theme-subtitle-text-color) mb-2 flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wider">
+        <Section>
+          <SectionHeader>
             <span>Visible</span>
-            <span>
+            <span className="tabular-nums">
               {visible.length} / {items.length}
             </span>
-          </div>
-          {/* Visible zone is themed green ("in use"). Idle state has a
-              subtle green tint; when it's the cross-zone target the ring
-              brightens; when the cursor is over it, fills + scales up. */}
+          </SectionHeader>
           <SortableContext
             items={visible.map((v) => v.categoryKey)}
             strategy={rectSortingStrategy}
@@ -522,9 +518,6 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
             <DroppableZone
               id={ZONE_VISIBLE_ID}
               isTargetZone={activeItem?.hidden === true}
-              className="bg-[#22c55e]/4 grid min-h-[92px] grid-cols-4 gap-2 rounded-xl border-2 border-dashed border-[#22c55e]/15 p-1 transition-[border-color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
-              targetClassName="border-[#22c55e]/70"
-              overClassName="scale-[1.02] border-[#22c55e] bg-[#22c55e]/10 shadow-[0_0_0_3px_rgba(34,197,94,0.25)]"
             >
               {visible.map((it) => (
                 <SortableTile
@@ -534,51 +527,31 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
                 />
               ))}
               {activeItem?.hidden === true && (
-                <DropPlaceholder emoji={activeItem.emoji} tone="green" />
+                <DropPlaceholder emoji={activeItem.emoji} />
               )}
               {visible.length === 0 && activeItem?.hidden !== true && (
                 <IdleEmptyLabel text="Drag a tile here to show it in the picker." />
               )}
             </DroppableZone>
           </SortableContext>
-        </section>
+        </Section>
 
-        {/* Inline instructions between the zones. A hairline rule runs
-            edge-to-edge through the row, cutting through both legend
-            items so they read as "floating" on a single divider — one
-            element that's both separator and cheat sheet. No container
-            or border, still reads as guidance not a tappable pill. */}
-        <div className="text-(--tg-theme-hint-color) flex items-center gap-3 py-1 text-[13px] italic">
-          <span
-            aria-hidden
-            className="h-px flex-1 bg-[rgba(255,255,255,0.08)]"
-          />
-          <span className="flex shrink-0 items-center gap-1.5">
-            <Move size={14} strokeWidth={2.25} style={{ color: "#22c55e" }} />
+        <div className="text-caption text-muted-foreground mx-4 -mt-1.5 mb-[18px] flex flex-wrap justify-center gap-x-5 gap-y-1">
+          <span className="flex items-center gap-1.5">
+            <Move aria-hidden className="size-[15px]" />
             Drag to move
           </span>
-          <span
-            aria-hidden
-            className="h-px flex-1 bg-[rgba(255,255,255,0.08)]"
-          />
-          <span className="flex shrink-0 items-center gap-1.5">
-            <Eye size={14} strokeWidth={2.25} style={{ color: "#f59e0b" }} />
+          <span className="flex items-center gap-1.5">
+            <Eye aria-hidden className="size-[15px]" />
             Tap eye to hide / show
           </span>
-          <span
-            aria-hidden
-            className="h-px flex-1 bg-[rgba(255,255,255,0.08)]"
-          />
         </div>
 
-        <section>
-          <div className="text-(--tg-theme-subtitle-text-color) mb-2 flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wider">
+        <Section>
+          <SectionHeader>
             <span>Hidden</span>
-            <span>{hidden.length} hidden</span>
-          </div>
-          {/* Hidden zone is themed amber ("parked"). Same idle→target→over
-              escalation as Visible but in amber to distinguish the two
-              zones by color at rest, not only during drag. */}
+            <span className="tabular-nums">{hidden.length} hidden</span>
+          </SectionHeader>
           <SortableContext
             items={hidden.map((v) => v.categoryKey)}
             strategy={rectSortingStrategy}
@@ -586,9 +559,6 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
             <DroppableZone
               id={ZONE_HIDDEN_ID}
               isTargetZone={activeItem?.hidden === false}
-              className="bg-[#f59e0b]/4 grid min-h-[92px] grid-cols-4 gap-2 rounded-xl border-2 border-dashed border-[#f59e0b]/15 p-1 transition-[border-color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
-              targetClassName="border-[#f59e0b]/70"
-              overClassName="scale-[1.02] border-[#f59e0b] bg-[#f59e0b]/10 shadow-[0_0_0_3px_rgba(245,158,11,0.25)]"
             >
               {hidden.map((it) => (
                 <SortableTile
@@ -598,39 +568,52 @@ export default function OrganizeCategoriesPage({ chatId }: { chatId: number }) {
                 />
               ))}
               {activeItem?.hidden === false && (
-                <DropPlaceholder emoji={activeItem.emoji} tone="amber" />
+                <DropPlaceholder emoji={activeItem.emoji} />
               )}
               {hidden.length === 0 && activeItem?.hidden !== false && (
                 <IdleEmptyLabel text="Drag a tile here (or tap its eye) to hide it from the picker." />
               )}
             </DroppableZone>
           </SortableContext>
-        </section>
+        </Section>
 
-        {/* Detached clone that follows the cursor during drag — renders
-            via a portal above everything else, so cross-zone drags never
-            clip behind layout. dropAnimation={null} skips the default
-            settle-back animation since our state update moves the tile
-            to its final resting position immediately. */}
+        {/* Detached clone that follows the cursor during drag. It must stay
+            outside the sections, which clip. dropAnimation={null} skips the
+            default settle-back animation since our state update moves the
+            tile to its final resting position immediately. */}
         <DragOverlay dropAnimation={null}>
           {activeItem ? (
-            <div style={{ width: 72, aspectRatio: "1 / 1" }}>
-              <CategoryTile
-                emoji={activeItem.emoji}
-                title={activeItem.title}
-                showCustomDot={activeItem.kind === "custom"}
-                isDragging
-              />
-            </div>
+            <Tile className="bg-muted scale-110 cursor-grabbing shadow-2xl">
+              <TileFace item={activeItem} />
+            </Tile>
           ) : null}
         </DragOverlay>
       </DndContext>
 
-      {error ? (
-        <Snackbar onClose={() => setError(null)} description={error}>
-          Error
-        </Snackbar>
-      ) : null}
-    </main>
+      <ConfirmDialog
+        open={asking === "reset"}
+        onOpenChange={(open) => !open && setAsking(null)}
+        title="Reset to defaults?"
+        description={
+          isDirty
+            ? "Custom order and hidden tiles will be cleared, and this also discards your unsaved changes."
+            : "Custom order and hidden tiles will be cleared."
+        }
+        action="Reset"
+        destructive
+        // Stay on the page; the listByChat invalidate in the mutation's
+        // onSuccess triggers a refetch that rewrites `initial` -> `items`
+        // with the post-reset default order.
+        onConfirm={() => resetOrderingMut.mutate({ chatId })}
+      />
+      <ConfirmDialog
+        open={asking === "discard"}
+        onOpenChange={(open) => !open && setAsking(null)}
+        title="Discard changes?"
+        action="Discard"
+        destructive
+        onConfirm={leaveOrganize}
+      />
+    </TelegramScreen>
   );
 }

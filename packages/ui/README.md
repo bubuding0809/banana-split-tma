@@ -1,0 +1,93 @@
+# @repo/ui
+
+Components that look like native Telegram for iOS. shadcn-style: small parts you compose, Base UI for behavior, Tailwind v4 for styling.
+
+See them all with `pnpm --filter ui-gallery dev` (http://127.0.0.1:5180). The gallery source in `apps/ui-gallery/src` is also the usage documentation: `pages/` has one page per component, `blocks/` has whole Banana Split screens.
+
+## Set up in an app
+
+1. Add `"@repo/ui": "workspace:*"`. The app needs React 19 and Tailwind v4.
+2. In the app's CSS:
+
+   ```css
+   @import "tailwindcss";
+   @import "@repo/ui/globals.css";
+   ```
+
+3. Wrap pages in `<Screen>`. Wrap the app in `<SnackbarProvider>` if it shows snackbars.
+4. For iOS press states, register one empty touch listener:
+
+   ```ts
+   document.addEventListener("touchstart", () => {}, { passive: true });
+   ```
+
+```tsx
+import {
+  Cell,
+  CellChevron,
+  CellContent,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { Section, SectionContent } from "@repo/ui/components/section";
+
+<Section>
+  <SectionContent>
+    <Cell render={<button type="button" onClick={open} />}>
+      <CellContent>
+        <CellTitle>Members</CellTitle>
+      </CellContent>
+      <CellChevron />
+    </Cell>
+  </SectionContent>
+</Section>;
+```
+
+## Coming from telegram-ui
+
+| `@telegram-apps/telegram-ui`                                              | `@repo/ui`                                                                                 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `AppRoot`                                                                 | none; use `Screen`                                                                         |
+| `Section`, `header`, `footer`                                             | `Section`, `SectionHeader`, `SectionContent`, `SectionFooter`                              |
+| `Cell` `before` / `after` / `subtitle`                                    | `CellMedia` / `CellAction` / `CellDescription`                                             |
+| `Navigation`                                                              | `CellChevron`                                                                              |
+| `Info`                                                                    | `CellAside`, `CellCaption`                                                                 |
+| `ButtonCell`                                                              | `Cell` with `tone="primary"` and `render={<button type="button" />}`                       |
+| `CardCell`                                                                | `PopoverContent`                                                                           |
+| `Modal`                                                                   | `Drawer`                                                                                   |
+| `Title`, `LargeTitle`, `Text`, `Subheadline`, `Caption`                   | `text-title`, `text-heading`, `text-body`, `text-callout`, `text-footnote`, `text-caption` |
+| `Avatar`, `AvatarStack`                                                   | `Avatar` with `AvatarImage` and `AvatarFallback`, `AvatarGroup`                            |
+| `IconButton`                                                              | `Button` with `size="icon"` or `size="icon-sm"`                                            |
+| `Button` `loading`, `stretched`                                           | `Button` `loading`, `className="w-full"`                                                   |
+| `SegmentedControl`, `TabsList`                                            | `Tabs`                                                                                     |
+| `Selectable`, `Radio`                                                     | `RadioGroupItem`                                                                           |
+| `Checkbox`, `Switch`, `Input`, `Textarea`, `Badge`, `Skeleton`, `Spinner` | same names                                                                                 |
+| `Chip`                                                                    | `ChipGroup`, `Chip`                                                                        |
+| `Placeholder`                                                             | `Empty`                                                                                    |
+| `Snackbar`                                                                | `useSnackbar().show()`                                                                     |
+| `Steps`                                                                   | `Steps`                                                                                    |
+| `Tooltip`                                                                 | `Popover`                                                                                  |
+| `Blockquote`                                                              | `Quote`                                                                                    |
+| `Divider`                                                                 | none between rows; `Separator` elsewhere                                                   |
+| `--tgui--safe_area_inset_bottom`                                          | `env(safe-area-inset-bottom)`                                                              |
+
+In a virtualized list, pass `separator={index > 0}` to each `Cell`, because every row has its own wrapper. `Drawer` slides up even if it mounts already open; unmount it from `onOpenChangeComplete`, not from `onOpenChange`.
+
+## Theme
+
+Light is the default. Put `dark` on `<html>` for dark; popups render into `<body>`, so a class further down does not reach them.
+
+`telegramThemeVars()` in `lib/telegram-theme` turns the SDK's `themeParams.state` into CSS variables. Set them on `<html>` too, and toggle `dark` from `themeParams.isDark`.
+
+## Rules
+
+- Do not redefine Tailwind defaults (`--radius-md`, `--text-sm`, the `dark:` variant) in `globals.css`. Apps rely on them outside this library.
+- Components use tokens such as `bg-card`, never `dark:` classes.
+- New text sizes must be added to `lib/utils.ts`, or `cn()` mistakes them for colors.
+- This package does not import tRPC, the router or the Telegram SDK.
+- The Telegram clients are GPL v2. Read them for sizes and colors. Do not translate their code or copy their icons.
+
+## Tests
+
+- `pnpm --filter @repo/ui test`: unit tests.
+- `pnpm --filter ui-gallery test:e2e`: layout against native measurements, behavior, keyboard, animation and accessibility, in WebKit and Chromium. CI does not run these.
+- Headless WebKit does not draw glass blur. Check it on a phone: `pnpm --filter ui-gallery bundle` writes one HTML file you can upload.

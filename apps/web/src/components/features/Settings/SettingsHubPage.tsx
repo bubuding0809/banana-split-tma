@@ -1,20 +1,12 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  backButton,
   hapticFeedback,
   initData,
   initDataRaw,
-  themeParams,
   useSignal,
 } from "@telegram-apps/sdk-react";
-import {
-  Cell,
-  Navigation,
-  Section,
-  Skeleton,
-  Text,
-} from "@telegram-apps/telegram-ui";
+
 import {
   Bell,
   Bot,
@@ -25,9 +17,25 @@ import {
   User as UserIcon,
   Users,
 } from "lucide-react";
+import {
+  Cell,
+  CellAction,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { IconTile, type IconTileColor } from "@repo/ui/components/icon-tile";
+import {
+  Section,
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
 import ChatHeader from "./ChatHeader";
-import IconSquare, { type IconColor } from "./IconSquare";
 
 type SubKey =
   | "members"
@@ -114,23 +122,14 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
   const groupScheduleLoading = !isPrivateChat && schedulePending;
 
   // Back button → chat.
-  useEffect(() => {
-    backButton.show();
-    return () => {
-      backButton.hide();
-    };
-  }, []);
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      if (isPrivateChat) {
-        navigate({ to: "/chat", search: (prev) => ({ ...prev, title: "" }) });
-      } else {
-        navigate({ to: "..", search: (prev) => ({ ...prev, title: "" }) });
-      }
-    });
-    return () => off();
-  }, [navigate, isPrivateChat]);
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    if (isPrivateChat) {
+      navigate({ to: "/chat", search: (prev) => ({ ...prev, title: "" }) });
+    } else {
+      navigate({ to: "..", search: (prev) => ({ ...prev, title: "" }) });
+    }
+  });
 
   const goto = useCallback(
     (sub: SubKey) => {
@@ -157,7 +156,7 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
   const categoryPreview = "Manage";
 
   return (
-    <main className="px-3 pb-8">
+    <TelegramScreen>
       <ChatHeader
         avatarUrl={isPrivateChat ? tUserData?.photoUrl : chatPhotoSrc}
         title={chat?.title ?? ""}
@@ -174,106 +173,118 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
       />
 
       {!isPrivateChat && (
-        <Section header="Group">
-          <RowLink
-            color="teal"
-            icon={<Users size={16} />}
-            label="Members"
-            value={members?.length ? String(members.length) : undefined}
-            loading={groupMembersLoading}
-            onClick={() => goto("members")}
-          />
-          <RowLink
-            color="blue"
-            icon={<DollarSign size={16} />}
-            label="Currency"
-            value={chat?.baseCurrency}
-            loading={chatPending}
-            onClick={() => goto("currency")}
-          />
-          <RowLink
-            color="green"
-            icon={<Tag size={16} />}
-            label="Categories"
-            value={categoryPreview}
-            onClick={() => goto("categories")}
-          />
-          <RowLink
-            color="indigo"
-            icon={<Bot size={16} />}
-            label="AI assistant"
-            value={chat?.agentEnabled ? "On" : "Off"}
-            loading={chatPending}
-            onClick={() => goto("bot")}
-          />
+        <Section>
+          <SectionHeader>Group</SectionHeader>
+          <SectionContent>
+            <RowLink
+              color="cyan"
+              icon={<Users />}
+              label="Members"
+              value={members?.length ? String(members.length) : undefined}
+              loading={groupMembersLoading}
+              onClick={() => goto("members")}
+            />
+            <RowLink
+              color="blue"
+              icon={<DollarSign />}
+              label="Currency"
+              value={chat?.baseCurrency}
+              loading={chatPending}
+              onClick={() => goto("currency")}
+            />
+            <RowLink
+              color="green"
+              icon={<Tag />}
+              label="Categories"
+              value={categoryPreview}
+              onClick={() => goto("categories")}
+            />
+            <RowLink
+              color="indigo"
+              icon={<Bot />}
+              label="AI assistant"
+              value={chat?.agentEnabled ? "On" : "Off"}
+              loading={chatPending}
+              onClick={() => goto("bot")}
+            />
+          </SectionContent>
         </Section>
       )}
 
       {!isPrivateChat && (
-        <Section header="Notifications">
-          <RowLink
-            color="orange"
-            icon={<Bell size={16} />}
-            label="Event alerts"
-            value={`${notificationsOnCount} on`}
-            loading={chatPending}
-            onClick={() => goto("notifications")}
-          />
-          <RowLink
-            color="purple"
-            icon={<Clock size={16} />}
-            label="Recurring reminder"
-            value={reminderPreview}
-            loading={groupScheduleLoading}
-            onClick={() => goto("reminders")}
-          />
+        <Section>
+          <SectionHeader>Notifications</SectionHeader>
+          <SectionContent>
+            <RowLink
+              color="orange"
+              icon={<Bell />}
+              label="Event alerts"
+              value={`${notificationsOnCount} on`}
+              loading={chatPending}
+              onClick={() => goto("notifications")}
+            />
+            <RowLink
+              color="purple"
+              icon={<Clock />}
+              label="Recurring reminder"
+              value={reminderPreview}
+              loading={groupScheduleLoading}
+              onClick={() => goto("reminders")}
+            />
+          </SectionContent>
         </Section>
       )}
 
       {isPrivateChat && (
-        <Section header="Preferences">
-          <RowLink
-            color="blue"
-            icon={<DollarSign size={16} />}
-            label="Currency"
-            value={chat?.baseCurrency}
-            loading={chatPending}
-            onClick={() => goto("currency")}
-          />
-          <RowLink
-            color="green"
-            icon={<Tag size={16} />}
-            label="Categories"
-            value={categoryPreview}
-            onClick={() => goto("categories")}
-          />
+        <Section>
+          <SectionHeader>Preferences</SectionHeader>
+          <SectionContent>
+            <RowLink
+              color="blue"
+              icon={<DollarSign />}
+              label="Currency"
+              value={chat?.baseCurrency}
+              loading={chatPending}
+              onClick={() => goto("currency")}
+            />
+            <RowLink
+              color="green"
+              icon={<Tag />}
+              label="Categories"
+              value={categoryPreview}
+              onClick={() => goto("categories")}
+            />
+          </SectionContent>
         </Section>
       )}
 
-      <Section header={isPrivateChat ? "Account" : "Personal"}>
-        <RowLink
-          color="gray"
-          icon={<UserIcon size={16} />}
-          label="Account"
-          value={userData?.phoneNumber ? "Phone added" : "No phone"}
-          loading={userPending}
-          onClick={() => goto("account")}
-        />
-        <RowLink
-          color="red"
-          icon={<Key size={16} />}
-          label="Developer"
-          value={tokens?.length ? `${tokens.length} active` : undefined}
-          loading={tokensPending}
-          onClick={() => goto("developer")}
-        />
+      <Section>
+        <SectionHeader>{isPrivateChat ? "Account" : "Personal"}</SectionHeader>
+        <SectionContent>
+          <RowLink
+            color="gray"
+            icon={<UserIcon />}
+            label="Account"
+            value={userData?.phoneNumber ? "Phone added" : "No phone"}
+            loading={userPending}
+            onClick={() => goto("account")}
+          />
+          <RowLink
+            color="red"
+            icon={<Key />}
+            label="Developer"
+            value={tokens?.length ? `${tokens.length} active` : undefined}
+            loading={tokensPending}
+            onClick={() => goto("developer")}
+          />
+        </SectionContent>
       </Section>
-    </main>
+    </TelegramScreen>
   );
 }
 
 interface RowLinkProps {
-  color: IconColor;
+  color: IconTileColor;
   icon: React.ReactNode;
   label: string;
   value?: string;
@@ -289,24 +300,16 @@ function RowLink({
   loading = false,
   onClick,
 }: RowLinkProps) {
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
   return (
-    <Cell
-      onClick={onClick}
-      before={<IconSquare color={color}>{icon}</IconSquare>}
-      after={
-        <Navigation>
-          {loading ? (
-            <Skeleton visible>
-              <Text style={{ color: tSubtitleTextColor }}>————</Text>
-            </Skeleton>
-          ) : (
-            value && <Text style={{ color: tSubtitleTextColor }}>{value}</Text>
-          )}
-        </Navigation>
-      }
-    >
-      {label}
+    <Cell render={<button type="button" onClick={onClick} />}>
+      <CellMedia>
+        <IconTile color={color}>{icon}</IconTile>
+      </CellMedia>
+      <CellContent>
+        <CellTitle>{label}</CellTitle>
+      </CellContent>
+      <CellAction>{loading ? <Skeleton className="w-12" /> : value}</CellAction>
+      <CellChevron />
     </Cell>
   );
 }

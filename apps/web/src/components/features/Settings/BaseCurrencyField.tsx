@@ -1,11 +1,23 @@
 import { useState } from "react";
-import { Cell, Section } from "@telegram-apps/telegram-ui";
 import { hapticFeedback, popup } from "@telegram-apps/sdk-react";
 import {
   getCurrencyName,
   getCurrencySymbol,
 } from "@dko/trpc/src/utils/currencyApi";
-import CurrencySelectionModal from "@/components/ui/CurrencySelectionModal";
+import {
+  Cell,
+  CellChevron,
+  CellContent,
+  CellDescription,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import {
+  Section,
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import CurrencyDrawer from "@/components/ui/CurrencyDrawer";
 import { trpc } from "@/utils/trpc";
 
 interface BaseCurrencyFieldProps {
@@ -50,16 +62,23 @@ export default function BaseCurrencyField({
 
   return (
     <>
-      <Section
-        header="Base currency"
-        footer="Used to net cross-group balances on the Balances tab."
-      >
-        <Cell subtitle={subtitle} onClick={() => setOpen(true)}>
-          {currentBaseCurrency}
-        </Cell>
+      <Section>
+        <SectionHeader>Base currency</SectionHeader>
+        <SectionContent>
+          <Cell render={<button type="button" onClick={() => setOpen(true)} />}>
+            <CellContent>
+              <CellTitle>{currentBaseCurrency}</CellTitle>
+              <CellDescription>{subtitle}</CellDescription>
+            </CellContent>
+            <CellChevron />
+          </Cell>
+        </SectionContent>
+        <SectionFooter>
+          Used to net cross-group balances on the Balances tab.
+        </SectionFooter>
       </Section>
 
-      <CurrencySelectionModal
+      <CurrencyDrawer
         open={open}
         onOpenChange={setOpen}
         selectedCurrency={currentBaseCurrency}

@@ -1,27 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { Copy, Key, Plus } from "lucide-react";
 import {
-  backButton,
-  hapticFeedback,
-  initData,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import {
-  ButtonCell,
   Cell,
-  IconButton,
-  Modal,
-  Navigation,
+  CellCaption,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { CodeBlock } from "@repo/ui/components/code-block";
+import { DrawerBody } from "@repo/ui/components/drawer";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import {
   Section,
-  Skeleton,
-  Snackbar,
-  Title,
-} from "@telegram-apps/telegram-ui";
-import { Copy, Key, Plus, X } from "lucide-react";
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
-import CodeBlock from "./CodeBlock";
-import IconSquare from "./IconSquare";
 import TokenNameSheet from "./TokenNameSheet";
 
 interface DeveloperSubPageProps {
@@ -48,14 +51,12 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
   const tUser = useSignal(initData.user);
   const isPrivate = (tUser?.id ?? 0) === chatId;
   const trpcUtils = trpc.useUtils();
+  const { show: showSnackbar } = useSnackbar();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<ListedToken | null>(null);
   const [newRawKey, setNewRawKey] = useState<string | null>(null);
-  const [snackbar, setSnackbar] = useState<{
-    text: string;
-    description?: string;
-  } | null>(null);
+  const [newKeyOpen, setNewKeyOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Use the right query family for chat vs user. Both called unconditionally
@@ -95,30 +96,23 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
     [isPrivate, chatId, trpcUtils]
   );
 
-  useEffect(() => {
-    backButton.show();
-    return () => backButton.hide();
-  }, []);
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      navigate({
-        to: "/chat/$chatId/settings",
-        params: { chatId: String(chatId) },
-      });
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    navigate({
+      to: "/chat/$chatId/settings",
+      params: { chatId: String(chatId) },
     });
-    return () => off();
-  }, [chatId, navigate]);
-
-  const showSnackbar = useCallback((text: string, description?: string) => {
-    setSnackbar({ text, description });
-  }, []);
+  });
 
   const copy = useCallback(
     (text: string, label: string) => {
       navigator.clipboard.writeText(text);
       hapticFeedback.impactOccurred("light");
-      showSnackbar(label, "Paste it where you need it.");
+      showSnackbar({
+        title: label,
+        description: "Paste it where you need it.",
+        timeout: 3000,
+      });
     },
     [showSnackbar]
   );
@@ -131,6 +125,7 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
           ? await generateUser.mutateAsync({ name })
           : await generateChat.mutateAsync({ chatId, name });
         setNewRawKey(result.rawKey);
+        setNewKeyOpen(true);
         await invalidate();
         hapticFeedback.notificationOccurred("success");
       } catch (err) {
@@ -169,12 +164,6 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
 
   const handleRevoke = useCallback(async () => {
     if (!editing) return;
-    if (
-      !confirm(
-        "Revoke this token? Anything using it will lose access immediately."
-      )
-    )
-      return;
     setBusy(true);
     try {
       if (isPrivate) {
@@ -194,54 +183,48 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
   }, [editing, isPrivate, chatId, revokeChat, revokeUser, invalidate]);
 
   return (
-    <main className="px-3 pb-8">
-      <Section
-        header="API access"
-        footer="Tokens let the CLI and agents act on your behalf. Revoke anything you don't recognize."
-      >
-        <ButtonCell
-          before={<Plus size={20} />}
-          onClick={() => setCreateOpen(true)}
-        >
-          Generate new token
-        </ButtonCell>
+    <TelegramScreen>
+      <Section>
+        <SectionHeader>API access</SectionHeader>
+        <SectionContent>
+          <ActionRow icon={<Plus />} onClick={() => setCreateOpen(true)}>
+            Generate new token
+          </ActionRow>
 
-        {tokensPending
-          ? Array.from({ length: 2 }).map((_, i) => (
-              <Cell
-                key={`skeleton-${i}`}
-                before={
-                  <IconSquare color="red">
-                    <Key size={14} />
-                  </IconSquare>
-                }
-                subtitle={
-                  <Skeleton visible>
-                    <span>Created 0/0/0000 · sk_xxxxxx…</span>
-                  </Skeleton>
-                }
-                after={<Navigation />}
-              >
-                <Skeleton visible>
-                  <span>Loading token</span>
-                </Skeleton>
-              </Cell>
-            ))
-          : tokens.map((t) => (
-              <Cell
-                key={t.id}
-                onClick={() => setEditing(t)}
-                before={
-                  <IconSquare color="red">
-                    <Key size={14} />
-                  </IconSquare>
-                }
-                subtitle={`Created ${new Date(t.createdAt).toLocaleDateString()} · ${t.keyPrefix}…`}
-                after={<Navigation />}
-              >
-                {t.name}
-              </Cell>
-            ))}
+          {tokensPending
+            ? Array.from({ length: 2 }).map((_, i) => (
+                <Cell key={`skeleton-${i}`}>
+                  <KeyMedia />
+                  <CellContent className="gap-2 py-1">
+                    <Skeleton className="w-28" />
+                    <Skeleton className="h-3 w-48" />
+                  </CellContent>
+                  <CellChevron />
+                </Cell>
+              ))
+            : tokens.map((t) => (
+                <Cell
+                  key={t.id}
+                  render={
+                    <button type="button" onClick={() => setEditing(t)} />
+                  }
+                >
+                  <KeyMedia />
+                  <CellContent>
+                    <CellTitle>{t.name}</CellTitle>
+                    <CellCaption>
+                      Created {new Date(t.createdAt).toLocaleDateString()} ·{" "}
+                      <span className="whitespace-nowrap">{t.keyPrefix}…</span>
+                    </CellCaption>
+                  </CellContent>
+                  <CellChevron />
+                </Cell>
+              ))}
+        </SectionContent>
+        <SectionFooter>
+          Tokens let the CLI and agents act on your behalf. Revoke anything you
+          don&apos;t recognize.
+        </SectionFooter>
       </Section>
 
       <TokenNameSheet
@@ -261,98 +244,91 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
         busy={busy}
       />
 
-      {newRawKey && (
-        <NewTokenModal
-          rawKey={newRawKey}
-          onClose={() => setNewRawKey(null)}
-          onCopy={copy}
-        />
-      )}
-
-      {snackbar && (
-        <Snackbar
-          duration={3000}
-          onClose={() => setSnackbar(null)}
-          description={snackbar.description}
-        >
-          {snackbar.text}
-        </Snackbar>
-      )}
-    </main>
+      <TelegramDrawer
+        open={newKeyOpen}
+        onOpenChange={setNewKeyOpen}
+        // The key stays on screen while the drawer slides down.
+        onOpenChangeComplete={(isOpen) => {
+          if (!isOpen) setNewRawKey(null);
+        }}
+        title="New token"
+      >
+        <DrawerBody>
+          {newRawKey && <NewToken rawKey={newRawKey} onCopy={copy} />}
+        </DrawerBody>
+      </TelegramDrawer>
+    </TelegramScreen>
   );
 }
 
-interface NewTokenModalProps {
+function KeyMedia() {
+  return (
+    <CellMedia>
+      <IconTile color="red">
+        <Key />
+      </IconTile>
+    </CellMedia>
+  );
+}
+
+interface ActionRowProps {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick: () => void;
+}
+
+function ActionRow({ icon, children, onClick }: ActionRowProps) {
+  return (
+    <Cell tone="primary" render={<button type="button" onClick={onClick} />}>
+      <CellMedia>{icon}</CellMedia>
+      <CellContent>
+        <CellTitle>{children}</CellTitle>
+      </CellContent>
+    </Cell>
+  );
+}
+
+interface NewTokenProps {
   rawKey: string;
-  onClose: () => void;
   onCopy: (text: string, label: string) => void;
 }
 
-function NewTokenModal({ rawKey, onClose, onCopy }: NewTokenModalProps) {
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
-  const tSectionBgColor = useSignal(themeParams.sectionBackgroundColor);
+function NewToken({ rawKey, onCopy }: NewTokenProps) {
   const agentPrompt = getAgentPrompt(rawKey);
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
-      header={
-        <Modal.Header
-          before={
-            <Title weight="2" level="3">
-              New token
-            </Title>
-          }
-          after={
-            <Modal.Close>
-              <IconButton
-                size="s"
-                mode="gray"
-                onClick={() => hapticFeedback.impactOccurred("light")}
-              >
-                <X
-                  size={20}
-                  strokeWidth={3}
-                  style={{ color: tSubtitleTextColor }}
-                />
-              </IconButton>
-            </Modal.Close>
-          }
-        />
-      }
-    >
-      <div className="max-h-[75vh] overflow-y-auto pb-8">
-        <Section
-          className="px-3"
-          header="Your token"
-          footer="Copy this key now — you won't see it again."
-        >
-          <CodeBlock wrap>{rawKey}</CodeBlock>
-          <ButtonCell
-            before={<Copy size={20} />}
+    <>
+      <Section>
+        <SectionHeader>Your token</SectionHeader>
+        <SectionContent>
+          <CodeBlock>{rawKey}</CodeBlock>
+          <ActionRow
+            icon={<Copy strokeWidth={1.8} />}
             onClick={() => onCopy(rawKey, "Token copied")}
-            style={{ backgroundColor: tSectionBgColor }}
           >
             Copy token
-          </ButtonCell>
-        </Section>
+          </ActionRow>
+        </SectionContent>
+        <SectionFooter>
+          Copy this key now — you won&apos;t see it again.
+        </SectionFooter>
+      </Section>
 
-        <Section
-          className="px-3"
-          header="Set up an agent"
-          footer="Paste into Claude or ChatGPT and it'll wire up the CLI for you."
-        >
-          <CodeBlock wrap>{agentPrompt}</CodeBlock>
-          <ButtonCell
-            before={<Copy size={20} />}
+      <Section className="mb-0">
+        <SectionHeader>Set up an agent</SectionHeader>
+        <SectionContent>
+          <CodeBlock>{agentPrompt}</CodeBlock>
+          <ActionRow
+            icon={<Copy strokeWidth={1.8} />}
             onClick={() => onCopy(agentPrompt, "Agent setup prompt copied")}
-            style={{ backgroundColor: tSectionBgColor }}
           >
             Copy agent setup prompt
-          </ButtonCell>
-        </Section>
-      </div>
-    </Modal>
+          </ActionRow>
+        </SectionContent>
+        <SectionFooter>
+          Paste into Claude or ChatGPT and it&apos;ll wire up the CLI for you.
+        </SectionFooter>
+      </Section>
+    </>
   );
 }
