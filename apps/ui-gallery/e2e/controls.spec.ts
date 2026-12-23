@@ -491,3 +491,10 @@ test("the largest amount fits a small phone", async ({ page }) => {
     await input.evaluate((field) => field.scrollWidth - field.clientWidth)
   ).toBeLessThanOrEqual(1);
 });
+
+test("emoji grid", async ({ page }) => {
+  await open(page, "emoji-grid");
+  await page.getByRole("button", { name: "pizza" }).click();
+  await expect(page.getByText("Picked: 🍕")).toBeVisible();
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(1);
+});

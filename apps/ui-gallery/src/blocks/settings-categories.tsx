@@ -9,6 +9,7 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
+import { EmojiGrid } from "@repo/ui/components/emoji-grid";
 import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import { Input } from "@repo/ui/components/input";
 import {
@@ -318,33 +319,19 @@ const CategoryForm = ({ existing }: { existing?: SettingsCategory }) => {
             </TabsList>
             {EMOJI_GROUPS.map((group) => (
               <TabsContent key={group.name} value={group.name}>
-                {/* GAP: no emoji picker, so this is a TileGrid made smaller. */}
-                <TileGrid className="grid-cols-[repeat(6,minmax(0,1fr))] gap-1 p-0 pt-2.5">
-                  {group.emoji.map((option) => (
-                    <Tile
-                      key={option}
-                      selected={option === emoji}
-                      className={
-                        option === emoji
-                          ? "bg-primary/20 aspect-auto h-12 rounded-[14px]"
-                          : "aspect-auto h-12 rounded-[14px] bg-transparent"
-                      }
-                      render={
-                        <button
-                          type="button"
-                          aria-label={option}
-                          aria-pressed={option === emoji}
-                        />
-                      }
-                      onClick={() => {
-                        picked.current = true;
-                        setEmoji(option);
-                      }}
-                    >
-                      <TileMedia>{option}</TileMedia>
-                    </Tile>
-                  ))}
-                </TileGrid>
+                <EmojiGrid
+                  aria-label={group.name}
+                  className="p-0 pt-2.5"
+                  options={group.emoji.map((option) => ({
+                    emoji: option,
+                    name: option,
+                  }))}
+                  value={emoji}
+                  onValueChange={(option) => {
+                    picked.current = true;
+                    setEmoji(option);
+                  }}
+                />
               </TabsContent>
             ))}
           </Tabs>

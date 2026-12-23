@@ -7,6 +7,7 @@ import {
   CellTitle,
 } from "@repo/ui/components/cell";
 import { DateInput } from "@repo/ui/components/date-input";
+import { EmojiGrid } from "@repo/ui/components/emoji-grid";
 import { Input, SearchInput, Textarea } from "@repo/ui/components/input";
 import {
   Section,
@@ -207,6 +208,35 @@ export const DateDemo = () => {
             </DateInput>
           </CellAction>
         </Cell>
+      </SectionContent>
+    </Section>
+  );
+};
+
+const EMOJI = [
+  { emoji: "🍜", name: "noodles" },
+  { emoji: "🍕", name: "pizza" },
+  { emoji: "🚕", name: "taxi" },
+  { emoji: "🏨", name: "hotel" },
+  { emoji: "🎟️", name: "tickets" },
+  { emoji: "🛒", name: "shopping cart" },
+  { emoji: "☕", name: "coffee" },
+  { emoji: "🏠", name: "house" },
+  { emoji: "🐶", name: "dog" },
+];
+
+export const EmojiDemo = () => {
+  const [emoji, setEmoji] = useState("🍜");
+  return (
+    <Section>
+      <SectionHeader>Picked: {emoji}</SectionHeader>
+      <SectionContent>
+        <EmojiGrid
+          aria-label="Emoji"
+          options={EMOJI}
+          value={emoji}
+          onValueChange={setEmoji}
+        />
       </SectionContent>
     </Section>
   );

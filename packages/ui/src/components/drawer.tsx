@@ -1,8 +1,9 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import { useMountedOpen } from "@repo/ui/hooks/use-mounted-open";
+import { useSmoothHeight } from "@repo/ui/hooks/use-smooth-height";
 import type { PartProps } from "@repo/ui/lib/types";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -27,6 +28,19 @@ function Drawer({
 const DrawerTrigger = DrawerPrimitive.Trigger;
 const DrawerClose = DrawerPrimitive.Close;
 
+/** The grab bar. Its own component, so the hook starts when the sheet mounts. */
+function Handle() {
+  const ref = useRef<HTMLDivElement>(null);
+  useSmoothHeight(ref);
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className="bg-chevron mx-auto mt-[5px] h-[5px] w-9 flex-none rounded-full"
+    />
+  );
+}
+
 function DrawerContent({
   className,
   children,
@@ -48,10 +62,7 @@ function DrawerContent({
           )}
           {...props}
         >
-          <div
-            aria-hidden
-            className="bg-chevron mx-auto mt-[5px] h-[5px] w-9 flex-none rounded-full"
-          />
+          <Handle />
           {children}
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>

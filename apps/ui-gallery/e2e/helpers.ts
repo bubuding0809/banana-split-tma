@@ -61,13 +61,22 @@ export const recordFrames = async (
       const frames: { top: number; opacity: number }[] = [];
       (window as unknown as { frames: typeof frames }).frames = frames;
       const start = performance.now();
-      const step = () => {
-        const element = document.querySelector(selector);
-        if (element)
+      let height = 0;
+      const sample = () => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) return;
+        // This read can come before resize observers have run for the frame,
+        // which is a position nobody sees. The next one counts.
+        const resized = element.offsetHeight !== height;
+        height = element.offsetHeight;
+        if (!resized)
           frames.push({
             top: element.getBoundingClientRect().top,
             opacity: Number(getComputedStyle(element).opacity),
           });
+      };
+      const step = () => {
+        setTimeout(sample);
         if (performance.now() - start < ms) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);

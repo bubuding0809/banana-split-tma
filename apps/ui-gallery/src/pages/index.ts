@@ -44,6 +44,7 @@ export const GROUPS: { title: string; pages: Page[] }[] = [
     pages: [
       { id: "input", title: "Input", Demo: inputs.InputDemo },
       { id: "amount-input", title: "Amount input", Demo: inputs.AmountDemo },
+      { id: "emoji-grid", title: "Emoji grid", Demo: inputs.EmojiDemo },
       { id: "date-input", title: "Date input", Demo: inputs.DateDemo },
       { id: "select", title: "Select", Demo: inputs.SelectDemo },
     ],

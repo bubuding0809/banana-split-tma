@@ -215,3 +215,62 @@ test("snackbar clears a floating bar", async ({ page }) => {
   const { y, height } = await box(snackbar);
   expect(y + height).toBeLessThanOrEqual(top);
 });
+
+test("drawer glides when its content changes height", async ({ page }) => {
+  await open(page, "drawer");
+  await page.getByRole("button", { name: "Mounted already open" }).click();
+  await expect
+    .poll(() =>
+      page.locator(DRAWER).evaluate((drawer) => {
+        const { bottom } = drawer.getBoundingClientRect();
+        return Math.round(bottom);
+      })
+    )
+    .toBe(874);
+  for (const name of ["Grow", "Shrink"]) {
+    const frames = await recordFrames(page, DRAWER, () =>
+      page.getByRole("button", { name }).click()
+    );
+    const tops = frames.map(({ top }) => top);
+    expect(Math.abs(tops.at(-1)! - tops[0]!)).toBeCloseTo(240, -1);
+    const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i]!));
+    expect(Math.max(...steps)).toBeLessThan(90);
+    expect(new Set(tops.map(Math.round)).size).toBeGreaterThan(8);
+  }
+});
+
+test("nothing shows through under a shrinking drawer", async ({ page }) => {
+  await open(page, "drawer", "light");
+  await page.getByRole("button", { name: "Mounted already open" }).click();
+  await page.getByRole("button", { name: "Grow" }).click();
+  await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    // Freeze the first moment of the shrink, when the gap is largest.
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args);
+      animation.pause();
+      return animation;
+    };
+  });
+  await page.getByRole("button", { name: "Shrink" }).click();
+  await page.waitForTimeout(200);
+  const shot = await page.screenshot({ scale: "css" });
+  const colors = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    // Down the left edge, from inside the drawer to the bottom of the screen.
+    return [
+      ...new Set(
+        Array.from({ length: 370 }, (_, y) =>
+          context.getImageData(4, 500 + y, 1, 1).data.join()
+        )
+      ),
+    ];
+  }, shot.toString("base64"));
+  expect(colors).toEqual(["239,239,244,255"]);
+});

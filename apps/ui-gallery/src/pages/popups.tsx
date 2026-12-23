@@ -82,6 +82,7 @@ const DeleteAlert = ({ onConfirm }: { onConfirm?: () => void }) => (
 export const DrawerDemo = () => {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
+  const [tall, setTall] = useState(false);
   return (
     <Section>
       <SectionContent>
@@ -171,6 +172,14 @@ export const DrawerDemo = () => {
             </DrawerHeader>
             <DrawerBody className="px-8 pb-10">
               This drawer is mounted with open set to true and still slides up.
+              <Button
+                variant="secondary"
+                className="mt-4 w-full"
+                onClick={() => setTall(!tall)}
+              >
+                {tall ? "Shrink" : "Grow"}
+              </Button>
+              {tall && <div className="h-60" />}
             </DrawerBody>
           </DrawerContent>
         </Drawer>
