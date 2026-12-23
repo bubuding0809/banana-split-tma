@@ -1,9 +1,10 @@
 import { extractMobileNumber, isValidSgMobile } from "@/utils/paynow";
 import { generatePayNowQRString } from "@/utils/paynow-qr";
 import { QRCodeCanvas } from "qrcode.react";
-import { Skeleton, Button } from "@telegram-apps/telegram-ui";
-import { Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@repo/ui/components/button";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
 
 interface PayNowQRProps {
   phoneNumber: string;
@@ -74,47 +75,44 @@ const PayNowQR = ({ phoneNumber, amount, merchantName }: PayNowQRProps) => {
   };
 
   return (
-    <div className="flex flex-col items-center gap-4 py-4">
-      {/* Hidden canvas used solely for generating the image data URL */}
-      <div className="hidden">
+    <Section>
+      <SectionContent className="flex flex-col items-center px-6 pb-1.5 pt-5 text-center">
+        {/* Only makes the image data URL. Large, so the saved file is sharp. */}
         <QRCodeCanvas
           value={qrString}
-          size={500} // Generate at a higher resolution for better quality when saving
+          size={500}
           level="M"
           includeMargin
-          aria-label="PayNow QR code"
+          className="hidden"
           ref={canvasRef}
         />
-      </div>
 
-      {/* Visible image tag that supports native "long press to save" */}
-      {qrImageSrc ? (
-        <img
-          src={qrImageSrc}
-          alt="PayNow QR code"
-          width={200}
-          height={200}
-          className="rounded-lg"
-        />
-      ) : (
-        <Skeleton visible className="h-[200px] w-[200px] rounded-lg" />
-      )}
+        {/* An image, so a long press can save it */}
+        {qrImageSrc ? (
+          <img
+            src={qrImageSrc}
+            alt="PayNow QR code"
+            width={200}
+            height={200}
+            className="rounded-[16px]"
+          />
+        ) : (
+          <Skeleton className="size-[200px] rounded-[16px]" />
+        )}
 
-      <p className="text-center text-sm text-gray-500">
-        Scan with any Singapore banking app to pay via PayNow
-      </p>
-
-      {qrImageSrc && (
+        <p className="text-footnote text-muted-foreground mt-3">
+          Scan with any Singapore banking app to pay via PayNow
+        </p>
         <Button
-          size="s"
-          mode="gray"
+          variant="ghost"
+          size="toolbar"
+          disabled={!qrImageSrc}
           onClick={handleSave}
-          before={<Download className="size-4" />}
         >
           Save QR Code
         </Button>
-      )}
-    </div>
+      </SectionContent>
+    </Section>
   );
 };
 

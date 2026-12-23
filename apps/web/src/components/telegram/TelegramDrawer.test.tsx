@@ -2,34 +2,18 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBackButton } from "@/hooks/useBackButton";
+import { useBottomButton } from "@/hooks/useBottomButton";
+import * as sdk from "@/test/telegramSdk";
 import TelegramDrawer from "./TelegramDrawer";
 
-const sdk = vi.hoisted(() => {
-  const listeners = new Set<() => void>();
-  const command = () => Object.assign(vi.fn(), { ifAvailable: vi.fn() });
-  return {
-    press: () => [...listeners].forEach((listener) => listener()),
-    listeners,
-    backButton: {
-      show: vi.fn(),
-      hide: command(),
-      onClick: vi.fn((listener: () => void) => listeners.add(listener)),
-      offClick: vi.fn((listener: () => void) => listeners.delete(listener)),
-    },
-    swipeBehavior: {
-      isMounted: () => true,
-      mount: command(),
-      disableVertical: command(),
-      enableVertical: command(),
-    },
-  };
-});
-vi.mock("@telegram-apps/sdk-react", () => sdk);
+vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 
 const leave = vi.fn();
+const next = vi.fn();
 const Page = ({ initial = true }: { initial?: boolean }) => {
   const [open, setOpen] = useState(initial);
   useBackButton(leave);
+  useBottomButton("main", { text: "Next", onClick: next });
   return (
     <TelegramDrawer open={open} onOpenChange={setOpen} title="Rename">
       Body {String(open)}
@@ -41,16 +25,29 @@ describe("TelegramDrawer", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => {
     cleanup();
-    expect(sdk.listeners.size).toBe(0);
+    expect(sdk.backButton.isVisible()).toBe(false);
+    expect(sdk.mainButton.isVisible()).toBe(false);
   });
 
   it("closes on Back first, and leaves the page on the next Back", async () => {
     render(<Page />);
     expect(sdk.backButton.show).toHaveBeenCalledTimes(1);
-    act(() => sdk.press());
+    act(() => sdk.backButton.tap());
     expect(leave).not.toHaveBeenCalled();
-    act(() => sdk.press());
+    act(() => sdk.backButton.tap());
     expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides Telegram's own buttons while open", () => {
+    render(<Page />);
+    expect(sdk.mainButton.isVisible()).toBe(false);
+    act(() => sdk.backButton.tap());
+    expect(sdk.mainButton.params).toMatchObject({
+      text: "Next",
+      isVisible: true,
+    });
+    act(() => sdk.mainButton.tap());
+    expect(next).toHaveBeenCalledOnce();
   });
 
   it("stops Telegram's swipe to close only while open", () => {
@@ -59,7 +56,7 @@ describe("TelegramDrawer", () => {
       sdk.swipeBehavior.disableVertical.ifAvailable
     ).toHaveBeenCalledOnce();
     expect(sdk.swipeBehavior.enableVertical.ifAvailable).not.toHaveBeenCalled();
-    act(() => sdk.press());
+    act(() => sdk.backButton.tap());
     expect(sdk.swipeBehavior.enableVertical.ifAvailable).toHaveBeenCalledOnce();
   });
 

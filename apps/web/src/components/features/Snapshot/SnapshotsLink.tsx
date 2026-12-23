@@ -1,7 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { Badge, Cell, Navigation, Skeleton } from "@telegram-apps/telegram-ui";
 import { Aperture } from "lucide-react";
+import {
+  Cell,
+  CellAction,
+  CellCaption,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import { Skeleton } from "@repo/ui/components/skeleton";
 import { trpc } from "@/utils/trpc";
 
 interface SnapshotsLinkProps {
@@ -15,35 +25,34 @@ const SnapshotsLink = ({ chatId }: SnapshotsLinkProps) => {
     });
 
   return (
-    <Link
-      onClick={() => hapticFeedback.impactOccurred("light")}
-      to="/chat/$chatId/snapshots"
-      params={{
-        chatId: chatId.toString(),
-      }}
-      search={{
-        title: "📸 Snapshots",
-      }}
+    <Cell
+      render={
+        <Link
+          onClick={() => hapticFeedback.impactOccurred("light")}
+          to="/chat/$chatId/snapshots"
+          params={{ chatId: chatId.toString() }}
+          search={{ title: "📸 Snapshots" }}
+        />
+      }
     >
-      <Cell
-        Component="label"
-        before={
-          <span className="rounded-lg bg-red-600 p-1.5">
-            <Aperture size={20} color="white" />
-          </span>
-        }
-        after={
-          <Skeleton visible={snapShotsStatus === "pending"}>
-            <Navigation>
-              <Badge type="number">{snapShots?.length ?? 0}</Badge>
-            </Navigation>
-          </Skeleton>
-        }
-        description="See what you have spent"
-      >
-        Snapshots
-      </Cell>
-    </Link>
+      <CellMedia>
+        <IconTile color="red">
+          <Aperture />
+        </IconTile>
+      </CellMedia>
+      <CellContent>
+        <CellTitle>Snapshots</CellTitle>
+        <CellCaption>See what you have spent</CellCaption>
+      </CellContent>
+      <CellAction>
+        {snapShotsStatus === "pending" ? (
+          <Skeleton className="w-5" />
+        ) : (
+          (snapShots?.length ?? 0)
+        )}
+      </CellAction>
+      <CellChevron />
+    </Cell>
   );
 };
 

@@ -1,24 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Avatar,
-  Caption,
-  Cell,
-  Navigation,
-  Section,
-  Skeleton,
-  Text,
-  Title,
-} from "@telegram-apps/telegram-ui";
-import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { cn } from "@/utils/cn";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import MemberAvatar from "@/components/ui/MemberAvatar";
+import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
-import {
-  formatCurrencyWithCode,
-  getBalanceColorClass,
-} from "@/utils/financial";
-import { CounterpartyBalanceSheet } from "./CounterpartyBalanceSheet";
+import BalanceAmount from "./BalanceAmount";
 import BalanceSplitBar from "./BalanceSplitBar";
+import type { CurrencyMap } from "./ChatBalanceCell";
+import { BalanceRow, BalanceSection } from "./ChatPageParts";
+import { CounterpartyBalanceSheet } from "./CounterpartyBalanceSheet";
 
 interface Props {
   initialBaseCurrency: string;
@@ -44,10 +33,10 @@ export default function UserBalancesTab({
   const { data: supportedCurrencies } =
     trpc.currency.getSupportedCurrencies.useQuery({});
 
-  const currencyMap = useMemo(() => {
-    if (!supportedCurrencies) return new Map();
-    return new Map(supportedCurrencies.map((c) => [c.code, c] as const));
-  }, [supportedCurrencies]);
+  const currencyMap = useMemo<CurrencyMap>(
+    () => new Map((supportedCurrencies ?? []).map((c) => [c.code, c])),
+    [supportedCurrencies]
+  );
 
   const counterparties = q.data?.counterparties ?? [];
 
@@ -75,121 +64,78 @@ export default function UserBalancesTab({
       ? (counterparties.find((c) => c.userId === openUserId) ?? null)
       : null;
 
+  // Settling removes the person from the list. That closes the drawer, which
+  // keeps showing them until it is gone.
+  const shown = useLastValue(open);
+
   const renderRow = (c: (typeof counterparties)[number]) => {
     const fullName = [c.firstName, c.lastName].filter(Boolean).join(" ");
-    const subhead =
-      c.totalBaseNet < 0 ? `You owe ${fullName}` : `${fullName} owes you`;
     // Net total only — bucket breakdown lives in the drill-in sheet.
     // Mixed-direction buckets within one counterparty would be misleading
     // here (e.g. user is net-owed by X but owes X in one specific chat).
     return (
-      <Cell
+      <BalanceRow
         key={c.userId}
-        before={<ChatMemberAvatar userId={c.userId} size={40} />}
-        subhead={subhead}
-        after={<Navigation></Navigation>}
-        onClick={() => {
-          hapticFeedback.impactOccurred.ifAvailable("light");
-          setOpenUserId(c.userId);
-        }}
+        avatar={<MemberAvatar userId={c.userId} />}
+        label={
+          c.totalBaseNet < 0 ? `You owe ${fullName}` : `${fullName} owes you`
+        }
+        onClick={() => setOpenUserId(c.userId)}
       >
-        <Text className={cn(getBalanceColorClass(c.totalBaseNet))}>
-          {formatCurrencyWithCode(
-            Math.abs(c.totalBaseNet),
-            initialBaseCurrency
-          )}
-        </Text>
-      </Cell>
+        <BalanceAmount
+          amount={c.totalBaseNet}
+          currency={initialBaseCurrency}
+          baseCurrency={initialBaseCurrency}
+        />
+      </BalanceRow>
     );
   };
 
-  const skeletonRows = Array.from({ length: 2 }).map((_, i) => (
-    <Cell
-      key={`skeleton-${i}`}
-      before={<Avatar size={40} />}
-      after={
-        <Skeleton visible>
-          <Text>Loading...</Text>
-        </Skeleton>
-      }
-      subhead={
-        <Skeleton visible>
-          <Text>Loading...</Text>
-        </Skeleton>
-      }
-    >
-      <Skeleton visible>
-        <Text>Loading...</Text>
-      </Skeleton>
-    </Cell>
-  ));
-
   return (
     <section className="pb-24">
-      <div className="mt-4 flex flex-col gap-2 px-4">
-        {!q.isError && (
+      {q.isError ? (
+        <Section>
+          <SectionContent>
+            <p className="text-callout text-muted-foreground p-4 text-center">
+              Failed to load balances. Please try again later.
+            </p>
+          </SectionContent>
+        </Section>
+      ) : (
+        <>
           <BalanceSplitBar
             nets={counterparties.map((c) => c.totalBaseNet)}
             currency={q.data?.baseCurrency ?? initialBaseCurrency}
             isLoading={q.isLoading}
           />
-        )}
+          <BalanceSection
+            title="🚨 Debts"
+            empty="🔥 You are all settled"
+            loading={q.isLoading}
+          >
+            {debts.map(renderRow)}
+          </BalanceSection>
+          <BalanceSection
+            title="🤑 Collectables"
+            empty="💁 No one owes you"
+            loading={q.isLoading}
+          >
+            {collectables.map(renderRow)}
+          </BalanceSection>
+        </>
+      )}
 
-        <Section
-          header={
-            <Title weight="2" className="px-1 py-2" level="3">
-              🚨 Debts
-            </Title>
-          }
-        >
-          {q.isLoading ? skeletonRows : []}
-          {!q.isLoading && !q.isError ? debts.map(renderRow) : []}
-          {!q.isLoading && !q.isError && debts.length === 0 ? (
-            <div className="flex h-16 items-center justify-center">
-              <Caption className="text-center text-gray-500" weight="1">
-                🔥 You are all settled
-              </Caption>
-            </div>
-          ) : (
-            []
-          )}
-        </Section>
-
-        <Section
-          header={
-            <Title weight="2" className="px-1 py-2" level="3">
-              🤑 Collectables
-            </Title>
-          }
-        >
-          {q.isLoading ? skeletonRows : []}
-          {!q.isLoading && !q.isError ? collectables.map(renderRow) : []}
-          {!q.isLoading && !q.isError && collectables.length === 0 ? (
-            <div className="flex h-16 items-center justify-center">
-              <Caption className="text-center text-gray-500" weight="1">
-                💁 No one owes you
-              </Caption>
-            </div>
-          ) : (
-            []
-          )}
-        </Section>
-
-        {q.isError && (
-          <Section>
-            <Cell>Failed to load balances. Pull to refresh.</Cell>
-          </Section>
-        )}
-      </div>
-
-      <CounterpartyBalanceSheet
-        open={open !== null}
-        counterparty={open}
-        baseCurrency={q.data?.baseCurrency ?? initialBaseCurrency}
-        currencyMap={currencyMap}
-        onOpenChange={(o) => !o && setOpenUserId(null)}
-        onAfterMutate={() => q.refetch()}
-      />
+      {shown && (
+        <CounterpartyBalanceSheet
+          key={shown.userId}
+          open={open !== null}
+          counterparty={shown}
+          baseCurrency={q.data?.baseCurrency ?? initialBaseCurrency}
+          currencyMap={currencyMap}
+          onOpenChange={(o) => !o && setOpenUserId(null)}
+          onAfterMutate={() => q.refetch()}
+        />
+      )}
     </section>
   );
 }

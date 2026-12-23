@@ -1,7 +1,8 @@
-import { useSignal, themeParams } from "@telegram-apps/sdk-react";
-import { Skeleton } from "@telegram-apps/telegram-ui";
-import { cn } from "@/utils/cn";
-import { getBalanceColorClass, sumDecimals } from "@/utils/financial";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import { SplitBar } from "@repo/ui/components/split-bar";
+import { cn } from "@repo/ui/lib/utils";
+import { sumDecimals } from "@/utils/financial";
+import { balanceTone } from "./BalanceAmount";
 
 export interface BalanceTotals {
   owe: number;
@@ -43,89 +44,45 @@ const BalanceSplitBar = ({
   currency,
   isLoading = false,
 }: BalanceSplitBarProps) => {
-  const tSectionBgColor = useSignal(themeParams.sectionBackgroundColor);
-  const tSubtitleColor = useSignal(themeParams.subtitleTextColor);
-  const tSeparatorColor = useSignal(themeParams.sectionSeparatorColor);
-
   const { owe, owed, net } = computeBalanceTotals(nets);
-  const settled = owe === 0 && owed === 0;
-  // Percentages, not raw amounts: flex-grow factors summing below 1 leave
-  // the track partly empty (e.g. owe 0.30 + owed 0.20).
-  const total = owe + owed;
-  const owePct = settled ? 0 : (owe / total) * 100;
-  const owedPct = settled ? 0 : (owed / total) * 100;
 
   return (
     <div
-      className="flex items-center gap-4 rounded-2xl px-4 py-3"
-      style={{ backgroundColor: tSectionBgColor }}
+      className="bg-card rounded-card mx-4 mb-5 flex items-center gap-4 px-4 py-3"
       data-testid="balance-split-bar"
     >
-      <Skeleton visible={isLoading}>
-        <div className="flex min-w-0 flex-col">
-          <span
-            className="text-[12px] font-semibold tracking-wide"
-            style={{ color: tSubtitleColor }}
-          >
-            {currency}
-          </span>
+      <div className="flex min-w-0 flex-col">
+        <span className="text-caption text-muted-foreground font-semibold">
+          {currency}
+        </span>
+        {isLoading ? (
+          <Skeleton className="h-7 w-24" />
+        ) : (
           <span
             className={cn(
               "text-[24px] font-bold tabular-nums leading-tight",
-              getBalanceColorClass(net)
+              balanceTone(net)
             )}
             data-testid="balance-net"
           >
             {formatSigned(net)}
           </span>
-        </div>
-      </Skeleton>
-
-      <div
-        className="w-px self-stretch"
-        style={{ backgroundColor: tSeparatorColor }}
-      />
+        )}
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
-        <div className="flex h-2 gap-0.5">
-          {settled || isLoading ? (
-            <div
-              className="flex-1 rounded-full opacity-20"
-              style={{ backgroundColor: tSubtitleColor }}
-            />
-          ) : (
-            <>
-              {owe > 0 && (
-                // Floor keeps a tiny debt visible next to a large collectable.
-                <div
-                  className="min-w-1.5 rounded-full bg-red-500"
-                  style={{ flex: `${owePct} 1 0` }}
-                  data-testid="balance-owe-slice"
-                />
-              )}
-              {owed > 0 && (
-                <div
-                  className="min-w-1.5 rounded-full bg-green-500"
-                  style={{ flex: `${owedPct} 1 0` }}
-                  data-testid="balance-owed-slice"
-                />
-              )}
-            </>
-          )}
-        </div>
-        <div className="flex justify-between text-[12px] font-semibold tabular-nums">
-          <span
-            className={cn(owe > 0 && "text-red-500")}
-            style={owe > 0 ? undefined : { color: tSubtitleColor }}
-            data-testid="balance-owe"
-          >
+        <SplitBar
+          aria-label={`You owe ${formatAmount(owe)}, you are owed ${formatAmount(owed)}`}
+          segments={[
+            { value: owe, tone: "destructive" },
+            { value: owed, tone: "success" },
+          ]}
+        />
+        <div className="text-caption flex justify-between font-semibold tabular-nums">
+          <span className={balanceTone(-owe)} data-testid="balance-owe">
             {owe > 0 ? `−${formatAmount(owe)}` : formatAmount(0)}
           </span>
-          <span
-            className={cn(owed > 0 && "text-green-500")}
-            style={owed > 0 ? undefined : { color: tSubtitleColor }}
-            data-testid="balance-owed"
-          >
+          <span className={balanceTone(owed)} data-testid="balance-owed">
             {owed > 0 ? `+${formatAmount(owed)}` : formatAmount(0)}
           </span>
         </div>

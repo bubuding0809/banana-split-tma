@@ -1,0 +1,303 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { SnackbarProvider } from "@repo/ui/components/snackbar";
+import ChatTransactionTab from "./ChatTransactionTab";
+
+const ME = 1;
+const ALEX = 2;
+const mocks = vi.hoisted(() => ({
+  search: {} as Record<string, unknown>,
+  navigate: vi.fn(),
+  deleteExpense: vi.fn(),
+  invalidate: vi.fn(),
+  expenses: [] as unknown[],
+  settlements: [] as unknown[],
+  transfers: [] as unknown[],
+  telegramMember: undefined as unknown,
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mocks.navigate,
+  useRouter: () => ({ preloadRoute: vi.fn() }),
+  useSearch: () => mocks.search,
+}));
+vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
+vi.mock("@/utils/trpc", () => {
+  const query = (get: () => unknown) => ({
+    useQuery: () => ({ data: get(), isLoading: false }),
+  });
+  // Any `utils.a.b.invalidate()`.
+  const utils = new Proxy(
+    {},
+    {
+      get: (_, router) =>
+        new Proxy(
+          {},
+          {
+            get: (__, procedure) => ({
+              invalidate: () =>
+                mocks.invalidate(`${String(router)}.${String(procedure)}`),
+            }),
+          }
+        ),
+    }
+  );
+  const mutation = (run: (input: unknown) => Promise<unknown>) => ({
+    useMutation: ({ onSuccess }: { onSuccess: () => void }) => ({
+      isPending: false,
+      mutateAsync: async (input: unknown) => {
+        await run(input);
+        onSuccess();
+      },
+    }),
+  });
+  return {
+    trpc: {
+      useUtils: () => utils,
+      expense: {
+        getAllExpensesByChat: query(() => mocks.expenses),
+        recurring: { list: query(() => []) },
+        deleteExpense: mutation(mocks.deleteExpense),
+      },
+      settlement: {
+        getAllSettlementsByChat: query(() => mocks.settlements),
+        deleteSettlement: mutation(vi.fn()),
+      },
+      debtTransfer: {
+        getAllByChat: query(() => mocks.transfers),
+        deleteTransfer: mutation(vi.fn()),
+      },
+      category: { listByChat: query(() => ({ items: [] })) },
+      currency: {
+        getSupportedCurrencies: query(() => [{ code: "JPY", flagEmoji: "🇯🇵" }]),
+      },
+      telegram: { getChatMember: query(() => mocks.telegramMember) },
+      chat: {
+        getChat: query(() => ({
+          members: [{ id: 2, firstName: "Alex", lastName: "Carter" }],
+        })),
+      },
+    },
+  };
+});
+
+const date = new Date(2026, 11, 5);
+const dates = { date, createdAt: date };
+const ramen = {
+  id: "ramen",
+  chatId: -1,
+  description: "Ramen",
+  amount: 3000,
+  currency: "JPY",
+  payerId: ALEX,
+  splitMode: "EQUAL",
+  categoryId: null,
+  recurringTemplateId: null,
+  shares: [
+    { userId: ALEX, amount: 1500 },
+    { userId: ME, amount: 1500 },
+  ],
+  ...dates,
+};
+const payment = {
+  id: "payment",
+  chatId: -1,
+  description: null,
+  amount: 20,
+  currency: "SGD",
+  senderId: ME,
+  receiverId: ALEX,
+  ...dates,
+};
+const transfer = {
+  id: "transfer",
+  debtorId: ME,
+  creditorId: ALEX,
+  amount: 8,
+  currency: "SGD",
+  direction: "out",
+  counterpartChatTitle: "Ski trip",
+  sourceChatTitle: "Bali",
+  targetChatTitle: "Ski trip",
+  description: null,
+  ...dates,
+};
+
+const tab = () =>
+  render(
+    <SnackbarProvider>
+      <ChatTransactionTab chatId={-1} />
+    </SnackbarProvider>
+  );
+/** What the last search update does to the URL. */
+const lastSearch = () => mocks.navigate.mock.calls.at(-1)![0].search({});
+
+// The virtual list renders nothing in an element without a size.
+const sizes = ["offsetHeight", "offsetWidth"] as const;
+const original = sizes.map((key) =>
+  Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)
+);
+beforeAll(() => {
+  for (const key of sizes)
+    Object.defineProperty(HTMLElement.prototype, key, {
+      configurable: true,
+      get: () => 700,
+    });
+});
+afterAll(() => {
+  sizes.forEach((key, index) =>
+    Object.defineProperty(HTMLElement.prototype, key, original[index]!)
+  );
+});
+
+describe("ChatTransactionTab", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.search = {};
+    mocks.expenses = [ramen];
+    mocks.settlements = [];
+    mocks.transfers = [];
+    mocks.telegramMember = undefined;
+    mocks.deleteExpense.mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  it("uses the saved name when Telegram does not know a member", () => {
+    tab();
+    expect(screen.getByText("Alex Carter spent")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("undefined");
+  });
+
+  it("prefers the current Telegram name", () => {
+    mocks.telegramMember = { user: { first_name: "Lex" } };
+    tab();
+    expect(screen.getByText("Lex spent")).toBeTruthy();
+  });
+
+  it("shows what you owe in the currency of the expense", async () => {
+    tab();
+    fireEvent.click(screen.getByText("Alex Carter spent"));
+    const pill = await screen.findByText(/You owe/);
+    expect(pill.textContent).toMatch(/JP¥|¥|JPY/);
+    expect(pill.textContent).not.toContain("$");
+    expect(lastSearch()).toMatchObject({ selectedExpense: "ramen" });
+  });
+
+  it("opens a linked expense that the filters hide", async () => {
+    mocks.search = { selectedExpense: "ramen", categoryFilters: ["food"] };
+    tab();
+    expect(await screen.findByText(/You owe/)).toBeTruthy();
+    expect(screen.getByText("No matching transactions")).toBeTruthy();
+  });
+
+  it("asks before it deletes, then updates the balances", async () => {
+    tab();
+    fireEvent.click(screen.getByText("Alex Carter spent"));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(mocks.deleteExpense).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      [...dialog.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Delete"
+      )!
+    );
+    await waitFor(() =>
+      expect(mocks.deleteExpense).toHaveBeenCalledWith({ expenseId: "ramen" })
+    );
+    expect(await screen.findByText("Expense deleted")).toBeTruthy();
+    expect(mocks.invalidate).toHaveBeenCalledWith(
+      "expense.getAllExpensesByChat"
+    );
+    expect(mocks.invalidate).toHaveBeenCalledWith(
+      "chat.getDebtorsMultiCurrency"
+    );
+    expect(lastSearch().selectedExpense).toBeUndefined();
+  });
+
+  it("keeps the details open when deleting fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.deleteExpense.mockRejectedValue(new Error("offline"));
+    mocks.search = { selectedExpense: "ramen" };
+    tab();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      [...dialog.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Delete"
+      )!
+    );
+    expect(await screen.findByText(/Could not delete/)).toBeTruthy();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it("shows payments and transfers", () => {
+    mocks.expenses = [];
+    mocks.settlements = [payment];
+    mocks.transfers = [transfer];
+    tab();
+    expect(screen.getByText("You paid")).toBeTruthy();
+    expect(screen.getByText("Transferred to Ski trip")).toBeTruthy();
+    expect(screen.getByText("December 2026")).toBeTruthy();
+  });
+
+  it("does not call a chat with only transfers empty", () => {
+    mocks.expenses = [];
+    mocks.transfers = [transfer];
+    tab();
+    expect(screen.queryByText("No transactions yet")).toBeNull();
+    expect(screen.getByText("That’s all the transactions!")).toBeTruthy();
+  });
+
+  it("tells an empty chat from one without matches", () => {
+    mocks.expenses = [];
+    const { unmount } = tab();
+    expect(screen.getByText("No transactions yet")).toBeTruthy();
+    unmount();
+
+    mocks.expenses = [ramen];
+    mocks.search = { categoryFilters: ["base:food"] };
+    tab();
+    expect(screen.getByText("No matching transactions")).toBeTruthy();
+  });
+
+  it("changes the filters, and goes back from the sort options", async () => {
+    tab();
+    fireEvent.click(screen.getByRole("button", { name: /^Filters:/ }));
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Include Payments" })
+    );
+    expect(lastSearch()).toEqual({ showPayments: false });
+
+    fireEvent.click(screen.getByText("Sort options"));
+    fireEvent.click(await screen.findByRole("radio", { name: "Oldest first" }));
+    expect(lastSearch()).toEqual({ sortOrder: "asc" });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(await screen.findByText("Jump to date")).toBeTruthy();
+  });
+
+  it("jumps to a day and marks its rows", async () => {
+    tab();
+    fireEvent.click(screen.getByRole("button", { name: /^Filters:/ }));
+    fireEvent.click(await screen.findByText("Jump to date"));
+    fireEvent.click(await screen.findByRole("button", { name: /December/ }));
+    fireEvent.click(await screen.findByText("Sat, Dec 5"));
+    const row = document.querySelector('[data-transaction-id="ramen"] button');
+    expect(row!.className).toContain("bg-primary/25");
+  });
+});

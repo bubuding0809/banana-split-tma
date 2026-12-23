@@ -1,154 +1,125 @@
-import { withForm } from "@/hooks";
-import { formOpts } from "./AddExpenseForm";
-import { Section, Cell, Checkbox, Text } from "@telegram-apps/telegram-ui";
-import { trpc } from "@/utils/trpc";
-import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
-import FieldInfo from "@/components/ui/FieldInfo";
-import { toDecimal, formatCurrencyWithCode } from "@/utils/financial";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { useStore } from "@tanstack/react-form";
 import { useEffect } from "react";
+import {
+  Cell,
+  CellAction,
+  CellAside,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { Checkbox } from "@repo/ui/components/checkbox";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import { FormErrors } from "@/components/form/FormCells";
+import { PersonContent } from "@/components/form/PersonCells";
+import MemberAvatar from "@/components/ui/MemberAvatar";
+import { withForm } from "@/hooks";
+import { formatCurrencyWithCode, toDecimal } from "@/utils/financial";
+import { trpc } from "@/utils/trpc";
+import { formOpts } from "./AddExpenseForm";
+import { InvolvedHeader, plural, SummaryBar } from "./SplitParts";
 
 const SplitEqualConfig = withForm({
   ...formOpts,
-  props: {
-    step: 2,
-    isLastStep: true,
-    onShowFooterChange: (() => {}) as (show: boolean) => void,
-    onFormSubmit: (() => {}) as () => void,
-    chatId: 0,
-    membersExpanded: false,
-  },
-  render: function Render({ form, chatId }) {
-    const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
-
-    const { currency } = useStore(form.store, (state) => ({
-      currency: state.values.currency,
-    }));
-
-    const { data: chatMembers } = trpc.chat.getMembers.useQuery({ chatId });
-
-    const payerData = chatMembers?.find(
-      (member) => member.id === BigInt(form.state.values.payee)
+  props: { chatId: 0, error: null as string | null },
+  render: function Render({ form, chatId, error }) {
+    const { amount, currency, participants, payee } = useStore(
+      form.store,
+      (state) => state.values
     );
+    const { data: members } = trpc.chat.getMembers.useQuery({ chatId });
 
+    // Starts with everyone. Only when this mode opens, so clearing everyone
+    // later stays possible, and not a change the user made.
     useEffect(() => {
-      if (chatMembers && form.state.values.participants.length === 0) {
-        const allParticipantIds = chatMembers.map((member) =>
-          Number(member.id).toString()
+      if (members && form.state.values.participants.length === 0)
+        form.setFieldValue(
+          "participants",
+          members.map(({ id }) => String(id)),
+          { dontUpdateMeta: true }
         );
-        form.setFieldValue("participants", allParticipantIds);
-      }
-    }, [chatMembers, form]);
+    }, [members, form]);
+
+    const count = participants.length;
+    const each = formatCurrencyWithCode(
+      toDecimal(amount || "0")
+        .dividedBy(count || 1)
+        .toNumber(),
+      currency
+    );
+    const setParticipants = (ids: string[]) => {
+      hapticFeedback.selectionChanged.ifAvailable();
+      form.setFieldValue("participants", ids);
+    };
 
     return (
-      <form.AppField name="participants">
-        {(field) => (
-          <section>
-            <Section
-              header={
-                <div className="flex justify-between">
-                  <Section.Header large>Who is involved?</Section.Header>
-                  <Section.Header large>
-                    <span
-                      style={{
-                        color: tSubtitleTextColor,
-                      }}
-                    >
-                      @{payerData?.username} paid
-                    </span>
-                  </Section.Header>
-                </div>
-              }
-              footer={
-                <div className="mt-3">
-                  <FieldInfo />
-                </div>
-              }
-            >
-              <Cell
-                Component="label"
-                after={
-                  <Checkbox
-                    name="select-all"
-                    value="select-all"
-                    checked={field.state.value.length === chatMembers?.length}
-                    onChange={(e) => {
-                      const isAllSelected = e.target.checked;
-                      if (isAllSelected) {
-                        const allParticipantIds =
-                          chatMembers?.map((member) =>
-                            Number(member.id).toString()
-                          ) || [];
-                        field.handleChange(allParticipantIds);
-                      } else {
-                        field.handleChange([]);
+      <>
+        <Section>
+          <InvolvedHeader
+            payer={members?.find(({ id }) => String(id) === payee)}
+          />
+          <SectionContent>
+            <Cell render={<label />}>
+              <CellContent className="text-muted-foreground">
+                <CellTitle>Select all members</CellTitle>
+              </CellContent>
+              <CellAction>
+                <Checkbox
+                  checked={count > 0 && count === members?.length}
+                  onCheckedChange={(checked) =>
+                    setParticipants(
+                      checked ? (members ?? []).map(({ id }) => String(id)) : []
+                    )
+                  }
+                />
+              </CellAction>
+            </Cell>
+            {members?.map((member) => {
+              const id = String(member.id);
+              const selected = participants.includes(id);
+              return (
+                <Cell key={id} render={<label />}>
+                  <CellMedia variant="avatar">
+                    <MemberAvatar userId={Number(id)} />
+                  </CellMedia>
+                  <PersonContent person={member}>
+                    {selected ? each : "Not selected"}
+                  </PersonContent>
+                  <CellAction>
+                    <Checkbox
+                      checked={selected}
+                      onCheckedChange={(checked) =>
+                        setParticipants(
+                          checked
+                            ? [...participants, id]
+                            : participants.filter((other) => other !== id)
+                        )
                       }
-                      hapticFeedback.notificationOccurred("success");
-                    }}
-                  />
-                }
-              >
-                <Text className="text-gray-400">Select all members</Text>
-              </Cell>
-              {chatMembers?.map((member) => {
-                const memberId = Number(member.id).toString();
-                const isSelected = field.state.value.includes(memberId);
-                const splitAmount =
-                  form.state.values.amount &&
-                  toDecimal(form.state.values.amount)
-                    .dividedBy(field.state.value.length || 1)
-                    .toFixed(2);
-
-                return (
-                  <Cell
-                    Component="label"
-                    key={memberId}
-                    subtitle={
-                      isSelected
-                        ? formatCurrencyWithCode(Number(splitAmount), currency)
-                        : "Not selected"
-                    }
-                    before={
-                      <ChatMemberAvatar userId={Number(memberId)} size={48} />
-                    }
-                    after={
-                      <Checkbox
-                        name="checkbox"
-                        value={memberId}
-                        onBlur={field.handleBlur}
-                        checked={field.state.value.includes(memberId)}
-                        onChange={(e) =>
-                          field.handleChange((prev) => {
-                            const currentParticipants = prev;
-                            const isSelected = currentParticipants.includes(
-                              e.target.value
-                            );
-
-                            if (isSelected) {
-                              return currentParticipants.filter(
-                                (p) => p !== memberId
-                              );
-                            } else {
-                              return [...currentParticipants, memberId];
-                            }
-                          })
-                        }
-                      />
-                    }
-                  >
-                    {member.username ? `@${member.username}` : member.firstName}
-                  </Cell>
-                );
-              })}
-            </Section>
-          </section>
-        )}
-      </form.AppField>
+                    />
+                  </CellAction>
+                </Cell>
+              );
+            })}
+          </SectionContent>
+          <FormErrors list={[error]} />
+        </Section>
+        <SummaryBar
+          title="Split equally"
+          text={
+            count > 0
+              ? `${plural(count, "member")} selected`
+              : "No participants selected"
+          }
+        >
+          {count > 0 && (
+            <CellAside className="ml-0 min-w-0 flex-1">
+              <span className="font-semibold">{each}</span>
+              <span className="text-footnote text-muted-foreground">each</span>
+            </CellAside>
+          )}
+        </SummaryBar>
+      </>
     );
   },
 });

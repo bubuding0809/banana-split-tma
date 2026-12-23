@@ -13,11 +13,6 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@telegram-apps/sdk-react", () => ({
   hapticFeedback: { impactOccurred: vi.fn() },
-  themeParams: { buttonTextColor: {}, buttonColor: {}, secondaryBgColor: {} },
-  useSignal: vi.fn(() => "#000"),
-}));
-vi.mock("@telegram-apps/telegram-ui", () => ({
-  Button: ({ children }: any) => <span>{children}</span>,
 }));
 
 describe("GroupActionButtons", () => {

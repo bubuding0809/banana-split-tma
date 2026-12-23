@@ -1,7 +1,13 @@
 import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { Cell, Navigation, Text } from "@telegram-apps/telegram-ui";
 import { Pencil } from "lucide-react";
+import {
+  Cell,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
 import type { PaymentDirection } from "../Payment/recordPayment";
 
 interface DifferentAmountCellProps {
@@ -25,32 +31,35 @@ export function DifferentAmountCell({
   currency,
 }: DifferentAmountCellProps) {
   const navigate = useNavigate();
+  const handleClick = () => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    navigate({
+      to: "/chat/$chatId/record-payment",
+      params: { chatId: chatId.toString() },
+      search: {
+        prevTab: "balance",
+        currentFormStep: 0,
+        direction,
+        counterpartyId,
+        amount,
+        currency,
+        title: "💸 Record payment",
+      },
+    });
+  };
   return (
-    <Cell
-      before={<Pencil size={20} className="text-zinc-400" />}
-      after={<Navigation />}
-      onClick={() => {
-        hapticFeedback.impactOccurred.ifAvailable("light");
-        navigate({
-          to: "/chat/$chatId/record-payment",
-          params: { chatId: chatId.toString() },
-          search: {
-            prevTab: "balance",
-            currentFormStep: 0,
-            direction,
-            counterpartyId,
-            amount,
-            currency,
-            title: "💸 Record payment",
-          },
-        });
-      }}
-    >
-      <Text weight="2">
-        {direction === "paid"
-          ? "Pay a different amount"
-          : "Received a different amount"}
-      </Text>
+    <Cell render={<button type="button" onClick={handleClick} />}>
+      <CellMedia className="text-primary">
+        <Pencil strokeWidth={1.8} />
+      </CellMedia>
+      <CellContent>
+        <CellTitle>
+          {direction === "paid"
+            ? "Pay a different amount"
+            : "Received a different amount"}
+        </CellTitle>
+      </CellContent>
+      <CellChevron />
     </Cell>
   );
 }

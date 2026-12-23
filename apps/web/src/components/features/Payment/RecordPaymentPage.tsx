@@ -1,319 +1,239 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { useStore } from "@tanstack/react-form";
+import { useEffect, useState } from "react";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
+import AmountSection from "@/components/form/AmountSection";
+import DetailsSection from "@/components/form/DetailsSection";
 import {
-  backButton,
-  hapticFeedback,
-  initData,
-  mainButton,
-  popup,
-  secondaryButton,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import { Snackbar, Steps, Subheadline } from "@telegram-apps/telegram-ui";
-import { useCallback, useEffect, useState } from "react";
-
-import { cn } from "@utils/cn";
+  PersonRadioCell,
+  PersonRadioSection,
+} from "@/components/form/PersonCells";
+import StepForm from "@/components/form/StepForm";
+import { useAppForm, useFormDraftCache } from "@/hooks";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
 import { clearFormDraft, readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
-import { useAppForm, useFormDraftCache } from "@/hooks";
-import PaymentAmountStep from "./PaymentAmountStep";
-import PaymentWhoStep from "./PaymentWhoStep";
-import { paymentFormOpts } from "./RecordPaymentForm";
 import {
   isValidAmount,
   isValidDescription,
+  type PaymentDirection,
+  type RecordPaymentValues,
   resolveInitialValues,
+  soleCounterpartyId,
   toNotificationNames,
   toParties,
-  type RecordPaymentValues,
 } from "./recordPayment";
+import { PAYMENT_DESCRIPTION_MAX, paymentFormOpts } from "./RecordPaymentForm";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/record-payment");
-const STEP_TITLES = ["Amount", "Who"] as const;
+const STEPS = ["Amount", "Who"];
+const DIRECTIONS: Record<PaymentDirection, { tab: string; title: string }> = {
+  paid: { tab: "I paid", title: "Paid to?" },
+  received: { tab: "I received", title: "Received from?" },
+};
+
+const problemsOf = ({ amount, description, date }: RecordPaymentValues) => ({
+  amount: isValidAmount(amount) ? undefined : "An amount is required",
+  description: isValidDescription(description)
+    ? undefined
+    : "A Description is required",
+  date: !date
+    ? "A date is required"
+    : date > formatDateKey(new Date())
+      ? "Date cannot be in the future"
+      : undefined,
+});
 
 const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
   const tUserData = useSignal(initData.user);
-  const tButtonColor = useSignal(themeParams.buttonColor);
+  const userId = tUserData?.id ?? 0;
   const navigate = routeApi.useNavigate();
   const globalNavigate = useNavigate();
   const search = routeApi.useSearch();
-  const { prevTab, currentFormStep } = search;
-  const userId = tUserData?.id ?? 0;
-  const [showAmountError, setShowAmountError] = useState(false);
-  const [showDescriptionError, setShowDescriptionError] = useState(false);
-  const [showPickMember, setShowPickMember] = useState(false);
+  const { prevTab, currentFormStep: step } = search;
+  const { show } = useSnackbar();
+  // How often the user tried to go on from the first step.
+  const [tries, setTries] = useState(0);
 
-  const trpcUtils = trpc.useUtils();
-  const { data: dChatData } = trpc.chat.getChat.useQuery({ chatId });
+  const utils = trpc.useUtils();
+  const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   const { data: members } = trpc.chat.getMembers.useQuery({ chatId });
   const createSettlement = trpc.settlement.createSettlement.useMutation();
 
   const draftKey = `record-payment:${chatId}`;
   const [initialValues] = useState(() =>
     resolveInitialValues({
-      prefill: {
-        direction: search.direction,
-        counterpartyId: search.counterpartyId,
-        amount: search.amount,
-        currency: search.currency,
-      },
+      prefill: search,
       draft: readFormDraft<RecordPaymentValues>(draftKey),
-      baseCurrency: dChatData?.baseCurrency ?? "SGD",
+      baseCurrency: chat?.baseCurrency ?? "SGD",
       today: formatDateKey(new Date()),
     })
   );
 
-  const backToChat = useCallback(
-    (tab: "balance" | "transaction") =>
-      globalNavigate({
-        to: "/chat/$chatId",
-        params: { chatId: chatId.toString() },
-        search: { selectedTab: tab },
-      }),
-    [globalNavigate, chatId]
-  );
+  const setStep = (currentFormStep: number) =>
+    navigate({ search: (prev) => ({ ...prev, currentFormStep }) });
+  const leaveTo = (selectedTab: "balance" | "transaction") =>
+    globalNavigate({
+      to: "/chat/$chatId",
+      params: { chatId: String(chatId) },
+      search: { selectedTab },
+    });
 
   const form = useAppForm({
     ...paymentFormOpts,
     defaultValues: initialValues,
     onSubmit: async ({ value }) => {
       const counterparty = members?.find(
-        (m) => String(m.id) === value.counterpartyId
+        ({ id }) => String(id) === value.counterpartyId
       );
       if (!counterparty || !tUserData?.firstName) {
-        hapticFeedback.notificationOccurred("error");
-        popup.open.ifAvailable({
-          message: "Couldn't find that member. Please pick someone again.",
+        hapticFeedback.notificationOccurred.ifAvailable("error");
+        show({
+          title: "Couldn't find that member",
+          description: "Please pick someone again.",
         });
         return;
       }
-      secondaryButton.setParams.ifAvailable({
-        isVisible: false,
-        isEnabled: false,
-      });
-      mainButton.setParams.ifAvailable({
-        isLoaderVisible: true,
-        isEnabled: false,
-      });
       try {
         await createSettlement.mutateAsync({
           chatId,
-          ...toParties(value.direction, userId, Number(value.counterpartyId)),
+          ...toParties(value.direction, userId, Number(counterparty.id)),
           amount: Number(value.amount),
           currency: value.currency,
-          description: value.description.trim() || undefined,
-          date: normalizeDateToMidnight(new Date(value.date + "T00:00:00")),
+          description: value.description.trim(),
+          date: normalizeDateToMidnight(new Date(`${value.date}T00:00:00`)),
           sendNotification: true,
           notificationKind: "payment",
-          threadId: dChatData?.threadId
-            ? Number(dChatData.threadId)
-            : undefined,
+          threadId: chat?.threadId ? Number(chat.threadId) : undefined,
           ...toNotificationNames(
             value.direction,
             { firstName: tUserData.firstName },
-            {
-              firstName: counterparty.firstName,
-              username: counterparty.username,
-            }
+            counterparty
           ),
         });
-        await Promise.all([
-          trpcUtils.chat.getDebtorsMultiCurrency.invalidate({
-            chatId,
-            userId,
-          }),
-          trpcUtils.chat.getCreditorsMultiCurrency.invalidate({
-            chatId,
-            userId,
-          }),
-          trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({
-            chatId,
-          }),
-          trpcUtils.settlement.invalidate(),
-        ]);
-        hapticFeedback.notificationOccurred("success");
-        // Reset before clearing: useFormDraftCache re-saves on the
-        // post-submit store update otherwise (see AddExpensePage).
-        form.reset(
-          resolveInitialValues({
-            prefill: {},
-            draft: null,
-            baseCurrency: dChatData?.baseCurrency ?? "SGD",
-            today: formatDateKey(new Date()),
-          })
-        );
-        clearFormDraft(draftKey);
-        backToChat("transaction");
       } catch (error) {
-        hapticFeedback.notificationOccurred("error");
-        popup.open.ifAvailable({
-          message:
-            error instanceof Error
-              ? error.message
-              : "Failed to record payment.",
+        console.error("Failed to record payment", error);
+        hapticFeedback.notificationOccurred.ifAvailable("error");
+        show({
+          title: "Could not record the payment",
+          description:
+            error instanceof Error ? error.message : "Please try again.",
         });
-        // Submit only happens on step 1, where « Back is shown — restore it.
-        secondaryButton.setParams.ifAvailable({
-          isVisible: true,
-          isEnabled: true,
-        });
-      } finally {
-        mainButton.setParams.ifAvailable({
-          isLoaderVisible: false,
-          isEnabled: true,
-        });
+        return;
       }
+      clearFormDraft(draftKey);
+      utils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
+      utils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
+      utils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
+      utils.settlement.invalidate();
+      hapticFeedback.notificationOccurred.ifAvailable("success");
+      leaveTo("transaction");
     },
   });
-
   useFormDraftCache(draftKey, form);
 
-  // Show back button on mount
-  useEffect(() => {
-    backButton.show.ifAvailable();
-    return () => {
-      backButton.hide();
-    };
-  }, []);
+  const values = useStore(form.store, (state) => state.values);
+  const submitting = useStore(form.store, (state) => state.isSubmitting);
+  const problems = problemsOf(values);
+  const errors: Partial<typeof problems> = tries > 0 ? problems : {};
+  const others = (members ?? []).filter(({ id }) => Number(id) !== userId);
 
-  // Back button click: step 0 → chat, step 1 → step 0
+  // With one other member there is nothing to choose.
   useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      if (currentFormStep === 0) return backToChat(prevTab);
-      navigate({ search: (prev) => ({ ...prev, currentFormStep: 0 }) });
-    });
-    return () => {
-      off();
-    };
-  }, [currentFormStep, prevTab, navigate, backToChat]);
+    if (step !== 1 || form.getFieldValue("counterpartyId")) return;
+    const sole = soleCounterpartyId(members, userId);
+    if (sole) form.setFieldValue("counterpartyId", sole);
+  }, [step, form, members, userId]);
 
-  // Main button text/colour per step
-  useEffect(() => {
-    const isFinal = currentFormStep === STEP_TITLES.length - 1;
-    mainButton.setParams.ifAvailable({
-      text: isFinal ? "Record payment" : "Next »",
-      isVisible: true,
-      isEnabled: true,
-      hasShineEffect: isFinal,
-      backgroundColor: isFinal ? "#00A86B" : tButtonColor,
-    });
-  }, [currentFormStep, tButtonColor]);
-
-  // Main button click: validate the current step
-  useEffect(() => {
-    const off = mainButton.onClick.ifAvailable(() => {
-      if (currentFormStep === 0) {
-        const amountOk = isValidAmount(form.getFieldValue("amount"));
-        const descriptionOk = isValidDescription(
-          form.getFieldValue("description")
-        );
-        setShowAmountError(!amountOk);
-        setShowDescriptionError(!descriptionOk);
-        if (!amountOk || !descriptionOk) {
-          return hapticFeedback.notificationOccurred("warning");
-        }
-        hapticFeedback.notificationOccurred("success");
-        return navigate({
-          search: (prev) => ({ ...prev, currentFormStep: 1 }),
-        });
-      }
-      if (!form.getFieldValue("counterpartyId")) {
-        setShowPickMember(true);
-        return hapticFeedback.notificationOccurred("warning");
-      }
-      form.handleSubmit();
-    });
-    return () => off?.();
-  }, [currentFormStep, form, navigate]);
-
-  // Secondary « Back on step 1, hidden otherwise; clean up on unmount
-  useEffect(() => {
-    const show = currentFormStep > 0;
-    secondaryButton.setParams.ifAvailable({
-      isVisible: show,
-      isEnabled: show,
-      text: "« Back",
-    });
-    const off = secondaryButton.onClick.ifAvailable(() => {
-      navigate({ search: (prev) => ({ ...prev, currentFormStep: 0 }) });
-    });
-    return () => off?.();
-  }, [currentFormStep, navigate]);
-
-  // Reset main-button styling on unmount. Keyed on tButtonColor so the
-  // reset uses the current theme; a theme change re-runs this cleanup, but
-  // the per-step effect above re-shows the button in the same flush.
-  useEffect(
-    () => () => {
-      mainButton.setParams.ifAvailable({
-        isVisible: false,
-        isEnabled: false,
-        backgroundColor: tButtonColor,
-        hasShineEffect: false,
+  const handleNext = () => {
+    const current = form.state.values;
+    if (step === 0) {
+      const blocked = Object.values(problemsOf(current)).some(Boolean);
+      setTries((count) => count + 1);
+      hapticFeedback.notificationOccurred.ifAvailable(
+        blocked ? "warning" : "success"
+      );
+      if (!blocked) setStep(1);
+      return;
+    }
+    if (!current.counterpartyId) {
+      hapticFeedback.notificationOccurred.ifAvailable("warning");
+      show({
+        title: "Pick a member first",
+        description: "Choose who you paid or who paid you.",
       });
-    },
-    [tButtonColor]
-  );
-
-  // Unmount only: nothing re-shows « Back after a theme change, so this
-  // must not depend on tButtonColor.
-  useEffect(
-    () => () => {
-      secondaryButton.setParams.ifAvailable({
-        isVisible: false,
-        isEnabled: false,
-      });
-    },
-    []
-  );
+      return;
+    }
+    form.handleSubmit();
+  };
 
   return (
-    <div className="flex flex-col gap-2.5 pb-16">
-      <section className="flex w-full flex-col items-center justify-center px-4">
-        <Steps
-          count={STEP_TITLES.length}
-          progress={currentFormStep + 1}
-          className="w-full"
-        />
-        <div className="flex w-full justify-evenly px-2">
-          {STEP_TITLES.map((title, index) => (
-            <Subheadline
-              key={title}
-              level="2"
-              weight={index === currentFormStep ? "2" : "3"}
-              className={cn(
-                "w-1/2 text-center",
-                index !== currentFormStep && "text-gray-500/50"
-              )}
-            >
-              {index + 1}. {title}
-            </Subheadline>
-          ))}
-        </div>
-      </section>
-      <section className="p-4">
-        {currentFormStep === 0 ? (
-          <PaymentAmountStep
-            form={form}
+    <StepForm
+      steps={STEPS}
+      current={step}
+      submitText="Record payment"
+      submitting={submitting}
+      onNext={handleNext}
+      onBack={() => (step > 0 ? setStep(0) : leaveTo(prevTab))}
+    >
+      {step === 0 ? (
+        <>
+          <AmountSection
+            autoFocus
             chatId={chatId}
-            showAmountError={showAmountError}
-            showDescriptionError={showDescriptionError}
+            amount={values.amount}
+            currency={values.currency}
+            onAmountChange={(next) => form.setFieldValue("amount", next)}
+            onCurrencyChange={(next) => form.setFieldValue("currency", next)}
+            error={errors.amount}
+            tries={tries}
           />
-        ) : (
-          <PaymentWhoStep form={form} chatId={chatId} />
-        )}
-      </section>
-      {showPickMember ? (
-        <Snackbar
-          onClose={() => setShowPickMember(false)}
-          description="Choose who you paid or who paid you."
-        >
-          Pick a member first
-        </Snackbar>
-      ) : null}
-    </div>
+          <DetailsSection
+            description={values.description}
+            maxLength={PAYMENT_DESCRIPTION_MAX}
+            placeholder="e.g. Concert tickets"
+            onDescriptionChange={(next) =>
+              form.setFieldValue("description", next)
+            }
+            date={values.date}
+            onDateChange={(next) => form.setFieldValue("date", next)}
+            descriptionError={errors.description}
+            otherErrors={[errors.date]}
+            tries={tries}
+            problemAbove={Boolean(errors.amount)}
+          />
+        </>
+      ) : (
+        <>
+          <Tabs
+            value={values.direction}
+            onValueChange={(next) => {
+              hapticFeedback.selectionChanged.ifAvailable();
+              form.setFieldValue("direction", next as PaymentDirection);
+            }}
+          >
+            <TabsList className="mx-4 mb-6" aria-label="Direction">
+              {Object.entries(DIRECTIONS).map(([direction, { tab }]) => (
+                <TabsTrigger key={direction} value={direction}>
+                  {tab}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          <PersonRadioSection
+            title={DIRECTIONS[values.direction].title}
+            value={values.counterpartyId}
+            onValueChange={(id) => form.setFieldValue("counterpartyId", id)}
+          >
+            {others.map((member) => (
+              <PersonRadioCell key={String(member.id)} person={member} />
+            ))}
+          </PersonRadioSection>
+        </>
+      )}
+    </StepForm>
   );
 };
 

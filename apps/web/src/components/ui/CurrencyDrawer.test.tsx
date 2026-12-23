@@ -31,15 +31,7 @@ vi.mock("@/components/telegram/TelegramDrawer", async () => {
     ),
   };
 });
-const button = vi.hoisted(() => () => ({
-  isVisible: () => true,
-  setParams: { ifAvailable: vi.fn() },
-}));
-vi.mock("@telegram-apps/sdk-react", () => ({
-  hapticFeedback: { notificationOccurred: vi.fn(), impactOccurred: vi.fn() },
-  mainButton: button(),
-  secondaryButton: button(),
-}));
+vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 
 const sections = () =>
   screen.getAllByRole("heading").map((heading) => [

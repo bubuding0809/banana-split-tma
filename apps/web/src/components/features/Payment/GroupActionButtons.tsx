@@ -1,11 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import { Button } from "@telegram-apps/telegram-ui";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { HandCoins, Plus } from "lucide-react";
+import { buttonVariants } from "@repo/ui/components/button";
 
 interface GroupActionButtonsProps {
   chatId: number;
@@ -17,52 +13,33 @@ interface GroupActionButtonsProps {
 const GroupActionButtons = ({
   chatId,
   selectedTab,
-}: GroupActionButtonsProps) => {
-  const tButtonTextColor = useSignal(themeParams.buttonTextColor);
-  const tButtonColor = useSignal(themeParams.buttonColor);
-
-  return (
-    <div className="flex gap-2 p-4">
-      <Link
-        className="block flex-1"
-        onClick={() => hapticFeedback.impactOccurred("light")}
-        to="/chat/$chatId/record-payment"
-        params={{ chatId: chatId.toString() }}
-        search={{
-          prevTab: selectedTab,
-          currentFormStep: 0,
-          title: "💸 Record payment",
-        }}
-      >
-        <Button
-          size="l"
-          stretched
-          mode="bezeled"
-          before={<HandCoins size={24} />}
-          className="w-full rounded-xl"
-        >
-          Pay
-        </Button>
-      </Link>
-      <Link
-        className="block flex-1"
-        onClick={() => hapticFeedback.impactOccurred("light")}
-        to="/chat/$chatId/add-expense"
-        params={{ chatId: chatId.toString() }}
-        search={{ prevTab: selectedTab, title: "+ Add expense" }}
-      >
-        <Button
-          size="l"
-          stretched
-          before={<Plus size={24} />}
-          className="w-full rounded-xl"
-          style={{ color: tButtonTextColor, backgroundColor: tButtonColor }}
-        >
-          Expense
-        </Button>
-      </Link>
-    </div>
-  );
-};
+}: GroupActionButtonsProps) => (
+  <div className="mx-4 mb-4 grid grid-cols-2 gap-2.5">
+    <Link
+      className={buttonVariants({ variant: "secondary" })}
+      onClick={() => hapticFeedback.impactOccurred("light")}
+      to="/chat/$chatId/record-payment"
+      params={{ chatId: chatId.toString() }}
+      search={{
+        prevTab: selectedTab,
+        currentFormStep: 0,
+        title: "💸 Record payment",
+      }}
+    >
+      <HandCoins className="size-[22px]" />
+      Pay
+    </Link>
+    <Link
+      className={buttonVariants()}
+      onClick={() => hapticFeedback.impactOccurred("light")}
+      to="/chat/$chatId/add-expense"
+      params={{ chatId: chatId.toString() }}
+      search={{ prevTab: selectedTab, title: "+ Add expense" }}
+    >
+      <Plus className="size-[22px]" strokeWidth={2.4} />
+      Expense
+    </Link>
+  </div>
+);
 
 export default GroupActionButtons;

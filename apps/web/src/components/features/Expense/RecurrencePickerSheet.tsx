@@ -1,530 +1,344 @@
+import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@repo/ui/components/button";
 import {
   Cell,
-  Modal,
-  Navigation,
+  CellAction,
+  CellChevron,
+  CellContent,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { Checkbox } from "@repo/ui/components/checkbox";
+import { Chip, ChipGroup } from "@repo/ui/components/chip-group";
+import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
+import {
   Section,
-  Text,
-  Title,
-  IconButton,
-} from "@telegram-apps/telegram-ui";
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
 import {
-  hapticFeedback,
-  mainButton,
-  secondaryButton,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
+import { FormErrors } from "@/components/form/FormCells";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Hash,
-  Repeat,
-  X,
-} from "lucide-react";
-import { useEffect, useState } from "react";
-import {
+  type CanonicalFrequency,
   PRESET_LABEL,
   type RecurrencePreset,
+  UNIT_SINGULAR,
   type Weekday,
-  type CanonicalFrequency,
 } from "./recurrencePresets";
-
-// Noun forms used in the Custom screen so the cells read as
-// "Repeat every / 2 / weeks" or "Repeat every / 1 / week" depending on
-// the interval. Frequency cell flips its display value based on interval.
-const FREQ_UNIT_SINGULAR: Record<CanonicalFrequency, string> = {
-  DAILY: "day",
-  WEEKLY: "week",
-  MONTHLY: "month",
-  YEARLY: "year",
-};
-const FREQ_UNIT_PLURAL: Record<CanonicalFrequency, string> = {
-  DAILY: "days",
-  WEEKLY: "weeks",
-  MONTHLY: "months",
-  YEARLY: "years",
-};
-const freqUnit = (f: CanonicalFrequency, interval: number): string =>
-  interval === 1 ? FREQ_UNIT_SINGULAR[f] : FREQ_UNIT_PLURAL[f];
-
-const WEEKDAY_FULL: Record<Weekday, string> = {
-  SUN: "Sunday",
-  MON: "Monday",
-  TUE: "Tuesday",
-  WED: "Wednesday",
-  THU: "Thursday",
-  FRI: "Friday",
-  SAT: "Saturday",
-};
-
-const PRESETS: RecurrencePreset[] = [
-  "NONE",
-  "DAILY",
-  "WEEKLY",
-  "MONTHLY",
-  "YEARLY",
-];
-
-const WEEKDAYS: { id: Weekday; label: string }[] = [
-  { id: "SUN", label: "S" },
-  { id: "MON", label: "M" },
-  { id: "TUE", label: "Tu" },
-  { id: "WED", label: "W" },
-  { id: "THU", label: "Th" },
-  { id: "FRI", label: "F" },
-  { id: "SAT", label: "S" },
-];
-
-const CUSTOM_FREQS: CanonicalFrequency[] = [
-  "DAILY",
-  "WEEKLY",
-  "MONTHLY",
-  "YEARLY",
-];
-const INTERVALS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 export interface RecurrenceValue {
   preset: RecurrencePreset;
   customFrequency: CanonicalFrequency;
   customInterval: number;
   weekdays: Weekday[];
+  /** `YYYY-MM-DD` */
   endDate?: string;
 }
 
-interface Props {
+const PRESETS = ["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as const;
+const FREQUENCIES = Object.keys(UNIT_SINGULAR) as CanonicalFrequency[];
+const INTERVALS = Array.from({ length: 12 }, (_, index) => ({
+  value: String(index + 1),
+  label: String(index + 1),
+}));
+const WEEKDAYS: { id: Weekday; name: string; short: string }[] = [
+  { id: "SUN", name: "Sunday", short: "S" },
+  { id: "MON", name: "Monday", short: "M" },
+  { id: "TUE", name: "Tuesday", short: "Tu" },
+  { id: "WED", name: "Wednesday", short: "W" },
+  { id: "THU", name: "Thursday", short: "Th" },
+  { id: "FRI", name: "Friday", short: "F" },
+  { id: "SAT", name: "Saturday", short: "S" },
+];
+
+const sortDays = (days: readonly string[]) =>
+  WEEKDAYS.map(({ id }) => id).filter((id) => days.includes(id));
+
+/** The weekday of the expense, to start from: a Monday expense repeats on Mondays. */
+const weekdayOf = (date?: string): Weekday[] => {
+  const day = date ? new Date(`${date}T00:00:00`).getDay() : NaN;
+  const weekday = WEEKDAYS[day];
+  return weekday ? [weekday.id] : [];
+};
+
+const tick = () => hapticFeedback.selectionChanged.ifAvailable();
+
+const Tick = () => (
+  <CellAction>
+    <Check aria-hidden className="text-primary size-[22px]" strokeWidth={2.4} />
+    <span className="sr-only">Selected</span>
+  </CellAction>
+);
+
+const SelectCell = ({
+  label,
+  value,
+  onChange,
+  items,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  items: { value: string; label: string }[];
+}) => (
+  <Select
+    items={items}
+    value={value}
+    onValueChange={(next) => {
+      if (next === null) return;
+      tick();
+      onChange(next);
+    }}
+  >
+    <Cell render={<SelectTrigger aria-label={label} />}>
+      <CellContent>
+        <CellTitle>{label}</CellTitle>
+      </CellContent>
+      <CellAction>
+        <SelectValue />
+      </CellAction>
+    </Cell>
+    <SelectContent>
+      {items.map((item) => (
+        <SelectItem key={item.value} value={item.value}>
+          {item.label}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
+
+interface RecurrencePickerSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   value: RecurrenceValue;
   onChange: (next: RecurrenceValue) => void;
-  /**
-   * The expense's transaction date as YYYY-MM-DD. Used to pre-fill the
-   * weekday when the user taps Weekly / Biweekly from the preset list,
-   * matching Apple Reminders' behaviour ("every Monday" if today is Monday).
-   */
-  defaultWeekdayFromDate?: string;
+  /** `YYYY-MM-DD`. Its weekday is the first choice for a weekly schedule. */
+  startDate?: string;
 }
 
-type Screen = "top" | "weekly" | "custom";
-
-const WEEKDAY_INDEX: Weekday[] = [
-  "SUN",
-  "MON",
-  "TUE",
-  "WED",
-  "THU",
-  "FRI",
-  "SAT",
-];
-
-const tickSelection = () => {
-  try {
-    hapticFeedback.selectionChanged();
-  } catch {}
-};
-const tickNav = () => {
-  try {
-    hapticFeedback.impactOccurred("light");
-  } catch {}
+type Page = "presets" | "weekly" | "custom";
+const TITLES: Record<Page, string> = {
+  presets: "Repeat",
+  weekly: "Weekly",
+  custom: "Custom",
 };
 
-function weekdayOf(dateStr: string | undefined): Weekday | null {
-  if (!dateStr) return null;
-  const d = new Date(dateStr + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return null;
-  return WEEKDAY_INDEX[d.getDay()];
-}
-
-export default function RecurrencePickerSheet({
+const RecurrencePickerSheet = ({
   open,
   onOpenChange,
   value,
   onChange,
-  defaultWeekdayFromDate,
-}: Props) {
-  const [screen, setScreen] = useState<Screen>("top");
-  // Pending weekday selection while the user is in the Weekly sub-screen.
-  // Only committed to the form on the header check tap — gives Apple
-  // Reminders' "edit then confirm" feel and prevents flicker on the parent
-  // Repeat Cell while the user is still toggling days.
-  const [pendingWeekdays, setPendingWeekdays] = useState<Weekday[]>([]);
+  startDate,
+}: RecurrencePickerSheetProps) => {
+  const [page, setPage] = useState<Page>("presets");
+  // Weekly only counts once confirmed, so the form behind does not flicker.
+  const [days, setDays] = useState<Weekday[]>([]);
 
-  // Read theme colors via the SDK signals (rather than CSS vars) — the
-  // signals carry built-in fallback values when the Telegram client doesn't
-  // pass the theme through, matching the pattern in AmountFormStep etc.
-  const tButtonColor = useSignal(themeParams.buttonColor);
-  const tButtonTextColor = useSignal(themeParams.buttonTextColor);
-  const tLinkColor = useSignal(themeParams.linkColor);
-
-  // Reset to top whenever the modal reopens
+  // The pressed row goes away with its page, so focus moves to the new page.
+  const body = useRef<HTMLDivElement>(null);
+  const shownPage = useRef(page);
   useEffect(() => {
-    if (open) setScreen("top");
-  }, [open]);
+    if (shownPage.current === page) return;
+    shownPage.current = page;
+    body.current?.focus({ preventScroll: true });
+  }, [page]);
 
-  // Telegram MainButton + SecondaryButton are rendered by the TMA host
-  // outside the React tree, so they float on top of this Modal. Without
-  // this, the wizard's "Next" button stays visible at the bottom and
-  // users tap it expecting it to confirm their day-of-week selection
-  // inside the sheet — but it tries to advance the parent step instead.
-  // Snapshot pre-open visibility and restore on close so we don't show
-  // the secondary button on a step where the parent had it hidden.
-  useEffect(() => {
-    if (!open) return;
-    const prevMainVisible = mainButton.isVisible();
-    const prevSecondaryVisible = secondaryButton.isVisible();
-    mainButton.setParams.ifAvailable({ isVisible: false });
-    secondaryButton.setParams.ifAvailable({ isVisible: false });
-    return () => {
-      mainButton.setParams.ifAvailable({ isVisible: prevMainVisible });
-      secondaryButton.setParams.ifAvailable({
-        isVisible: prevSecondaryVisible,
+  const close = () => onOpenChange(false);
+  const choose = (preset: (typeof PRESETS)[number]) => {
+    tick();
+    if (preset === "WEEKLY") {
+      const keep = value.preset === "WEEKLY" && value.weekdays.length > 0;
+      setDays(keep ? value.weekdays : weekdayOf(startDate));
+      setPage("weekly");
+      return;
+    }
+    onChange({ ...value, preset, weekdays: [] });
+    close();
+  };
+  const openCustom = () => {
+    tick();
+    if (value.preset !== "CUSTOM")
+      onChange({
+        ...value,
+        preset: "CUSTOM",
+        weekdays:
+          value.weekdays.length > 0 ? value.weekdays : weekdayOf(startDate),
       });
-    };
-  }, [open]);
-
-  const isWeekly =
-    value.preset === "WEEKLY" ||
-    (value.preset === "CUSTOM" && value.customFrequency === "WEEKLY");
-
-  const headerTitle =
-    screen === "top" ? "Repeat" : screen === "weekly" ? "Weekly" : "Custom";
-
-  const commitWeekly = () => {
-    if (pendingWeekdays.length === 0) return;
-    tickSelection();
-    onChange({
-      ...value,
-      preset: "WEEKLY",
-      weekdays: pendingWeekdays,
-    });
-    onOpenChange(false);
+    setPage("custom");
   };
 
-  // Custom commits live as the user toggles dropdowns/chips, so the header
-  // Check just closes the modal — but block when CUSTOM+WEEKLY has no
-  // weekdays selected (matches the form schema's superRefine).
-  const customWeeklyEmpty =
-    value.preset === "CUSTOM" &&
-    value.customFrequency === "WEEKLY" &&
-    value.weekdays.length === 0;
-  const commitCustom = () => {
-    if (customWeeklyEmpty) return;
-    tickSelection();
-    onOpenChange(false);
-  };
-
-  const header = (
-    <Modal.Header
-      before={
-        screen === "top" ? (
-          <Title weight="2" level="3">
-            {headerTitle}
-          </Title>
-        ) : (
-          <div className="flex items-center gap-2">
-            <IconButton
-              size="s"
-              mode="gray"
-              onClick={() => {
-                tickNav();
-                setScreen("top");
-              }}
-            >
-              <ChevronLeft size={20} />
-            </IconButton>
-            <Title weight="2" level="3">
-              {headerTitle}
-            </Title>
-          </div>
-        )
-      }
-      after={
-        screen === "weekly" ? (
-          <IconButton
-            size="s"
-            mode="gray"
-            disabled={pendingWeekdays.length === 0}
-            onClick={commitWeekly}
-            aria-label="Confirm weekday selection"
-          >
-            <Check size={20} style={{ color: tLinkColor }} />
-          </IconButton>
-        ) : screen === "custom" ? (
-          <IconButton
-            size="s"
-            mode="gray"
-            disabled={customWeeklyEmpty}
-            onClick={commitCustom}
-            aria-label="Confirm custom recurrence"
-          >
-            <Check size={20} style={{ color: tLinkColor }} />
-          </IconButton>
-        ) : (
-          <Modal.Close>
-            <IconButton size="s" mode="gray">
-              <X size={20} />
-            </IconButton>
-          </Modal.Close>
-        )
-      }
-    />
-  );
+  const customWeekly = value.customFrequency === "WEEKLY";
+  const done =
+    page === "weekly"
+      ? {
+          disabled: days.length === 0,
+          onClick: () => {
+            tick();
+            onChange({ ...value, preset: "WEEKLY", weekdays: days });
+            close();
+          },
+        }
+      : {
+          disabled: customWeekly && value.weekdays.length === 0,
+          onClick: () => {
+            tick();
+            close();
+          },
+        };
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} header={header}>
-      <div className="max-h-[75vh] space-y-3 overflow-y-auto p-3 pb-6">
-        {screen === "top" && (
-          <>
-            <Section>
-              {PRESETS.map((p) => (
+    <TelegramDrawer
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) setPage("presets");
+      }}
+      title={TITLES[page]}
+    >
+      <DrawerBody ref={body}>
+        {page === "presets" && (
+          <Section>
+            <SectionContent>
+              {PRESETS.map((preset) => (
                 <Cell
-                  key={p}
-                  onClick={() => {
-                    tickSelection();
-                    if (p === "NONE") {
-                      onChange({ ...value, preset: "NONE" });
-                      onOpenChange(false);
-                      return;
-                    }
-                    if (p === "WEEKLY") {
-                      // Weekly requires at least one weekday — open the
-                      // sub-picker pre-filled with the current selection
-                      // (or the transaction date's weekday) and only
-                      // commit when the user taps the header check.
-                      const wd = weekdayOf(defaultWeekdayFromDate);
-                      const initial =
-                        value.preset === "WEEKLY" && value.weekdays.length > 0
-                          ? value.weekdays
-                          : wd
-                            ? [wd]
-                            : [];
-                      setPendingWeekdays(initial);
-                      setScreen("weekly");
-                      return;
-                    }
-                    // DAILY / MONTHLY / YEARLY — self-evident, no sub-screen.
-                    // Commit and close immediately (Apple Reminders style).
-                    onChange({
-                      ...value,
-                      preset: p,
-                      weekdays: [],
-                    });
-                    onOpenChange(false);
-                  }}
-                  after={
-                    p === "WEEKLY" ? (
-                      // Weekly opens a sub-picker, so it always shows a
-                      // nav chevron — and stacks a check beside it when it
-                      // is the active selection (so users can still tell
-                      // which preset is committed).
-                      <div className="flex items-center gap-1">
-                        {value.preset === "WEEKLY" && (
-                          <span className="text-(--tg-theme-link-color)">
-                            ✓
-                          </span>
-                        )}
-                        <ChevronRight size={16} />
-                      </div>
-                    ) : value.preset === p ? (
-                      <span className="text-(--tg-theme-link-color)">✓</span>
-                    ) : null
+                  key={preset}
+                  render={
+                    <button type="button" onClick={() => choose(preset)} />
                   }
                 >
-                  {PRESET_LABEL[p]}
+                  <CellContent>
+                    <CellTitle>{PRESET_LABEL[preset]}</CellTitle>
+                  </CellContent>
+                  {value.preset === preset && <Tick />}
+                  {preset === "WEEKLY" && <CellChevron />}
                 </Cell>
               ))}
               <Cell
-                onClick={() => {
-                  tickNav();
-                  // First entry into Custom: commit preset=CUSTOM with
-                  // sensible defaults so the parent Repeat Cell shows the
-                  // live summary immediately. Defaults match Apple
-                  // Reminders: every 1 week, on the transaction date's
-                  // weekday. From there the user can bump interval, swap
-                  // unit, or add more weekdays.
-                  if (value.preset !== "CUSTOM") {
-                    const wd = weekdayOf(defaultWeekdayFromDate);
-                    onChange({
-                      ...value,
-                      preset: "CUSTOM",
-                      customFrequency: value.customFrequency || "WEEKLY",
-                      customInterval: value.customInterval || 1,
-                      weekdays:
-                        value.weekdays.length > 0
-                          ? value.weekdays
-                          : wd
-                            ? [wd]
-                            : [],
-                    });
-                  }
-                  setScreen("custom");
-                }}
-                after={<ChevronRight size={16} />}
+                tone="primary"
+                render={<button type="button" onClick={openCustom} />}
               >
-                <span className="text-(--tg-theme-link-color)">
-                  {PRESET_LABEL.CUSTOM}…
-                </span>
+                <CellContent>
+                  <CellTitle>{PRESET_LABEL.CUSTOM}…</CellTitle>
+                </CellContent>
+                {value.preset === "CUSTOM" && <Tick />}
+                <CellChevron />
               </Cell>
-            </Section>
-          </>
-        )}
-
-        {screen === "weekly" && (
-          <Section header="Repeat on">
-            {WEEKDAY_INDEX.map((wd) => {
-              const selected = pendingWeekdays.includes(wd);
-              return (
-                <Cell
-                  key={wd}
-                  onClick={() => {
-                    tickSelection();
-                    setPendingWeekdays((prev) =>
-                      prev.includes(wd)
-                        ? prev.filter((x) => x !== wd)
-                        : [...prev, wd]
-                    );
-                  }}
-                  after={
-                    selected ? (
-                      <Check size={20} style={{ color: tLinkColor }} />
-                    ) : null
-                  }
-                >
-                  {WEEKDAY_FULL[wd]}
-                </Cell>
-              );
-            })}
+            </SectionContent>
           </Section>
         )}
-
-        {screen === "custom" && (
+        {page === "weekly" && (
+          <Section>
+            <SectionHeader>Repeat on</SectionHeader>
+            <SectionContent>
+              {WEEKDAYS.map(({ id, name }) => (
+                <Cell key={id} render={<label />}>
+                  <CellContent>
+                    <CellTitle>{name}</CellTitle>
+                  </CellContent>
+                  <CellAction>
+                    <Checkbox
+                      variant="check"
+                      checked={days.includes(id)}
+                      onCheckedChange={(checked) => {
+                        tick();
+                        setDays(
+                          sortDays(
+                            checked
+                              ? [...days, id]
+                              : days.filter((day) => day !== id)
+                          )
+                        );
+                      }}
+                    />
+                  </CellAction>
+                </Cell>
+              ))}
+            </SectionContent>
+          </Section>
+        )}
+        {page === "custom" && (
           <>
-            {/* "Repeat every" section header carries the verb so the two
-                cells beneath read top-down as the full phrase, e.g.
-                "Repeat every / 2 / weeks". No standalone preview row is
-                needed because the parent Repeat Cell on the amount step
-                already renders the human-readable summary as a subtitle
-                row underneath itself.
-            */}
-            <Section header="Repeat every">
-              <Cell
-                Component="label"
-                htmlFor="recurrence-interval-select"
-                before={<Hash size={20} />}
-                after={
-                  <div className="relative">
-                    <select
-                      id="recurrence-interval-select"
-                      value={value.customInterval}
-                      onChange={(e) => {
-                        tickSelection();
-                        onChange({
-                          ...value,
-                          preset: "CUSTOM",
-                          customInterval: Number(e.target.value),
-                        });
-                      }}
-                      className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-                    >
-                      {INTERVALS.map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                    <Navigation>
-                      <Text>{value.customInterval}</Text>
-                    </Navigation>
-                  </div>
-                }
-              >
-                Interval
-              </Cell>
-              <Cell
-                Component="label"
-                htmlFor="recurrence-frequency-select"
-                before={<Repeat size={20} />}
-                after={
-                  <div className="relative">
-                    <select
-                      id="recurrence-frequency-select"
-                      value={value.customFrequency}
-                      onChange={(e) => {
-                        tickSelection();
-                        onChange({
-                          ...value,
-                          preset: "CUSTOM",
-                          customFrequency: e.target.value as CanonicalFrequency,
-                        });
-                      }}
-                      className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-                    >
-                      {CUSTOM_FREQS.map((f) => (
-                        <option key={f} value={f}>
-                          {FREQ_UNIT_PLURAL[f]}
-                        </option>
-                      ))}
-                    </select>
-                    <Navigation>
-                      <Text>
-                        {freqUnit(value.customFrequency, value.customInterval)}
-                      </Text>
-                    </Navigation>
-                  </div>
-                }
-              >
-                Frequency
-              </Cell>
+            <Section>
+              <SectionHeader>Repeat every</SectionHeader>
+              <SectionContent>
+                <SelectCell
+                  label="Interval"
+                  value={String(value.customInterval)}
+                  onChange={(next) =>
+                    onChange({ ...value, customInterval: Number(next) })
+                  }
+                  items={INTERVALS}
+                />
+                <SelectCell
+                  label="Frequency"
+                  value={value.customFrequency}
+                  onChange={(next) =>
+                    onChange({
+                      ...value,
+                      customFrequency: next as CanonicalFrequency,
+                      weekdays:
+                        next === "WEEKLY" && value.weekdays.length === 0
+                          ? weekdayOf(startDate)
+                          : value.weekdays,
+                    })
+                  }
+                  items={FREQUENCIES.map((frequency) => ({
+                    value: frequency,
+                    label: `${UNIT_SINGULAR[frequency]}${value.customInterval === 1 ? "" : "s"}`,
+                  }))}
+                />
+              </SectionContent>
             </Section>
-            {isWeekly && (
-              <Section header="On these days">
-                <div className="flex justify-between gap-1.5 p-3">
-                  {WEEKDAYS.map((d) => {
-                    const selected = value.weekdays.includes(d.id);
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        aria-pressed={selected}
-                        aria-label={WEEKDAY_FULL[d.id]}
-                        onClick={() => {
-                          tickSelection();
-                          const next = selected
-                            ? value.weekdays.filter((w) => w !== d.id)
-                            : [...value.weekdays, d.id];
-                          onChange({ ...value, weekdays: next });
-                        }}
-                        className={
-                          // Use SDK signals + inline style for the selected
-                          // colors. Telegram CSS vars are unreliable across
-                          // clients; the SDK signals have JS-side fallbacks
-                          // that work even when the vars aren't passed through.
-                          // Mirrors the pattern in AmountFormStep / other
-                          // theme-color uses in this codebase.
-                          "flex size-8 items-center justify-center rounded-full text-[13px] font-medium transition-colors " +
-                          (selected
-                            ? "shadow-sm"
-                            : "bg-(--tg-theme-secondary-bg-color)")
-                        }
-                        style={
-                          selected
-                            ? {
-                                backgroundColor: tButtonColor,
-                                color: tButtonTextColor,
-                              }
-                            : undefined
-                        }
-                      >
-                        {d.label}
-                      </button>
-                    );
-                  })}
-                </div>
+            {customWeekly && (
+              <Section>
+                <SectionHeader>On these days</SectionHeader>
+                <SectionContent className="p-2.5">
+                  <ChipGroup
+                    multiple
+                    aria-label="On these days"
+                    className="grid grid-cols-7 justify-items-center gap-0"
+                    value={value.weekdays}
+                    onValueChange={(next) => {
+                      tick();
+                      onChange({ ...value, weekdays: sortDays(next) });
+                    }}
+                  >
+                    {WEEKDAYS.map(({ id, name, short }) => (
+                      <Chip key={id} value={id} aria-label={name} shape="round">
+                        {short}
+                      </Chip>
+                    ))}
+                  </ChipGroup>
+                </SectionContent>
+                <FormErrors
+                  list={[
+                    value.weekdays.length === 0 && "Pick at least one day",
+                  ]}
+                />
               </Section>
             )}
           </>
         )}
-      </div>
-    </Modal>
+      </DrawerBody>
+      {page !== "presets" && (
+        <DrawerFooter className="grid-cols-2">
+          <Button variant="secondary" onClick={() => setPage("presets")}>
+            « Back
+          </Button>
+          <Button {...done}>Done</Button>
+        </DrawerFooter>
+      )}
+    </TelegramDrawer>
   );
-}
+};
+
+export default RecurrencePickerSheet;

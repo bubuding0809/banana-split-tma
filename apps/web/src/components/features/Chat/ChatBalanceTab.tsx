@@ -1,18 +1,15 @@
 import { initData, useSignal } from "@telegram-apps/sdk-react";
-import {
-  Avatar,
-  Caption,
-  Cell,
-  Section,
-  Skeleton,
-  Title,
-  Text,
-} from "@telegram-apps/telegram-ui";
-import { useMemo } from "react";
-
-import ChatBalanceCell from "./ChatBalanceCell";
-import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
+import { useMemo, useState } from "react";
+import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
+import ChatBalanceCell, {
+  type CurrencyMap,
+  type MemberWithBalances,
+} from "./ChatBalanceCell";
+import { BalanceSection } from "./ChatPageParts";
+import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
+import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
+
 interface ChatBalanceTabProps {
   chatId: number;
   isSimplified: boolean;
@@ -20,6 +17,10 @@ interface ChatBalanceTabProps {
 const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
   // * Hooks =======================================================================================
   const tUserData = useSignal(initData.user);
+  const [selected, setSelected] = useState<{
+    id: number;
+    type: "debtor" | "creditor";
+  } | null>(null);
 
   // * Variables ===================================================================================
   const userId = tUserData?.id ?? 0;
@@ -35,6 +36,16 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
       userId,
       chatId,
     });
+
+  const { data: chatData } = trpc.chat.getChat.useQuery({ chatId });
+  const { data: supportedCurrencies } =
+    trpc.currency.getSupportedCurrencies.useQuery({});
+
+  const baseCurrency = chatData?.baseCurrency ?? "SGD";
+  const currencyMap = useMemo<CurrencyMap>(
+    () => new Map((supportedCurrencies ?? []).map((c) => [c.code, c])),
+    [supportedCurrencies]
+  );
 
   // Simplified debts query - only fetch when simplified mode is enabled
   const { data: simplifiedDebtsData, status: simplifiedDebtsStatus } =
@@ -114,110 +125,56 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     ? simplifiedDebtsStatus
     : getCreditorStatus;
 
+  // Settling removes the person from the list. That closes the drawer, which
+  // keeps showing them until it is gone.
+  const found =
+    selected &&
+    (selected.type === "debtor" ? displayDebtors : displayCreditors).find(
+      (member) => member.id === selected.id
+    );
+  const shown = useLastValue(found);
+
+  const row = (type: "debtor" | "creditor") => (member: MemberWithBalances) => (
+    <ChatBalanceCell
+      key={member.id}
+      chatId={chatId}
+      member={member}
+      balanceType={type}
+      baseCurrency={baseCurrency}
+      currencyMap={currencyMap}
+      onClick={() => setSelected({ id: member.id, type })}
+    />
+  );
+
   return (
     <section className="pb-24">
-      <div className="shadow-xs">
-        <ConvertCurrenciesCell chatId={chatId} />
-      </div>
-      <div className="mt-4 flex flex-col gap-2 px-4">
-        <Section
-          header={
-            <Title weight="2" className="px-1 py-2" level="3">
-              🚨 Debts
-            </Title>
-          }
-        >
-          {displayCreditorStatus === "pending"
-            ? Array.from({ length: 2 }).map((_, index) => (
-                <Cell
-                  key={index}
-                  before={<Avatar size={40} />}
-                  after={
-                    <Skeleton visible>
-                      <Text>Loading...</Text>
-                    </Skeleton>
-                  }
-                  subhead={
-                    <Skeleton visible>
-                      <Text>Loading...</Text>
-                    </Skeleton>
-                  }
-                >
-                  <Skeleton visible>
-                    <Text>Loading...</Text>
-                  </Skeleton>
-                </Cell>
-              ))
-            : []}
-          {displayCreditors.map((member) => (
-            <ChatBalanceCell
-              key={member.id}
-              member={member}
-              chatId={chatId}
-              isSimplified={isSimplified}
-              balanceType="creditor"
-            />
-          ))}
-          {displayCreditors.length === 0 &&
-          displayCreditorStatus !== "pending" ? (
-            <div className="flex h-16 items-center justify-center">
-              <Caption className="text-center text-gray-500" weight="1">
-                🔥 You are all settled
-              </Caption>
-            </div>
-          ) : (
-            []
-          )}
-        </Section>
-        <Section
-          header={
-            <Title weight="2" className="px-1 py-2" level="3">
-              🤑 Collectables
-            </Title>
-          }
-        >
-          {displayDebtorStatus === "pending"
-            ? Array.from({ length: 2 }).map((_, index) => (
-                <Cell
-                  key={index}
-                  before={<Avatar size={40} />}
-                  after={
-                    <Skeleton visible>
-                      <Text>Loading...</Text>
-                    </Skeleton>
-                  }
-                  subhead={
-                    <Skeleton visible>
-                      <Text>Loading...</Text>
-                    </Skeleton>
-                  }
-                >
-                  <Skeleton visible>
-                    <Text>Loading...</Text>
-                  </Skeleton>
-                </Cell>
-              ))
-            : []}
-          {displayDebtors.map((member) => (
-            <ChatBalanceCell
-              key={member.id}
-              member={member}
-              chatId={chatId}
-              isSimplified={isSimplified}
-              balanceType="debtor"
-            />
-          ))}
-          {displayDebtors.length === 0 && displayDebtorStatus !== "pending" ? (
-            <div className="flex h-16 items-center justify-center">
-              <Caption className="text-center text-gray-500" weight="1">
-                💁 No one owes you
-              </Caption>
-            </div>
-          ) : (
-            []
-          )}
-        </Section>
-      </div>
+      <ConvertCurrenciesCell chatId={chatId} />
+      <BalanceSection
+        title="🚨 Debts"
+        empty="🔥 You are all settled"
+        loading={displayCreditorStatus === "pending"}
+      >
+        {displayCreditors.map(row("creditor"))}
+      </BalanceSection>
+      <BalanceSection
+        title="🤑 Collectables"
+        empty="💁 No one owes you"
+        loading={displayDebtorStatus === "pending"}
+      >
+        {displayDebtors.map(row("debtor"))}
+      </BalanceSection>
+
+      {shown && (
+        <MultiCurrencyBalanceModal
+          key={shown.id}
+          chatId={chatId}
+          modalOpen={!!found}
+          onOpenChange={(open) => !open && setSelected(null)}
+          member={shown}
+          baseCurrency={baseCurrency}
+          currencyMap={currencyMap}
+        />
+      )}
     </section>
   );
 };
