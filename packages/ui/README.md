@@ -76,7 +76,7 @@ In a virtualized list, pass `separator={index > 0}` to each `Cell`, because ever
 
 Light is the default. Put `dark` on `<html>` for dark; popups render into `<body>`, so a class further down does not reach them.
 
-`telegramThemeVars()` in `lib/telegram-theme` turns Telegram's `themeParams` into CSS variables. Set them on `<html>` too.
+`telegramThemeVars()` in `lib/telegram-theme` turns the SDK's `themeParams.state` into CSS variables. Set them on `<html>` too, and toggle `dark` from `themeParams.isDark`.
 
 ## Rules
 

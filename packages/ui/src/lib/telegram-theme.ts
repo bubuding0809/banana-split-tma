@@ -1,20 +1,24 @@
 /**
- * The colors Telegram gives a Mini App. Matches the state of
- * `@telegram-apps/sdk-react`'s `themeParams`, without depending on the SDK.
+ * The colors Telegram gives a Mini App. Accepts `themeParams.state` from
+ * `@telegram-apps/sdk-react`, without depending on the SDK.
  */
 export interface TelegramThemeColors {
   accentTextColor?: string;
-  backgroundColor?: string;
+  bgColor?: string;
   buttonColor?: string;
   buttonTextColor?: string;
   destructiveTextColor?: string;
   hintColor?: string;
-  secondaryBackgroundColor?: string;
-  sectionBackgroundColor?: string;
+  secondaryBgColor?: string;
+  sectionBgColor?: string;
   sectionHeaderTextColor?: string;
   sectionSeparatorColor?: string;
   subtitleTextColor?: string;
   textColor?: string;
+  // The SDK's single-color signals spell these three differently.
+  backgroundColor?: string;
+  secondaryBackgroundColor?: string;
+  sectionBackgroundColor?: string;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -45,15 +49,16 @@ export const telegramThemeVars = (
     return color;
   };
 
+  const page = colors.bgColor ?? colors.backgroundColor;
   const background = set(
     "--background",
-    colors.secondaryBackgroundColor,
-    colors.backgroundColor
+    colors.secondaryBgColor ?? colors.secondaryBackgroundColor,
+    page
   );
   const card = set(
     "--card",
-    colors.sectionBackgroundColor,
-    colors.backgroundColor
+    colors.sectionBgColor ?? colors.sectionBackgroundColor,
+    page
   );
   // Some themes send one color for both. Cards would vanish into the page.
   if (background && card && background.toLowerCase() === card.toLowerCase())

@@ -31,6 +31,23 @@ describe("telegramThemeVars", () => {
     });
   });
 
+  it("reads the names used by themeParams.state", () => {
+    const {
+      backgroundColor,
+      secondaryBackgroundColor,
+      sectionBackgroundColor,
+      ...rest
+    } = NIGHT;
+    expect(
+      telegramThemeVars({
+        ...rest,
+        bgColor: backgroundColor,
+        secondaryBgColor: secondaryBackgroundColor,
+        sectionBgColor: sectionBackgroundColor,
+      })
+    ).toEqual(telegramThemeVars(NIGHT));
+  });
+
   it("leaves everything to the defaults when Telegram sends nothing", () => {
     expect(telegramThemeVars({})).toEqual({});
   });
