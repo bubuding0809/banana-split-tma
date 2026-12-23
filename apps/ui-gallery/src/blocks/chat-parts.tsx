@@ -61,7 +61,7 @@ export const Nothing = ({ children }: { children: ReactNode }) => (
 );
 
 export const VerticalLine = ({ className }: { className?: string }) => (
-  <Separator orientation="vertical" className={cn("flex-none", className)} />
+  <Separator orientation="vertical" className={className} />
 );
 
 // A banana with a mood emoji.

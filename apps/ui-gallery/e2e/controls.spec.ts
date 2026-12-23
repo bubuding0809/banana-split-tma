@@ -498,3 +498,22 @@ test("emoji grid", async ({ page }) => {
   await expect(page.getByText("Picked: 🍕")).toBeVisible();
   await expect(page.locator('[aria-pressed="true"]')).toHaveCount(1);
 });
+
+test("the caret starts before an empty amount", async ({ page }) => {
+  await open(page, "amount-input");
+  const input = page.getByRole("textbox", { name: "Amount in dollars" });
+  await expect(input).toHaveCSS("text-align", "center");
+  await input.fill("");
+  await expect(input).toHaveCSS("text-align", "left");
+});
+
+test("a short vertical separator is centered", async ({ page }) => {
+  await page.goto("/?theme=dark#/blocks/group");
+  await page.getByRole("tab", { name: "Transactions" }).click();
+  const bar = page.locator('[data-slot="floating-bar"]');
+  const outer = await box(bar);
+  const line = await box(bar.locator('[data-slot="separator"]').first());
+  const middle = (part: { y: number; height: number }) =>
+    part.y + part.height / 2;
+  expect(Math.abs(middle(line) - middle(outer))).toBeLessThan(2);
+});

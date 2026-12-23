@@ -5,13 +5,17 @@ import { cn } from "@repo/ui/lib/utils";
 /** Rows draw their own separators. Use this between other content. */
 function Separator({
   className,
+  orientation = "horizontal",
   ...props
 }: PartProps<typeof SeparatorPrimitive>) {
   return (
     <SeparatorPrimitive
       data-slot="separator"
+      orientation={orientation}
       className={cn(
-        "data-[orientation=horizontal]:hairline data-[orientation=vertical]:bg-border data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
+        orientation === "horizontal"
+          ? "hairline"
+          : "bg-border w-px flex-none self-stretch",
         className
       )}
       {...props}

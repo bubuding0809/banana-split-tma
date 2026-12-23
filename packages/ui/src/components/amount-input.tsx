@@ -47,7 +47,8 @@ function AmountInput({
       className={cn(
         "caret-primary placeholder:text-muted-foreground/50 aria-invalid:text-destructive aria-invalid:placeholder:text-destructive/60 min-w-0 bg-transparent tabular-nums outline-none",
         size === "default"
-          ? "max-w-[78%] text-center"
+          ? // Left when empty, so the caret sits before the placeholder.
+            "max-w-[78%] text-center placeholder-shown:text-left"
           : cn("text-heading ml-3 flex-1 text-right", className)
       )}
       {...props}
