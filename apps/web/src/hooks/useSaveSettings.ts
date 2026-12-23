@@ -36,12 +36,17 @@ export const useSaveChat = (chatId: number) => {
   const { getChat } = trpc.useUtils().chat;
   const { saved, failed } = useSaveFeedback();
   return trpc.chat.updateChat.useMutation({
-    onMutate: (patch) => ({
-      undo: applyPatch(
-        (change) => getChat.setData({ chatId }, (prev) => prev && change(prev)),
-        patch
-      ),
-    }),
+    onMutate: async (patch) => {
+      // An answer already on its way would put the old value back.
+      await getChat.cancel({ chatId });
+      return {
+        undo: applyPatch(
+          (change) =>
+            getChat.setData({ chatId }, (prev) => prev && change(prev)),
+          patch
+        ),
+      };
+    },
     onSuccess: () => {
       saved();
       return getChat.invalidate({ chatId });
@@ -49,6 +54,8 @@ export const useSaveChat = (chatId: number) => {
     onError: (_error, _input, context) => {
       context?.undo();
       failed();
+      // Another save of the same field may have changed what undo put back.
+      return getChat.invalidate({ chatId });
     },
   });
 };
@@ -58,12 +65,17 @@ export const useSaveUser = (userId: number) => {
   const { getUser } = trpc.useUtils().user;
   const { saved, failed } = useSaveFeedback();
   return trpc.user.updateUser.useMutation({
-    onMutate: (patch) => ({
-      undo: applyPatch(
-        (change) => getUser.setData({ userId }, (prev) => prev && change(prev)),
-        patch
-      ),
-    }),
+    onMutate: async (patch) => {
+      // An answer already on its way would put the old value back.
+      await getUser.cancel({ userId });
+      return {
+        undo: applyPatch(
+          (change) =>
+            getUser.setData({ userId }, (prev) => prev && change(prev)),
+          patch
+        ),
+      };
+    },
     onSuccess: () => {
       saved();
       return getUser.invalidate({ userId });
@@ -71,6 +83,8 @@ export const useSaveUser = (userId: number) => {
     onError: (_error, _input, context) => {
       context?.undo();
       failed();
+      // Another save of the same field may have changed what undo put back.
+      return getUser.invalidate({ userId });
     },
   });
 };

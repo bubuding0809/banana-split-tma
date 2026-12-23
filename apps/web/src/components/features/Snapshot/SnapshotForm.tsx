@@ -52,12 +52,18 @@ const SnapshotForm = ({
   const { show } = useSnackbar();
   const errorId = useId();
   const [title, setTitle] = useState(initial.title);
-  const [expenseIds, setExpenseIds] = useState(initial.expenseIds);
+  const [selectedIds, setExpenseIds] = useState(initial.expenseIds);
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
+  /** Set at once, so a fast second tap cannot save twice. */
+  const submitting = useRef(false);
 
   const expensesQuery = trpc.expense.getExpenseByChat.useQuery({ chatId });
   const expenses = expensesQuery.data;
+  // Someone may have deleted an expense since. The server refuses unknown ones.
+  const expenseIds = expenses
+    ? selectedIds.filter((id) => expenses.some((expense) => expense.id === id))
+    : selectedIds;
 
   const titleProblem = !title.trim()
     ? "A title is required"
@@ -91,11 +97,13 @@ const SnapshotForm = ({
   });
 
   const handleSubmit = async () => {
+    if (submitting.current) return;
     if (titleProblem || expensesProblem) {
       hapticFeedback.notificationOccurred.ifAvailable("warning");
       setTries((count) => count + 1);
       return;
     }
+    submitting.current = true;
     setSaving(true);
     try {
       await onSubmit({ title: title.trim(), expenseIds });
@@ -103,6 +111,7 @@ const SnapshotForm = ({
       console.error(failed, error);
       hapticFeedback.notificationOccurred.ifAvailable("error");
       show({ title: failed, description: "Please try again." });
+      submitting.current = false;
       setSaving(false);
       return;
     }

@@ -170,6 +170,21 @@ describe("snapshot pages", () => {
     });
   });
 
+  it("saves once on a double tap, without an expense deleted since", async () => {
+    const update = trpcMock.onMutation("snapshot.update");
+    trpcMock.queries["expense.getExpenseByChat"] = [taxi, dinner];
+    show(<EditSnapshotPage chatId={-100} snapshotId="s1" />);
+    expect(screen.getByText("2 selected")).toBeDefined();
+    await act(async () => {
+      mainButton.tap();
+      mainButton.tap();
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ expenseIds: ["Dinner", "Taxi"] })
+    );
+  });
+
   it("lists only my expenses in the details, and deletes", async () => {
     const remove = trpcMock.onMutation("snapshot.delete");
     const close = vi.fn();
