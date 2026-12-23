@@ -110,9 +110,9 @@ describe("snapshot pages", () => {
       .getAllByRole("checkbox")
       .slice(1)
       .map((row) => row.closest("[data-day]")?.textContent);
-    expect(rows[0]).toMatch(/Dinner.*You spent.*20\.00Lent/);
-    expect(rows[1]).toMatch(/Taxi.*Alex spent.*6\.00Borrowed/);
-    expect(rows[2]).toMatch(/Gift.*Unrelated/);
+    expect(rows[0]).toMatch(/Dinner.*You · 7 Dec.*20\.00lent/);
+    expect(rows[1]).toMatch(/Taxi.*Alex · 5 Dec.*6\.00borrowed/);
+    expect(rows[2]).toMatch(/Gift.*Alex · .*15\.00 · 5 Dec.*unrelated/);
   });
 
   it("selects all and none", () => {

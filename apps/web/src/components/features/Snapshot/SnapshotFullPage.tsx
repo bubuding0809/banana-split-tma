@@ -125,13 +125,16 @@ const Charts = ({ aggregations }: { aggregations: SnapshotAggregations }) => {
         });
       }}
     >
-      <TabsList className="mx-4 mb-4" aria-label="Group by">
-        {views.map(({ id, tab }) => (
-          <TabsTrigger key={id} value={id}>
-            {tab}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      {/* Sticks below Telegram's own buttons. Hides the rows that go under it. */}
+      <div className="bg-background sticky top-[calc(var(--inset-top,0px)-16px)] z-20 -mt-4 mb-1 px-4 pb-3 pt-6">
+        <TabsList aria-label="Group by">
+          {views.map(({ id, tab }) => (
+            <TabsTrigger key={id} value={id} className="flex-1">
+              {tab}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
       {views.map(({ id, name, orientation, bars, groups }) => (
         <TabsContent key={id} value={id}>
           <Section>
@@ -172,7 +175,7 @@ const Charts = ({ aggregations }: { aggregations: SnapshotAggregations }) => {
                     amount={item.amountInBase}
                     share={item.userShareInBase}
                     currency={baseCurrency}
-                    date={item.date}
+                    date={id === "date" ? undefined : item.date}
                   />
                 ))}
               </SectionContent>

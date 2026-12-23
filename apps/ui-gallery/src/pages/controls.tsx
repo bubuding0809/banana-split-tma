@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  ChevronDown,
   DollarSignIcon,
   EqualIcon,
   PieChartIcon,
@@ -15,7 +16,7 @@ import {
   CellTitle,
 } from "@repo/ui/components/cell";
 import { Checkbox } from "@repo/ui/components/checkbox";
-import { Chip, ChipGroup } from "@repo/ui/components/chip-group";
+import { Chip, ChipButton, ChipGroup } from "@repo/ui/components/chip-group";
 import {
   OptionCard,
   OptionCardDescription,
@@ -229,6 +230,15 @@ export const ChipDemo = () => {
           ))}
         </ChipGroup>
       </SectionContent>
+      <ChipGroup className="mt-6 px-4" aria-label="On the page">
+        <Chip variant="card" value="mine">
+          Mine
+        </Chip>
+        <ChipButton variant="card">
+          Category
+          <ChevronDown aria-hidden />
+        </ChipButton>
+      </ChipGroup>
     </Section>
   );
 };

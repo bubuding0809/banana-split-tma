@@ -5,7 +5,6 @@ import {
   CellAside,
   CellCaption,
   CellContent,
-  CellDescription,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
@@ -18,8 +17,8 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Section, SectionContent } from "@repo/ui/components/section";
-import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
+import { RowDate, RowDetails } from "../Chat/ExpenseRowParts";
 
 /** Page titles, for the `title` search param. */
 export const SNAPSHOT_TITLES = {
@@ -40,7 +39,8 @@ interface SnapshotExpenseCellProps {
   /** The user's own part. */
   share: number;
   currency: string;
-  date: Date | string;
+  /** Left out under a heading with the date. */
+  date?: Date | string;
 }
 
 export const SnapshotExpenseCell = ({
@@ -52,24 +52,24 @@ export const SnapshotExpenseCell = ({
   currency,
   date,
 }: SnapshotExpenseCellProps) => (
-  <Cell>
+  <Cell className="py-3">
+    {date && <RowDate date={new Date(date)} under="month" />}
     <CellMedia variant="avatar">
       <EmojiTile>{emoji}</EmojiTile>
     </CellMedia>
-    <CellContent>
-      <CellTitle wrap className="font-semibold">
+    <CellContent className="gap-0.5">
+      <CellTitle wrap className="font-medium">
         {description}
       </CellTitle>
-      <CellDescription className="text-foreground">
-        {payerName} spent {formatCurrencyWithCode(amount, currency)}
-      </CellDescription>
-      <CellCaption>{formatExpenseDate(new Date(date))}</CellCaption>
+      <RowDetails details={[formatCurrencyWithCode(amount, currency)]}>
+        {payerName}
+      </RowDetails>
     </CellContent>
-    <CellAside>
+    <CellAside className="gap-0.5">
       <span className="text-destructive">
         {formatCurrencyWithCode(share, currency)}
       </span>
-      <CellCaption>Share</CellCaption>
+      <CellCaption>your share</CellCaption>
     </CellAside>
   </Cell>
 );

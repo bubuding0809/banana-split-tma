@@ -6,11 +6,8 @@ import { Badge } from "@repo/ui/components/badge";
 import {
   Cell,
   CellAction,
-  CellAside,
-  CellCaption,
   CellContent,
   CellControl,
-  CellDescription,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
@@ -36,29 +33,15 @@ import { useMemberName } from "@/hooks/useMemberName";
 import {
   compareDatesDesc,
   formatDateKey,
-  formatExpenseDate,
+  formatExpenseDateCompact,
   formatJumpToDate,
   formatMonthKey,
 } from "@/utils/date";
-import { formatCurrencyWithCode, sumDecimals } from "@/utils/financial";
+import { formatCurrencyWithCode } from "@/utils/financial";
 import { compareTransactions } from "@/utils/transactionHelpers";
+import { RelationAside, relationOf, RowDetails } from "../Chat/ExpenseRowParts";
 
 type Expense = RouterOutputs["expense"]["getExpenseByChat"][number];
-
-const relationOf = ({ payerId, shares }: Expense, userId: number) => {
-  const own = shares.find((share) => share.userId === userId);
-  const isPayer = payerId === userId;
-  if (!isPayer && !own) return { note: "Unrelated" };
-  const amount = isPayer
-    ? sumDecimals(
-        shares.filter((share) => share !== own).map((share) => share.amount)
-      ).toNumber()
-    : (own?.amount ?? 0);
-  if (amount === 0) return { note: "Even" };
-  return isPayer
-    ? { note: "Lent", amount, tone: "text-success" }
-    : { note: "Borrowed", amount, tone: "text-destructive" };
-};
 
 interface ExpenseRowProps {
   expense: Expense;
@@ -80,14 +63,13 @@ const ExpenseRow = memo(
   }: ExpenseRowProps) => {
     const { currency, date, description, id } = expense;
     const payer = useMemberName(expense.chatId, expense.payerId);
-    const { note, amount, tone } = relationOf(expense, userId);
     return (
       <Cell
         data-day={formatDateKey(new Date(date))}
         selected={picked}
         // A chat can have hundreds of expenses. Rows off screen are not drawn.
         className={cn(
-          "scroll-mt-28 transition-colors duration-300 [contain-intrinsic-size:auto_84px] [content-visibility:auto]",
+          "scroll-mt-28 py-3 transition-colors duration-300 [contain-intrinsic-size:auto_66px] [content-visibility:auto]",
           lit && "bg-primary/25"
         )}
         render={<label />}
@@ -99,29 +81,26 @@ const ExpenseRow = memo(
             onCheckedChange={(checked) => onToggle(id, checked)}
           />
         </CellControl>
-        <CellMedia variant="avatar" className="self-center">
+        <CellMedia variant="avatar">
           <EmojiTile>{emoji}</EmojiTile>
         </CellMedia>
-        <CellContent>
-          <CellTitle wrap className="font-semibold">
+        <CellContent className="gap-0.5">
+          <CellTitle wrap className="font-medium">
             {description}
           </CellTitle>
-          <CellDescription
-            className={payer.isYou ? "text-primary" : "text-foreground"}
+          <RowDetails
+            details={[
+              // The checkbox takes space, and the user's own part is on the right.
+              ...(relationOf(expense, userId).amount === undefined
+                ? [formatCurrencyWithCode(expense.amount, currency)]
+                : []),
+              formatExpenseDateCompact(new Date(date)),
+            ]}
           >
-            {payer.firstName} spent{" "}
-            {formatCurrencyWithCode(expense.amount, currency)}
-          </CellDescription>
-          <CellCaption>{formatExpenseDate(new Date(date))}</CellCaption>
+            {payer.firstName}
+          </RowDetails>
         </CellContent>
-        <CellAside>
-          {amount !== undefined && (
-            <span className={tone}>
-              {formatCurrencyWithCode(amount, currency)}
-            </span>
-          )}
-          <CellCaption>{note}</CellCaption>
-        </CellAside>
+        <RelationAside expense={expense} userId={userId} />
       </Cell>
     );
   }

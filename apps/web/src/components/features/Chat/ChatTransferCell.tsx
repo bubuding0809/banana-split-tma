@@ -1,12 +1,11 @@
 import { Forward } from "lucide-react";
+import { CellAside } from "@repo/ui/components/cell";
 import { IconTile } from "@repo/ui/components/icon-tile";
+import { Skeleton } from "@repo/ui/components/skeleton";
 import { useMemberName } from "@/hooks/useMemberName";
 import type { TransferTransaction } from "@/types/transaction.types";
 import { formatCurrencyWithCode } from "@/utils/financial";
-import TransactionRow, {
-  MemberPair,
-  type TransactionRowState,
-} from "./TransactionRow";
+import TransactionRow, { type TransactionRowState } from "./TransactionRow";
 
 interface ChatTransferCellProps extends TransactionRowState {
   chatId: number;
@@ -22,12 +21,13 @@ const ChatTransferCell = ({
   // Both people are in both groups, so this chat can name them.
   const debtor = useMemberName(chatId, debtorId);
   const creditor = useMemberName(chatId, creditorId);
+  const loading = debtor.loading || creditor.loading;
 
   return (
     <TransactionRow
       {...row}
       transaction={transfer}
-      loading={debtor.loading || creditor.loading}
+      loading={loading}
       media={
         <IconTile
           color="blue"
@@ -38,20 +38,15 @@ const ChatTransferCell = ({
           <Forward />
         </IconTile>
       }
-      label={`Transferred ${direction === "out" ? "to" : "from"} ${transfer.counterpartChatTitle}`}
-      title={formatCurrencyWithCode(amount, currency)}
-      caption={
-        <>
-          <span className="text-foreground font-medium">
-            {debtor.isYou ? "Your" : `${debtor.firstName}’s`}
-          </span>{" "}
-          debt to{" "}
-          <span className="text-foreground font-medium">
-            {creditor.isYou ? "you" : creditor.firstName}
-          </span>
-        </>
+      title={
+        loading ? (
+          <Skeleton className="w-28" />
+        ) : (
+          `${debtor.isYou ? "Your" : `${debtor.firstName}’s`} debt to ${creditor.isYou ? "you" : creditor.firstName}`
+        )
       }
-      aside={<MemberPair from={debtorId} to={creditorId} />}
+      description={`Moved ${direction === "out" ? "to" : "from"} ${transfer.counterpartChatTitle}`}
+      aside={<CellAside>{formatCurrencyWithCode(amount, currency)}</CellAside>}
     />
   );
 };

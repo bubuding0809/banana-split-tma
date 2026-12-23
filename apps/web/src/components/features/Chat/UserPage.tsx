@@ -236,7 +236,7 @@ const UserPage = () => {
           onSelect={handleTabSelect}
         />
 
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
           {selectedTab === "groups" && meData && (
             <UserBalancesTab
               initialBaseCurrency={meData.baseCurrency}

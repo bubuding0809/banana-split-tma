@@ -90,7 +90,7 @@ function CellContent({ className, ...props }: ComponentProps<"span">) {
   );
 }
 
-/** Leading checkbox or radio. Goes before `CellMedia`. */
+/** Leading checkbox, radio or date. Goes before `CellMedia`. */
 function CellControl({ className, ...props }: ComponentProps<"span">) {
   return (
     <span

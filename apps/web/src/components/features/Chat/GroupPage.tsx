@@ -348,7 +348,7 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
         />
 
         {/* Render selected tab */}
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
           {selectedTab === "balance" && (
             <ChatBalanceTab chatId={chatId} isSimplified={isSimplified} />
           )}

@@ -1,4 +1,11 @@
-import { format, getMonth, getYear, compareDesc, compareAsc } from "date-fns";
+import {
+  format,
+  getMonth,
+  getYear,
+  compareDesc,
+  compareAsc,
+  isThisYear,
+} from "date-fns";
 
 /**
  * Normalize a date to midnight (00:00:00) in the local timezone
@@ -23,6 +30,10 @@ export const formatExpenseDate = (date: Date): string => {
 export const formatExpenseDateShort = (date: Date): string => {
   return format(date, "do MMM");
 };
+
+/** The year only when it is not this year, for a row with little space. */
+export const formatExpenseDateCompact = (date: Date): string =>
+  format(date, isThisYear(date) ? "d MMM" : "d MMM yyyy");
 
 /**
  * Format createdAt for short display in expense cells when sorting by createdAt

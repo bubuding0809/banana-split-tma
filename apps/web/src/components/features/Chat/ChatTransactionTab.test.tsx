@@ -179,19 +179,19 @@ describe("ChatTransactionTab", () => {
 
   it("uses the saved name when Telegram does not know a member", () => {
     tab();
-    expect(screen.getByText("Alex Carter spent")).toBeTruthy();
+    expect(screen.getByText("Alex")).toBeTruthy();
     expect(document.body.textContent).not.toContain("undefined");
   });
 
   it("prefers the current Telegram name", () => {
     mocks.telegramMember = { user: { first_name: "Lex" } };
     tab();
-    expect(screen.getByText("Lex spent")).toBeTruthy();
+    expect(screen.getByText("Lex")).toBeTruthy();
   });
 
   it("shows what you owe in the currency of the expense", async () => {
     tab();
-    fireEvent.click(screen.getByText("Alex Carter spent"));
+    fireEvent.click(screen.getByText("Ramen"));
     const pill = await screen.findByText(/You owe/);
     expect(pill.textContent).toMatch(/JP¥|¥|JPY/);
     expect(pill.textContent).not.toContain("$");
@@ -207,7 +207,7 @@ describe("ChatTransactionTab", () => {
 
   it("asks before it deletes, then updates the balances", async () => {
     tab();
-    fireEvent.click(screen.getByText("Alex Carter spent"));
+    fireEvent.click(screen.getByText("Ramen"));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     expect(mocks.deleteExpense).not.toHaveBeenCalled();
 
@@ -246,13 +246,53 @@ describe("ChatTransactionTab", () => {
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
+  it("shows what you borrowed or lent", () => {
+    mocks.expenses = [ramen, { ...ramen, id: "sushi", payerId: ME }];
+    tab();
+    const row = (id: string) =>
+      document.querySelector(`[data-transaction-id="${id}"]`)!.textContent;
+    expect(row("ramen")).toMatch(
+      /^5Sat.*Ramen.*Alex · .*3,000.*1,500.*borrowed/
+    );
+    expect(row("sushi")).toMatch(/^5Sat.*Ramen.*You · .*3,000.*1,500.*lent/);
+  });
+
+  it("shows a date once for the rows of one day", () => {
+    const next = new Date(2026, 11, 4);
+    mocks.expenses = [
+      ramen,
+      { ...ramen, id: "sushi" },
+      { ...ramen, id: "taxi", date: next, createdAt: next },
+    ];
+    tab();
+    const hidden = screen
+      .getAllByText(/^(Sat|Fri)$/)
+      .map((day) => day.parentElement!.className.includes("opacity-0"));
+    expect(hidden).toEqual([false, true, false]);
+  });
+
+  it("filters from the bar above the list", async () => {
+    tab();
+    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    expect(lastSearch()).toEqual({ relatedOnly: false, showPayments: true });
+    fireEvent.click(screen.getByRole("button", { name: "Category" }));
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Uncategorized" })
+    );
+    // Payments have no category.
+    expect(lastSearch()).toEqual({
+      categoryFilters: ["none"],
+      showPayments: false,
+    });
+  });
+
   it("shows payments and transfers", () => {
     mocks.expenses = [];
     mocks.settlements = [payment];
     mocks.transfers = [transfer];
     tab();
-    expect(screen.getByText("You paid")).toBeTruthy();
-    expect(screen.getByText("Transferred to Ski trip")).toBeTruthy();
+    expect(screen.getByText("You paid Alex")).toBeTruthy();
+    expect(screen.getByText("Moved to Ski trip")).toBeTruthy();
     expect(screen.getByText("December 2026")).toBeTruthy();
   });
 
@@ -278,7 +318,7 @@ describe("ChatTransactionTab", () => {
 
   it("changes the filters, and goes back from the sort options", async () => {
     tab();
-    fireEvent.click(screen.getByRole("button", { name: /^Filters:/ }));
+    fireEvent.click(screen.getByRole("button", { name: "All filters" }));
     fireEvent.click(
       await screen.findByRole("switch", { name: "Include Payments" })
     );
@@ -293,7 +333,7 @@ describe("ChatTransactionTab", () => {
 
   it("jumps to a day and marks its rows", async () => {
     tab();
-    fireEvent.click(screen.getByRole("button", { name: /^Filters:/ }));
+    fireEvent.click(screen.getByRole("button", { name: "All filters" }));
     fireEvent.click(await screen.findByText("Jump to date"));
     fireEvent.click(await screen.findByRole("button", { name: /December/ }));
     fireEvent.click(await screen.findByText("Sat, Dec 5"));

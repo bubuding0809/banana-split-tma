@@ -1,4 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { isSameDay } from "date-fns";
 import {
   memo,
   type ReactNode,
@@ -42,11 +43,12 @@ type ListItem =
       transaction: CombinedTransaction;
       first: boolean;
       last: boolean;
+      sameDay: boolean;
     };
 
-const ROW_HEIGHT = 76;
+const ROW_HEIGHT = 66;
 const SIZES: Record<ListItem["type"], number> = {
-  top: 128,
+  top: 76,
   loading: 6 * ROW_HEIGHT,
   empty: 240,
   header: 31,
@@ -65,7 +67,7 @@ interface TransactionListProps {
   selectedId?: string;
   flashIds: string[];
   /** Scrolls with the list, above it. */
-  top: ReactNode;
+  top?: ReactNode;
   empty: ReactNode;
   onOpen: (transaction: CombinedTransaction) => void;
   onVisibleMonthChange?: (monthKey: string) => void;
@@ -87,14 +89,15 @@ const TransactionList = ({
   onVisibleMonthChange,
 }: TransactionListProps) => {
   const parentRef = useRef<HTMLDivElement>(null);
+  const hasTop = Boolean(top);
 
   const items = useMemo((): ListItem[] => {
-    const start: ListItem = { type: "top", key: "top" };
-    if (loading) return [start, { type: "loading", key: "loading" }];
+    const start: ListItem[] = hasTop ? [{ type: "top", key: "top" }] : [];
+    if (loading) return [...start, { type: "loading", key: "loading" }];
     if (sortedKeys.length === 0)
-      return [start, { type: "empty", key: "empty" }];
+      return [...start, { type: "empty", key: "empty" }];
     return [
-      start,
+      ...start,
       ...sortedKeys.flatMap((monthKey): ListItem[] => {
         const transactions = groupedTransactions[monthKey];
         return [
@@ -106,12 +109,15 @@ const TransactionList = ({
             transaction,
             first: index === 0,
             last: index === transactions.length - 1,
+            sameDay:
+              index > 0 &&
+              isSameDay(transaction[sortBy], transactions[index - 1][sortBy]),
           })),
         ];
       }),
       { type: "end", key: "end" },
     ];
-  }, [loading, sortedKeys, groupedTransactions]);
+  }, [hasTop, loading, sortedKeys, groupedTransactions, sortBy]);
 
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -220,6 +226,7 @@ const TransactionList = ({
             transaction={item.transaction}
             first={item.first}
             last={item.last}
+            sameDay={item.sameDay}
             sortBy={sortBy}
             chatRows={chatRows}
             selected={item.transaction.id === selectedId}
@@ -240,7 +247,7 @@ const TransactionList = ({
   return (
     <div
       ref={parentRef}
-      className="no-scrollbar h-full overflow-y-auto overscroll-contain contain-strict"
+      className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 contain-strict"
     >
       <div
         className="relative w-full"
@@ -271,6 +278,7 @@ interface TransactionItemProps {
   transaction: CombinedTransaction;
   first: boolean;
   last: boolean;
+  sameDay: boolean;
   sortBy: "date" | "createdAt";
   chatRows: ChatCategoryRow[];
   selected: boolean;
