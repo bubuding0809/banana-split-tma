@@ -191,7 +191,12 @@ test("select", async ({ page }) => {
   await expect(trigger).toContainText("Japanese Yen");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await trigger.press("Enter");
+  // Keys pressed before focus moves into the menu are lost.
+  await expect(
+    page.getByRole("option", { name: "Japanese Yen" })
+  ).toBeFocused();
   await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "US Dollar" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(trigger).toContainText("US Dollar");
   const separator = await page
@@ -511,9 +516,12 @@ test("a short vertical separator is centered", async ({ page }) => {
   await page.goto("/?theme=dark#/blocks/group");
   await page.getByRole("tab", { name: "Transactions" }).click();
   const bar = page.locator('[data-slot="floating-bar"]');
-  const outer = await box(bar);
-  const line = await box(bar.locator('[data-slot="separator"]').first());
   const middle = (part: { y: number; height: number }) =>
     part.y + part.height / 2;
-  expect(Math.abs(middle(line) - middle(outer))).toBeLessThan(2);
+  // The bar slides in, so the two boxes only agree once it has stopped.
+  await expect(async () => {
+    const outer = await box(bar);
+    const line = await box(bar.locator('[data-slot="separator"]').first());
+    expect(Math.abs(middle(line) - middle(outer))).toBeLessThan(2);
+  }).toPass({ timeout: 5000 });
 });

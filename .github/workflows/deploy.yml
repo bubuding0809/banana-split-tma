@@ -258,3 +258,74 @@ jobs:
             --generate-notes \
             --latest
           echo "::notice::Created GitHub Release ${TAG}."
+
+  publish-ui:
+    # No path filter: a run costs one npm lookup unless packages/ui/package.json
+    # has a version that is not on npm yet.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # write: push git tag after successful publish
+      id-token: write # Required for npm Trusted Publishing (OIDC) + provenance
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24 # npm 11+ ships with Node 24; required for OIDC publish auth
+          registry-url: "https://registry.npmjs.org"
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+
+      - name: Check if version already on npm
+        id: check
+        working-directory: packages/ui
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if ! npm view "@banananasplitz/ui" version >/dev/null 2>&1; then
+            # Trusted Publishing can only be set up for a package that exists.
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::@banananasplitz/ui was not found on npm. Publish the first version by hand, see packages/ui/README.md."
+          elif npm view "@banananasplitz/ui@$VERSION" version 2>/dev/null | grep -q .; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::@banananasplitz/ui@$VERSION is already published on npm — skipping publish."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::@banananasplitz/ui@$VERSION is new — will publish."
+          fi
+
+      - name: Install dependencies
+        if: steps.check.outputs.skip == 'false'
+        run: pnpm install --frozen-lockfile
+
+      - name: Test and build the package
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          pnpm --filter @repo/ui test
+          pnpm --filter @repo/ui build:package
+
+      - name: Publish to npm (Trusted Publishing + provenance)
+        if: steps.check.outputs.skip == 'false'
+        # dist/ has its own package.json without workspace: deps, so plain npm
+        # works here.
+        working-directory: packages/ui/dist
+        run: npm publish --access public --provenance
+
+      - name: Tag and release
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: "@banananasplitz/ui@${{ steps.check.outputs.version }}"
+        run: |
+          if [ -n "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+            echo "::notice::Tag ${TAG} already exists — skipping release."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" -m "Release ${TAG}"
+          git push origin "${TAG}"
+          gh release create "${TAG}" --title "${TAG}" --generate-notes --latest=false

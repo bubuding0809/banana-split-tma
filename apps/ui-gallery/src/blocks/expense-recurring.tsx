@@ -251,7 +251,7 @@ export const RecurringDetails = ({
               <CellAside>
                 <span className="font-semibold">{fmt(amount, currency)}</span>
                 <span className="text-footnote text-muted-foreground">
-                  Per fire
+                  Each time
                 </span>
               </CellAside>
             </Cell>

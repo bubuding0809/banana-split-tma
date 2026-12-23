@@ -1023,6 +1023,9 @@ importers:
       "@repo/typescript-config":
         specifier: workspace:*
         version: link:../typescript-config
+      "@telegram-apps/sdk-react":
+        specifier: ^2.0.25
+        version: 2.0.25(@types/react@19.0.10)(react@19.2.4)
       "@types/node":
         specifier: ^22.13.10
         version: 22.19.17
