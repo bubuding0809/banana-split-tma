@@ -1,0 +1,373 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SnackbarProvider } from "@repo/ui/components/snackbar";
+import { router } from "@/test/routerMock";
+import { backButton, mainButton, secondaryButton } from "@/test/telegramSdk";
+import { trpcMock } from "@/test/trpcMock";
+import AddExpensePage from "./AddExpensePage";
+import EditExpensePage from "./EditExpensePage";
+
+vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
+vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
+vi.mock("@/hooks/useStartParams", () => ({
+  default: () => ({ chat_type: "g" }),
+}));
+
+vi.mock("@tanstack/react-router", () => import("@/test/routerMock"));
+
+const CHAT = -100;
+const chat = { baseCurrency: "SGD", timezone: "Asia/Tokyo", threadId: null };
+const members = [
+  { id: 1, firstName: "Robin", lastName: null, username: "robin" },
+  { id: 2, firstName: "Alex", lastName: "Carter", username: null },
+  { id: 3, firstName: "Sam", lastName: "Wilson", username: "sam" },
+];
+const showAdd = () =>
+  render(
+    <SnackbarProvider>
+      <AddExpensePage chatId={CHAT} />
+    </SnackbarProvider>
+  );
+const showEdit = () =>
+  render(
+    <SnackbarProvider>
+      <EditExpensePage chatId={CHAT} expenseId="ramen" />
+    </SnackbarProvider>
+  );
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const tap = (button: { tap: () => void }) => act(async () => button.tap());
+const fillAmount = async (amount = "30") => {
+  type("Amount", amount);
+  type("Description", "Ramen");
+  await tap(mainButton);
+};
+const goToSplit = async (amount?: string) => {
+  await fillAmount(amount);
+  await tap(mainButton);
+};
+const chooseMode = (name: RegExp) =>
+  fireEvent.click(screen.getByRole("radio", { name }));
+
+describe("expense form", () => {
+  beforeEach(() => {
+    router.search = {
+      prevTab: "balance",
+      currentFormStep: 0,
+      membersExpanded: false,
+    };
+    Object.assign(trpcMock.queries, {
+      "chat.getChat": chat,
+      "chat.getMembers": members,
+      "category.listByChat": {
+        items: [
+          { id: "base:food", emoji: "🍜", title: "Food", kind: "base" },
+          { id: "base:other", emoji: "📦", title: "Other", kind: "base" },
+        ],
+      },
+      "currency.getSupportedCurrencies": [
+        {
+          code: "SGD",
+          name: "Singapore Dollar",
+          symbol: "$",
+          countryCode: "sg",
+          flagEmoji: "🇸🇬",
+        },
+      ],
+    });
+    trpcMock.onMutation("category.suggest", { status: "rate_limited" });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    trpcMock.reset();
+    sessionStorage.clear();
+    for (const button of [mainButton, secondaryButton, backButton])
+      button.reset();
+  });
+
+  it("saves an equal split and starts empty the next time", async () => {
+    const create = trpcMock.onMutation("expense.createExpense");
+    showAdd();
+    expect(mainButton.params.text).toBe("Next »");
+    expect(secondaryButton.isVisible()).toBe(false);
+    await goToSplit();
+    expect(mainButton.params.text).toBe("Save 🚀");
+    expect(screen.getByText("3 members selected")).toBeDefined();
+
+    fireEvent.click(screen.getByText("@sam"));
+    await tap(mainButton);
+    await waitFor(() => expect(router.leave).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chatId: CHAT,
+        payerId: 1,
+        amount: 30,
+        description: "Ramen",
+        splitMode: "EQUAL",
+        participantIds: [1, 2],
+        customSplits: undefined,
+        currency: "SGD",
+      })
+    );
+    expect(router.leave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        search: { selectedTab: "transaction", selectedCurrency: "SGD" },
+      })
+    );
+
+    cleanup();
+    router.search = { ...router.search, currentFormStep: 0 };
+    showAdd();
+    expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("");
+  });
+
+  it("says what is missing before it goes on", async () => {
+    showAdd();
+    await tap(mainButton);
+    expect(router.search.currentFormStep).toBe(0);
+    expect(screen.getByText("An amount is required")).toBeDefined();
+    expect(screen.getByText("A Description is required")).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText("Amount"));
+    // Typing fixes the first problem, which must not move the cursor.
+    type("Amount", "1");
+    expect(document.activeElement).toBe(screen.getByLabelText("Amount"));
+    await tap(mainButton);
+    expect(document.activeElement).toBe(screen.getByLabelText("Description"));
+    await fillAmount("0");
+    expect(router.search.currentFormStep).toBe(0);
+    await fillAmount("12.5");
+    expect(router.search.currentFormStep).toBe(1);
+  });
+
+  it("goes back a step, then to the chat, and keeps the draft", async () => {
+    showAdd();
+    await fillAmount();
+    await tap(secondaryButton);
+    expect(router.search.currentFormStep).toBe(0);
+    await tap(backButton);
+    expect(router.leave).toHaveBeenCalledWith(
+      expect.objectContaining({ search: { selectedTab: "balance", title: "" } })
+    );
+    cleanup();
+    showAdd();
+    expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("30");
+  });
+
+  it("keeps what was typed when saving fails", async () => {
+    trpcMock.mutations["expense.createExpense"] = () => {
+      throw new Error("Server is down");
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    showAdd();
+    await goToSplit();
+    await tap(mainButton);
+    expect(await screen.findByText("Server is down")).toBeDefined();
+    expect(router.leave).not.toHaveBeenCalled();
+    expect(mainButton.params).toMatchObject({
+      isEnabled: true,
+      isLoaderVisible: false,
+    });
+    expect(secondaryButton.isVisible()).toBe(true);
+  });
+
+  it("shows the picked payer while the list is folded", async () => {
+    showAdd();
+    await fillAmount();
+    fireEvent.click(screen.getByText("Select from 2 members"));
+    fireEvent.click(screen.getByRole("radio", { name: /Alex Carter/ }));
+    fireEvent.click(screen.getByText("Hide 2 members"));
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(
+      screen
+        .getByRole("radio", { name: /Alex Carter/ })
+        .getAttribute("aria-checked")
+    ).toBe("true");
+  });
+
+  it("splits by shares, and asks before throwing that away", async () => {
+    const create = trpcMock.onMutation("expense.createExpense");
+    showAdd();
+    await goToSplit();
+    // Everyone was added by the app, so there is nothing to lose yet.
+    chooseMode(/Shares/);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await tap(mainButton);
+    expect(screen.getByText("At least one participant required")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Add @robin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Alex Carter" }));
+    fireEvent.click(
+      within(
+        screen.getByRole("group", { name: "Shares for Alex Carter" })
+      ).getByRole("button", { name: "Increase" })
+    );
+    expect(screen.getByText("Total shares: 3")).toBeDefined();
+
+    chooseMode(/Exact/);
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await tap(mainButton);
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        splitMode: "SHARES",
+        participantIds: [1, 2],
+        customSplits: [
+          { userId: 1, amount: 1 },
+          { userId: 2, amount: 2 },
+        ],
+      })
+    );
+  });
+
+  it("only saves exact amounts that add up", async () => {
+    const create = trpcMock.onMutation("expense.createExpense");
+    showAdd();
+    await goToSplit();
+    chooseMode(/Exact/);
+    const drawer = await screen.findByRole("dialog");
+    // Telegram's buttons would lie over the drawer.
+    expect(mainButton.isVisible()).toBe(false);
+    fireEvent.click(within(drawer).getByRole("button", { name: "@robin" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "@sam" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: /Done/ }));
+    await waitFor(() => expect(mainButton.isVisible()).toBe(true));
+
+    await tap(mainButton);
+    expect(
+      screen.getByText("Enter an amount for every participant")
+    ).toBeDefined();
+    type("Amount for @robin", "10.10");
+    type("Amount for @sam", "10");
+    expect(screen.getByText(/^Amounts must add up to .*30/)).toBeDefined();
+    type("Amount for @sam", "19.90");
+    expect(screen.getByText("Amounts balanced")).toBeDefined();
+    await tap(mainButton);
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        splitMode: "EXACT",
+        participantIds: [1, 3],
+        customSplits: [
+          { userId: 1, amount: 10.1 },
+          { userId: 3, amount: 19.9 },
+        ],
+      })
+    );
+  });
+
+  it("saves a repeating expense in the chat's timezone", async () => {
+    const create = trpcMock.onMutation("expense.createExpenseWithRecurrence");
+    showAdd();
+    fireEvent.click(screen.getByRole("button", { name: /Repeat/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Monthly" }));
+    await waitFor(() => expect(mainButton.isVisible()).toBe(true));
+    await goToSplit();
+    await tap(mainButton);
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith({
+      expense: expect.objectContaining({ description: "Ramen" }),
+      recurrence: expect.objectContaining({
+        frequency: "MONTHLY",
+        interval: 1,
+        timezone: "Asia/Tokyo",
+      }),
+    });
+  });
+
+  it("picks a category from the description, which can be changed", async () => {
+    const suggest = trpcMock.onMutation("category.suggest", {
+      status: "match",
+      categoryId: "base:food",
+    });
+    showAdd();
+    await fillAmount();
+    // Still arrives after the user has moved on.
+    expect(await screen.findByText("Auto-picked 🍜 Food")).toBeDefined();
+    expect(suggest).toHaveBeenCalledWith({
+      chatId: CHAT,
+      description: "Ramen",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    const drawer = await screen.findByRole("dialog");
+    expect(router.search.currentFormStep).toBe(0);
+    expect(mainButton.isVisible()).toBe(false);
+    fireEvent.click(within(drawer).getByRole("button", { name: /Other/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Other/ })).toBeDefined()
+    );
+
+    // Clearing it is a choice too, so it stays empty.
+    fireEvent.click(screen.getByRole("button", { name: "Clear category" }));
+    type("Description", "Ramen again");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(suggest).toHaveBeenCalledOnce();
+  });
+
+  it("updates a saved expense without suggesting or repeating", async () => {
+    trpcMock.queries["expense.getExpenseDetails"] = {
+      id: "ramen",
+      amount: 30,
+      description: "Ramen",
+      date: new Date(2026, 11, 5),
+      payerId: 2,
+      currency: "SGD",
+      splitMode: "EXACT",
+      categoryId: null,
+      participants: [{ id: 1 }, { id: 2 }],
+      shares: [
+        { userId: 1, amount: 10 },
+        { userId: 2, amount: 20 },
+      ],
+    };
+    const update = trpcMock.onMutation("expense.updateExpense");
+    const suggest = trpcMock.onMutation("category.suggest");
+    showEdit();
+    expect(screen.queryByText("Repeat")).toBeNull();
+    type("Description", "Ramen dinner");
+    await tap(mainButton);
+    expect(
+      screen
+        .getByRole("radio", { name: /Alex Carter/ })
+        .getAttribute("aria-checked")
+    ).toBe("true");
+    await tap(mainButton);
+    expect(mainButton.params.text).toBe("Update 🚀");
+    // The saved amounts are not thrown away without asking.
+    fireEvent.click(screen.getByRole("radio", { name: /Equal/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await tap(mainButton);
+    await waitFor(() => expect(router.leave).toHaveBeenCalled());
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expenseId: "ramen",
+        description: "Ramen dinner",
+        payerId: 2,
+        categoryId: null,
+        customSplits: [
+          { userId: 1, amount: 10 },
+          { userId: 2, amount: 20 },
+        ],
+      })
+    );
+    expect(suggest).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("can leave while the expense is loading", async () => {
+    showEdit();
+    expect(screen.getByText("Loading expense...")).toBeDefined();
+    await tap(backButton);
+    expect(router.leave).toHaveBeenCalled();
+  });
+});

@@ -1,358 +1,356 @@
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { Repeat } from "lucide-react";
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { type ChatCategoryRow, resolveCategory } from "@repo/categories";
 import {
   Cell,
-  Divider,
-  IconButton,
-  Modal,
-  Navigation,
-  Title,
-} from "@telegram-apps/telegram-ui";
-import VirtualizedCombinedTransactionSegment from "./VirtualizedCombinedTransactionSegment";
-import DateSelector from "./DateSelector";
-import TransactionFiltersCell from "./TransactionFiltersCell";
-import TransactionFiltersModal from "./TransactionFiltersModal";
+  CellAction,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
 import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Repeat as RepeatIcon, X } from "lucide-react";
-import {
-  useState,
-  useRef,
-  useEffect,
-  useMemo,
-  useImperativeHandle,
-  forwardRef,
-} from "react";
-import { useTransactionHighlight } from "@/hooks/useTransactionHighlight";
-import { type VirtualizedCombinedTransactionSegmentRef } from "./VirtualizedCombinedTransactionSegment";
+  Empty,
+  EmptyDescription,
+  EmptyMedia,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import { useLastValue } from "@/hooks/useLastValue";
+import { useTransactionGrouping } from "@/hooks/useTransactionGrouping";
+import type {
+  CombinedTransaction,
+  ExpenseTransaction,
+} from "@/types/transaction.types";
+import type {
+  TransactionSortBy,
+  TransactionSortOrder,
+} from "@/utils/transactionHelpers";
 import { trpc } from "@/utils/trpc";
-import { type ChatCategoryRow } from "@repo/categories";
+import ExpenseDetailsModal from "./ExpenseDetailsModal";
+import SettlementDetailsModal from "./SettlementDetailsModal";
+import TransactionFiltersCell, {
+  type TransactionFilters,
+} from "./TransactionFiltersCell";
+import TransactionFiltersModal from "./TransactionFiltersModal";
+import TransactionList, { type TransactionListRef } from "./TransactionList";
+import TransferDetailsModal from "./TransferDetailsModal";
 
-type SortByOption = "date" | "createdAt";
-type SortOrderOption = "asc" | "desc";
+const FLASH_MS = 2000;
+const NO_FILTERS: string[] = [];
 
-export type ChatTransactionTabRef = VirtualizedCombinedTransactionSegmentRef;
-
-interface ChatTransactionTabProps {
-  chatId: number;
-  /**
-   * Notified when the top-most visible month in the list changes.
-   * The parent page wires this to the shared category-aggregation
-   * ticker so its month picker stays in sync with the list's scroll
-   * position.
-   */
-  onVisibleMonthChange?: (monthKey: string | null) => void;
+export interface ChatTransactionTabRef {
+  scrollToMonth: (monthKey: string) => boolean;
 }
 
-const ChatTransactionTab = forwardRef<
-  ChatTransactionTabRef,
-  ChatTransactionTabProps
->(({ chatId, onVisibleMonthChange }, ref) => {
+interface ChatTransactionTabProps {
+  ref?: Ref<ChatTransactionTabRef>;
+  chatId: number;
+  /** Called with the month that fills most of the screen, for the spending bar. */
+  onVisibleMonthChange?: (monthKey: string) => void;
+}
+
+const ChatTransactionTab = ({
+  ref,
+  chatId,
+  onVisibleMonthChange,
+}: ChatTransactionTabProps) => {
+  // * Hooks =======================================================================================
+  // Both /chat and /chat/$chatId show this tab.
   const {
+    selectedTab,
     selectedExpense,
     selectedSettlement,
     showPayments = true,
     relatedOnly = true,
-    sortBy = "date" as SortByOption,
-    sortOrder = "desc" as SortOrderOption,
-    categoryFilters = [],
+    sortBy = "date",
+    sortOrder = "desc",
+    categoryFilters = NO_FILTERS,
   } = useSearch({ strict: false }) as {
+    selectedTab?: string;
     selectedExpense?: string;
     selectedSettlement?: string;
     showPayments?: boolean;
     relatedOnly?: boolean;
-    sortBy?: SortByOption;
-    sortOrder?: SortOrderOption;
+    sortBy?: TransactionSortBy;
+    sortOrder?: TransactionSortOrder;
     categoryFilters?: string[];
   };
   const navigate = useNavigate();
+  const router = useRouter();
+  const tUserData = useSignal(initData.user);
+  const userId = tUserData?.id ?? 0;
 
-  // Route-agnostic search param updater (supports both /_tma/chat/ and /_tma/chat/$chatId)
-  const updateSearchParams = (
-    updater: (prev: Record<string, unknown>) => Record<string, unknown>
-  ) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    void navigate({ search: updater as any });
-  };
-
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
-  const tButtonColor = useSignal(themeParams.buttonColor);
-
-  const firstLoadDoneRef = useRef(false);
-  const [jumpToDateModalOpen, setJumpToDateModalOpen] = useState(false);
-  const [monthGroupedData, setMonthGroupedData] = useState<
-    {
-      monthKey: string;
-      monthDisplay: string;
-      dates: { key: string; display: string; transactionIds: string[] }[];
-    }[]
-  >([]);
+  const listRef = useRef<TransactionListRef>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [flashIds, setFlashIds] = useState<string[]>([]);
+  // From a link in a bot message, or on the way back from an edit page.
+  const [linkedId] = useState(selectedExpense ?? selectedSettlement);
+  const [openedId, setOpenedId] = useState(linkedId);
 
-  const { highlightTransactions } = useTransactionHighlight(tButtonColor);
-  const virtualizedRef = useRef<VirtualizedCombinedTransactionSegmentRef>(null);
+  useImperativeHandle(ref, () => ({
+    scrollToMonth: (monthKey) =>
+      listRef.current?.scrollToMonth(monthKey) ?? false,
+  }));
 
-  // Expose the virtualized list's imperative API to the parent so the
-  // floating aggregation ticker (now mounted at the page level) can
-  // drive scrollToMonth without having to climb back through a ref
-  // chain.
-  useImperativeHandle(
-    ref,
-    () => ({
-      scrollToTransaction: (transactionId: string) =>
-        virtualizedRef.current?.scrollToTransaction(transactionId) ??
-        Promise.resolve(false),
-      scrollToMonth: (monthKey: string) =>
-        virtualizedRef.current?.scrollToMonth(monthKey) ??
-        Promise.resolve(false),
-    }),
-    []
+  const updateSearch = useCallback(
+    (changes: Record<string, unknown>) => {
+      void navigate({
+        search: ((prev: Record<string, unknown>) => ({
+          ...prev,
+          ...changes,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        })) as any,
+        replace: true,
+      });
+    },
+    [navigate]
   );
 
-  // Auto-scroll to a deep-linked expense or settlement (e.g. tapped from
-  // a bot notification's "View Expense" or "View payment" button). The
-  // virtualized segment's `scrollToTransaction` only succeeds once the
-  // underlying query has resolved AND the target is present in the
-  // current filtered view. On a cold deep-link open the data isn't
-  // there yet, so the first call returns false. Poll on a short
-  // interval until it succeeds or we hit the cap — cheap, contained to
-  // this mount, and naturally gives up for deleted/filtered-out
-  // transactions without user-visible noise.
-  useEffect(() => {
-    const targetId = selectedExpense ?? selectedSettlement;
-    if (!targetId || firstLoadDoneRef.current) return;
-
-    let cancelled = false;
-    const MAX_ATTEMPTS = 25; // ~5s at 200ms
-    const INTERVAL_MS = 200;
-
-    const run = async () => {
-      for (let i = 0; i < MAX_ATTEMPTS; i++) {
-        if (cancelled) return;
-        const ok = await virtualizedRef.current?.scrollToTransaction(targetId);
-        if (ok) {
-          firstLoadDoneRef.current = true;
-          return;
-        }
-        await new Promise((r) => setTimeout(r, INTERVAL_MS));
-      }
-      // Give up quietly. Target may be deleted or filtered out — the
-      // user still lands on the transaction tab and can scroll/filter
-      // manually.
-      firstLoadDoneRef.current = true;
-    };
-
-    run();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedExpense, selectedSettlement]);
-
-  // * Queries ==================================================================================
+  // * Queries =====================================================================================
+  const { data: expensesData, isLoading: isExpensesLoading } =
+    trpc.expense.getAllExpensesByChat.useQuery({ chatId });
+  const expenses = expensesData as ExpenseTransaction[] | undefined;
+  const { data: settlements, isLoading: isSettlementsLoading } =
+    trpc.settlement.getAllSettlementsByChat.useQuery({ chatId });
+  const { data: transfers, isLoading: isTransfersLoading } =
+    trpc.debtTransfer.getAllByChat.useQuery({ chatId });
   const { data: categoriesData } = trpc.category.listByChat.useQuery({
     chatId,
   });
+  const { data: recurringTemplates } = trpc.expense.recurring.list.useQuery({
+    chatId,
+  });
 
-  const { data: recurringTemplates, status: recurringTemplatesStatus } =
-    trpc.expense.recurring.list.useQuery({ chatId });
-
+  // * Variables ===================================================================================
+  const loading =
+    isExpensesLoading || isSettlementsLoading || isTransfersLoading;
   const recurringCount = recurringTemplates?.length ?? 0;
-  const showRecurringCell =
-    recurringTemplatesStatus === "success" && recurringCount > 0;
+  const hasTransactions = [expenses, settlements, transfers].some(
+    (list) => !!list?.length
+  );
+  const filters: TransactionFilters = {
+    showPayments,
+    relatedOnly,
+    sortBy,
+    sortOrder,
+  };
 
   const chatRows = useMemo<ChatCategoryRow[]>(
     () =>
       (categoriesData?.items ?? [])
-        .filter((c) => c.kind === "custom")
-        .map((c) => ({
-          id: c.id.replace(/^chat:/, ""),
-          emoji: c.emoji,
-          title: c.title,
+        .filter(({ kind }) => kind === "custom")
+        .map(({ id, emoji, title }) => ({
+          id: id.replace(/^chat:/, ""),
+          emoji,
+          title,
         })),
     [categoriesData]
   );
 
-  const handlePaymentsToggle = (event: React.ChangeEvent<HTMLInputElement>) => {
-    hapticFeedback.selectionChanged();
-    updateSearchParams((prev) => ({
-      ...prev,
-      showPayments: event.target.checked,
-    }));
+  // "none" stands for expenses without a category.
+  const filteredExpenses = useMemo(
+    () =>
+      categoryFilters.length === 0
+        ? expenses
+        : expenses?.filter(({ categoryId }) =>
+            categoryFilters.includes(categoryId ?? "none")
+          ),
+    [expenses, categoryFilters]
+  );
+
+  const { groupedTransactions, sortedKeys, monthGroupedData } =
+    useTransactionGrouping({
+      expenses: filteredExpenses,
+      settlements,
+      transfers,
+      showPayments,
+      relatedOnly,
+      userId,
+      sortBy,
+      sortOrder,
+    });
+
+  // Looked up without the filters, so a link always opens its transaction.
+  const expense = expenses?.find(({ id }) => id === openedId);
+  const settlement = settlements?.find(({ id }) => id === openedId);
+  const transfer = transfers?.find(({ id }) => id === openedId);
+  const shownExpense = useLastValue(expense);
+  const shownSettlement = useLastValue(settlement);
+  const shownTransfer = useLastValue(transfer);
+  const shownCategory =
+    shownExpense && resolveCategory(shownExpense.categoryId, chatRows);
+
+  // * Effects =====================================================================================
+  const scrolledToLink = useRef(false);
+  useEffect(() => {
+    if (!linkedId || loading || scrolledToLink.current) return;
+    scrolledToLink.current = true;
+    listRef.current?.scrollToTransaction(linkedId);
+  }, [linkedId, loading]);
+
+  useEffect(() => {
+    if (flashIds.length === 0) return;
+    const timer = setTimeout(() => setFlashIds([]), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flashIds]);
+
+  // * Handlers ====================================================================================
+  const editLink = useCallback(
+    ({ id, payerId }: { id: string; payerId: number }) => ({
+      to: "/chat/$chatId/edit-expense/$expenseId" as const,
+      params: { chatId: String(chatId), expenseId: id },
+      search: {
+        title: "✍️ Edit Expense",
+        prevTab: selectedTab,
+        membersExpanded: payerId !== userId,
+      },
+    }),
+    [chatId, selectedTab, userId]
+  );
+
+  const handleOpen = useCallback(
+    (transaction: CombinedTransaction) => {
+      setOpenedId(transaction.id);
+      if (transaction.type !== "expense") return;
+      // In the URL, so that Back from an edit page opens it again.
+      updateSearch({ selectedExpense: transaction.id });
+      void router.preloadRoute(editLink(transaction));
+    },
+    [updateSearch, router, editLink]
+  );
+
+  const handleDetailsOpenChange = (open: boolean) => {
+    if (open) return;
+    setOpenedId(undefined);
+    updateSearch({ selectedExpense: undefined, selectedSettlement: undefined });
   };
 
-  const handleRelatedOnlyToggle = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    hapticFeedback.selectionChanged();
-    updateSearchParams((prev) => ({
-      ...prev,
-      relatedOnly: event.target.checked,
-    }));
-  };
-
-  const handleSortByChange = (newSortBy: SortByOption) => {
-    hapticFeedback.selectionChanged();
-    updateSearchParams((prev) => ({
-      ...prev,
-      sortBy: newSortBy,
-    }));
-  };
-
-  const handleSortOrderChange = (newSortOrder: SortOrderOption) => {
-    hapticFeedback.selectionChanged();
-    updateSearchParams((prev) => ({
-      ...prev,
-      sortOrder: newSortOrder,
-    }));
-  };
-
-  const handleDateSelect = async (dateKey: string) => {
-    if (!dateKey) return;
-
-    // Find the transaction IDs for this date across all months
-    let selectedDate:
-      | { key: string; display: string; transactionIds: string[] }
-      | undefined;
-
-    for (const month of monthGroupedData) {
-      selectedDate = month.dates.find((date) => date.key === dateKey);
-      if (selectedDate) break;
-    }
-
-    if (!selectedDate || selectedDate.transactionIds.length === 0) return;
-
-    hapticFeedback.selectionChanged();
-
-    // Close whichever modal is open
-    if (jumpToDateModalOpen) {
-      setJumpToDateModalOpen(false);
-    } else {
-      setFiltersOpen(false);
-    }
-
-    // Use virtual scrolling if available, otherwise fallback to DOM scrolling
-    const firstTransactionId = selectedDate.transactionIds[0];
-    const scrollSuccess =
-      await virtualizedRef.current?.scrollToTransaction(firstTransactionId);
-
-    if (scrollSuccess) {
-      // Wait for virtual elements to be rendered, then highlight
-      setTimeout(() => {
-        highlightTransactions(selectedDate!.transactionIds, false);
-      }, 100);
-    } else {
-      // Fallback to original highlighting with scroll
-      highlightTransactions(selectedDate.transactionIds, true);
-    }
+  const handleDateSelect = (transactionIds: string[]) => {
+    listRef.current?.scrollToTransaction(transactionIds[0]);
+    setFlashIds(transactionIds);
   };
 
   return (
-    <section className="relative flex h-full flex-col">
-      {/* Transaction filters section */}
-      <div className="shadow-xs">
-        <TransactionFiltersCell
-          showPayments={showPayments}
-          relatedOnly={relatedOnly}
-          sortBy={sortBy}
-          sortOrder={sortOrder}
-          onOpenModal={() => setFiltersOpen(true)}
-        />
-        <Divider />
-        {showRecurringCell && (
-          <>
-            <Cell
-              before={
-                <span className="rounded-lg bg-violet-400 p-1.5 dark:bg-violet-700">
-                  <RepeatIcon size={20} color="white" />
-                </span>
-              }
-              after={<Navigation>{recurringCount}</Navigation>}
-              onClick={() => {
-                hapticFeedback.impactOccurred("light");
-                navigate({
-                  to: "/chat/$chatId/recurring-expenses",
-                  params: { chatId: String(chatId) },
-                });
-              }}
-            >
-              Recurring expenses
-            </Cell>
-            <Divider />
-          </>
-        )}
-      </div>
+    <>
+      <TransactionList
+        ref={listRef}
+        chatId={chatId}
+        loading={loading}
+        groupedTransactions={groupedTransactions}
+        sortedKeys={sortedKeys}
+        sortBy={sortBy}
+        chatRows={chatRows}
+        selectedId={openedId}
+        flashIds={flashIds}
+        onOpen={handleOpen}
+        onVisibleMonthChange={onVisibleMonthChange}
+        top={
+          <Section>
+            <SectionContent>
+              <TransactionFiltersCell
+                filters={filters}
+                onClick={() => {
+                  hapticFeedback.impactOccurred.ifAvailable("light");
+                  setFiltersOpen(true);
+                }}
+              />
+              {recurringCount > 0 && (
+                <Cell
+                  render={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticFeedback.impactOccurred.ifAvailable("light");
+                        void navigate({
+                          to: "/chat/$chatId/recurring-expenses",
+                          params: { chatId: String(chatId) },
+                        });
+                      }}
+                    />
+                  }
+                >
+                  <CellMedia>
+                    <IconTile color="purple">
+                      <Repeat />
+                    </IconTile>
+                  </CellMedia>
+                  <CellContent>
+                    <CellTitle>Recurring expenses</CellTitle>
+                  </CellContent>
+                  <CellAction>{recurringCount}</CellAction>
+                  <CellChevron />
+                </Cell>
+              )}
+            </SectionContent>
+          </Section>
+        }
+        empty={
+          <Empty>
+            <EmptyMedia>{hasTransactions ? "🔍" : "🍌"}</EmptyMedia>
+            <EmptyTitle>
+              {hasTransactions
+                ? "No matching transactions"
+                : "No transactions yet"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {hasTransactions
+                ? "Try adjusting your filters to see more"
+                : "Created expenses and settlements will appear here"}
+            </EmptyDescription>
+          </Empty>
+        }
+      />
 
-      {/* Enhanced filters modal */}
       <TransactionFiltersModal
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
-        showPayments={showPayments}
-        relatedOnly={relatedOnly}
-        sortBy={sortBy}
-        sortOrder={sortOrder}
-        onTogglePayments={handlePaymentsToggle}
-        onToggleRelatedOnly={handleRelatedOnlyToggle}
-        onSortByChange={handleSortByChange}
-        onSortOrderChange={handleSortOrderChange}
-        monthGroupedData={monthGroupedData}
+        filters={filters}
+        onFiltersChange={updateSearch}
+        months={monthGroupedData}
         onDateSelect={handleDateSelect}
       />
-
-      {/* Standalone Jump to date modal */}
-      <Modal
-        open={jumpToDateModalOpen}
-        header={
-          <Modal.Header
-            before={
-              <Title level="3" weight="1">
-                Jump to date
-              </Title>
-            }
-            after={
-              <Modal.Close>
-                <IconButton
-                  size="s"
-                  mode="gray"
-                  onClick={() => hapticFeedback.impactOccurred("light")}
-                >
-                  <X
-                    size={20}
-                    strokeWidth={3}
-                    style={{
-                      color: tSubtitleTextColor,
-                    }}
-                  />
-                </IconButton>
-              </Modal.Close>
-            }
-          />
-        }
-        onOpenChange={setJumpToDateModalOpen}
-      >
-        <div className="min-h-64 pb-10">
-          <DateSelector
-            monthGroupedData={monthGroupedData}
-            onDateSelect={handleDateSelect}
-          />
-        </div>
-      </Modal>
-
-      <VirtualizedCombinedTransactionSegment
-        ref={virtualizedRef}
-        chatId={chatId}
-        showPayments={showPayments}
-        onAvailableDatesChange={setMonthGroupedData}
-        categoryFilters={categoryFilters}
-        chatRows={chatRows}
-        onVisibleMonthChange={onVisibleMonthChange}
-      />
-    </section>
+      {shownExpense && (
+        <ExpenseDetailsModal
+          open={!!expense}
+          onOpenChange={handleDetailsOpenChange}
+          expense={shownExpense}
+          categoryEmoji={shownCategory?.emoji}
+          categoryTitle={shownCategory?.title}
+          onEdit={() => {
+            hapticFeedback.impactOccurred.ifAvailable("light");
+            void navigate(editLink(shownExpense));
+          }}
+        />
+      )}
+      {shownSettlement && (
+        <SettlementDetailsModal
+          open={!!settlement}
+          onOpenChange={handleDetailsOpenChange}
+          settlement={shownSettlement}
+        />
+      )}
+      {shownTransfer && (
+        <TransferDetailsModal
+          open={!!transfer}
+          onOpenChange={handleDetailsOpenChange}
+          chatId={chatId}
+          transfer={shownTransfer}
+        />
+      )}
+    </>
   );
-});
-
-ChatTransactionTab.displayName = "ChatTransactionTab";
+};
 
 export default ChatTransactionTab;

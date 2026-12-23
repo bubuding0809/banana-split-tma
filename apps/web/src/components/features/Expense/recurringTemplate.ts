@@ -1,0 +1,110 @@
+import { format } from "date-fns";
+import type { RecurrenceValue } from "./RecurrencePickerSheet";
+import {
+  type CanonicalFrequency,
+  nextOccurrenceAfter,
+  presetToTemplate,
+  type Weekday,
+} from "./recurrencePresets";
+
+/** The procedures return `any`, so this says what is in it. */
+export interface RecurringTemplate {
+  id: string;
+  chatId: number;
+  payerId: number;
+  description: string;
+  amount: number;
+  currency: string;
+  splitMode: "EQUAL" | "PERCENTAGE" | "EXACT" | "SHARES";
+  participantIds: number[];
+  categoryId: string | null;
+  frequency: CanonicalFrequency;
+  interval: number;
+  weekdays: Weekday[];
+  /** The first date. */
+  anchorDate: Date;
+  endDate: Date | null;
+}
+
+type RawTemplate = Omit<
+  RecurringTemplate,
+  "chatId" | "payerId" | "amount" | "participantIds" | "anchorDate" | "endDate"
+> & {
+  // Telegram ids arrive as bigint, which breaks query keys.
+  chatId: number | bigint;
+  payerId: number | bigint;
+  participantIds: (number | bigint)[];
+  amount: number | string;
+  anchorDate: Date | string;
+  endDate: Date | string | null;
+};
+
+export const toRecurringTemplate = (raw: RawTemplate): RecurringTemplate => ({
+  ...raw,
+  chatId: Number(raw.chatId),
+  payerId: Number(raw.payerId),
+  participantIds: raw.participantIds.map(Number),
+  amount: Number(raw.amount),
+  anchorDate: new Date(raw.anchorDate),
+  endDate: raw.endDate ? new Date(raw.endDate) : null,
+});
+
+export const toRecurrenceValue = ({
+  frequency,
+  interval,
+  weekdays,
+  endDate,
+}: RecurringTemplate): RecurrenceValue => ({
+  preset: interval === 1 ? frequency : "CUSTOM",
+  customFrequency: frequency,
+  customInterval: interval,
+  weekdays,
+  endDate: endDate ? format(endDate, "yyyy-MM-dd") : undefined,
+});
+
+/** The last day still counts, and AWS stops before the end date. */
+const endOfDay = (date: string) => new Date(`${date}T23:59:59`);
+
+/** Why a changed schedule cannot be saved, or null when it can. */
+export const recurrenceProblem = (
+  value: RecurrenceValue,
+  anchorDate: Date
+): string | null => {
+  const { preset, endDate } = value;
+  if (preset === "NONE") return null;
+  const schedule = presetToTemplate({ ...value, preset, endDate: undefined });
+  if (schedule.frequency === "WEEKLY" && schedule.weekdays.length === 0)
+    return "Pick at least one day";
+  if (!endDate) return null;
+  // Without a date left to fire on, AWS rejects the schedule.
+  const next = nextOccurrenceAfter(anchorDate, schedule);
+  return endOfDay(endDate) < next
+    ? `End date must be on or after ${format(next, "d MMM yyyy")} (the next occurrence)`
+    : null;
+};
+
+/** Only what is different from the saved schedule, or null when nothing is. */
+export const recurrenceChanges = (
+  template: RecurringTemplate,
+  value: RecurrenceValue
+) => {
+  const { preset } = value;
+  if (preset === "NONE") return null;
+  const saved = toRecurrenceValue(template);
+  const next = presetToTemplate({ ...value, preset, endDate: undefined });
+  const daysKey = (days: Weekday[]) => [...days].sort().join();
+
+  const changes = {
+    ...(next.frequency !== template.frequency && {
+      frequency: next.frequency,
+    }),
+    ...(next.interval !== template.interval && { interval: next.interval }),
+    ...(daysKey(next.weekdays) !== daysKey(template.weekdays) && {
+      weekdays: next.weekdays,
+    }),
+    ...(value.endDate !== saved.endDate && {
+      endDate: value.endDate ? endOfDay(value.endDate) : null,
+    }),
+  };
+  return Object.keys(changes).length > 0 ? changes : null;
+};

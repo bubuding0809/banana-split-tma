@@ -1,207 +1,103 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SnackbarProvider } from "@repo/ui/components/snackbar";
+import { trpcMock } from "@/test/trpcMock";
 import RecurringExpenseDetailsModal from "./RecurringExpenseDetailsModal";
+import type { RecurringTemplate } from "./recurringTemplate";
 
-afterEach(() => {
-  cleanup();
-});
+vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
+vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
 
-vi.mock("@telegram-apps/sdk-react", () => ({
-  hapticFeedback: { impactOccurred: vi.fn() },
-  themeParams: {
-    sectionBackgroundColor: { sub: vi.fn(() => () => {}) },
-    buttonColor: { sub: vi.fn(() => () => {}) },
-    subtitleTextColor: { sub: vi.fn(() => () => {}) },
-  },
-  useSignal: vi.fn(() => "#888888"),
-}));
-
-vi.mock("@telegram-apps/telegram-ui", () => ({
-  Modal: Object.assign(
-    ({
-      open,
-      header,
-      children,
-    }: {
-      open: boolean;
-      header?: React.ReactNode;
-      children?: React.ReactNode;
-    }) =>
-      open ? (
-        <div data-testid="modal">
-          {header}
-          {children}
-        </div>
-      ) : null,
-    {
-      Header: ({ before, after, children }: any) => (
-        <div>
-          {before}
-          {children}
-          {after}
-        </div>
-      ),
-      Close: ({ children }: any) => <>{children}</>,
-    }
-  ),
-  Cell: ({
-    children,
-    after,
-  }: {
-    children?: React.ReactNode;
-    after?: React.ReactNode;
-  }) => (
-    <div>
-      {children}
-      {after}
-    </div>
-  ),
-  Section: ({
-    header,
-    children,
-  }: {
-    header?: string;
-    children?: React.ReactNode;
-  }) => (
-    <div>
-      {header && <h3>{header}</h3>}
-      {children}
-    </div>
-  ),
-  Title: ({ children }: { children?: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
-  Caption: ({ children }: { children?: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
-  Text: ({ children }: { children?: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
-  Badge: ({ children }: { children?: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
-  IconButton: ({ children, onClick, "aria-label": ariaLabel }: any) => (
-    <button aria-label={ariaLabel} onClick={onClick}>
-      {children}
-    </button>
-  ),
-  Skeleton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
-  Info: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-}));
-
-vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    telegram: {
-      getChatMember: {
-        useQuery: vi.fn(() => ({ data: undefined, isLoading: true })),
-      },
-    },
-  },
-}));
-
-vi.mock("@/components/ui/ChatMemberAvatar", () => ({
-  default: () => <div data-testid="avatar" />,
-}));
-
-vi.mock("../Chat/ShareParticipant", () => ({
-  default: ({ userId }: { userId: number }) => (
-    <div data-testid={`share-${userId}`} />
-  ),
-}));
-
-const baseTemplate = {
-  id: "tmpl-1",
+const template: RecurringTemplate = {
+  id: "t",
   chatId: 100,
   payerId: 200,
   description: "Cleaner bill",
-  amount: "200",
+  amount: 200,
   currency: "SGD",
-  splitMode: "EQUAL" as const,
-  participantIds: [200, 300],
-  customSplits: null,
-  categoryId: "cat-1",
-  frequency: "MONTHLY" as const,
+  splitMode: "EQUAL",
+  participantIds: [200, 1],
+  categoryId: null,
+  frequency: "WEEKLY",
   interval: 1,
-  weekdays: [],
-  anchorDate: new Date("2026-04-25"),
-  endDate: new Date("2026-10-31"),
-  timezone: "Asia/Singapore",
-  status: "ACTIVE" as const,
+  weekdays: ["MON", "FRI"],
+  anchorDate: new Date(2026, 3, 25),
+  endDate: null,
 };
+const handlers = { onOpenChange: vi.fn(), onEdit: vi.fn() };
+const show = (changes: Partial<RecurringTemplate> = {}) =>
+  render(
+    <SnackbarProvider>
+      <RecurringExpenseDetailsModal
+        open
+        template={{ ...template, ...changes }}
+        userId={1}
+        {...handlers}
+      />
+    </SnackbarProvider>
+  );
+const headings = () =>
+  screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent);
 
 describe("RecurringExpenseDetailsModal", () => {
-  it("renders all five sections when open with shares", () => {
-    render(
-      <RecurringExpenseDetailsModal
-        open
-        onOpenChange={() => {}}
-        template={baseTemplate}
-        shares={[
-          { userId: 200, amount: 100 },
-          { userId: 300, amount: 100 },
-        ]}
-        userId={200}
-        categoryEmoji="🏠"
-        categoryTitle="Home"
-        onEdit={() => {}}
-      />
-    );
-    expect(screen.getByText("What was this for?")).toBeDefined();
-    expect(screen.getByText("Who paid for this?")).toBeDefined();
-    expect(screen.getByText("Split amounts")).toBeDefined();
-    expect(screen.getByText("How is this expense split?")).toBeDefined();
-    expect(screen.getByText("Schedule")).toBeDefined();
-    expect(screen.getByTestId("share-200")).toBeDefined();
-    expect(screen.getByTestId("share-300")).toBeDefined();
+  beforeEach(() => {
+    trpcMock.queries["telegram.getChatMember"] = {
+      user: { first_name: "Alex", last_name: "Carter" },
+    };
+  });
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    trpcMock.reset();
   });
 
-  it("omits the Split amounts section when there are no shares", () => {
-    render(
-      <RecurringExpenseDetailsModal
-        open
-        onOpenChange={() => {}}
-        template={baseTemplate}
-        shares={[]}
-        userId={200}
-        categoryEmoji="🏠"
-        categoryTitle="Home"
-        onEdit={() => {}}
-      />
-    );
-    expect(screen.queryByText("Split amounts")).toBeNull();
-  });
-
-  it("renders 'Never' for end date when template has no endDate", () => {
-    render(
-      <RecurringExpenseDetailsModal
-        open
-        onOpenChange={() => {}}
-        template={{ ...baseTemplate, endDate: null }}
-        shares={[]}
-        userId={200}
-        categoryEmoji="🏠"
-        categoryTitle="Home"
-        onEdit={() => {}}
-      />
-    );
+  it("shows the expense, the split and the schedule", async () => {
+    show();
+    expect(await screen.findByText("Cleaner bill")).toBeDefined();
+    for (const title of [
+      "What was this for?",
+      "Who paid for this?",
+      "Split amounts",
+      "How is this expense split?",
+      "Schedule",
+    ])
+      expect(headings()).toContain(title);
+    expect(screen.getAllByText(/100\.00/)).toHaveLength(2);
+    expect(screen.getByText("Mon, Fri")).toBeDefined();
     expect(screen.getByText("Never")).toBeDefined();
   });
 
-  it("calls onEdit when pencil clicked", () => {
-    const onEdit = vi.fn();
-    render(
-      <RecurringExpenseDetailsModal
-        open
-        onOpenChange={() => {}}
-        template={baseTemplate}
-        shares={[]}
-        userId={200}
-        categoryEmoji="🏠"
-        categoryTitle="Home"
-        onEdit={onEdit}
-      />
+  it("leaves out amounts it cannot work out", async () => {
+    show({ splitMode: "SHARES" });
+    expect(await screen.findByText("Split by shares")).toBeDefined();
+    expect(headings()).not.toContain("Split amounts");
+  });
+
+  it("edits, and deletes after asking", async () => {
+    const cancel = trpcMock.onMutation("expense.recurring.cancel");
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(handlers.onEdit).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Past expenses are kept.");
+    expect(cancel).not.toHaveBeenCalled();
+    fireEvent.click(
+      [...dialog.querySelectorAll("button")].find(
+        (button) => button.textContent === "Delete"
+      )!
     );
-    screen.getByLabelText("Edit recurring template").click();
-    expect(onEdit).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(handlers.onOpenChange).toHaveBeenCalledWith(false)
+    );
+    expect(cancel).toHaveBeenCalledWith({ templateId: "t" });
+    expect(trpcMock.invalidated).toContain("expense.recurring.list");
   });
 });

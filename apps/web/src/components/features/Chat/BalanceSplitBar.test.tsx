@@ -1,16 +1,8 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import BalanceSplitBar, { computeBalanceTotals } from "./BalanceSplitBar";
 
 afterEach(() => cleanup());
-
-vi.mock("@telegram-apps/sdk-react", () => ({
-  useSignal: () => undefined,
-  themeParams: {},
-}));
-vi.mock("@telegram-apps/telegram-ui", () => ({
-  Skeleton: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
 
 describe("computeBalanceTotals", () => {
   it("splits nets into owe and owed without float drift", () => {
@@ -43,8 +35,12 @@ describe("BalanceSplitBar", () => {
 
   it("normalises slice flex-grow so sub-1 totals still fill the track", () => {
     render(<BalanceSplitBar nets={[-0.3, 0.2]} currency="SGD" />);
-    expect(screen.getByTestId("balance-owe-slice").style.flexGrow).toBe("60");
-    expect(screen.getByTestId("balance-owed-slice").style.flexGrow).toBe("40");
+    const bar = screen.getByRole("img", {
+      name: "You owe 0.30, you are owed 0.20",
+    });
+    expect(
+      [...bar.children].map((slice) => (slice as HTMLElement).style.flexGrow)
+    ).toEqual(["60", "40"]);
   });
 
   it("does not sign a net that rounds to 0.00", () => {

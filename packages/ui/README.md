@@ -83,8 +83,25 @@ Light is the default. Put `dark` on `<html>` for dark; popups render into `<body
 - Do not redefine Tailwind defaults (`--radius-md`, `--text-sm`, the `dark:` variant) in `globals.css`. Apps rely on them outside this library.
 - Components use tokens such as `bg-card`, never `dark:` classes.
 - New text sizes must be added to `lib/utils.ts`, or `cn()` mistakes them for colors.
-- This package does not import tRPC, the router or the Telegram SDK.
+- This package does not import tRPC or the router. Only `src/telegram` imports the Telegram SDK, which is an optional peer dependency.
 - The Telegram clients are GPL v2. Read them for sizes and colors. Do not translate their code or copy their icons.
+
+## Telegram
+
+`@repo/ui/telegram` connects the components to a Mini App: `TelegramScreen`, `TelegramDrawer`, `ConfirmDialog`, `useBackButton` and `useBottomButton`. The app initializes and mounts the SDK. The tests for these are in `apps/web`.
+
+## The npm package
+
+The same source is published as `@banananasplitz/ui`. `pnpm --filter @repo/ui build:package` writes it to `dist/`, with the README and license from `npm/`.
+
+To release, raise `version` in `package.json` and merge to main. The `publish-ui` job in `deploy.yml` publishes a version that npm does not have yet.
+
+npm only lets the pipeline publish a package that already exists, so the first version is published by hand:
+
+1. `npm login`, as an owner of the `banananasplitz` scope.
+2. `pnpm --filter @repo/ui build:package`, then `npm publish --access public` in `packages/ui/dist`.
+
+Before the first release through the pipeline, open the package settings on npmjs.com and add a trusted publisher: GitHub Actions, user `bubuding0809`, repository `banana-split-tma`, workflow `deploy.yml`, with direct `npm publish` allowed. npm drops it if nothing is published within 2 days, so add it just before you merge a new version.
 
 ## Tests
 

@@ -51,6 +51,19 @@ export const formatMonthYear = (date: Date): string => {
 };
 
 /**
+ * Name a "2026-12" key. `new Date("2026-12")` is midnight in UTC, which is
+ * still November west of London.
+ */
+export const formatMonthKey = (
+  monthKey: string,
+  style: "long" | "short" = "long"
+): string =>
+  format(
+    new Date(`${monthKey}-01T00:00:00`),
+    style === "long" ? "MMMM yyyy" : "MMM yyyy"
+  );
+
+/**
  * Compare dates for sorting (newest first)
  */
 export const compareDatesDesc = (a: Date, b: Date): number => {

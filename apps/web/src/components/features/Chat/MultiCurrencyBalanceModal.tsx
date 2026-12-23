@@ -1,172 +1,71 @@
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
-import { formatCurrencyWithCode } from "@/utils/financial";
-import { RouterOutputs } from "@dko/trpc";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { useMemo, useState } from "react";
+import { Button } from "@repo/ui/components/button";
 import {
-  Caption,
   Cell,
-  Info,
-  Modal,
-  Navigation,
-  Section,
-  Skeleton,
-  Text,
-} from "@telegram-apps/telegram-ui";
-import ToPayModal from "./ToPayModal";
-import ToReceiveModal from "./ToReceiveModal";
-import PayNowQR from "./PayNowQR";
-import { useState, useMemo, useEffect, useCallback } from "react";
-import { trpc } from "@/utils/trpc";
+  CellAside,
+  CellChevron,
+  CellContent,
+  CellLabel,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import {
-  mainButton,
-  themeParams,
-  useSignal,
-  hapticFeedback,
-  initData,
-  popup,
-  secondaryButton,
-} from "@telegram-apps/sdk-react";
-import { cn } from "@/utils/cn";
-import { getBalanceColorClass } from "@/utils/financial";
-import { useStartParams } from "@/hooks";
+  Section,
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import MemberAvatar from "@/components/ui/MemberAvatar";
+import { useLastValue } from "@/hooks/useLastValue";
+import { formatCurrencyWithCode } from "@/utils/financial";
+import { trpc } from "@/utils/trpc";
+import BalanceAmount from "./BalanceAmount";
+import type { CurrencyMap, MemberWithBalances } from "./ChatBalanceCell";
+import CopyPhoneButton from "./CopyPhoneButton";
+import PayNowQR from "./PayNowQR";
+import SettleDebtDrawer from "./SettleDebtDrawer";
 
 interface MultiCurrencyBalanceModalProps {
+  chatId: number;
   modalOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  member: NonNullable<RouterOutputs["chat"]["getChat"]>["members"][0] & {
-    balances: {
-      currency: string;
-      amount: number;
-    }[];
-  };
-  balanceType: "debtor" | "creditor";
+  member: MemberWithBalances;
   baseCurrency: string;
-  currencyMap: Map<string, { code: string; name: string; flagEmoji: string }>;
+  currencyMap: CurrencyMap;
 }
 
-interface BalanceEntryCellProps {
-  entry: string | null;
-  onEntryOpen: (entry: string | null) => void;
-  balance: { currency: string; amount: number };
-  currencyInfo: { code: string; name: string; flagEmoji: string } | undefined;
-  BalanceModal: typeof ToPayModal | typeof ToReceiveModal;
-  member: MultiCurrencyBalanceModalProps["member"];
-  baseCurrency: string;
-  multipleRatesData?: {
-    rates: Record<
-      string,
-      {
-        rate: number;
-        lastUpdated: Date;
-        calculationMethod: "direct" | "cross" | "refreshed";
-      }
-    >;
-  };
-  multipleRatesStatus: "error" | "success" | "pending";
-}
-
-const BalanceEntryCell = ({
-  entry,
-  onEntryOpen,
-  balance,
-  currencyInfo,
-  BalanceModal,
-  member,
-  baseCurrency,
-  multipleRatesData,
-  multipleRatesStatus,
-}: BalanceEntryCellProps) => {
-  const absAmount = Math.abs(balance.amount);
-  const tSubtitleColor = useSignal(themeParams.subtitleTextColor);
-
-  // Calculate converted amount if currency differs from base
-  const convertedAmount = useMemo(() => {
-    if (balance.currency === baseCurrency) return null;
-
-    const rateInfo = multipleRatesData?.rates[balance.currency];
-    if (!rateInfo) return null;
-
-    return balance.amount / rateInfo.rate;
-  }, [balance.currency, balance.amount, baseCurrency, multipleRatesData]);
-
-  const handleOpenChange = (open: boolean) => {
-    if (open) {
-      onEntryOpen(balance.currency);
-    } else {
-      onEntryOpen(null);
-    }
-  };
-
-  return (
-    <Cell
-      Component="label"
-      before={
-        <span className="text-2xl">{currencyInfo?.flagEmoji ?? "🌍"}</span>
-      }
-      onClick={() => handleOpenChange(true)}
-      after={
-        <>
-          <Navigation></Navigation>
-          <BalanceModal
-            modalOpen={entry === balance.currency}
-            onOpenChange={handleOpenChange}
-            currency={balance.currency}
-            member={{
-              ...member,
-              balance: balance.amount,
-            }}
-            nested={true}
-            convertedBalance={convertedAmount ?? 0}
-          />
-        </>
-      }
-      subhead={currencyInfo?.name ?? balance.currency}
-    >
-      <div className="flex gap-x-1">
-        <Text className={cn(getBalanceColorClass(balance.amount))}>
-          {formatCurrencyWithCode(absAmount, balance.currency)}
-        </Text>
-        {balance.currency !== baseCurrency && (
-          <Skeleton visible={multipleRatesStatus === "pending"}>
-            <Caption style={{ color: tSubtitleColor }}>
-              or{" "}
-              {convertedAmount !== null &&
-                formatCurrencyWithCode(Math.abs(convertedAmount), baseCurrency)}
-            </Caption>
-          </Skeleton>
-        )}
-      </div>
-    </Cell>
-  );
-};
-
+/** Everything one person and you owe each other in this group. */
 const MultiCurrencyBalanceModal = ({
-  onOpenChange,
+  chatId,
   modalOpen,
+  onOpenChange,
   member,
-  balanceType,
   baseCurrency,
   currencyMap,
 }: MultiCurrencyBalanceModalProps) => {
-  const [openedEntry, setOpenedEntry] = useState<string | null>(null);
+  const [openedCurrency, setOpenedCurrency] = useState<string | null>(null);
+  const { show } = useSnackbar();
   const trpcUtils = trpc.useUtils();
   const tUserData = useSignal(initData.user);
-  const startParams = useStartParams();
-
   const userId = tUserData?.id ?? 0;
-  const chatId = startParams?.chat_id ?? 0;
 
   const { data: dChatData } = trpc.chat.getChat.useQuery({ chatId });
   const { data: memberData } = trpc.user.getUser.useQuery({
     userId: member.id,
   });
 
-  const isDebtor = balanceType === "debtor";
-  const title = "Settle Debts?";
-  const body = isDebtor
-    ? "You"
-    : `${member.firstName} ${member.lastName ?? ""}`;
-  const subhead = isDebtor ? `${member.firstName} owes` : `You owe`;
-  const BalanceModal = isDebtor ? ToReceiveModal : ToPayModal;
+  // Every balance of one person has the same direction.
+  const isDebtor = (member.balances[0]?.amount ?? 0) > 0;
+  const phoneNumber = isDebtor ? undefined : memberData?.phoneNumber;
+
+  const openedBalance = member.balances.find(
+    ({ currency }) => currency === openedCurrency
+  );
+  const shownBalance = useLastValue(openedBalance);
 
   // Extract unique currencies that differ from base currency for conversion
   const uniqueForeignCurrencies = useMemo(() => {
@@ -232,222 +131,151 @@ const MultiCurrencyBalanceModal = ({
   // Settlement mutation
   const settleAllDebtsMutation = trpc.settlement.settleAllDebts.useMutation({
     onSuccess: () => {
-      trpcUtils.chat.getDebtorsMultiCurrency.invalidate({
-        chatId,
-        userId,
-      });
-      trpcUtils.chat.getCreditorsMultiCurrency.invalidate({
-        chatId,
-        userId,
-      });
-      trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({
-        chatId,
-      });
+      trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
+      trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
+      trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
       trpcUtils.currency.getCurrentRate.invalidate();
       trpcUtils.currency.getMultipleRates.invalidate();
       hapticFeedback.notificationOccurred.ifAvailable("success");
+      show({ title: `Settled all with ${member.firstName}` });
       onOpenChange(false);
     },
     onError: (error) => {
       hapticFeedback.notificationOccurred.ifAvailable("error");
-      popup.open.ifAvailable({
-        message: `Failed to settle debts: ${error.message}`,
-      });
+      show({ title: `Failed to settle debts: ${error.message}` });
     },
   });
 
-  const handleSettleAllDebts = useCallback(async () => {
+  const handleSettleAllDebts = () => {
     if (!tUserData?.firstName) {
-      popup.open.ifAvailable({
-        message: "Unable to settle debts. User data not available.",
-      });
+      show({ title: "Unable to settle debts. User data not available." });
       return;
     }
-
-    mainButton.setParams.ifAvailable({
-      isLoaderVisible: true,
-      isEnabled: false,
+    settleAllDebtsMutation.mutate({
+      chatId,
+      senderId: isDebtor ? member.id : userId,
+      receiverId: isDebtor ? userId : member.id,
+      balances: member.balances,
+      sendNotification: true,
+      creditorName: isDebtor ? tUserData.firstName : member.firstName,
+      creditorUsername: isDebtor
+        ? tUserData.username || undefined
+        : member.username || undefined,
+      debtorName: isDebtor ? member.firstName : tUserData.firstName,
+      threadId: dChatData?.threadId,
     });
-
-    try {
-      await settleAllDebtsMutation.mutateAsync({
-        chatId,
-        senderId: isDebtor ? member.id : userId,
-        receiverId: isDebtor ? userId : member.id,
-        balances: member.balances,
-        sendNotification: true,
-        creditorName: isDebtor ? tUserData.firstName : member.firstName,
-        creditorUsername: isDebtor
-          ? tUserData.username || undefined
-          : member.username || undefined,
-        debtorName: isDebtor ? member.firstName : tUserData.firstName,
-        threadId: dChatData?.threadId,
-      });
-    } catch (error) {
-      console.error("Error settling all debts:", error);
-    } finally {
-      mainButton.setParams.ifAvailable({
-        isLoaderVisible: false,
-        isEnabled: true,
-      });
-    }
-  }, [
-    tUserData?.firstName,
-    tUserData?.username,
-    settleAllDebtsMutation,
-    chatId,
-    isDebtor,
-    member.id,
-    member.firstName,
-    member.username,
-    member.balances,
-    userId,
-    dChatData?.threadId,
-  ]);
-
-  useEffect(() => {
-    if (openedEntry === null && modalOpen) {
-      mainButton.setParams.ifAvailable({
-        isVisible: true,
-        isEnabled: true,
-        text: "Settle All ✅",
-      });
-    }
-
-    return () => {
-      mainButton.setParams.ifAvailable({ isVisible: false });
-    };
-  }, [modalOpen, openedEntry, isDebtor]);
-
-  useEffect(() => {
-    if (
-      openedEntry === null &&
-      modalOpen &&
-      !isDebtor &&
-      memberData?.phoneNumber
-    ) {
-      secondaryButton.setParams.ifAvailable({
-        isVisible: true,
-        isEnabled: true,
-        text: `Copy Phone No. 📲`,
-      });
-    }
-
-    return () => {
-      secondaryButton.setParams.ifAvailable({
-        isVisible: false,
-        isEnabled: false,
-      });
-    };
-  }, [modalOpen, openedEntry, isDebtor, memberData?.phoneNumber]);
-
-  useEffect(() => {
-    let offMainButtonClick: VoidFunction | undefined;
-
-    if (openedEntry === null && modalOpen) {
-      offMainButtonClick = mainButton.onClick.ifAvailable(handleSettleAllDebts);
-    }
-
-    return () => offMainButtonClick?.();
-  }, [handleSettleAllDebts, modalOpen, openedEntry]);
-
-  useEffect(() => {
-    let offSecondaryButtonClick: VoidFunction | undefined;
-
-    if (
-      openedEntry === null &&
-      modalOpen &&
-      !isDebtor &&
-      memberData?.phoneNumber
-    ) {
-      offSecondaryButtonClick = secondaryButton.onClick.ifAvailable(
-        async () => {
-          hapticFeedback.impactOccurred.ifAvailable("light");
-          try {
-            await navigator.clipboard.writeText(memberData.phoneNumber!);
-            hapticFeedback.notificationOccurred.ifAvailable("success");
-            secondaryButton.setParams.ifAvailable({
-              text: "✅ Copied",
-              isEnabled: false,
-            });
-            setTimeout(() => {
-              secondaryButton.setParams.ifAvailable({
-                text: "Copy Phone No. 📲",
-                isEnabled: true,
-                isLoaderVisible: false,
-              });
-            }, 500);
-          } catch (error) {
-            console.error("Failed to copy to clipboard:", error);
-            hapticFeedback.notificationOccurred.ifAvailable("error");
-            popup.open.ifAvailable({
-              message: "Failed to copy number to clipboard. Please try again.",
-            });
-          }
-        }
-      );
-    }
-
-    return () => offSecondaryButtonClick?.();
-  }, [modalOpen, openedEntry, isDebtor, memberData?.phoneNumber]);
+  };
 
   return (
-    <Modal
-      header={<Modal.Header>{title}</Modal.Header>}
+    <TelegramDrawer
       open={modalOpen}
       onOpenChange={onOpenChange}
+      title="Settle debts?"
     >
-      <div className="flex max-h-[70vh] min-h-40 flex-col gap-y-2 pb-8 pt-px">
-        <Section className="pe-2">
-          <Cell
-            before={<ChatMemberAvatar userId={member.id} size={48} />}
-            subhead={subhead}
-            after={
-              <Info type="text" subtitle="Total">
-                <Skeleton visible={convertedTotal === null}>
-                  {convertedTotal !== null
-                    ? formatCurrencyWithCode(
-                        Math.abs(convertedTotal),
-                        baseCurrency
-                      )
-                    : "Loading..."}
-                </Skeleton>
-              </Info>
-            }
-          >
-            {body}
-          </Cell>
+      <DrawerBody>
+        <Section>
+          <SectionContent>
+            <Cell>
+              <CellMedia variant="avatar">
+                <MemberAvatar userId={member.id} />
+              </CellMedia>
+              <CellContent>
+                <CellLabel className="text-muted-foreground">
+                  {isDebtor ? `${member.firstName} owes` : "You owe"}
+                </CellLabel>
+                <CellTitle>
+                  {isDebtor
+                    ? "You"
+                    : [member.firstName, member.lastName]
+                        .filter(Boolean)
+                        .join(" ")}
+                </CellTitle>
+              </CellContent>
+              <CellAside>
+                {convertedTotal === null ? (
+                  <Skeleton className="w-20" />
+                ) : (
+                  <span className="font-semibold">
+                    {formatCurrencyWithCode(convertedTotal, baseCurrency)}
+                  </span>
+                )}
+                <span className="text-caption text-muted-foreground">
+                  Total
+                </span>
+              </CellAside>
+            </Cell>
+          </SectionContent>
         </Section>
-        <Section header={"Breakdown"}>
-          {member.balances.map((balance) => (
-            <BalanceEntryCell
-              entry={openedEntry}
-              onEntryOpen={setOpenedEntry}
-              key={balance.currency}
-              balance={balance}
-              currencyInfo={currencyMap.get(balance.currency)}
-              BalanceModal={BalanceModal}
-              member={member}
-              baseCurrency={baseCurrency}
-              multipleRatesData={multipleRatesData}
-              multipleRatesStatus={multipleRatesStatus}
-            />
-          ))}
+
+        <Section>
+          <SectionHeader>Breakdown</SectionHeader>
+          <SectionContent>
+            {member.balances.map(({ currency, amount }) => {
+              const info = currencyMap.get(currency);
+              const rate = multipleRatesData?.rates[currency]?.rate;
+              return (
+                <Cell
+                  key={currency}
+                  render={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticFeedback.impactOccurred.ifAvailable("light");
+                        setOpenedCurrency(currency);
+                      }}
+                    />
+                  }
+                >
+                  <CellMedia variant="emoji">
+                    {info?.flagEmoji ?? "🌍"}
+                  </CellMedia>
+                  <CellContent>
+                    <CellLabel className="text-muted-foreground">
+                      {info?.name ?? currency}
+                    </CellLabel>
+                    <BalanceAmount
+                      amount={amount}
+                      currency={currency}
+                      baseCurrency={baseCurrency}
+                      converted={rate && amount / rate}
+                      converting={multipleRatesStatus === "pending"}
+                    />
+                  </CellContent>
+                  <CellChevron />
+                </Cell>
+              );
+            })}
+          </SectionContent>
         </Section>
-        {!isDebtor &&
-          memberData?.phoneNumber &&
-          baseCurrency === "SGD" &&
-          convertedTotal !== null && (
-            <div className="mt-4">
-              <PayNowQR
-                phoneNumber={memberData.phoneNumber}
-                amount={Math.abs(convertedTotal)}
-                merchantName={member.firstName}
-              />
-            </div>
-          )}
-      </div>
-    </Modal>
+
+        {phoneNumber && baseCurrency === "SGD" && convertedTotal !== null && (
+          <PayNowQR
+            phoneNumber={phoneNumber}
+            amount={Math.abs(convertedTotal)}
+            merchantName={member.firstName}
+          />
+        )}
+
+        {shownBalance && (
+          <SettleDebtDrawer
+            open={!!openedBalance}
+            onOpenChange={(open) => !open && setOpenedCurrency(null)}
+            chatId={chatId}
+            member={member}
+            balance={shownBalance}
+          />
+        )}
+      </DrawerBody>
+      <DrawerFooter>
+        <Button
+          loading={settleAllDebtsMutation.isPending}
+          onClick={handleSettleAllDebts}
+        >
+          Settle All ✅
+        </Button>
+        {phoneNumber && <CopyPhoneButton phoneNumber={phoneNumber} />}
+      </DrawerFooter>
+    </TelegramDrawer>
   );
 };
 

@@ -9,13 +9,6 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@telegram-apps/sdk-react", () => ({
   hapticFeedback: { impactOccurred: { ifAvailable: vi.fn() } },
 }));
-vi.mock("@telegram-apps/telegram-ui", () => ({
-  Cell: ({ children, onClick }: any) => (
-    <button onClick={onClick}>{children}</button>
-  ),
-  Navigation: () => null,
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 describe("DifferentAmountCell", () => {
   it("ToPay: 'Pay a different amount' opens the form prefilled on step 1", () => {

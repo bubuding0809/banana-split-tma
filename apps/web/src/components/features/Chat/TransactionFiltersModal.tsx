@@ -1,230 +1,337 @@
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import {
-  ButtonCell,
-  Caption,
-  Cell,
-  IconButton,
-  Modal,
-  Section,
-  Switch,
-  Title,
-} from "@telegram-apps/telegram-ui";
-import {
-  ArrowLeft,
+  ArrowDown,
   ArrowDownUp,
-  DollarSign,
-  X,
-  Link as LucideLink,
-  ChevronRight,
+  ArrowLeft,
+  ArrowUp,
+  Calendar,
   CalendarArrowUp,
+  Clock,
+  DollarSign,
+  Link as LinkIcon,
 } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import { useState } from "react";
-import DateSelector from "./DateSelector";
-import SortOptionsSelector from "./SortOptionsSelector";
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@repo/ui/components/accordion";
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+import {
+  Cell,
+  CellAction,
+  CellCaption,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { DrawerBody } from "@repo/ui/components/drawer";
+import { IconTile, type IconTileColor } from "@repo/ui/components/icon-tile";
+import { RadioGroup, RadioGroupItem } from "@repo/ui/components/radio-group";
+import {
+  Section,
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Switch } from "@repo/ui/components/switch";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import { useBackButton } from "@/hooks/useBackButton";
+import type { TransactionFilters } from "./TransactionFiltersCell";
 
-type SortByOption = "date" | "createdAt";
-type SortOrderOption = "asc" | "desc";
+const TITLES = {
+  filters: "Filters",
+  date: "Jump to date",
+  sort: "Sort options",
+};
 
-export interface TransactionFiltersModalProps {
+const FilterSwitch = ({
+  color,
+  icon,
+  title,
+  description,
+  checked,
+  onCheckedChange,
+}: {
+  color: IconTileColor;
+  icon: ReactNode;
+  title: string;
+  description: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) => (
+  <Cell render={<label />}>
+    <CellMedia>
+      <IconTile color={color}>{icon}</IconTile>
+    </CellMedia>
+    <CellContent>
+      <CellTitle>{title}</CellTitle>
+      <CellCaption>{description}</CellCaption>
+    </CellContent>
+    <CellAction>
+      <Switch
+        aria-label={title}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+      />
+    </CellAction>
+  </Cell>
+);
+
+const SortSection = <Value extends string>({
+  title,
+  value,
+  options,
+  onChange,
+}: {
+  title: string;
+  value: Value;
+  options: {
+    value: Value;
+    label: string;
+    color: IconTileColor;
+    icon: ReactNode;
+  }[];
+  onChange: (value: Value) => void;
+}) => (
+  <Section>
+    <SectionHeader>{title}</SectionHeader>
+    <SectionContent>
+      <RadioGroup
+        aria-label={title}
+        value={value}
+        onValueChange={(next) => onChange(next as Value)}
+      >
+        {options.map((option) => (
+          <Cell key={option.value} render={<label />}>
+            <CellMedia>
+              <IconTile color={option.color}>{option.icon}</IconTile>
+            </CellMedia>
+            <CellContent>
+              <CellTitle>{option.label}</CellTitle>
+            </CellContent>
+            <CellAction>
+              <RadioGroupItem value={option.value} aria-label={option.label} />
+            </CellAction>
+          </Cell>
+        ))}
+      </RadioGroup>
+    </SectionContent>
+  </Section>
+);
+
+export interface TransactionMonth {
+  monthKey: string;
+  monthDisplay: string;
+  dates: { key: string; display: string; transactionIds: string[] }[];
+}
+
+interface TransactionFiltersModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  showPayments: boolean;
-  relatedOnly: boolean;
-  sortBy: SortByOption;
-  sortOrder: SortOrderOption;
-  onTogglePayments: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  onToggleRelatedOnly: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  onSortByChange: (sortBy: SortByOption) => void;
-  onSortOrderChange: (sortOrder: SortOrderOption) => void;
-  monthGroupedData: {
-    monthKey: string;
-    monthDisplay: string;
-    dates: { key: string; display: string; transactionIds: string[] }[];
-  }[];
-  onDateSelect: (dateKey: string) => void;
+  filters: TransactionFilters;
+  onFiltersChange: (changes: Partial<TransactionFilters>) => void;
+  months: TransactionMonth[];
+  /** Gets the transactions of the picked day. */
+  onDateSelect: (transactionIds: string[]) => void;
 }
 
-export default function TransactionFiltersModal({
+const TransactionFiltersModal = ({
   open,
   onOpenChange,
-  showPayments,
-  relatedOnly,
-  sortBy,
-  sortOrder,
-  onTogglePayments,
-  onToggleRelatedOnly,
-  onSortByChange,
-  onSortOrderChange,
-  monthGroupedData,
+  filters: { showPayments, relatedOnly, sortBy, sortOrder },
+  onFiltersChange,
+  months,
   onDateSelect,
-}: TransactionFiltersModalProps) {
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
-  const [modalView, setModalView] = useState<
-    "filters" | "jumpToDate" | "sortOptions"
-  >("filters");
+}: TransactionFiltersModalProps) => {
+  const [view, setView] = useState<keyof typeof TITLES>("filters");
 
-  const sortByLabel = sortBy === "date" ? "Transaction date" : "Created at";
-  const sortOrderLabel = sortOrder === "desc" ? "Newest first" : "Oldest first";
-
-  const handleJumpToDateTransition = () => {
-    hapticFeedback.impactOccurred("light");
-    setModalView("jumpToDate");
+  const goTo = (next: typeof view) => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    setView(next);
+  };
+  const change = (changes: Partial<TransactionFilters>) => {
+    hapticFeedback.selectionChanged.ifAvailable();
+    onFiltersChange(changes);
   };
 
-  const handleSortOptionsTransition = () => {
-    hapticFeedback.impactOccurred("light");
-    setModalView("sortOptions");
-  };
-
-  const handleBackToFilters = () => {
-    hapticFeedback.impactOccurred("light");
-    setModalView("filters");
-  };
+  // Goes before the drawer's own handler, which closes it.
+  useBackButton(() => goTo("filters"), {
+    active: open && view !== "filters",
+    overlay: true,
+  });
 
   return (
-    <Modal
+    <TelegramDrawer
       open={open}
-      header={
-        <Modal.Header
-          before={
-            modalView !== "filters" ? (
-              <IconButton size="s" mode="gray" onClick={handleBackToFilters}>
-                <ArrowLeft
-                  size={20}
-                  strokeWidth={3}
-                  style={{
-                    color: tSubtitleTextColor,
-                  }}
-                />
-              </IconButton>
-            ) : (
-              <Title level="3" weight="1">
-                Filters
-              </Title>
-            )
-          }
-          after={
-            <Modal.Close>
-              <IconButton
-                size="s"
-                mode="gray"
-                onClick={() => {
-                  hapticFeedback.impactOccurred("light");
-                  setModalView("filters");
-                }}
-              >
-                <X
-                  size={20}
-                  strokeWidth={3}
-                  style={{
-                    color: tSubtitleTextColor,
-                  }}
-                />
-              </IconButton>
-            </Modal.Close>
-          }
-        >
-          <Title level="3" weight="1">
-            {modalView === "filters"
-              ? ""
-              : modalView === "jumpToDate"
-                ? "Jump to date"
-                : "Sort options"}
-          </Title>
-        </Modal.Header>
-      }
-      onOpenChange={(open) => {
-        if (!open) {
-          setModalView("filters");
-        }
-        onOpenChange(open);
-      }}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(isOpen) => !isOpen && setView("filters")}
+      title={TITLES[view]}
     >
-      <div className="min-h-64 pb-10">
-        {modalView === "filters" ? (
-          <>
-            <Section>
-              <ButtonCell
-                before={<CalendarArrowUp size={20} />}
-                onClick={handleJumpToDateTransition}
-              >
-                Jump to date
-              </ButtonCell>
-              <Cell
-                Component="label"
-                before={
-                  <span className="rounded-lg bg-green-500 p-1.5">
-                    <DollarSign size={20} color="white" />
-                  </span>
-                }
-                after={
-                  <Switch checked={showPayments} onChange={onTogglePayments} />
-                }
-                description={
-                  <Caption className="text-wrap">
-                    Include payments in the transaction list
-                  </Caption>
-                }
-              >
-                Include Payments
-              </Cell>
-              <Cell
-                Component="label"
-                before={
-                  <span className="rounded-lg bg-blue-500 p-1.5">
-                    <LucideLink size={20} color="white" />
-                  </span>
-                }
-                after={
-                  <Switch
-                    checked={relatedOnly}
-                    onChange={onToggleRelatedOnly}
-                  />
-                }
-                description={
-                  <Caption className="text-wrap">
-                    Show only transactions that involve you
-                  </Caption>
-                }
-              >
-                Show Related Only
-              </Cell>
-              <Cell
-                onClick={handleSortOptionsTransition}
-                before={
-                  <span className="rounded-lg bg-purple-500 p-1.5">
-                    <ArrowDownUp size={20} color="white" />
-                  </span>
-                }
-                after={<ChevronRight size={20} color="gray" />}
-                description={
-                  <Caption className="text-wrap">
-                    {sortByLabel} &bull; {sortOrderLabel}
-                  </Caption>
-                }
-              >
-                Sort options
-              </Cell>
-            </Section>
-          </>
-        ) : modalView === "jumpToDate" ? (
-          <DateSelector
-            monthGroupedData={monthGroupedData}
-            onDateSelect={onDateSelect}
-          />
-        ) : (
-          <SortOptionsSelector
-            sortBy={sortBy}
-            sortOrder={sortOrder}
-            onSortByChange={onSortByChange}
-            onSortOrderChange={onSortOrderChange}
-          />
+      <DrawerBody className="min-h-[330px]">
+        {view !== "filters" && (
+          <Button
+            variant="ghost"
+            size="toolbar"
+            className="-mt-3 mb-1.5 ml-3 gap-1.5"
+            onClick={() => goTo("filters")}
+          >
+            <ArrowLeft className="size-5" />
+            Filters
+          </Button>
         )}
-      </div>
-    </Modal>
+
+        {view === "filters" && (
+          <Section>
+            <SectionContent>
+              <Cell
+                tone="primary"
+                render={<button type="button" onClick={() => goTo("date")} />}
+              >
+                <CellMedia>
+                  <CalendarArrowUp strokeWidth={1.8} />
+                </CellMedia>
+                <CellContent>
+                  <CellTitle>Jump to date</CellTitle>
+                </CellContent>
+              </Cell>
+              <FilterSwitch
+                color="green"
+                icon={<DollarSign />}
+                title="Include Payments"
+                description="Include payments in the transaction list"
+                checked={showPayments}
+                onCheckedChange={(checked) => change({ showPayments: checked })}
+              />
+              <FilterSwitch
+                color="blue"
+                icon={<LinkIcon />}
+                title="Show Related Only"
+                description="Show only transactions that involve you"
+                checked={relatedOnly}
+                onCheckedChange={(checked) => change({ relatedOnly: checked })}
+              />
+              <Cell
+                render={<button type="button" onClick={() => goTo("sort")} />}
+              >
+                <CellMedia>
+                  <IconTile color="purple">
+                    <ArrowDownUp />
+                  </IconTile>
+                </CellMedia>
+                <CellContent>
+                  <CellTitle>Sort options</CellTitle>
+                  <CellCaption>
+                    {sortBy === "date" ? "Transaction date" : "Created at"} •{" "}
+                    {sortOrder === "desc" ? "Newest first" : "Oldest first"}
+                  </CellCaption>
+                </CellContent>
+                <CellChevron />
+              </Cell>
+            </SectionContent>
+          </Section>
+        )}
+
+        {view === "sort" && (
+          <>
+            <SortSection
+              title="Sort by"
+              value={sortBy}
+              onChange={(value) => change({ sortBy: value })}
+              options={[
+                {
+                  value: "date",
+                  label: "Transaction Date",
+                  color: "orange",
+                  icon: <Calendar />,
+                },
+                {
+                  value: "createdAt",
+                  label: "Created At",
+                  color: "purple",
+                  icon: <Clock />,
+                },
+              ]}
+            />
+            <SortSection
+              title="Order"
+              value={sortOrder}
+              onChange={(value) => change({ sortOrder: value })}
+              options={[
+                {
+                  value: "desc",
+                  label: "Newest first",
+                  color: "gray",
+                  icon: <ArrowDown />,
+                },
+                {
+                  value: "asc",
+                  label: "Oldest first",
+                  color: "gray",
+                  icon: <ArrowUp />,
+                },
+              ]}
+            />
+          </>
+        )}
+
+        {view === "date" && (
+          <Section>
+            <SectionHeader>Choose via a month</SectionHeader>
+            <SectionContent>
+              {months.length === 0 && (
+                <p className="text-callout text-muted-foreground p-4 text-center">
+                  No months available
+                </p>
+              )}
+              <Accordion>
+                {months.map(({ monthKey, monthDisplay, dates }) => (
+                  <AccordionItem key={monthKey} value={monthKey}>
+                    <AccordionTrigger>
+                      <CellContent>
+                        <CellTitle>{monthDisplay}</CellTitle>
+                      </CellContent>
+                      <CellAction>
+                        <Badge>{dates.length}</Badge>
+                      </CellAction>
+                    </AccordionTrigger>
+                    <AccordionContent className="p-0">
+                      {dates.map(({ key, display, transactionIds }) => (
+                        <Cell
+                          key={key}
+                          separator
+                          tone="primary"
+                          className="pl-[61px]"
+                          render={
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticFeedback.impactOccurred.ifAvailable(
+                                  "medium"
+                                );
+                                onOpenChange(false);
+                                onDateSelect(transactionIds);
+                              }}
+                            />
+                          }
+                        >
+                          <CellContent>
+                            <CellTitle>{display}</CellTitle>
+                          </CellContent>
+                        </Cell>
+                      ))}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </SectionContent>
+          </Section>
+        )}
+      </DrawerBody>
+    </TelegramDrawer>
   );
-}
+};
+
+export default TransactionFiltersModal;

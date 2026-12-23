@@ -1,33 +1,25 @@
-import {
-  Avatar,
-  AvatarStack,
-  Blockquote,
-  Cell,
-  Divider,
-  IconButton,
-  Info,
-  Modal,
-  Section,
-  Snackbar,
-  Text,
-  Title,
-} from "@telegram-apps/telegram-ui";
-import {
-  hapticFeedback,
-  initData,
-  popup,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import {
-  ArrowLeftRight,
-  ChevronRight,
-  ChevronsUpDown,
-  LoaderCircle,
-  X,
-} from "lucide-react";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { ArrowLeftRight, ChevronsUpDown } from "lucide-react";
 import { useMemo, useState } from "react";
-import CurrencySelectionModal from "@/components/ui/CurrencySelectionModal";
+import { AvatarGroup } from "@repo/ui/components/avatar";
+import {
+  Cell,
+  CellAction,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { DrawerBody } from "@repo/ui/components/drawer";
+import { EmojiTile } from "@repo/ui/components/emoji-tile";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import { Quote } from "@repo/ui/components/quote";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import { Spinner } from "@repo/ui/components/spinner";
+import ConfirmDialog from "@/components/telegram/ConfirmDialog";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import CurrencyDrawer from "@/components/ui/CurrencyDrawer";
 import { trpc } from "@/utils/trpc";
 
 interface Props {
@@ -35,16 +27,16 @@ interface Props {
 }
 
 export default function ConvertCurrenciesCell({ chatId }: Props) {
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
   const trpcUtils = trpc.useUtils();
 
-  const [convertFromCurrency, setConvertFromCurrency] = useState<string | null>(
-    null
-  );
-  const [targetCurrencyModalOpen, setTargetCurrencyModalOpen] = useState(false);
-  const [snackbar, setSnackbar] = useState<string | null>(null);
+  const { show } = useSnackbar();
+  const [open, setOpen] = useState(false);
+  const [choosingTarget, setChoosingTarget] = useState(false);
+  const [asking, setAsking] = useState(false);
+  // Outlives the dialog, which keeps its text while it fades out.
+  const [pair, setPair] = useState({ from: "", to: "" });
 
   // * Queries ==================================================================================
   const { data: dChatData } = trpc.chat.getChat.useQuery({ chatId });
@@ -76,76 +68,42 @@ export default function ConvertCurrenciesCell({ chatId }: Props) {
       trpcUtils.debtTransfer.getAllByChat.invalidate();
       hapticFeedback.notificationOccurred("success");
       const parts = [
-        result.convertedExpenses > 0 && `${result.convertedExpenses} expenses`,
-        result.convertedSettlements > 0 &&
-          `${result.convertedSettlements} settlements`,
-        result.convertedTransfers > 0 &&
-          `${result.convertedTransfers} transfers`,
-      ].filter(Boolean);
-      setSnackbar(
-        parts.length > 0
-          ? `Converted ${parts.join(", ")}`
-          : "Nothing to convert"
-      );
-      setConvertFromCurrency(null);
+        [result.convertedExpenses, "expense"] as const,
+        [result.convertedSettlements, "settlement"] as const,
+        [result.convertedTransfers, "transfer"] as const,
+      ]
+        .filter(([count]) => count > 0)
+        .map(([count, noun]) => `${count} ${noun}${count === 1 ? "" : "s"}`);
+      show({
+        title:
+          parts.length > 0
+            ? `Converted ${parts.join(", ")}`
+            : "Nothing to convert",
+      });
+      setOpen(false);
     },
     onError: (error) => {
       hapticFeedback.notificationOccurred("error");
-      setSnackbar(error.message || "Conversion failed");
-      setConvertFromCurrency(null);
+      show({ title: error.message || "Conversion failed" });
     },
   });
 
-  const handleSelectFromCurrency = (fromCurrency: string) => {
-    hapticFeedback.impactOccurred("light");
-    setConvertFromCurrency(fromCurrency);
-    setTargetCurrencyModalOpen(true);
-  };
+  const converting = convertCurrencyMutation.isPending;
 
-  const handleTargetCurrencySelect = (targetCurrency: string) => {
-    setTargetCurrencyModalOpen(false);
-    if (convertFromCurrency) {
-      handleConvertCurrency(convertFromCurrency, targetCurrency);
-    }
-    // convertFromCurrency is cleared in mutation onSuccess/onError
-    // or in handleConvertCurrency if user cancels the confirmation popup
-  };
-
-  const handleConvertCurrency = async (
-    fromCurrency: string,
-    toCurrency: string
-  ) => {
-    if (fromCurrency === toCurrency) {
-      setConvertFromCurrency(null);
-      return;
-    }
-
-    const choice = await popup.open.ifAvailable({
-      title: "Convert currencies?",
-      message: `Converts every ${fromCurrency} expense, settlement and transfer in this group to ${toCurrency} at today's rate. Transfers in other groups are not affected. This cannot be undone.`,
-      buttons: [
-        { id: "convert", type: "default", text: "Convert" },
-        { type: "cancel" },
-      ],
+  const handleConvert = () => {
+    convertCurrencyMutation.mutate({
+      chatId,
+      fromCurrency: pair.from,
+      toCurrency: pair.to,
+      userId,
+      // Group notification: gated server-side on chat.type !== "private"
+      // and on having any rows actually converted, so personal chats
+      // and no-op conversions don't post anything.
+      sendNotification: true,
+      actorName: tUserData?.firstName,
+      actorUsername: tUserData?.username,
+      threadId: dChatData?.threadId,
     });
-
-    if (choice === "convert") {
-      convertCurrencyMutation.mutate({
-        chatId,
-        fromCurrency,
-        toCurrency,
-        userId,
-        // Group notification: gated server-side on chat.type !== "private"
-        // and on having any rows actually converted, so personal chats
-        // and no-op conversions don't post anything.
-        sendNotification: true,
-        actorName: tUserData?.firstName,
-        actorUsername: tUserData?.username,
-        threadId: dChatData?.threadId,
-      });
-    } else {
-      setConvertFromCurrency(null);
-    }
   };
 
   const foreignCurrencies = useMemo(() => {
@@ -164,134 +122,132 @@ export default function ConvertCurrenciesCell({ chatId }: Props) {
     dChatData?.baseCurrency,
   ]);
 
+  const targetCurrencies = useMemo(
+    () => [
+      ...new Set([
+        dChatData?.baseCurrency ?? "SGD",
+        ...foreignCurrencies
+          .map((c) => c.currency.code)
+          .filter((code) => code !== pair.from),
+      ]),
+    ],
+    [dChatData?.baseCurrency, foreignCurrencies, pair.from]
+  );
+
   if (!userId) return null;
-  if (foreignCurrencies.length === 0) return null;
 
   return (
     <>
-      <Modal
-        dismissible={!convertCurrencyMutation.isPending}
-        open={convertCurrencyMutation.isPending || undefined}
-        header={
-          <Modal.Header
-            before={
-              <Title level="2" weight="1">
-                Convert currencies
-              </Title>
-            }
-            after={
-              <Modal.Close>
-                <IconButton
-                  size="s"
-                  mode="gray"
-                  onClick={() => hapticFeedback.impactOccurred("light")}
-                >
-                  <X
-                    size={20}
-                    strokeWidth={3}
-                    style={{
-                      color: tSubtitleTextColor,
-                    }}
-                  />
-                </IconButton>
-              </Modal.Close>
-            }
-          ></Modal.Header>
-        }
-        trigger={
-          <Cell
-            Component={"label"}
-            before={
-              <span className="rounded-lg bg-teal-400 p-1.5 dark:bg-teal-700">
-                <ArrowLeftRight size={20} color="white" />
-              </span>
-            }
-            after={
-              <Info
-                type="avatarStack"
-                avatarStack={
-                  <AvatarStack>
-                    {foreignCurrencies.map((c) => (
-                      <Avatar key={c.currency.code} size={28}>
-                        {c.currency.flagEmoji}
-                      </Avatar>
-                    ))}
-                  </AvatarStack>
-                }
-              >
-                <ChevronsUpDown size={20} />
-              </Info>
-            }
-          >
-            <div className="py-1.25">Convert currencies</div>
-          </Cell>
-        }
-      >
-        <div className="flex max-h-[70vh] min-h-40 flex-col gap-y-2 pb-20">
-          <div className="px-4">
-            <Blockquote>
-              {`Select a foreign currency to convert, then choose which currency to convert it to`}
-            </Blockquote>
-          </div>
-          <Section>
-            {foreignCurrencies.map((c) => (
-              <Cell
-                disabled={convertCurrencyMutation.isPending}
-                onClick={() => handleSelectFromCurrency(c.currency.code)}
-                key={c.currency.code}
-                Component={"label"}
-                before={<Text>{c.currency.flagEmoji}</Text>}
-                after={
-                  convertCurrencyMutation.isPending &&
-                  convertFromCurrency === c.currency.code ? (
-                    <LoaderCircle size={20} className="animate-spin" />
-                  ) : (
-                    <ChevronRight size={20} color="gray" />
-                  )
-                }
-              >
-                {convertCurrencyMutation.isPending &&
-                convertFromCurrency === c.currency.code
-                  ? "Converting..."
-                  : `Convert all ${c.currency.code}`}
-              </Cell>
-            ))}
-          </Section>
-        </div>
-      </Modal>
-      <Divider />
-
-      {/* Target currency selection modal for conversion */}
-      <CurrencySelectionModal
-        open={targetCurrencyModalOpen}
-        onOpenChange={(open) => {
-          setTargetCurrencyModalOpen(open);
-          if (!open && !convertCurrencyMutation.isPending) {
-            setConvertFromCurrency(null);
-          }
-        }}
-        selectedCurrency={undefined}
-        onCurrencySelect={handleTargetCurrencySelect}
-        featuredCurrencies={[
-          dChatData?.baseCurrency ?? "SGD",
-          ...(foreignCurrencies
-            .map((c) => c.currency.code)
-            .filter((code) => code !== convertFromCurrency) ?? []),
-        ]}
-        showRecentlyUsed={false}
-        showOthers={true}
-        footerMessage={
-          convertFromCurrency
-            ? `Select a currency to convert all ${convertFromCurrency} transactions to`
-            : undefined
-        }
-      />
-
-      {snackbar && (
-        <Snackbar duration={3000} onClose={() => setSnackbar(null)}>
-          {snackbar}
-        </Snackbar>
+      {foreignCurrencies.length > 0 && (
+        <Section>
+          <SectionContent>
+            <Cell
+              render={
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticFeedback.impactOccurred("light");
+                    setOpen(true);
+                  }}
+                />
+              }
+            >
+              <CellMedia>
+                <IconTile color="cyan">
+                  <ArrowLeftRight />
+                </IconTile>
+              </CellMedia>
+              <CellContent>
+                <CellTitle>Convert currencies</CellTitle>
+              </CellContent>
+              <CellAction>
+                <AvatarGroup className="-my-1">
+                  {foreignCurrencies.map(({ currency }) => (
+                    <EmojiTile
+                      key={currency.code}
+                      className="size-7 rounded-full text-[17px]"
+                    >
+                      {currency.flagEmoji}
+                    </EmojiTile>
+                  ))}
+                </AvatarGroup>
+                <ChevronsUpDown className="size-[18px]" />
+              </CellAction>
+            </Cell>
+          </SectionContent>
+        </Section>
       )}
+
+      <TelegramDrawer
+        open={open}
+        onOpenChange={(next) => !converting && setOpen(next)}
+        title="Convert currencies"
+      >
+        <DrawerBody>
+          <Quote className="mx-4 mb-5">
+            Select a foreign currency to convert, then choose which currency to
+            convert it to
+          </Quote>
+          <Section>
+            <SectionContent>
+              {foreignCurrencies.map(({ currency: { code, flagEmoji } }) => (
+                <Cell
+                  key={code}
+                  render={
+                    <button
+                      type="button"
+                      aria-disabled={converting}
+                      onClick={() => {
+                        if (converting) return;
+                        hapticFeedback.impactOccurred("light");
+                        setPair({ from: code, to: "" });
+                        setChoosingTarget(true);
+                      }}
+                    />
+                  }
+                >
+                  <CellMedia variant="emoji">{flagEmoji}</CellMedia>
+                  <CellContent>
+                    <CellTitle>
+                      {converting && pair.from === code
+                        ? "Converting..."
+                        : `Convert all ${code}`}
+                    </CellTitle>
+                  </CellContent>
+                  {converting && pair.from === code ? (
+                    <CellAction>
+                      <Spinner className="size-5" />
+                    </CellAction>
+                  ) : (
+                    <CellChevron />
+                  )}
+                </Cell>
+              ))}
+            </SectionContent>
+          </Section>
+
+          <CurrencyDrawer
+            open={choosingTarget}
+            onOpenChange={setChoosingTarget}
+            onCurrencySelect={(to) => {
+              if (to === pair.from) return;
+              setPair({ from: pair.from, to });
+              setAsking(true);
+            }}
+            featuredCurrencies={targetCurrencies}
+            showRecentlyUsed={false}
+            footerMessage={`Select a currency to convert all ${pair.from} transactions to`}
+          />
+          <ConfirmDialog
+            open={asking}
+            onOpenChange={setAsking}
+            title="Convert currencies?"
+            description={`Converts every ${pair.from} expense, settlement and transfer in this group to ${pair.to} at today's rate. Transfers in other groups are not affected. This cannot be undone.`}
+            action="Convert"
+            onConfirm={handleConvert}
+          />
+        </DrawerBody>
+      </TelegramDrawer>
     </>
   );
 }

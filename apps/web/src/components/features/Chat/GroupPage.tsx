@@ -1,44 +1,37 @@
 import { getRouteApi, useSearch } from "@tanstack/react-router";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { WandSparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInView } from "react-intersection-observer";
+import type { RouterOutputs } from "@dko/trpc";
 import {
-  hapticFeedback,
-  initData,
-  initDataRaw,
-  themeParams,
-  useSignal,
-  popup,
-} from "@telegram-apps/sdk-react";
-import {
-  Avatar,
-  Caption,
   Cell,
-  Divider,
-  Navigation,
-  Text,
-  Spinner,
-  TabsList,
-  Switch,
-} from "@telegram-apps/telegram-ui";
+  CellAction,
+  CellCaption,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import { Switch } from "@repo/ui/components/switch";
 import useEnsureChatMember from "@hooks/useEnsureChatMember";
 import useStartParams from "@hooks/useStartParams";
-import {
-  ArrowRightLeft,
-  FileSpreadsheet,
-  Settings,
-  WandSparkles,
-} from "lucide-react";
 import { trpc } from "@utils/trpc";
+import ConfirmDialog from "@/components/telegram/ConfirmDialog";
+import LoadingScreen from "@/components/telegram/LoadingScreen";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import useIsMobile from "@/hooks/useIsMobile";
+import { getChatPhotoUrl } from "@/utils/chatPhoto";
+import GroupActionButtons from "../Payment/GroupActionButtons";
+import SnapshotsLink from "../Snapshot/SnapshotsLink";
+import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import ChatBalanceTab from "./ChatBalanceTab";
+import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
 } from "./ChatTransactionTab";
-import CategoryAggregationTicker from "./CategoryAggregationTicker";
-import SnapshotsLink from "../Snapshot/SnapshotsLink";
-import GroupActionButtons from "../Payment/GroupActionButtons";
-import { useInView } from "react-intersection-observer";
-import { cn } from "@/utils/cn";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import useIsMobile from "@/hooks/useIsMobile";
-import { RouterOutputs } from "@dko/trpc";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId");
 
@@ -55,10 +48,11 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   const navigate = routeApi.useNavigate();
   const tUserData = useSignal(initData.user);
   const tStartParams = useStartParams();
-  const tButtonColor = useSignal(themeParams.buttonColor);
-  const tSectionBgColor = useSignal(themeParams.sectionBackgroundColor);
-  const tSecondaryBgColor = useSignal(themeParams.secondaryBackgroundColor);
   const isMobile = useIsMobile();
+  const { show } = useSnackbar();
+  const [askingSimplify, setAskingSimplify] = useState(false);
+  // The dialog keeps its text while it fades out after a change.
+  const [disabling, setDisabling] = useState(false);
 
   // * Variables ===================================================================================
   const isSimplified = chatData?.debtSimplificationEnabled ?? false;
@@ -82,66 +76,24 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
     },
     onError: (error) => {
       console.error("Error updating chat debt simplification", error.message);
-      popup.open({
-        title: "🚨 Error",
-        message:
+      show({
+        title:
           "Something went wrong updating debt simplification, please try again later.",
       });
     },
   });
 
   // * Handlers ====================================================================================
-  const handleSimplificationToggle = async () => {
-    const newValue = !isSimplified;
+  const handleSimplificationToggle = () => {
+    setDisabling(isSimplified);
+    setAskingSimplify(true);
+  };
 
-    if (!newValue) {
-      // If disabling, confirm with the user
-      const id = await popup.open.ifAvailable({
-        title: "⚠️ Disable debt simplification?",
-        message:
-          "Reverting to individual debts might complicate the group's balances, make sure to have consulted with the group before proceeding.",
-        buttons: [
-          {
-            type: "ok",
-            id: "ok",
-          },
-          {
-            type: "cancel",
-          },
-        ],
-      });
-
-      if (id !== "ok") {
-        return;
-      }
-    } else {
-      // If enabling, confirm with the user
-      const id = await popup.open.ifAvailable({
-        title: "🪄 Enable debt simplification?",
-        message:
-          "We will peform some magic to reduce the number of payments you have to make, while ensuring the net balances remain the same.",
-        buttons: [
-          {
-            type: "ok",
-            id: "ok",
-          },
-          {
-            type: "cancel",
-          },
-        ],
-      });
-
-      if (id !== "ok") {
-        return;
-      }
-    }
-
+  const handleSimplificationConfirm = () => {
     updateChatMutation.mutate({
       chatId,
-      debtSimplificationEnabled: newValue,
+      debtSimplificationEnabled: !disabling,
     });
-
-    // Provide haptic feedback
     hapticFeedback.notificationOccurred("success");
   };
 
@@ -166,16 +118,7 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   const userId = tUserData?.id ?? 0;
   const chatId = tStartParams?.chat_id ?? 0;
 
-  // VITE_TRPC_URL points to the lambda's /api/trpc — derive the
-  // sibling /api/chat-photo base.
-  const TRPC_URL = import.meta.env.VITE_TRPC_URL;
-  const CHAT_PHOTO_BASE = TRPC_URL
-    ? TRPC_URL.replace(/\/api\/trpc\/?$/, "/api/chat-photo")
-    : "/api/chat-photo";
-  const rawAuth = initDataRaw();
-  const chatPhotoSrc = rawAuth
-    ? `${CHAT_PHOTO_BASE}/${chatId}?auth=${encodeURIComponent(rawAuth)}`
-    : undefined;
+  const chatPhotoSrc = getChatPhotoUrl(chatId);
 
   // * Effects =====================================================================================
   useEffect(() => {
@@ -206,12 +149,12 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   // here costs nothing when ChatTransactionTab later asks for them too.
   const { data: categoriesData } = trpc.category.listByChat.useQuery(
     { chatId },
-    { enabled: chatId > 0 }
+    { enabled: chatId !== 0 }
   );
   const { data: allExpensesForCounts } =
     trpc.expense.getAllExpensesByChat.useQuery(
       { chatId },
-      { enabled: chatId > 0 }
+      { enabled: chatId !== 0 }
     );
 
   // Count expenses per categoryId (null → "none" bucket). Only used to
@@ -239,28 +182,22 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   );
 
   // * Ticker handlers =============================================================================
-  const handlePickedMonthChange = useCallback(
-    async (monthKey: string | null) => {
-      setPickedMonthKey(monthKey);
-      if (!monthKey) return;
-      programmaticScrollRef.current = true;
-      await chatTransactionTabRef.current?.scrollToMonth(monthKey);
-      // Scroll event fires on next paint; release the guard two rAF
-      // ticks out so our own scroll doesn't bounce back through the
-      // visible-month callback.
+  const handlePickedMonthChange = useCallback((monthKey: string) => {
+    setPickedMonthKey(monthKey);
+    programmaticScrollRef.current = true;
+    chatTransactionTabRef.current?.scrollToMonth(monthKey);
+    // The scroll event fires on the next paint. Without the wait, our own
+    // scroll would come back through the visible-month callback.
+    requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          programmaticScrollRef.current = false;
-        });
+        programmaticScrollRef.current = false;
       });
-    },
-    []
-  );
+    });
+  }, []);
 
-  const handleVisibleMonthChange = useCallback((monthKey: string | null) => {
+  const handleVisibleMonthChange = useCallback((monthKey: string) => {
     if (programmaticScrollRef.current) return;
-    if (!monthKey) return;
-    setPickedMonthKey((prev) => (prev === monthKey ? prev : monthKey));
+    setPickedMonthKey(monthKey);
   }, []);
 
   const handleCategoryFiltersChange = useCallback(
@@ -321,168 +258,97 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
 
   if (isEnsuringChatMember) {
     return (
-      <main className="flex h-[80vh] flex-col items-center justify-center gap-2.5 pb-4">
-        <Spinner size="l" />
-        <Caption weight="1">
-          Adding you to {ensureChatMemberData?.title ?? "group"}
-        </Caption>
-      </main>
+      <LoadingScreen>
+        Adding you to {ensureChatMemberData?.title ?? "group"}
+      </LoadingScreen>
     );
   }
 
+  const handleTabSelect = (tab: typeof selectedTab) => {
+    handleTabChange(tab);
+    if (tab === "balance") {
+      handleScrollToScreenTop();
+      return;
+    }
+    tabListRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+      inline: "nearest",
+    });
+  };
+
   return (
-    <main className="no-scrollbar flex flex-col">
+    <TelegramScreen keepScroll className="no-scrollbar flex flex-col py-0">
       {/* Used to scroll screen to top */}
       <div ref={topRef} className="scroll-mt-24" />
 
-      {/* Small group settings header for mobile */}
       {isMobile && (
-        <section
+        <FloatingHeader
           ref={headerRefReal}
-          className="fixed left-0 top-0 z-20 flex w-full flex-col items-center justify-center gap-2 pt-[52px] shadow"
-          style={{
-            backgroundColor: tSectionBgColor,
-          }}
-        >
-          <div
-            className={cn(
-              "flex items-center gap-2 rounded-full p-1 pe-2 transition-transform",
-              headerInView ? "-translate-y-40" : "translate-y-0"
-            )}
-            style={{
-              backgroundColor: tSecondaryBgColor,
-            }}
-            onClick={handleSettingsClick}
-          >
-            <Avatar size={28} src={chatPhotoSrc} />
-            <Caption weight="2" className="max-w-28 truncate" level="2">
-              {tChatData?.type !== "private"
-                ? tChatData?.title
-                : "Private Chat"}
-            </Caption>
-            <Settings size={18} />
-          </div>
-
-          <Text
-            weight="2"
-            className={cn(
-              "absolute top-[58px] transition-opacity",
-              !headerInView ? "opacity-0" : "opacity-100"
-            )}
-          >
-            👥 Group
-          </Text>
-
-          <Divider className="w-full" />
-        </section>
+          title="👥 Group"
+          name={
+            tChatData?.type === "private"
+              ? "Private Chat"
+              : (tChatData?.title ?? chatData.title)
+          }
+          photoUrl={chatPhotoSrc}
+          collapsed={!headerInView}
+          onClick={handleSettingsClick}
+        />
       )}
 
-      {/* Group settings cells*/}
-      <div ref={headerRef} className="py-1">
-        <Cell
-          onClick={handleSettingsClick}
-          after={<Navigation className="text-nowrap">⚙️</Navigation>}
-          before={
-            <Avatar size={48} src={chatPhotoSrc}>
-              ⏳
-            </Avatar>
-          }
-          subtitle={`${chatData.members.length} members`}
-        >
-          {chatData.title}
-        </Cell>
-      </div>
+      <Section className="mb-4 mt-2">
+        <SectionContent>
+          <div ref={headerRef}>
+            <ProfileRow
+              name={chatData.title}
+              photoUrl={chatPhotoSrc}
+              description={`${chatData.members.length} ${chatData.members.length === 1 ? "member" : "members"}`}
+              onClick={handleSettingsClick}
+            />
+          </div>
+          <SnapshotsLink chatId={chatId} />
+          <Cell render={<label />}>
+            <CellMedia>
+              <IconTile color="blue">
+                <WandSparkles />
+              </IconTile>
+            </CellMedia>
+            <CellContent>
+              <CellTitle>Simplify debts</CellTitle>
+              <CellCaption>Combine debts to simplify payments</CellCaption>
+            </CellContent>
+            <CellAction>
+              <Switch
+                aria-label="Simplify debts"
+                checked={isSimplified}
+                onCheckedChange={handleSimplificationToggle}
+              />
+            </CellAction>
+          </Cell>
+        </SectionContent>
+      </Section>
 
-      <Divider />
-
-      {/* Snapshots link */}
-      <SnapshotsLink chatId={chatId} />
-
-      <Divider />
-
-      {/* Simplify debts toggle */}
-      <Cell
-        Component="label"
-        before={
-          <span
-            className="rounded-lg p-1.5"
-            style={{
-              backgroundColor: tButtonColor,
-            }}
-          >
-            <WandSparkles size={20} color="white" />
-          </span>
-        }
-        after={
-          <Switch
-            checked={isSimplified}
-            onChange={handleSimplificationToggle}
-          />
-        }
-        description="Combine debts to simplify payments"
-        onClick={handleSimplificationToggle}
-      >
-        Simplify debts
-      </Cell>
-
-      <Divider />
-
-      {/* Main action button */}
       <GroupActionButtons chatId={chatId} selectedTab={selectedTab} />
 
       <section
-        className="flex h-screen flex-col bg-neutral-50 pt-1 dark:bg-neutral-900/20"
+        className="flex h-screen flex-col"
         style={{
           height: `calc(100vh - ${headerRefReal.current?.clientHeight ?? 0}px)`,
         }}
       >
-        {/* Tab list */}
-        <div className="px-4" ref={tabListRef}>
-          <TabsList>
-            <TabsList.Item
-              onClick={() => {
-                handleTabChange("balance");
-                handleScrollToScreenTop();
-              }}
-              selected={selectedTab === "balance"}
-            >
-              <div className="flex items-center justify-center gap-1">
-                <FileSpreadsheet size={16} />
-                <Text weight={selectedTab === "balance" ? "2" : "3"}>
-                  Balances
-                </Text>
-              </div>
-            </TabsList.Item>
-            <TabsList.Item
-              onClick={() => {
-                handleTabChange("transaction");
-                tabListRef.current?.scrollIntoView({
-                  behavior: "smooth",
-                  block: "start",
-                  inline: "nearest",
-                });
-              }}
-              selected={selectedTab === "transaction"}
-            >
-              <div className="flex items-center justify-center gap-1">
-                <ArrowRightLeft size={16} />
-                <Text weight={selectedTab === "transaction" ? "2" : "3"}>
-                  Transactions
-                </Text>
-              </div>
-            </TabsList.Item>
-          </TabsList>
-        </div>
-
-        <Divider />
+        <ViewTabs
+          ref={tabListRef}
+          value={selectedTab}
+          tabs={[
+            { value: "balance", label: "Balances" },
+            { value: "transaction", label: "Transactions" },
+          ]}
+          onSelect={handleTabSelect}
+        />
 
         {/* Render selected tab */}
-        <div
-          className="relative flex-1 overflow-y-auto"
-          style={{
-            height: `calc(100vh - ${headerRefReal.current?.offsetHeight ?? 0}px - ${tabListRef.current?.offsetHeight ?? 0}px)`,
-          }}
-        >
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
           {selectedTab === "balance" && (
             <ChatBalanceTab chatId={chatId} isSimplified={isSimplified} />
           )}
@@ -496,25 +362,34 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
         </div>
       </section>
 
-      {/* Floating category-aggregation ticker. Pinned to the viewport
-          bottom so it stays visible as soon as the transaction tab is
-          selected, independent of the tab's internal scroll container.
-          pointer-events-none on the wrapper lets taps pass through the
-          empty margin around the pill; the pill itself re-enables them. */}
       {selectedTab === "transaction" && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30">
-          <CategoryAggregationTicker
-            chatId={chatId}
-            userId={userId}
-            categoryFilters={categoryFilters}
-            categories={allCategories}
-            pickedMonthKey={pickedMonthKey}
-            onPickedMonthChange={handlePickedMonthChange}
-            onCategoryFiltersChange={handleCategoryFiltersChange}
-          />
-        </div>
+        <CategoryAggregationTicker
+          chatId={chatId}
+          userId={userId}
+          categoryFilters={categoryFilters}
+          categories={allCategories}
+          pickedMonthKey={pickedMonthKey}
+          onPickedMonthChange={handlePickedMonthChange}
+          onCategoryFiltersChange={handleCategoryFiltersChange}
+        />
       )}
-    </main>
+      <ConfirmDialog
+        open={askingSimplify}
+        onOpenChange={setAskingSimplify}
+        title={
+          disabling
+            ? "⚠️ Disable debt simplification?"
+            : "🪄 Enable debt simplification?"
+        }
+        description={
+          disabling
+            ? "Reverting to individual debts might complicate the group's balances, make sure to have consulted with the group before proceeding."
+            : "We will perform some magic to reduce the number of payments you have to make, while ensuring the net balances remain the same."
+        }
+        action="OK"
+        onConfirm={handleSimplificationConfirm}
+      />
+    </TelegramScreen>
   );
 };
 

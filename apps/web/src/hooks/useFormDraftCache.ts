@@ -1,44 +1,38 @@
 import { useEffect } from "react";
 import { saveFormDraft } from "@/utils/formDraft";
 
-// Minimal shape needed to subscribe to a @tanstack/react-form instance —
-// avoids pulling the full generic formApi type here. `subscribe`'s return
-// differs between @tanstack/store versions (raw unsub fn vs Subscription
-// object with `.unsubscribe`) so we treat it as `unknown` and branch.
+/** The part of a TanStack form that this hook needs. */
 type FormLike<TValues> = {
   store: {
-    subscribe: (fn: () => void) => unknown;
+    /** An unsubscribe function, or an object with one, depending on version. */
+    subscribe: (
+      listener: () => void
+    ) => (() => void) | { unsubscribe: () => void };
     state: { values: TValues };
   };
 };
 
 /**
- * Subscribes to a form's store and persists its current values to
- * sessionStorage under the given key on every change. Pair with
- * `readFormDraft(key)` to hydrate `defaultValues` on mount, and
- * `clearFormDraft(key)` in the submit handler so the draft isn't
- * restored after a successful save.
+ * Saves the form's values for this session on every change. Read them back with
+ * `readFormDraft(key)`, and call `clearFormDraft(key)` after a successful save.
  */
 export function useFormDraftCache<TValues>(
   key: string,
   form: FormLike<TValues>
 ): void {
   useEffect(() => {
-    const result = form.store.subscribe(() => {
-      saveFormDraft(key, form.store.state.values);
+    // The store also reports changes like "submitting". Saving on those would
+    // bring back a draft that was cleared after a successful save.
+    let saved = form.store.state.values;
+    const subscription = form.store.subscribe(() => {
+      const { values } = form.store.state;
+      if (values === saved) return;
+      saved = values;
+      saveFormDraft(key, values);
     });
-    // @tanstack/store returns either an unsubscribe fn directly or a
-    // Subscription object with an `.unsubscribe` method. Normalize both.
     return () => {
-      if (typeof result === "function") {
-        result();
-      } else if (
-        result &&
-        typeof (result as { unsubscribe?: () => void }).unsubscribe ===
-          "function"
-      ) {
-        (result as { unsubscribe: () => void }).unsubscribe();
-      }
+      if (typeof subscription === "function") subscription();
+      else subscription.unsubscribe();
     };
   }, [key, form]);
 }

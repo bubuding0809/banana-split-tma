@@ -5,6 +5,7 @@ import {
   initData,
   init as initTma,
   mainButton,
+  miniApp,
   retrieveLaunchParams,
   secondaryButton,
   themeParams,
@@ -41,6 +42,8 @@ function LayoutComponent() {
   const isFullScreen = useSignal(viewport.isFullscreen);
   const isViewPortMounted = useSignal(viewport.isMounted);
   const launchParams = useLaunchParams();
+  const isMiniAppMounted = useSignal(miniApp.isMounted);
+  const pageColor = useSignal(themeParams.secondaryBackgroundColor);
 
   // Try to fullscreen the viewport when the component mounts
   useEffect(() => {
@@ -70,6 +73,7 @@ function LayoutComponent() {
       });
     if (!themeParams.isMounted()) themeParams.mount();
     if (!backButton.isMounted()) backButton.mount();
+    if (!miniApp.isMounted()) miniApp.mount.ifAvailable();
 
     return () => {
       mainButton.unmount();
@@ -79,6 +83,21 @@ function LayoutComponent() {
       backButton.unmount();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isMiniAppMounted || !pageColor) return;
+    // In full screen, Telegram for iOS draws the clock and battery white unless
+    // the header has an exact color. A key such as "bg_color" is not enough.
+    if (
+      miniApp.setHeaderColor.isAvailable() &&
+      miniApp.setHeaderColor.supports.rgb()
+    )
+      miniApp.setHeaderColor(pageColor);
+    // Shows behind Telegram's own buttons. New versions of Telegram for iOS
+    // have no bar there and show the background.
+    miniApp.setBackgroundColor.ifAvailable(pageColor);
+    miniApp.setBottomBarColor.ifAvailable(pageColor);
+  }, [pageColor, isMiniAppMounted]);
 
   // Add css classes to enable sticky mode (Prevent downwards scroll closure)
   useEffect(() => {
@@ -103,7 +122,7 @@ function LayoutComponent() {
     <div id="wrap">
       <div id="content">
         {(title || isFullScreen) && (
-          <div className={cn(isFullScreen && "h-24")}>
+          <div className={cn("relative z-20", isFullScreen && "h-24")}>
             <div className="flex h-full items-center justify-center pt-12">
               {/* Pages on @repo/ui set the color. Others inherit AppRoot's. */}
               <Subheadline

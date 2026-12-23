@@ -1,127 +1,114 @@
-import { Caption, Cell } from "@telegram-apps/telegram-ui";
 import {
-  SlidersHorizontal,
-  ChevronsUpDown,
-  DollarSign,
-  Link as LucideLink,
   ArrowDown,
   ArrowUp,
+  ChevronsUpDown,
+  DollarSign,
+  Link as LinkIcon,
+  SlidersHorizontal,
 } from "lucide-react";
-import { useSignal, themeParams } from "@telegram-apps/sdk-react";
-import React from "react";
+import type { ReactNode } from "react";
+import { Badge } from "@repo/ui/components/badge";
+import {
+  Cell,
+  CellAction,
+  CellContent,
+  CellMedia,
+} from "@repo/ui/components/cell";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import type {
+  TransactionSortBy,
+  TransactionSortOrder,
+} from "@/utils/transactionHelpers";
 
-type SortByOption = "date" | "createdAt";
-type SortOrderOption = "asc" | "desc";
-
-export interface TransactionFiltersCellProps {
+export interface TransactionFilters {
   showPayments: boolean;
   relatedOnly: boolean;
-  sortBy: SortByOption;
-  sortOrder: SortOrderOption;
-  onOpenModal: () => void;
+  sortBy: TransactionSortBy;
+  sortOrder: TransactionSortOrder;
 }
 
-export default function TransactionFiltersCell({
-  showPayments,
-  relatedOnly,
-  sortBy,
-  sortOrder,
-  onOpenModal,
-}: TransactionFiltersCellProps) {
-  const tSecondaryBackgroundColor = useSignal(
-    themeParams.secondaryBackgroundColor
-  );
+const FilterPill = ({
+  color,
+  icon,
+  children,
+}: {
+  color: "green" | "blue" | "purple";
+  icon: ReactNode;
+  children: string;
+}) => (
+  <Badge
+    variant="muted"
+    size="label"
+    className="h-7 gap-[5px] rounded-full py-0 pl-1 pr-[9px] max-[385px]:gap-1 max-[385px]:pr-1.5 max-[385px]:text-[12px]"
+  >
+    <IconTile color={color} className="size-5 rounded-full [&>svg]:size-3">
+      {icon}
+    </IconTile>
+    {children}
+  </Badge>
+);
 
-  type Pill = { key: string; node: React.ReactNode };
-  const activePills: Pill[] = [];
-
-  if (showPayments) {
-    activePills.push({
-      key: "payments",
-      node: (
-        <div
-          className="flex items-center gap-1.5 rounded-full p-1 pe-3"
-          style={{ backgroundColor: tSecondaryBackgroundColor }}
-        >
-          <div className="rounded-full bg-green-500 p-1.5">
-            <DollarSign size={12} color="white" />
-          </div>
-          <Caption weight="2" level="2">
-            Payments
-          </Caption>
-        </div>
-      ),
-    });
-  }
-
-  if (relatedOnly) {
-    activePills.push({
-      key: "related",
-      node: (
-        <div
-          className="flex items-center gap-1.5 rounded-full p-1 pe-3"
-          style={{ backgroundColor: tSecondaryBackgroundColor }}
-        >
-          <div className="rounded-full bg-blue-500 p-1.5">
-            <LucideLink size={12} color="white" />
-          </div>
-          <Caption weight="2" level="2">
-            Related
-          </Caption>
-        </div>
-      ),
-    });
-  }
-
-  // Sort pill always visible — category filtering moved to its own standalone
-  // strip below this cell, so the pill row only reflects toggle + sort state.
-  activePills.push({
-    key: "sort",
-    node: (
-      <div
-        className="flex items-center gap-1.5 rounded-full p-1 pe-3"
-        style={{ backgroundColor: tSecondaryBackgroundColor }}
-      >
-        <div className="rounded-full bg-purple-500 p-1.5">
-          {sortOrder === "desc" ? (
-            <ArrowDown size={12} color="white" />
-          ) : (
-            <ArrowUp size={12} color="white" />
-          )}
-        </div>
-        <Caption weight="2" level="2">
-          {sortBy === "date" ? "Date" : "Created"}
-        </Caption>
-      </div>
-    ),
-  });
+/** Shows the active filters, and opens them. */
+const TransactionFiltersCell = ({
+  filters: { showPayments, relatedOnly, sortBy, sortOrder },
+  onClick,
+}: {
+  filters: TransactionFilters;
+  onClick: () => void;
+}) => {
+  const newestFirst = sortOrder === "desc";
+  const label = [
+    showPayments && "payments",
+    relatedOnly && "related only",
+    `${newestFirst ? "newest" : "oldest"} first by ${sortBy === "date" ? "date" : "creation"}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <Cell
-      Component={"label"}
-      before={
-        <span className="rounded-lg bg-slate-400 p-1.5 dark:bg-slate-700">
-          <SlidersHorizontal size={20} color="white" />
-        </span>
-      }
-      after={
+      render={
         <button
-          className="w-max"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenModal();
-          }}
-        >
-          <ChevronsUpDown size={20} color="gray" />
-        </button>
+          type="button"
+          aria-label={`Filters: ${label}`}
+          onClick={onClick}
+        />
       }
-      onClick={onOpenModal}
     >
-      <div className="flex gap-1 overflow-auto">
-        {activePills.map((pill) => (
-          <React.Fragment key={pill.key}>{pill.node}</React.Fragment>
-        ))}
-      </div>
+      <CellMedia className="max-[385px]:w-10">
+        <IconTile color="gray">
+          <SlidersHorizontal />
+        </IconTile>
+      </CellMedia>
+      <CellContent className="-my-1 flex-row gap-[5px] max-[385px]:gap-[3px]">
+        {showPayments && (
+          <FilterPill color="green" icon={<DollarSign strokeWidth={2.6} />}>
+            Payments
+          </FilterPill>
+        )}
+        {relatedOnly && (
+          <FilterPill color="blue" icon={<LinkIcon strokeWidth={2.6} />}>
+            Related
+          </FilterPill>
+        )}
+        <FilterPill
+          color="purple"
+          icon={
+            newestFirst ? (
+              <ArrowDown strokeWidth={2.8} />
+            ) : (
+              <ArrowUp strokeWidth={2.8} />
+            )
+          }
+        >
+          {sortBy === "date" ? "Date" : "Created"}
+        </FilterPill>
+      </CellContent>
+      <CellAction className="max-[385px]:ml-1.5">
+        <ChevronsUpDown className="size-[18px]" />
+      </CellAction>
     </Cell>
   );
-}
+};
+
+export default TransactionFiltersCell;

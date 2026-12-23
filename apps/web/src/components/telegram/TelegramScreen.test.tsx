@@ -5,6 +5,7 @@ import TelegramScreen from "./TelegramScreen";
 const theme = vi.hoisted(() => ({ colors: {}, isDark: true }));
 vi.mock("@telegram-apps/sdk-react", () => ({
   themeParams: { state: "state", isDark: "isDark" },
+  viewport: { isFullscreen: "isFullscreen" },
   useSignal: (signal: string) =>
     signal === "state" ? theme.colors : theme.isDark,
 }));

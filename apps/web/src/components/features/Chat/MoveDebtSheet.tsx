@@ -1,33 +1,43 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import {
   Avatar,
-  Caption,
+  AvatarFallback,
+  AvatarImage,
+} from "@repo/ui/components/avatar";
+import {
   Cell,
-  Modal,
-  Navigation,
+  CellAction,
+  CellCaption,
+  CellChevron,
+  CellContent,
+  CellLabel,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { DrawerBody } from "@repo/ui/components/drawer";
+import {
   Section,
-  Skeleton,
-  Snackbar,
-  Text,
-} from "@telegram-apps/telegram-ui";
-import {
-  hapticFeedback,
-  initDataRaw,
-  popup,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import { Spinner } from "@repo/ui/components/spinner";
+import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@utils/trpc";
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
-import {
-  formatCurrencyWithCode,
-  getBalanceColorClass,
-} from "@/utils/financial";
-import { cn } from "@/utils/cn";
+import ConfirmDialog from "@/components/telegram/ConfirmDialog";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import MemberAvatar from "@/components/ui/MemberAvatar";
+import { useLastValue } from "@/hooks/useLastValue";
+import { getChatPhotoUrl } from "@/utils/chatPhoto";
+import { formatCurrencyWithCode } from "@/utils/financial";
+import { balanceTone } from "./BalanceAmount";
 import type { MoveParams } from "./deriveMoveParams";
 
 interface MoveDebtSheetProps {
   open: boolean;
+  /** Must be stable between renders. */
   move: MoveParams | null;
   counterpartyUserId: number;
   counterpartyName: string;
@@ -37,15 +47,17 @@ interface MoveDebtSheetProps {
 
 export function MoveDebtSheet({
   open,
-  move,
+  move: currentMove,
   counterpartyUserId,
   counterpartyName,
   onOpenChange,
   onAfterMutate,
 }: MoveDebtSheetProps) {
-  const tSectionBgColor = useSignal(themeParams.sectionBackgroundColor);
-  const [snackbar, setSnackbar] = useState<string | null>(null);
-  const [pendingTargetId, setPendingTargetId] = useState<number | null>(null);
+  const { show } = useSnackbar();
+  const move = useLastValue(currentMove);
+  // Outlives the dialog, which keeps its text while it fades out.
+  const [target, setTarget] = useState({ chatId: 0, chatTitle: "" });
+  const [asking, setAsking] = useState(false);
   const utils = trpc.useUtils();
 
   const targetsQuery = trpc.expenseShare.getEligibleTransferTargets.useQuery(
@@ -53,7 +65,7 @@ export function MoveDebtSheet({
       counterpartyUserId,
       sourceChatId: move?.sourceChatId ?? 0,
     },
-    { enabled: open && move !== null }
+    { enabled: open && !!move }
   );
 
   const createTransfer = trpc.debtTransfer.createTransfer.useMutation({
@@ -66,150 +78,148 @@ export function MoveDebtSheet({
       utils.expenseShare.getMyBalancesAcrossChats.invalidate();
       utils.expenseShare.getMyCounterpartyBalances.invalidate();
       hapticFeedback.notificationOccurred.ifAvailable("success");
+      show({ title: `Moved ${amountText} to ${target.chatTitle}` });
       onAfterMutate();
       onOpenChange(false);
     },
     onError: (e) => {
       hapticFeedback.notificationOccurred.ifAvailable("error");
-      setSnackbar(e.message || "Failed to move debt");
+      show({ title: e.message || "Failed to move debt" });
     },
   });
 
+  const busy = createTransfer.isPending;
+  const targets = targetsQuery.data ?? [];
   const amountText = move
     ? formatCurrencyWithCode(move.amount, move.currency)
     : "";
 
-  const handlePick = useCallback(
-    async (target: { chatId: number; chatTitle: string }) => {
-      if (!move) return;
-      if (createTransfer.isPending) return;
-      hapticFeedback.impactOccurred.ifAvailable("medium");
-      const choice = await popup.open.ifAvailable({
-        title: "Move this debt?",
-        message: `Moves ${amountText} from "${move.sourceChatTitle}" to "${target.chatTitle}". Removes it here, adds it there.`,
-        buttons: [
-          { id: "move", type: "default", text: "Move" },
-          { type: "cancel" },
-        ],
-      });
-      if (choice !== "move") return;
-      setPendingTargetId(target.chatId);
-      try {
-        await createTransfer.mutateAsync({
-          sourceChatId: move.sourceChatId,
-          targetChatId: target.chatId,
-          debtorId: move.debtorId,
-          creditorId: move.creditorId,
-          amount: move.amount,
-          currency: move.currency,
-        });
-      } catch {
-        // surfaced by the mutation's onError snackbar
-      } finally {
-        setPendingTargetId(null);
-      }
-    },
-    [move, amountText, createTransfer]
-  );
+  const handlePick = (picked: typeof target) => {
+    if (busy) return;
+    hapticFeedback.impactOccurred.ifAvailable("medium");
+    setTarget(picked);
+    setAsking(true);
+  };
 
-  if (!move) {
-    return (
-      <Modal nested open={open} onOpenChange={onOpenChange}>
-        <div />
-      </Modal>
-    );
-  }
-
-  const subhead = move.callerOwes
-    ? `You owe ${counterpartyName}`
-    : `${counterpartyName} owes you`;
-  // Signed for colour: you owe → negative/red, owed to you → positive/green.
-  const signedNet = move.callerOwes ? -move.amount : move.amount;
-  const targets = targetsQuery.data ?? [];
-
-  // Group photo served from the lambda's /api/chat-photo sibling of
-  // VITE_TRPC_URL — same construction as GroupPage.
-  const TRPC_URL = import.meta.env.VITE_TRPC_URL;
-  const CHAT_PHOTO_BASE = TRPC_URL
-    ? TRPC_URL.replace(/\/api\/trpc\/?$/, "/api/chat-photo")
-    : "/api/chat-photo";
-  const rawAuth = initDataRaw();
-  const chatPhotoSrc = (chatId: number) =>
-    rawAuth
-      ? `${CHAT_PHOTO_BASE}/${chatId}?auth=${encodeURIComponent(rawAuth)}`
-      : undefined;
+  const handleConfirm = () => {
+    if (!move) return;
+    createTransfer.mutate({
+      sourceChatId: move.sourceChatId,
+      targetChatId: target.chatId,
+      debtorId: move.debtorId,
+      creditorId: move.creditorId,
+      amount: move.amount,
+      currency: move.currency,
+    });
+  };
 
   return (
-    <Modal
-      nested
-      header={<Modal.Header>Move debt</Modal.Header>}
-      open={open}
-      onOpenChange={onOpenChange}
-    >
-      <div className="flex flex-col gap-y-2 pb-8">
-        <Section header="Moving from" className="px-3">
-          <Cell
-            before={<ChatMemberAvatar userId={counterpartyUserId} size={40} />}
-            subhead={subhead}
-            subtitle={`in ${move.sourceChatTitle}`}
-            style={{ backgroundColor: tSectionBgColor }}
-          >
-            <Text weight="2" className={cn(getBalanceColorClass(signedNet))}>
-              {amountText}
-            </Text>
-          </Cell>
-        </Section>
-
-        <Section header="Moving to" className="px-3">
-          {targetsQuery.isLoading ? (
-            <Cell>
-              <Skeleton visible>
-                <Text>Loading…</Text>
-              </Skeleton>
-            </Cell>
-          ) : targets.length === 0 ? (
-            <div className="flex h-16 items-center justify-center px-4">
-              <Caption className="text-center text-gray-500" weight="1">
-                No shared groups with {counterpartyName} to move this to.
-              </Caption>
-            </div>
-          ) : (
-            targets.map((t) => (
-              <Cell
-                key={t.chatId}
-                onClick={pendingTargetId ? undefined : () => handlePick(t)}
-                before={
-                  <Avatar size={40} src={chatPhotoSrc(t.chatId)}>
-                    {t.chatTitle.charAt(0).toUpperCase()}
-                  </Avatar>
-                }
-                subtitle={`${t.memberCount} ${
-                  t.memberCount === 1 ? "member" : "members"
-                }`}
-                after={
-                  pendingTargetId === t.chatId ? (
-                    <Skeleton visible>
-                      <Text>…</Text>
-                    </Skeleton>
-                  ) : (
-                    <Navigation />
-                  )
-                }
-                style={{ backgroundColor: tSectionBgColor }}
-              >
-                <Text weight="2">{t.chatTitle}</Text>
+    <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Move debt">
+      <DrawerBody>
+        {move && (
+          <Section>
+            <SectionHeader>Moving from</SectionHeader>
+            <SectionContent>
+              <Cell>
+                <CellMedia variant="avatar">
+                  <MemberAvatar userId={counterpartyUserId} />
+                </CellMedia>
+                <CellContent>
+                  <CellLabel className="text-muted-foreground">
+                    {move.callerOwes
+                      ? `You owe ${counterpartyName}`
+                      : `${counterpartyName} owes you`}
+                  </CellLabel>
+                  <CellTitle
+                    className={cn(
+                      "font-medium tabular-nums",
+                      balanceTone(move.callerOwes ? -move.amount : move.amount)
+                    )}
+                  >
+                    {amountText}
+                  </CellTitle>
+                  <CellCaption>in {move.sourceChatTitle}</CellCaption>
+                </CellContent>
               </Cell>
-            ))
-          )}
+            </SectionContent>
+          </Section>
+        )}
+
+        <Section aria-busy={targetsQuery.isLoading}>
+          <SectionHeader>Moving to</SectionHeader>
+          <SectionContent>
+            {targetsQuery.isLoading ? (
+              <Cell aria-hidden>
+                <CellMedia variant="avatar">
+                  <Skeleton className="size-10 rounded-full" />
+                </CellMedia>
+                <CellContent>
+                  <Skeleton className="w-32" />
+                </CellContent>
+              </Cell>
+            ) : targetsQuery.isError ? (
+              <p className="text-callout text-muted-foreground p-4 text-center">
+                Could not load your groups. Please try again later.
+              </p>
+            ) : targets.length === 0 ? (
+              <p className="text-callout text-muted-foreground p-4 text-center">
+                No shared groups with {counterpartyName} to move this to.
+              </p>
+            ) : (
+              targets.map((t) => {
+                const photoUrl = getChatPhotoUrl(t.chatId);
+                return (
+                  <Cell
+                    key={t.chatId}
+                    render={
+                      <button
+                        type="button"
+                        aria-disabled={busy}
+                        onClick={() => handlePick(t)}
+                      />
+                    }
+                  >
+                    <CellMedia variant="avatar">
+                      <Avatar>
+                        {photoUrl && <AvatarImage src={photoUrl} alt="" />}
+                        <AvatarFallback seed={t.chatTitle}>
+                          {t.chatTitle.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                    </CellMedia>
+                    <CellContent>
+                      <CellTitle className="font-semibold">
+                        {t.chatTitle}
+                      </CellTitle>
+                      <CellCaption>
+                        {t.memberCount}{" "}
+                        {t.memberCount === 1 ? "member" : "members"}
+                      </CellCaption>
+                    </CellContent>
+                    {busy && target.chatId === t.chatId ? (
+                      <CellAction>
+                        <Spinner className="size-5" />
+                      </CellAction>
+                    ) : (
+                      <CellChevron />
+                    )}
+                  </Cell>
+                );
+              })
+            )}
+          </SectionContent>
         </Section>
 
-        {snackbar && (
-          <Snackbar duration={3000} onClose={() => setSnackbar(null)}>
-            {snackbar}
-          </Snackbar>
-        )}
-      </div>
-    </Modal>
+        <ConfirmDialog
+          open={asking}
+          onOpenChange={setAsking}
+          title="Move this debt?"
+          description={`Moves ${amountText} from "${move?.sourceChatTitle}" to "${target.chatTitle}". Removes it here, adds it there.`}
+          action="Move"
+          onConfirm={handleConfirm}
+        />
+      </DrawerBody>
+    </TelegramDrawer>
   );
 }
 

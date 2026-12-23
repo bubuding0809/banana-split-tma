@@ -1,9 +1,5 @@
-import { useEffect, useMemo } from "react";
-import {
-  hapticFeedback,
-  mainButton,
-  secondaryButton,
-} from "@telegram-apps/sdk-react";
+import { useMemo } from "react";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import {
   Cell,
   CellAction,
@@ -108,22 +104,6 @@ const CurrencyDrawer = ({
     currenciesWithBalance,
     maxRecentlyUsed,
   ]);
-
-  // Telegram draws its native buttons over the drawer. Hide them while it is
-  // open, so nobody taps "Next" to confirm a currency, then restore them.
-  useEffect(() => {
-    if (!open) return;
-    const prevMainVisible = mainButton.isVisible();
-    const prevSecondaryVisible = secondaryButton.isVisible();
-    mainButton.setParams.ifAvailable({ isVisible: false });
-    secondaryButton.setParams.ifAvailable({ isVisible: false });
-    return () => {
-      mainButton.setParams.ifAvailable({ isVisible: prevMainVisible });
-      secondaryButton.setParams.ifAvailable({
-        isVisible: prevSecondaryVisible,
-      });
-    };
-  }, [open]);
 
   const handleCurrencySelect = (currencyCode: string) => {
     onCurrencySelect(currencyCode);

@@ -1,171 +1,91 @@
-import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import {
-  Caption,
-  Cell,
-  Navigation,
-  Skeleton,
-  Text,
-} from "@telegram-apps/telegram-ui";
-import { type inferRouterOutputs } from "@trpc/server";
-import { useMemo, useState } from "react";
-import { cn } from "@utils/cn";
-
+import type { RouterOutputs } from "@dko/trpc";
+import MemberAvatar from "@/components/ui/MemberAvatar";
 import { trpc } from "@/utils/trpc";
-import { AppRouter } from "@dko/trpc";
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
-import {
-  getBalanceColorClass,
-  formatCurrencyWithCode,
-} from "@/utils/financial";
-import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
+import BalanceAmount from "./BalanceAmount";
+import { BalanceRow } from "./ChatPageParts";
+
+export interface CurrencyBalance {
+  currency: string;
+  amount: number;
+}
+
+export type CurrencyMap = Map<
+  string,
+  { code: string; name: string; flagEmoji: string }
+>;
+
+export type MemberWithBalances = NonNullable<
+  RouterOutputs["chat"]["getChat"]
+>["members"][0] & { balances: CurrencyBalance[] };
 
 interface BalanceEntryProps {
-  balance: {
-    currency: string;
-    amount: number;
-  };
+  balance: CurrencyBalance;
   baseCurrency: string;
-  currencyMap: Map<string, { code: string; name: string; flagEmoji: string }>;
+  currencyMap: CurrencyMap;
 }
 
 const BalanceEntry = ({
-  balance,
+  balance: { amount, currency },
   baseCurrency,
   currencyMap,
 }: BalanceEntryProps) => {
-  const tSubtitleColor = useSignal(themeParams.subtitleTextColor);
-
-  // Single hook call per component instance - always consistent!
-  const { data: conversionRateData, status: conversionRateStatus } =
-    trpc.currency.getCurrentRate.useQuery(
-      {
-        baseCurrency: baseCurrency ?? "SGD",
-        targetCurrency: balance.currency ?? "SGD",
-      },
-      {
-        enabled: !!baseCurrency && balance.currency !== baseCurrency,
-      }
-    );
-
+  const { data: rateData, status } = trpc.currency.getCurrentRate.useQuery(
+    { baseCurrency, targetCurrency: currency },
+    { enabled: currency !== baseCurrency }
+  );
   return (
-    <div
-      key={`${balance.currency}-$${balance.amount}`}
-      className="relative flex gap-x-1"
-    >
-      <span className="z-10 size-6">
-        {currencyMap.get(balance.currency)?.flagEmoji ?? "🌍"}
-      </span>
-      <div className="flex gap-x-1">
-        <Text className={cn(getBalanceColorClass(balance.amount))}>
-          {formatCurrencyWithCode(balance.amount, balance.currency)}
-        </Text>
-        {balance.currency !== baseCurrency && (
-          <Skeleton visible={conversionRateStatus === "pending"}>
-            <Caption style={{ color: tSubtitleColor }}>
-              or{" "}
-              {conversionRateData &&
-                formatCurrencyWithCode(
-                  balance.amount / conversionRateData.rate,
-                  baseCurrency
-                )}
-            </Caption>
-          </Skeleton>
-        )}
-      </div>
-    </div>
+    <BalanceAmount
+      amount={amount}
+      currency={currency}
+      baseCurrency={baseCurrency}
+      flag={currencyMap.get(currency)?.flagEmoji ?? "🌍"}
+      converted={rateData && amount / rateData.rate}
+      converting={status === "pending"}
+    />
   );
 };
 
 interface ChatBalanceCellProps {
   chatId: number;
-  member: NonNullable<
-    inferRouterOutputs<AppRouter>["chat"]["getChat"]
-  >["members"][0] & {
-    balances: {
-      currency: string;
-      amount: number;
-    }[];
-  };
-  isSimplified?: boolean;
+  member: MemberWithBalances;
   balanceType: "debtor" | "creditor";
+  baseCurrency: string;
+  currencyMap: CurrencyMap;
+  onClick: () => void;
 }
 
 const ChatBalanceCell = ({
   chatId,
   member,
   balanceType,
+  baseCurrency,
+  currencyMap,
+  onClick,
 }: ChatBalanceCellProps) => {
-  // * Hooks ======================================================================================
-  const [modalOpen, setModalOpen] = useState(false);
-
-  // * Queries ===================================================================================
-  const { data: chatData } = trpc.chat.getChat.useQuery({
+  const { data: memberInfo } = trpc.telegram.getChatMember.useQuery({
     chatId,
+    userId: member.id,
   });
-
-  const { data: memberInfo, isLoading: isMemberInfoLoading } =
-    trpc.telegram.getChatMember.useQuery({
-      chatId,
-      userId: member.id,
-    });
-
-  const { data: supportedCurrencies } =
-    trpc.currency.getSupportedCurrencies.useQuery({});
-
-  // * Currency mapping ============================================================================
-  const currencyMap = useMemo(() => {
-    if (!supportedCurrencies) return new Map();
-    return new Map(
-      supportedCurrencies.map((currency) => [currency.code, currency])
-    );
-  }, [supportedCurrencies]);
-
-  // * Handlers ====================================================================================
-  const handleCellClick = () => {
-    hapticFeedback.selectionChanged.ifAvailable();
-    setModalOpen(true);
-  };
+  // Telegram does not always know the member. The saved name always exists.
+  const name = memberInfo?.user.first_name ?? member.firstName;
 
   return (
-    <>
-      <Cell
-        key={member.id}
-        before={<ChatMemberAvatar userId={member.id} size={40} />}
-        subhead={
-          <Skeleton visible={isMemberInfoLoading}>
-            {balanceType === "debtor"
-              ? `${memberInfo?.user.first_name ?? "Unknown"} owes you`
-              : `You owe ${memberInfo?.user.first_name ?? "Unknown"}`}
-          </Skeleton>
-        }
-        after={<Navigation></Navigation>}
-        onClick={() => handleCellClick()}
-      >
-        <div className="flex flex-col">
-          {member.balances.map((balance) => (
-            <BalanceEntry
-              key={`${balance.currency}-${balance.amount}`}
-              balance={balance}
-              baseCurrency={chatData?.baseCurrency ?? "SGD"}
-              currencyMap={currencyMap}
-            />
-          ))}
-        </div>
-      </Cell>
-
-      <MultiCurrencyBalanceModal
-        modalOpen={modalOpen}
-        onOpenChange={setModalOpen}
-        member={member}
-        balanceType={balanceType}
-        baseCurrency={chatData?.baseCurrency ?? "SGD"}
-        currencyMap={currencyMap}
-      />
-    </>
+    <BalanceRow
+      avatar={<MemberAvatar userId={member.id} />}
+      label={balanceType === "debtor" ? `${name} owes you` : `You owe ${name}`}
+      onClick={onClick}
+    >
+      <span className="grid gap-0.5">
+        {member.balances.map((balance) => (
+          <BalanceEntry
+            key={balance.currency}
+            balance={balance}
+            baseCurrency={baseCurrency}
+            currencyMap={currencyMap}
+          />
+        ))}
+      </span>
+    </BalanceRow>
   );
 };
 

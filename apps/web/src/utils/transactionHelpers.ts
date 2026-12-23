@@ -2,7 +2,7 @@ import {
   getMonthYear,
   compareDatesDesc,
   compareDatesAsc,
-  formatMonthYear,
+  formatMonthKey,
   formatJumpToDate,
   formatDateKey,
   normalizeDateToMidnight,
@@ -239,7 +239,7 @@ export const buildDateMap = (
 
   allDates.forEach((date) => {
     const monthKey = date.key.substring(0, 7); // YYYY-MM
-    const monthDisplay = formatMonthYear(new Date(monthKey + "-01"));
+    const monthDisplay = formatMonthKey(monthKey);
 
     if (!monthMap.has(monthKey)) {
       monthMap.set(monthKey, { display: monthDisplay, dates: [] });
@@ -314,7 +314,7 @@ export const buildExpenseDateMap = (
 
   allDates.forEach((date) => {
     const monthKey = date.key.substring(0, 7); // YYYY-MM
-    const monthDisplay = formatMonthYear(new Date(monthKey + "-01"));
+    const monthDisplay = formatMonthKey(monthKey);
 
     if (!monthMap.has(monthKey)) {
       monthMap.set(monthKey, { display: monthDisplay, dates: [] });

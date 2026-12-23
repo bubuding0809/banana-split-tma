@@ -1,175 +1,88 @@
-import { withForm } from "@/hooks";
-import { formOpts } from "./AddExpenseForm";
-import { ButtonCell, Cell, Radio, Section } from "@telegram-apps/telegram-ui";
-import { trpc } from "@/utils/trpc";
-import {
-  hapticFeedback,
-  initData,
-  mainButton,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
-import { useMemo, useEffect } from "react";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { useStore } from "@tanstack/react-form";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { UseNavigateResult } from "@tanstack/react-router";
+import {
+  Cell,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import {
+  type Person,
+  PersonRadioCell,
+  PersonRadioSection,
+} from "@/components/form/PersonCells";
+import { withForm } from "@/hooks";
+import { trpc } from "@/utils/trpc";
+import { formOpts } from "./AddExpenseForm";
+import { plural } from "./SplitParts";
 
 const PayeeFormStep = withForm({
   ...formOpts,
-  props: {
-    step: 1,
-    isLastStep: false,
-    navigate: (() => {}) as unknown as UseNavigateResult<
-      "/chat/$chatId/add-expense" | "/chat/$chatId/edit-expense/$expenseId"
-    >,
-    membersExpanded: false,
-    chatId: 0,
-  },
-  render: function Render({
-    form,
-    isLastStep,
-    step,
-    navigate,
-    membersExpanded,
-    chatId,
-  }) {
-    // * Hooks =====================================================================================
+  props: { chatId: 0, membersExpanded: false, onToggleMembers: () => {} },
+  render: function Render({ form, chatId, membersExpanded, onToggleMembers }) {
     const tUserData = useSignal(initData.user);
+    const payee = useStore(form.store, (state) => state.values.payee);
+    const { data: members, isLoading } = trpc.chat.getMembers.useQuery({
+      chatId,
+    });
 
-    //* Variables ==================================================================================
     const userId = tUserData?.id ?? 0;
-
-    //* Queries ====================================================================================
-    const { data: chatMembers, isLoading: isChatMembersLoading } =
-      trpc.chat.getMembers.useQuery({
-        chatId,
-      });
-
-    const filteredMembers = useMemo(() => {
-      return (
-        chatMembers?.filter((member) => Number(member.id) !== userId) || []
-      );
-    }, [chatMembers, userId]);
-
-    //* Handlers ===================================================================================
-    const getButtonText = () => {
-      if (isChatMembersLoading) {
-        return "Loading members...";
-      }
-      if (filteredMembers.length === 0) {
-        return "You are all alone";
-      }
-      if (membersExpanded) {
-        return `Hide ${filteredMembers.length} members`;
-      }
-      return `Select from ${filteredMembers.length} members`;
+    const you: Person = {
+      id: userId,
+      firstName: tUserData?.firstName || "You",
+      lastName: tUserData?.lastName,
+      username: tUserData?.username,
     };
-
-    // Configure main button click
-    useEffect(() => {
-      const offClick = mainButton.onClick.ifAvailable(() => {
-        form.validateSync("change");
-        form.setFieldMeta("payee", (prev) => ({ ...prev, isTouched: true }));
-
-        if (form.state.fieldMeta.payee?.errors.length) {
-          return hapticFeedback.notificationOccurred("warning");
-        }
-        hapticFeedback.notificationOccurred("success");
-
-        // Submit form if last step else navigate to next step
-        if (isLastStep) {
-          mainButton.setParams.ifAvailable({
-            isLoaderVisible: true,
-          });
-          form.handleSubmit();
-        } else {
-          navigate({
-            search: (prev) => ({
-              ...prev,
-              currentFormStep: step + 1,
-            }),
-          });
-        }
-      });
-
-      return () => {
-        offClick?.();
-      };
-    }, [step, form, navigate, isLastStep]);
+    const others = (members ?? []).filter(({ id }) => Number(id) !== userId);
+    const count = plural(others.length, "member");
+    // A picked member stays in view when the list is folded.
+    const listed = membersExpanded
+      ? others
+      : others.filter(({ id }) => String(id) === payee);
 
     return (
-      <div>
-        <form.AppField name="payee">
-          {(field) => (
-            <section className="flex flex-col gap-2">
-              <Section
-                header={<Section.Header large>Who paid?</Section.Header>}
-              >
-                <Cell
-                  Component="label"
-                  key={userId}
-                  subtitle={`${tUserData?.firstName} ${tUserData?.lastName}`}
-                  before={<ChatMemberAvatar userId={userId} size={48} />}
-                  after={
-                    <Radio
-                      name="radio"
-                      value={userId}
-                      onBlur={field.handleBlur}
-                      checked={field.state.value === String(userId)}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                    />
-                  }
-                >
-                  @{tUserData?.username || "You"}
-                </Cell>
-                <ButtonCell
-                  before={membersExpanded ? <ChevronUp /> : <ChevronDown />}
-                  onClick={() =>
-                    navigate({
-                      search: (prev) => ({
-                        ...prev,
-                        membersExpanded: !membersExpanded,
-                      }),
-                    })
-                  }
-                  disabled={filteredMembers.length === 0}
-                >
-                  {getButtonText()}
-                </ButtonCell>
-
-                {membersExpanded
-                  ? filteredMembers.map((member) => (
-                      <Cell
-                        Component="label"
-                        key={String(member.id)}
-                        subtitle={`${member.firstName} ${member.lastName || ""}`}
-                        before={
-                          <ChatMemberAvatar
-                            userId={Number(member.id)}
-                            size={48}
-                          />
-                        }
-                        after={
-                          <Radio
-                            name="radio"
-                            value={String(member.id)}
-                            onBlur={field.handleBlur}
-                            checked={field.state.value === String(member.id)}
-                            onChange={(e) => field.handleChange(e.target.value)}
-                          />
-                        }
-                      >
-                        {member.username
-                          ? `@${member.username}`
-                          : "No username"}
-                      </Cell>
-                    ))
-                  : []}
-              </Section>
-            </section>
-          )}
-        </form.AppField>
-      </div>
+      <PersonRadioSection
+        title="Who paid?"
+        value={payee}
+        onValueChange={(id) => form.setFieldValue("payee", id)}
+      >
+        <PersonRadioCell person={you} isYou />
+        <Cell
+          tone="primary"
+          render={
+            <button
+              type="button"
+              aria-expanded={membersExpanded}
+              disabled={others.length === 0}
+              onClick={() => {
+                hapticFeedback.impactOccurred.ifAvailable("light");
+                onToggleMembers();
+              }}
+            />
+          }
+        >
+          <CellMedia>
+            {membersExpanded ? <ChevronUp /> : <ChevronDown />}
+          </CellMedia>
+          <CellContent>
+            <CellTitle>
+              {isLoading
+                ? "Loading members..."
+                : others.length === 0
+                  ? "You are all alone"
+                  : membersExpanded
+                    ? `Hide ${count}`
+                    : `Select from ${count}`}
+            </CellTitle>
+          </CellContent>
+        </Cell>
+        {listed.map((member) => (
+          <PersonRadioCell key={String(member.id)} person={member} />
+        ))}
+      </PersonRadioSection>
     );
   },
 });
+
 export default PayeeFormStep;

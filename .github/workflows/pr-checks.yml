@@ -71,6 +71,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Build the public UI package
+        run: pnpm --filter @repo/ui build:package
+
   test:
     name: Test
     runs-on: ubuntu-latest
