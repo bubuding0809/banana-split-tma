@@ -130,10 +130,15 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
   // lookup is ~0ms, so firing on every keystroke is cheap and immediate.
   useEffect(() => {
     if (userTouchedEmojiRef.current) return;
+    // The saved name keeps its saved emoji. Only a new name gets a suggestion.
+    if (existing && title === existing.title) {
+      setEmoji(existing.emoji);
+      return;
+    }
     if (title.trim().length < 2) return;
     const suggestion = suggestEmojiForTitle(title);
     if (suggestion) setEmoji(suggestion);
-  }, [title]);
+  }, [title, existing]);
 
   const onSave = () => {
     // Telegram's buttons stay tappable behind the dialog.
