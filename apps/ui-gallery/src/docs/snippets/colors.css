@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "@repo/ui/globals.css";
+
+:root {
+  --primary: #7a5cff;
+}
+
+.dark {
+  --primary: #9d87ff;
+}

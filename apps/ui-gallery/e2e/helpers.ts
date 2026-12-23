@@ -27,7 +27,7 @@ export const open = async (
   id: string,
   theme: "dark" | "light" = "dark"
 ) => {
-  await page.goto(`/?theme=${theme}#/${id}`);
+  await page.goto(`/gallery.html?theme=${theme}#/${id}`);
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
 };
 

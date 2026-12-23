@@ -55,7 +55,7 @@ writeFileSync(
     PUBLIC_NAME
   )
 );
-for (const file of ["README.md", "LICENSE"])
+for (const file of ["README.md", "CHANGELOG.md", "LICENSE"])
   copyFileSync(join(root, "npm", file), join(dist, file));
 
 const entry = (path) => ({
@@ -81,6 +81,7 @@ writeFileSync(
         "base-ui",
       ],
       license: "MIT",
+      homepage: "https://bubuding0809.github.io/banana-split-tma/",
       repository: {
         type: "git",
         url: "git+https://github.com/bubuding0809/banana-split-tma.git",

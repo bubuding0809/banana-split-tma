@@ -1,0 +1,39 @@
+name: Docs site
+
+# Puts apps/ui-gallery on GitHub Pages. In the repo settings, Pages must have
+# "GitHub Actions" as its source.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/ui-gallery/**"
+      - "packages/ui/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write # publish the site
+      id-token: write # lets Pages check where the site comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build
+        run: pnpm --filter ui-gallery build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/ui-gallery/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
