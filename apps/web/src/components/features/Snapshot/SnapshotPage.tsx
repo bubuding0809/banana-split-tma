@@ -1,419 +1,174 @@
+import { getRouteApi } from "@tanstack/react-router";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { Plus } from "lucide-react";
+import type { RouterOutputs } from "@dko/trpc";
+import { Button } from "@repo/ui/components/button";
 import {
-  Section,
   Cell,
-  Text,
-  Skeleton,
-  Placeholder,
-  Button,
-  Info,
-  ButtonCell,
-  Snackbar,
-} from "@telegram-apps/telegram-ui";
-import { trpc } from "@/utils/trpc";
-import { Aperture, Plus } from "lucide-react";
-import { useEffect, useMemo, useState, useCallback } from "react";
-import SnapshotDetailsModal from "./SnapshotDetailsModal";
-import {
-  backButton,
-  hapticFeedback,
-  initData,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { RouterOutputs } from "@dko/trpc";
-import { useStartParams } from "@/hooks";
+  CellAside,
+  CellCaption,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
+import { useLastValue } from "@/hooks/useLastValue";
+import { useLeaveToChat } from "@/hooks/useLeaveToChat";
+import { formatSnapshotDateRange } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
-import { format } from "date-fns";
-
-// Component to handle individual currency conversion without hooks-in-map anti-pattern
-interface CurrencyConverterProps {
-  currency: string;
-  baseCurrency: string;
-  onRateLoaded: (currency: string, rate: number | undefined) => void;
-}
-
-const CurrencyConverter = ({
-  currency,
-  baseCurrency,
-  onRateLoaded,
-}: CurrencyConverterProps) => {
-  const { data, status } = trpc.currency.getCurrentRate.useQuery(
-    {
-      baseCurrency,
-      targetCurrency: currency,
-    },
-    {
-      enabled: !!baseCurrency && currency !== baseCurrency,
-    }
-  );
-
-  useEffect(() => {
-    if (status === "success") {
-      onRateLoaded(currency, data?.rate);
-    }
-  }, [currency, data?.rate, status, onRateLoaded]);
-
-  return null; // This component only handles data fetching
-};
+import { trpc } from "@/utils/trpc";
+import { useSnapshotAggregations } from "./hooks/useSnapshotAggregations";
+import SnapshotDetailsModal from "./SnapshotDetailsModal";
+import { countExpenses, EmptySection, SNAPSHOT_TITLES } from "./SnapshotParts";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/snapshots");
 
-// Helper function to calculate date range from expenses
-const getExpenseDateRange = (
-  expenses: Array<{ date: Date | string }>
-): string => {
-  if (!expenses.length) return "No expenses";
+type Snapshot = RouterOutputs["snapshot"]["getByChat"][number];
 
-  const dates = expenses.map((expense) => new Date(expense.date));
-  const minDate = new Date(Math.min(...dates.map((d) => d.getTime())));
-  const maxDate = new Date(Math.max(...dates.map((d) => d.getTime())));
-
-  const startDateStr = format(minDate, "d MMM yyyy");
-  const endDateStr = format(maxDate, "d MMM yyyy");
-
-  // If all expenses are on the same day, show only one date
-  if (startDateStr === endDateStr) {
-    return startDateStr;
-  }
-
-  return `${startDateStr} - ${endDateStr}`;
-};
-
-interface SnapshotPageProps {
-  chatId: number;
-}
-
-const SnapshotPage = ({ chatId }: SnapshotPageProps) => {
-  const search = routeApi.useSearch();
-  const navigate = routeApi.useNavigate();
-  const globalNavigate = useNavigate();
-  const tButtonColor = useSignal(themeParams.buttonColor);
-  const tButtonTextColor = useSignal(themeParams.buttonTextColor);
-  const tmaStartParams = useStartParams();
-  const isPersonalChat = ["private", "p"].includes(
-    tmaStartParams?.chat_type ?? "private"
-  );
-
-  const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(
-    search.snapshotId || null
-  );
-
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const handleModalClose = (open: boolean) => {
-    if (!open) {
-      setSelectedSnapshotId(null);
-      // Remove snapshotId from URL search params
-      navigate({
-        search: (prev) => {
-          const newSearch = { ...prev };
-          delete newSearch.snapshotId;
-          return newSearch;
-        },
-        replace: true,
-      });
-    }
-  };
-
-  const { data: snapshots, isLoading } = trpc.snapshot.getByChat.useQuery({
-    chatId,
-  });
-
-  const { data: chatData } = trpc.chat.getChat.useQuery({
-    chatId,
-  });
-  const baseCurrency = chatData?.baseCurrency ?? "SGD";
-
-  useEffect(() => {
-    backButton.show();
-    const offBackButton = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-
-      if (isPersonalChat) {
-        globalNavigate({
-          to: "/chat",
-          search: (prev: Record<string, unknown>) => ({
-            ...prev,
-            selectedTab: "transaction",
-            title: "",
-          }),
-        });
-      } else {
-        navigate({
-          to: "..",
-          search: (prev) => ({
-            ...prev,
-            selectedTab: "transaction",
-            title: "",
-          }),
-        });
-      }
-    });
-    return () => {
-      backButton.hide();
-      offBackButton();
-    };
-  }, [navigate, globalNavigate, isPersonalChat]);
-
-  const handleSnapshotClick = (snapshotId: string) => {
-    setSelectedSnapshotId(snapshotId);
-  };
-
-  if (isLoading) {
-    return (
-      <Section>
-        {Array.from({ length: 3 }).map((_, index) => (
-          <Cell
-            key={index}
-            before={
-              <Skeleton visible>
-                <div className="size-8 rounded-lg bg-gray-200" />
-              </Skeleton>
-            }
-            after={
-              <Skeleton visible>
-                <div className="h-4 w-16 bg-gray-200" />
-              </Skeleton>
-            }
-          >
-            <Skeleton visible>
-              <div className="h-4 w-32 bg-gray-200" />
-            </Skeleton>
-            <Skeleton visible>
-              <div className="mt-1 h-3 w-24 bg-gray-200" />
-            </Skeleton>
-          </Cell>
-        ))}
-      </Section>
-    );
-  }
-
-  if (!snapshots || snapshots.length === 0) {
-    return (
-      <Section>
-        <Cell
-          before={
-            <span className="rounded-lg bg-red-600 p-1.5">
-              <Aperture size={20} color="white" />
-            </span>
-          }
-        >
-          Snapshots
-        </Cell>
-        <Placeholder
-          description="Create snapshots of your expenses to see how much you spent"
-          action={
-            <Link
-              to="/chat/$chatId/create-snapshot"
-              params={{
-                chatId: chatId.toString(),
-              }}
-              search={(prev) => ({
-                ...prev,
-              })}
-              className="w-full"
-            >
-              <Button
-                before={<Plus />}
-                stretched
-                mode="filled"
-                style={{
-                  backgroundColor: tButtonColor,
-                  color: tButtonTextColor,
-                }}
-              >
-                Add Snapshot
-              </Button>
-            </Link>
-          }
-        >
-          <img
-            alt="Telegram sticker"
-            src="https://xelene.me/telegram.gif"
-            style={{
-              display: "block",
-              height: "120px",
-              width: "120px",
-            }}
-          />
-        </Placeholder>
-      </Section>
-    );
-  }
-
-  return (
-    <>
-      <Section>
-        <ButtonCell
-          onClick={() => {
-            navigate({
-              to: "/chat/$chatId/create-snapshot",
-              params: {
-                chatId: chatId.toString(),
-              },
-            });
-            hapticFeedback.notificationOccurred("success");
-          }}
-          before={<Plus />}
-          style={{
-            color: tButtonColor,
-          }}
-        >
-          Add Snapshots
-        </ButtonCell>
-
-        {snapshots.map((snapshot) => (
-          <SnapshotCell
-            key={snapshot.id}
-            snapshot={snapshot}
-            onClick={handleSnapshotClick}
-            baseCurrency={baseCurrency}
-          />
-        ))}
-      </Section>
-
-      {/* Details Modal */}
-      {selectedSnapshotId && (
-        <SnapshotDetailsModal
-          snapshotId={selectedSnapshotId}
-          open={!!selectedSnapshotId}
-          onOpenChange={handleModalClose}
-          onShareSuccess={() =>
-            setToastMessage("Snapshot shared successfully!")
-          }
-        />
-      )}
-
-      {toastMessage && (
-        <Snackbar onClose={() => setToastMessage(null)} duration={3000}>
-          {toastMessage}
-        </Snackbar>
-      )}
-    </>
+const dateRangeOf = (expenses: Snapshot["expenses"]) => {
+  if (expenses.length === 0) return "No expenses";
+  const times = expenses.map(({ date }) => new Date(date).getTime());
+  return formatSnapshotDateRange(
+    new Date(Math.min(...times)),
+    new Date(Math.max(...times))
   );
 };
 
 const SnapshotCell = ({
   snapshot,
-  onClick,
-  baseCurrency,
+  onOpen,
 }: {
-  snapshot: RouterOutputs["snapshot"]["getByChat"][number];
-  onClick: (id: string) => void;
-  baseCurrency: string;
+  snapshot: Snapshot;
+  onOpen: () => void;
 }) => {
-  const tUserData = useSignal(initData.user);
-  const userId = tUserData?.id ?? 0;
+  const { status, aggregations } = useSnapshotAggregations(snapshot.id);
+  return (
+    <Cell render={<button type="button" onClick={onOpen} />}>
+      <CellContent>
+        <CellTitle className="font-semibold">{snapshot.title}</CellTitle>
+        <CellCaption>{dateRangeOf(snapshot.expenses)}</CellCaption>
+      </CellContent>
+      <CellAside>
+        {aggregations ? (
+          <span className="text-destructive">
+            {formatCurrencyWithCode(
+              aggregations.userShareInBase,
+              aggregations.baseCurrency
+            )}
+          </span>
+        ) : status === "error" ? (
+          <span className="text-muted-foreground">~</span>
+        ) : (
+          <Skeleton className="my-1 w-16" />
+        )}
+        <CellCaption>{countExpenses(snapshot.expenses.length)}</CellCaption>
+      </CellAside>
+    </Cell>
+  );
+};
 
-  const { data: snapShotDetails, status: snapShotDetailsStatus } =
-    trpc.snapshot.getDetails.useQuery({
-      snapshotId: snapshot.id,
+const SnapshotPage = ({ chatId }: { chatId: number }) => {
+  const { snapshotId } = routeApi.useSearch();
+  const navigate = routeApi.useNavigate();
+  const leaveToChat = useLeaveToChat(chatId);
+  // Keeps the drawer filled while it closes.
+  const shownId = useLastValue(snapshotId);
+
+  const snapshotsQuery = trpc.snapshot.getByChat.useQuery({ chatId });
+  const snapshots = snapshotsQuery.data;
+
+  useBackButton(() => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    leaveToChat({ selectedTab: "transaction" });
+  });
+
+  const setOpen = (id: string | undefined) =>
+    navigate({
+      search: (prev) => ({ ...prev, snapshotId: id }),
+      replace: true,
     });
-
-  // Extract unique currencies that differ from base currency for conversion
-  const uniqueForeignCurrencies = useMemo(() => {
-    if (!snapShotDetails || !baseCurrency) return [];
-    const currencies = new Set(
-      snapShotDetails.expenses.map((expense) => expense.currency)
-    );
-    // Only currencies that differ from base currency need conversion
-    return Array.from(currencies).filter(
-      (currency) => currency !== baseCurrency
-    );
-  }, [snapShotDetails, baseCurrency]);
-
-  // State to track conversion rates
-  const [conversionRates, setConversionRates] = useState<Map<string, number>>(
-    new Map()
-  );
-
-  // Handle rate updates from CurrencyConverter components
-  const handleRateLoaded = useCallback(
-    (currency: string, rate: number | undefined) => {
-      if (rate !== undefined) {
-        setConversionRates((prev) => new Map(prev.set(currency, rate)));
-      }
-    },
-    []
-  );
-
-  // Calculate total damage for the main user (net sum of user's share amounts)
-  // with proper currency conversion to base currency
-  const userShareTotal = useMemo(() => {
-    if (!snapShotDetails || !baseCurrency) return 0;
-
-    // Check if all conversion rates are loaded
-    const allRatesLoaded = uniqueForeignCurrencies.every((currency) =>
-      conversionRates.has(currency)
-    );
-    if (uniqueForeignCurrencies.length > 0 && !allRatesLoaded) {
-      return null; // Return null to indicate loading state
-    }
-
-    return snapShotDetails.expenses.reduce((accExpense, currExpense) => {
-      return (
-        accExpense +
-        currExpense.shares.reduce((accShare, currShare) => {
-          if (currShare.userId !== userId) return accShare;
-
-          const shareAmount = currShare.amount ?? 0;
-          const expenseCurrency = currExpense.currency;
-
-          // Convert to base currency if needed
-          if (expenseCurrency === baseCurrency) {
-            return accShare + shareAmount;
-          } else {
-            const rate = conversionRates.get(expenseCurrency);
-            if (!rate) return accShare; // Skip if rate not available
-            return accShare + shareAmount / rate; // Convert to base currency
-          }
-        }, 0)
-      );
-    }, 0);
-  }, [
-    snapShotDetails,
-    userId,
-    baseCurrency,
-    uniqueForeignCurrencies,
-    conversionRates,
-  ]);
+  const handleCreate = () => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    navigate({
+      to: "/chat/$chatId/create-snapshot",
+      params: { chatId: String(chatId) },
+      search: { title: SNAPSHOT_TITLES.create },
+    });
+  };
 
   return (
-    <>
-      {/* CurrencyConverter components for each unique foreign currency */}
-      {uniqueForeignCurrencies.map((currency) => (
-        <CurrencyConverter
-          key={currency}
-          currency={currency}
-          baseCurrency={baseCurrency}
-          onRateLoaded={handleRateLoaded}
-        />
-      ))}
-
-      <Cell
-        key={snapshot.id}
-        onClick={() => onClick(snapshot.id)}
-        after={
-          <Info type="text" subtitle={`${snapshot.expenses.length} Expenses`}>
-            <Skeleton
-              visible={
-                snapShotDetailsStatus === "pending" || userShareTotal === null
-              }
+    <TelegramScreen>
+      {snapshotsQuery.isError ? (
+        <EmptySection
+          media="😵‍💫"
+          title="Could not load your snapshots"
+          description="Check your connection and try again."
+        >
+          <Button onClick={() => snapshotsQuery.refetch()}>Try again</Button>
+        </EmptySection>
+      ) : snapshots?.length === 0 ? (
+        <EmptySection
+          media="📸"
+          description="Create snapshots of your expenses to see how much you spent"
+        >
+          <Button onClick={handleCreate}>
+            <Plus className="size-5" />
+            Add snapshot
+          </Button>
+        </EmptySection>
+      ) : (
+        <Section aria-busy={!snapshots}>
+          <SectionContent>
+            <Cell
+              tone="primary"
+              render={<button type="button" onClick={handleCreate} />}
             >
-              <Text weight="3" className="text-red-600">
-                {userShareTotal === null
-                  ? "Loading..."
-                  : formatCurrencyWithCode(userShareTotal, baseCurrency)}
-              </Text>
-            </Skeleton>
-          </Info>
-        }
-        description={getExpenseDateRange(snapshot.expenses)}
-      >
-        <Text weight="2">{snapshot.title}</Text>
-      </Cell>
-    </>
+              <CellMedia>
+                <Plus />
+              </CellMedia>
+              <CellContent>
+                <CellTitle>Add snapshot</CellTitle>
+              </CellContent>
+            </Cell>
+            {snapshots
+              ? snapshots.map((snapshot) => (
+                  <SnapshotCell
+                    key={snapshot.id}
+                    snapshot={snapshot}
+                    onOpen={() => {
+                      hapticFeedback.selectionChanged.ifAvailable();
+                      setOpen(snapshot.id);
+                    }}
+                  />
+                ))
+              : Array.from({ length: 3 }, (_, index) => (
+                  <Cell key={index} aria-hidden>
+                    <CellContent className="gap-1.5">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-3 w-24" />
+                    </CellContent>
+                    <CellAside className="gap-1.5">
+                      <Skeleton className="h-4 w-16" />
+                      <Skeleton className="h-3 w-14" />
+                    </CellAside>
+                  </Cell>
+                ))}
+          </SectionContent>
+        </Section>
+      )}
+      {shownId && (
+        <SnapshotDetailsModal
+          key={shownId}
+          chatId={chatId}
+          snapshotId={shownId}
+          open={Boolean(snapshotId)}
+          onOpenChange={(open) => !open && setOpen(undefined)}
+        />
+      )}
+    </TelegramScreen>
   );
 };
 

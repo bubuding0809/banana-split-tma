@@ -97,38 +97,23 @@ const EditReminderScheduleModal: React.FC<EditReminderScheduleModalProps> = ({
 
   // Mutation
   const updateMutation = trpc.aws.updateGroupReminderSchedule.useMutation({
-    onMutate: async (newSchedule) => {
-      // Optimistic update
-      await trpcUtils.aws.getChatSchedule.cancel({ chatId });
-      const previousSchedule = trpcUtils.aws.getChatSchedule.getData({
-        chatId,
-      });
-
-      trpcUtils.aws.getChatSchedule.setData({ chatId }, (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          timezone: newSchedule.timezone || old.timezone,
-          dayOfWeek: newSchedule.dayOfWeek || old.dayOfWeek,
-          time: newSchedule.time || old.time,
-        };
-      });
-
-      return { previousSchedule };
-    },
-    onSuccess: () => {
+    // Not shown before it is saved: that would reset the form it came from.
+    onSuccess: (_result, { timezone, dayOfWeek, time }) => {
+      trpcUtils.aws.getChatSchedule.setData({ chatId }, (old) =>
+        old
+          ? {
+              ...old,
+              timezone: timezone || old.timezone,
+              dayOfWeek: dayOfWeek || old.dayOfWeek,
+              time: time || old.time,
+            }
+          : old
+      );
       trpcUtils.aws.getChatSchedule.invalidate({ chatId });
       hapticFeedback.notificationOccurred("success");
       onOpenChange(false);
     },
-    onError: (error, _variables, context) => {
-      // Revert optimistic update
-      if (context?.previousSchedule) {
-        trpcUtils.aws.getChatSchedule.setData(
-          { chatId },
-          context.previousSchedule
-        );
-      }
+    onError: (error) => {
       console.error("Failed to update reminder:", error);
       hapticFeedback.notificationOccurred("error");
       snackbar.show({
@@ -149,14 +134,16 @@ const EditReminderScheduleModal: React.FC<EditReminderScheduleModalProps> = ({
     return timezoneDirty || dayDirty || timeDirty;
   });
 
-  // Reset form when modal opens
+  // Reset form when modal opens. Compared by value: the parent makes a new
+  // object on every render, which must not throw away what was picked.
+  const { timezone, dayOfWeek, time } = initialValues ?? {};
   useEffect(() => {
-    if (open && initialValues) {
-      form.setFieldValue("timezone", initialValues.timezone as Timezone);
-      form.setFieldValue("dayOfWeek", initialValues.dayOfWeek as DayOfWeek);
-      form.setFieldValue("time", convert12HourTo24Hour(initialValues.time));
+    if (open && timezone && dayOfWeek && time) {
+      form.setFieldValue("timezone", timezone as Timezone);
+      form.setFieldValue("dayOfWeek", dayOfWeek as DayOfWeek);
+      form.setFieldValue("time", convert12HourTo24Hour(time));
     }
-  }, [open, initialValues, form]);
+  }, [open, timezone, dayOfWeek, time, form]);
 
   const isLoading = updateMutation.status === "pending";
 

@@ -17,7 +17,6 @@ export const Route = createFileRoute("/_tma/chat/$chatId_/create-snapshot")({
 
 function RouteComponent() {
   const { chatId } = Route.useParams();
-  const { prevTab } = Route.useSearch();
 
-  return <CreateSnapshotPage chatId={Number(chatId)} prevTab={prevTab} />;
+  return <CreateSnapshotPage chatId={Number(chatId)} />;
 }

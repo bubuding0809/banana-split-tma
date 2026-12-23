@@ -16,9 +16,5 @@ export const Route = createFileRoute("/_tma/chat/$chatId_/snapshots")({
 function SnapshotsPage() {
   const { chatId } = Route.useParams();
 
-  return (
-    <div className="p-4">
-      <SnapShotPage chatId={Number(chatId)} />
-    </div>
-  );
+  return <SnapShotPage chatId={Number(chatId)} />;
 }

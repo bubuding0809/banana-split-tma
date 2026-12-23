@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
@@ -44,7 +45,7 @@ export const getSnapshotDetailsHandler = async (
   });
 
   if (!snapshot) {
-    throw new Error("Snapshot not found");
+    throw new TRPCError({ code: "NOT_FOUND", message: "Snapshot not found" });
   }
 
   await assertChatAccess(session, db, snapshot.chatId);

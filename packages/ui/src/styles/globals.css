@@ -312,7 +312,7 @@
   /* A drawer has its own buttons at the bottom, so snackbars go to the top. */
   :root:has([data-slot="drawer-content"][data-open])
     [data-slot="snackbar-viewport"] {
-    top: calc(max(12px, env(safe-area-inset-top)) + 8px);
+    top: calc(max(12px, env(safe-area-inset-top), var(--inset-top, 0px)) + 8px);
     bottom: auto;
   }
   :root:has([data-slot="drawer-content"][data-open]) [data-slot="snackbar"] {

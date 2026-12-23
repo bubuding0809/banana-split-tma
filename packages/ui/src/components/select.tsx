@@ -2,6 +2,7 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import { itemClass, popupClass } from "@repo/ui/lib/menu-styles";
 import type { PartProps } from "@repo/ui/lib/types";
+import { CollisionPadding } from "@repo/ui/lib/collision-padding";
 import { cn } from "@repo/ui/lib/utils";
 
 const Select = SelectPrimitive.Root;
@@ -50,20 +51,24 @@ function SelectContent({
   Pick<SelectPrimitive.Positioner.Props, "align" | "side" | "sideOffset">) {
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Positioner
-        className="z-60 outline-none"
-        align={align}
-        side={side}
-        sideOffset={sideOffset}
-        collisionPadding={16}
-        alignItemWithTrigger={false}
-      >
-        <SelectPrimitive.Popup
-          data-slot="select-content"
-          className={cn(popupClass, "min-w-[230px]", className)}
-          {...props}
-        />
-      </SelectPrimitive.Positioner>
+      <CollisionPadding>
+        {(padding) => (
+          <SelectPrimitive.Positioner
+            className="z-60 outline-none"
+            align={align}
+            side={side}
+            sideOffset={sideOffset}
+            collisionPadding={padding}
+            alignItemWithTrigger={false}
+          >
+            <SelectPrimitive.Popup
+              data-slot="select-content"
+              className={cn(popupClass, "min-w-[230px]", className)}
+              {...props}
+            />
+          </SelectPrimitive.Positioner>
+        )}
+      </CollisionPadding>
     </SelectPrimitive.Portal>
   );
 }

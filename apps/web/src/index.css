@@ -16,6 +16,14 @@
   overflow-y: auto;
 }
 
+/* A list that scrolls inside the page would show a second scroll bar. */
+.mobile-wrap:has(.inner-scroller) {
+  scrollbar-width: none;
+}
+.mobile-wrap:has(.inner-scroller)::-webkit-scrollbar {
+  display: none;
+}
+
 .mobile-content {
   height: calc(100% + 1px);
 }

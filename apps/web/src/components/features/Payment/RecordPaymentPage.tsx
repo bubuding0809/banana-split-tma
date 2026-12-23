@@ -13,7 +13,7 @@ import {
 import StepForm from "@/components/form/StepForm";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
-import { clearFormDraft, readFormDraft } from "@/utils/formDraft";
+import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import {
   isValidAmount,
@@ -123,7 +123,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
         });
         return;
       }
-      clearFormDraft(draftKey);
+      finishDraft();
       utils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
       utils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
       utils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
@@ -132,7 +132,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
       leaveTo("transaction");
     },
   });
-  useFormDraftCache(draftKey, form);
+  const finishDraft = useFormDraftCache(draftKey, form);
 
   const values = useStore(form.store, (state) => state.values);
   const submitting = useStore(form.store, (state) => state.isSubmitting);

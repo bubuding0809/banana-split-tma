@@ -9,8 +9,9 @@ import {
   Clock,
   DollarSign,
   Link as LinkIcon,
+  Tag,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -25,9 +26,11 @@ import {
   CellCaption,
   CellChevron,
   CellContent,
+  CellControl,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
+import { Checkbox } from "@repo/ui/components/checkbox";
 import { DrawerBody } from "@repo/ui/components/drawer";
 import { IconTile, type IconTileColor } from "@repo/ui/components/icon-tile";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/components/radio-group";
@@ -39,12 +42,13 @@ import {
 import { Switch } from "@repo/ui/components/switch";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { useBackButton } from "@/hooks/useBackButton";
-import type { TransactionFilters } from "./TransactionFiltersCell";
+import type { FiltersView, TransactionFilters } from "./TransactionFiltersBar";
 
-const TITLES = {
+const TITLES: Record<FiltersView, string> = {
   filters: "Filters",
   date: "Jump to date",
   sort: "Sort options",
+  category: "Categories",
 };
 
 const FilterSwitch = ({
@@ -131,6 +135,10 @@ export interface TransactionMonth {
 interface TransactionFiltersModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  view: FiltersView;
+  onViewChange: (view: FiltersView) => void;
+  /** The ones that have expenses. */
+  categories: { id: string; emoji: string; title: string }[];
   filters: TransactionFilters;
   onFiltersChange: (changes: Partial<TransactionFilters>) => void;
   months: TransactionMonth[];
@@ -141,16 +149,17 @@ interface TransactionFiltersModalProps {
 const TransactionFiltersModal = ({
   open,
   onOpenChange,
-  filters: { showPayments, relatedOnly, sortBy, sortOrder },
+  view,
+  onViewChange,
+  categories,
+  filters: { showPayments, relatedOnly, sortBy, sortOrder, categoryFilters },
   onFiltersChange,
   months,
   onDateSelect,
 }: TransactionFiltersModalProps) => {
-  const [view, setView] = useState<keyof typeof TITLES>("filters");
-
-  const goTo = (next: typeof view) => {
+  const goTo = (next: FiltersView) => {
     hapticFeedback.impactOccurred.ifAvailable("light");
-    setView(next);
+    onViewChange(next);
   };
   const change = (changes: Partial<TransactionFilters>) => {
     hapticFeedback.selectionChanged.ifAvailable();
@@ -167,7 +176,6 @@ const TransactionFiltersModal = ({
     <TelegramDrawer
       open={open}
       onOpenChange={onOpenChange}
-      onOpenChangeComplete={(isOpen) => !isOpen && setView("filters")}
       title={TITLES[view]}
     >
       <DrawerBody className="min-h-[330px]">
@@ -214,6 +222,22 @@ const TransactionFiltersModal = ({
                 onCheckedChange={(checked) => change({ relatedOnly: checked })}
               />
               <Cell
+                render={
+                  <button type="button" onClick={() => goTo("category")} />
+                }
+              >
+                <CellMedia>
+                  <IconTile color="orange">
+                    <Tag />
+                  </IconTile>
+                </CellMedia>
+                <CellContent>
+                  <CellTitle>Categories</CellTitle>
+                </CellContent>
+                <CellAction>{categoryFilters.length || "All"}</CellAction>
+                <CellChevron />
+              </Cell>
+              <Cell
                 render={<button type="button" onClick={() => goTo("sort")} />}
               >
                 <CellMedia>
@@ -230,6 +254,39 @@ const TransactionFiltersModal = ({
                 </CellContent>
                 <CellChevron />
               </Cell>
+            </SectionContent>
+          </Section>
+        )}
+
+        {view === "category" && (
+          <Section>
+            <SectionContent>
+              {categories.length === 0 && (
+                <p className="text-callout text-muted-foreground p-4 text-center">
+                  No expenses yet
+                </p>
+              )}
+              {categories.map(({ id, emoji, title }) => (
+                <Cell key={id} render={<label />}>
+                  <CellControl>
+                    <Checkbox
+                      aria-label={title}
+                      checked={categoryFilters.includes(id)}
+                      onCheckedChange={(checked) =>
+                        change({
+                          categoryFilters: checked
+                            ? [...categoryFilters, id]
+                            : categoryFilters.filter((other) => other !== id),
+                        })
+                      }
+                    />
+                  </CellControl>
+                  <CellMedia variant="emoji">{emoji}</CellMedia>
+                  <CellContent>
+                    <CellTitle className="capitalize">{title}</CellTitle>
+                  </CellContent>
+                </Cell>
+              ))}
             </SectionContent>
           </Section>
         )}

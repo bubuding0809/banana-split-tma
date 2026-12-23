@@ -105,8 +105,15 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
   });
 
   const copy = useCallback(
-    (text: string, label: string) => {
-      navigator.clipboard.writeText(text);
+    async (text: string, label: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (err) {
+        console.error("Failed to copy to clipboard:", err);
+        hapticFeedback.notificationOccurred("error");
+        showSnackbar({ title: "Couldn't copy it. Please try again." });
+        return;
+      }
       hapticFeedback.impactOccurred("light");
       showSnackbar({
         title: label,
@@ -177,10 +184,19 @@ export default function DeveloperSubPage({ chatId }: DeveloperSubPageProps) {
     } catch (err) {
       console.error("Failed to revoke token:", err);
       hapticFeedback.notificationOccurred("error");
+      showSnackbar({ title: "Couldn't revoke it. Please try again." });
     } finally {
       setBusy(false);
     }
-  }, [editing, isPrivate, chatId, revokeChat, revokeUser, invalidate]);
+  }, [
+    editing,
+    isPrivate,
+    chatId,
+    revokeChat,
+    revokeUser,
+    invalidate,
+    showSnackbar,
+  ]);
 
   return (
     <TelegramScreen>

@@ -11,30 +11,27 @@ type UseSnapshotAggregationsResult = {
   error: unknown;
   /** null while any required query is loading or errored */
   aggregations: SnapshotAggregations | null;
+  /** Loads whatever failed again. */
+  retry: () => void;
 };
 
 export function useSnapshotAggregations(
-  snapshotId: string,
-  options: { enabled?: boolean } = {}
+  snapshotId: string
 ): UseSnapshotAggregationsResult {
-  const enabled = options.enabled ?? true;
   const tUser = useSignal(initData.user);
   const currentUserId = tUser?.id ?? 0;
 
-  const detailsQuery = trpc.snapshot.getDetails.useQuery(
-    { snapshotId },
-    { enabled }
-  );
+  const detailsQuery = trpc.snapshot.getDetails.useQuery({ snapshotId });
 
   const chatId = detailsQuery.data?.chatId ?? 0;
 
   const chatQuery = trpc.chat.getChat.useQuery(
     { chatId },
-    { enabled: enabled && !!chatId }
+    { enabled: !!chatId }
   );
   const categoriesQuery = trpc.category.listByChat.useQuery(
     { chatId },
-    { enabled: enabled && !!chatId }
+    { enabled: !!chatId }
   );
 
   const baseCurrency = chatQuery.data?.baseCurrency ?? "SGD";
@@ -48,7 +45,7 @@ export function useSnapshotAggregations(
 
   const ratesQuery = trpc.currency.getMultipleRates.useQuery(
     { baseCurrency, targetCurrencies: foreignCurrencies },
-    { enabled: enabled && !!baseCurrency && foreignCurrencies.length > 0 }
+    { enabled: !!baseCurrency && foreignCurrencies.length > 0 }
   );
 
   const aggregations = useMemo<SnapshotAggregations | null>(() => {
@@ -104,5 +101,14 @@ export function useSnapshotAggregations(
       categoriesQuery.error ??
       ratesQuery.error,
     aggregations,
+    retry: () => {
+      for (const query of [
+        detailsQuery,
+        chatQuery,
+        categoriesQuery,
+        ratesQuery,
+      ])
+        if (query.isError) void query.refetch();
+    },
   };
 }

@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { saveFormDraft } from "@/utils/formDraft";
+import { useCallback, useEffect, useRef } from "react";
+import { clearFormDraft, saveFormDraft } from "@/utils/formDraft";
 
 /** The part of a TanStack form that this hook needs. */
 type FormLike<TValues> = {
@@ -14,19 +14,21 @@ type FormLike<TValues> = {
 
 /**
  * Saves the form's values for this session on every change. Read them back with
- * `readFormDraft(key)`, and call `clearFormDraft(key)` after a successful save.
+ * `readFormDraft(key)`. Call the returned function after a successful save: it
+ * clears the draft and stops saving, because something slow, like a category
+ * suggestion, can still change the form while the page goes away.
  */
 export function useFormDraftCache<TValues>(
   key: string,
   form: FormLike<TValues>
-): void {
+): () => void {
+  const done = useRef(false);
   useEffect(() => {
-    // The store also reports changes like "submitting". Saving on those would
-    // bring back a draft that was cleared after a successful save.
+    // The store also reports changes like "submitting".
     let saved = form.store.state.values;
     const subscription = form.store.subscribe(() => {
       const { values } = form.store.state;
-      if (values === saved) return;
+      if (done.current || values === saved) return;
       saved = values;
       saveFormDraft(key, values);
     });
@@ -35,6 +37,11 @@ export function useFormDraftCache<TValues>(
       else subscription.unsubscribe();
     };
   }, [key, form]);
+
+  return useCallback(() => {
+    done.current = true;
+    clearFormDraft(key);
+  }, [key]);
 }
 
 export default useFormDraftCache;

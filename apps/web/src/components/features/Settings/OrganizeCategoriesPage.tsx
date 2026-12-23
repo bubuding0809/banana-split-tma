@@ -172,6 +172,8 @@ function SortableTile({
           onToggleHide();
         }}
         onPointerDown={(e) => e.stopPropagation()}
+        // Enter and Space on the tile start a drag.
+        onKeyDown={(e) => e.stopPropagation()}
       >
         {item.hidden ? <EyeOff /> : <Eye />}
       </TileAction>

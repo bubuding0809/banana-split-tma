@@ -1,7 +1,6 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { ArrowLeftRight, ChevronsUpDown } from "lucide-react";
+import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
-import { AvatarGroup } from "@repo/ui/components/avatar";
 import {
   Cell,
   CellAction,
@@ -10,11 +9,11 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
+import { ChipButton } from "@repo/ui/components/chip-group";
 import { DrawerBody } from "@repo/ui/components/drawer";
-import { EmojiTile } from "@repo/ui/components/emoji-tile";
-import { IconTile } from "@repo/ui/components/icon-tile";
 import { Quote } from "@repo/ui/components/quote";
 import { Section, SectionContent } from "@repo/ui/components/section";
+import { Separator } from "@repo/ui/components/separator";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Spinner } from "@repo/ui/components/spinner";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
@@ -139,43 +138,31 @@ export default function ConvertCurrenciesCell({ chatId }: Props) {
   return (
     <>
       {foreignCurrencies.length > 0 && (
-        <Section>
-          <SectionContent>
-            <Cell
-              render={
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticFeedback.impactOccurred("light");
-                    setOpen(true);
-                  }}
-                />
-              }
+        // Sticks above the balances, like the filters of the transactions.
+        <div className="bg-background sticky top-0 z-10 mb-3">
+          <div className="px-4 pb-3 pt-[5px]">
+            <ChipButton
+              variant="card"
+              className="w-full"
+              aria-haspopup="dialog"
+              onClick={() => {
+                hapticFeedback.impactOccurred("light");
+                setOpen(true);
+              }}
             >
-              <CellMedia>
-                <IconTile color="cyan">
-                  <ArrowLeftRight />
-                </IconTile>
-              </CellMedia>
-              <CellContent>
-                <CellTitle>Convert currencies</CellTitle>
-              </CellContent>
-              <CellAction>
-                <AvatarGroup className="-my-1">
-                  {foreignCurrencies.map(({ currency }) => (
-                    <EmojiTile
-                      key={currency.code}
-                      className="size-7 rounded-full text-[17px]"
-                    >
-                      {currency.flagEmoji}
-                    </EmojiTile>
-                  ))}
-                </AvatarGroup>
-                <ChevronsUpDown className="size-[18px]" />
-              </CellAction>
-            </Cell>
-          </SectionContent>
-        </Section>
+              <ArrowLeftRight aria-hidden />
+              Convert currencies
+              <span className="text-body ml-auto">
+                {foreignCurrencies
+                  .slice(0, 4)
+                  .map(({ currency }) => currency.flagEmoji)
+                  .join(" ")}
+              </span>
+              <ChevronDown aria-hidden />
+            </ChipButton>
+          </div>
+          <Separator />
+        </div>
       )}
 
       <TelegramDrawer

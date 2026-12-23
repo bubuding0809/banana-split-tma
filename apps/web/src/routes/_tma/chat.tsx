@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import NewUserPage from "@/components/features/Chat/NewUserPage";
 import RequestPhoneNumberPage from "@/components/features/User/RequestPhoneNumberPage";
+import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
+import LoadingScreen from "@/components/telegram/LoadingScreen";
 import { useStartParams } from "@/hooks";
 import { trpc } from "@/utils/trpc";
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { initData, useSignal } from "@telegram-apps/sdk-react";
-import { Button, Caption, Spinner, Text } from "@telegram-apps/telegram-ui";
 
 export const Route = createFileRoute("/_tma/chat")({
   component: ChatIndexRoute,
@@ -57,16 +58,15 @@ function ChatIndexRoute() {
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [getUserDataStatus, getUserDataError?.data?.code, refetchUser]);
+  }, [
+    getUserDataStatus,
+    getUserDataError?.data?.code,
+    getUserDataError?.data?.initDataExpired,
+    refetchUser,
+  ]);
 
-  if (getUserDataStatus === "pending") {
-    return (
-      <main className="flex h-[80vh] flex-col items-center justify-center gap-2.5 pb-4">
-        <Spinner size="l" />
-        <Caption weight="1">Preparing bananas</Caption>
-      </main>
-    );
-  }
+  if (getUserDataStatus === "pending")
+    return <LoadingScreen>Preparing bananas</LoadingScreen>;
 
   if (getUserDataStatus === "success") {
     // Check if user has phoneNumber populated and hasn't been asked before
@@ -77,64 +77,14 @@ function ChatIndexRoute() {
     return <Outlet />;
   }
 
-  //* Region for handling errors
-  // User is not yet registered, show NewUserPage
-  if (getUserDataError?.data?.code === "NOT_FOUND") {
-    return <NewUserPage />;
-  }
-
-  const errorData = getUserDataError?.data as
-    | { code?: string; requestId?: string; initDataExpired?: boolean }
-    | undefined;
-  // Server told us the Telegram initData expired. Retrying with the same
-  // expired data won't help — only a fresh WebView launch (force-close +
-  // reopen from the bot) can mint new initData. Don't show Try again.
-  const isExpired = errorData?.initDataExpired === true;
-  // No `data.code` on the error means we never got a structured server
-  // response — fetch was aborted, network dropped, or the WebView lost the
-  // request after the CORS preflight. Treat as transient and prompt to retry
-  // rather than as a hard server failure.
-  const isTransport = !errorData?.code;
-  const requestId = errorData?.requestId;
+  // User is not yet registered
+  if (getUserDataError?.data?.code === "NOT_FOUND") return <NewUserPage />;
 
   return (
-    <main className="flex h-[80vh] flex-col items-center justify-center gap-3 px-6 pb-4 text-center">
-      {isExpired ? (
-        <>
-          <Text>⏳ Session expired</Text>
-          <Caption weight="3" className="text-gray-500">
-            Please close this Mini App and reopen it from the bot.
-          </Caption>
-        </>
-      ) : isTransport ? (
-        <>
-          <Text>🌐 Connection hiccup</Text>
-          <Caption weight="3" className="text-gray-500">
-            Couldn't reach our servers. Tap below to try again.
-          </Caption>
-        </>
-      ) : (
-        <>
-          <Text className="text-red-500">
-            Something went wrong, please try again later.
-          </Text>
-          {requestId && (
-            <Caption weight="3" className="text-gray-500">
-              Reference: {requestId}
-            </Caption>
-          )}
-        </>
-      )}
-      {!isExpired && (
-        <Button
-          size="m"
-          mode="filled"
-          loading={isRefetchingUser}
-          onClick={() => void refetchUser()}
-        >
-          Try again
-        </Button>
-      )}
-    </main>
+    <LoadErrorScreen
+      error={getUserDataError}
+      retrying={isRefetchingUser}
+      onRetry={() => void refetchUser()}
+    />
   );
 }

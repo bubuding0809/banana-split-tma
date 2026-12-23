@@ -47,6 +47,10 @@ interface BottomButtonOptions {
   loading?: boolean;
   /** `success` is the green, shiny button that saves a form. */
   variant?: "default" | "success" | "destructive";
+  /** A light that runs over the button. `success` has it anyway. */
+  shine?: boolean;
+  /** Where the secondary button is, next to the main one. */
+  position?: "left" | "right" | "top" | "bottom";
 }
 
 const SUCCESS = "#00A86B";
@@ -61,6 +65,8 @@ export const useBottomButton = (
     enabled = true,
     loading = false,
     variant = "default",
+    shine = variant === "success",
+    position = "left",
   }: BottomButtonOptions
 ) => {
   const buttonColor = useSignal(themeParams.buttonColor);
@@ -81,7 +87,8 @@ export const useBottomButton = (
       isEnabled,
       isLoaderVisible: loading,
       isVisible: visible && hiders === 0,
-      hasShineEffect: variant === "success" && isEnabled,
+      hasShineEffect: shine && isEnabled,
+      ...(kind === "secondary" && { position }),
       backgroundColor:
         kind === "secondary"
           ? // Telegram's default is the color of the page.
@@ -103,6 +110,8 @@ export const useBottomButton = (
     isEnabled,
     loading,
     variant,
+    shine,
+    position,
     buttonColor,
     buttonTextColor,
     cardColor,
@@ -123,7 +132,9 @@ export const useBottomButton = (
         isEnabled: true,
         isLoaderVisible: false,
         hasShineEffect: false,
-        ...(kind === "main" && { backgroundColor: colors.buttonColor }),
+        ...(kind === "main"
+          ? { backgroundColor: colors.buttonColor }
+          : { position: "left" }),
         textColor:
           kind === "main" ? colors.buttonTextColor : colors.buttonColor,
       });

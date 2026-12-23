@@ -1,71 +1,44 @@
-import { assetUrls } from "@/assets/urls";
-import { useStartParams } from "@/hooks";
-import { mainButton, openTelegramLink } from "@telegram-apps/sdk-react";
-import { Caption, Placeholder, Text } from "@telegram-apps/telegram-ui";
-import { useEffect } from "react";
+import { openTelegramLink } from "@telegram-apps/sdk-react";
+import { Badge } from "@repo/ui/components/badge";
+import MessageScreen from "@/components/telegram/MessageScreen";
+import { useBottomButton } from "@/hooks/useBottomButton";
+
+const STEPS = [
+  "Tap the button below to go to the bot",
+  "Tap “Start” to begin the registration process",
+  "Once done, come back here to continue",
+];
 
 const NewUserPage = () => {
-  const { chat_id } = useStartParams() ?? {};
-  const chatId = chat_id ?? 0;
-
-  useEffect(() => {
-    mainButton.setParams.ifAvailable({
-      text: "Let's go!",
-      isEnabled: true,
-      isVisible: true,
-      hasShineEffect: true,
-    });
-
-    return () => {
-      mainButton.setParams.ifAvailable({
-        isVisible: false,
-        isEnabled: false,
-        hasShineEffect: false,
-      });
-    };
-  }, []);
-
-  useEffect(() => {
-    const offMainButton = mainButton.onClick.ifAvailable(() => {
-      // This will open the Telegram app to start the bot
+  useBottomButton("main", {
+    text: "Let's go!",
+    shine: true,
+    onClick: () =>
       openTelegramLink(
         `${import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK}?start=register`
-      );
-    });
-
-    return () => {
-      offMainButton?.();
-    };
-  }, [chatId]);
+      ),
+  });
 
   return (
-    <main className="flex h-[80vh] flex-col items-center justify-center gap-2.5 pb-4">
-      <Placeholder
-        header="👋 You seem new here"
-        description={
-          <div>
-            <Text>Get started by talking to the bot.</Text>
-            <div className="mt-10 flex flex-col items-center gap-4">
-              <Caption>1. Click the button below to go to the bot</Caption>
-              <Caption>
-                2. Tap &quot;Start&quot; to initial the registration process
-              </Caption>
-              <Caption>3. Once done, come back here to continue</Caption>
-            </div>
-          </div>
-        }
-      >
-        <img
-          alt="Telegram sticker"
-          src={assetUrls.bananaSparklyEyes}
-          style={{
-            display: "block",
-            height: "144px",
-            width: "144px",
-          }}
-        />
-      </Placeholder>
-    </main>
+    <MessageScreen
+      title="👋 You seem new here"
+      description="Get started by talking to the bot."
+    >
+      <ol className="text-callout mx-8 grid gap-4">
+        {STEPS.map((step, index) => (
+          <li key={step} className="flex gap-3">
+            <Badge
+              variant="info"
+              aria-hidden
+              className="-my-0.5 size-6 font-semibold"
+            >
+              {index + 1}
+            </Badge>
+            {step}
+          </li>
+        ))}
+      </ol>
+    </MessageScreen>
   );
 };
 

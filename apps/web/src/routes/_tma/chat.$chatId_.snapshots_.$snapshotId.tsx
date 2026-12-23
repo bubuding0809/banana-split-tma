@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { SnapshotFullPage } from "@/components/features/Snapshot/SnapshotFullPage";
-import { SNAPSHOT_VIEWS } from "@/components/features/Snapshot/SnapshotViewTabs";
+import {
+  SNAPSHOT_VIEWS,
+  SnapshotFullPage,
+} from "@/components/features/Snapshot/SnapshotFullPage";
 
 const searchSchema = z.object({
-  view: z.enum(SNAPSHOT_VIEWS).optional(),
+  view: z.enum(SNAPSHOT_VIEWS).optional().catch(undefined),
 });
 
 export const Route = createFileRoute(
@@ -17,9 +19,5 @@ export const Route = createFileRoute(
 
 function SnapshotDetailsRoute() {
   const { chatId, snapshotId } = Route.useParams();
-  return (
-    <div className="p-4">
-      <SnapshotFullPage chatId={Number(chatId)} snapshotId={snapshotId} />
-    </div>
-  );
+  return <SnapshotFullPage chatId={Number(chatId)} snapshotId={snapshotId} />;
 }

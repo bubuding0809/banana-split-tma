@@ -21,6 +21,7 @@ import {
   TimelineTitle,
 } from "@repo/ui/components/timeline";
 import { cn } from "@repo/ui/lib/utils";
+import { useSnackbar } from "@repo/ui/components/snackbar";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { trpc } from "@/utils/trpc";
@@ -54,6 +55,7 @@ export default function RemoveMemberSheet({
   onRemoved,
 }: RemoveMemberSheetProps) {
   const navigate = useNavigate();
+  const { show } = useSnackbar();
 
   const open = member !== null;
   // The drawer still shows this person while it slides down.
@@ -97,11 +99,16 @@ export default function RemoveMemberSheet({
       ]);
       onRemoved(member, false);
     },
-    onError: () => {
+    onError: async () => {
       hapticFeedback.notificationOccurred("error");
       // Refetch the summary so the sheet can flip to the blocked state if the
       // server rejected because of a balance change.
-      balanceQuery.refetch();
+      const { data } = await balanceQuery.refetch();
+      if (data?.balances.length) return;
+      show({
+        title: isYou ? "Couldn't leave the group" : "Couldn't remove them",
+        description: "Please try again.",
+      });
     },
   });
 

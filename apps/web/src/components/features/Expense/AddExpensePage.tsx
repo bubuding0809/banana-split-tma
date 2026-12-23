@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
-import { clearFormDraft, readFormDraft } from "@/utils/formDraft";
+import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
@@ -84,11 +84,11 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         });
         return;
       }
-      clearFormDraft(draftKey);
+      finishDraft();
       leave({ selectedTab: "transaction", selectedCurrency: value.currency });
     },
   });
-  useFormDraftCache(draftKey, form);
+  const finishDraft = useFormDraftCache(draftKey, form);
 
   return (
     <ExpenseForm

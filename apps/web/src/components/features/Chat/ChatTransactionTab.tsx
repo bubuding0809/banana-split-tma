@@ -40,9 +40,10 @@ import type {
 import { trpc } from "@/utils/trpc";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
 import SettlementDetailsModal from "./SettlementDetailsModal";
-import TransactionFiltersCell, {
+import TransactionFiltersBar, {
+  type FiltersView,
   type TransactionFilters,
-} from "./TransactionFiltersCell";
+} from "./TransactionFiltersBar";
 import TransactionFiltersModal from "./TransactionFiltersModal";
 import TransactionList, { type TransactionListRef } from "./TransactionList";
 import TransferDetailsModal from "./TransferDetailsModal";
@@ -94,6 +95,7 @@ const ChatTransactionTab = ({
 
   const listRef = useRef<TransactionListRef>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersView, setFiltersView] = useState<FiltersView>("filters");
   const [flashIds, setFlashIds] = useState<string[]>([]);
   // From a link in a bot message, or on the way back from an edit page.
   const [linkedId] = useState(selectedExpense ?? selectedSettlement);
@@ -145,7 +147,20 @@ const ChatTransactionTab = ({
     relatedOnly,
     sortBy,
     sortOrder,
+    categoryFilters,
   };
+
+  // "none" stands for expenses without a category.
+  const usedCategories = useMemo(() => {
+    const used = new Set([
+      ...(expenses ?? []).map(({ categoryId }) => categoryId ?? "none"),
+      ...categoryFilters,
+    ]);
+    return [
+      { id: "none", emoji: "❓", title: "Uncategorized" },
+      ...(categoriesData?.items ?? []),
+    ].filter(({ id }) => used.has(id));
+  }, [expenses, categoriesData, categoryFilters]);
 
   const chatRows = useMemo<ChatCategoryRow[]>(
     () =>
@@ -159,7 +174,6 @@ const ChatTransactionTab = ({
     [categoriesData]
   );
 
-  // "none" stands for expenses without a category.
   const filteredExpenses = useMemo(
     () =>
       categoryFilters.length === 0
@@ -237,13 +251,30 @@ const ChatTransactionTab = ({
     updateSearch({ selectedExpense: undefined, selectedSettlement: undefined });
   };
 
+  const handleFiltersChange = (changes: Partial<TransactionFilters>) =>
+    updateSearch({
+      ...changes,
+      // Payments have no category, so they go when one is picked.
+      ...(changes.categoryFilters && {
+        showPayments: changes.categoryFilters.length === 0,
+      }),
+    });
+
   const handleDateSelect = (transactionIds: string[]) => {
     listRef.current?.scrollToTransaction(transactionIds[0]);
     setFlashIds(transactionIds);
   };
 
   return (
-    <>
+    <div className="flex h-full flex-col">
+      <TransactionFiltersBar
+        filters={filters}
+        onFiltersChange={handleFiltersChange}
+        onOpen={(view) => {
+          setFiltersView(view);
+          setFiltersOpen(true);
+        }}
+      />
       <TransactionList
         ref={listRef}
         chatId={chatId}
@@ -257,16 +288,9 @@ const ChatTransactionTab = ({
         onOpen={handleOpen}
         onVisibleMonthChange={onVisibleMonthChange}
         top={
-          <Section>
-            <SectionContent>
-              <TransactionFiltersCell
-                filters={filters}
-                onClick={() => {
-                  hapticFeedback.impactOccurred.ifAvailable("light");
-                  setFiltersOpen(true);
-                }}
-              />
-              {recurringCount > 0 && (
+          recurringCount > 0 && (
+            <Section>
+              <SectionContent>
                 <Cell
                   render={
                     <button
@@ -292,9 +316,9 @@ const ChatTransactionTab = ({
                   <CellAction>{recurringCount}</CellAction>
                   <CellChevron />
                 </Cell>
-              )}
-            </SectionContent>
-          </Section>
+              </SectionContent>
+            </Section>
+          )
         }
         empty={
           <Empty>
@@ -317,7 +341,10 @@ const ChatTransactionTab = ({
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
         filters={filters}
-        onFiltersChange={updateSearch}
+        onFiltersChange={handleFiltersChange}
+        view={filtersView}
+        onViewChange={setFiltersView}
+        categories={usedCategories}
         months={monthGroupedData}
         onDateSelect={handleDateSelect}
       />
@@ -349,7 +376,7 @@ const ChatTransactionTab = ({
           transfer={shownTransfer}
         />
       )}
-    </>
+    </div>
   );
 };
 
