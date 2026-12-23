@@ -262,6 +262,8 @@ jobs:
   publish-ui:
     # No path filter: a run costs one npm lookup unless packages/ui/package.json
     # has a version that is not on npm yet.
+    # Never from a branch or a preview dispatch.
+    if: github.ref == 'refs/heads/main' && (inputs.target || 'production') == 'production'
     runs-on: ubuntu-latest
     permissions:
       contents: write # write: push git tag after successful publish
