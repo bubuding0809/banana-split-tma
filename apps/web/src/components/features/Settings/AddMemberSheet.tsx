@@ -266,7 +266,7 @@ export default function AddMemberSheet({
                   />
                 </div>
                 {/* Title — bolder per the Tailwind UI reference */}
-                <div className="text-[15px] font-medium leading-snug">
+                <div className="text-callout/snug font-medium">
                   {step.labelNode ?? step.label}
                 </div>
                 {step.mockup}

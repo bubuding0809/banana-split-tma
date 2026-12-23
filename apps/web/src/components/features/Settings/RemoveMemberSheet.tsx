@@ -389,11 +389,9 @@ function ClearState({
                   style={{ backgroundColor: accentColor }}
                 />
               </div>
-              <div className="text-[15px] font-medium leading-snug">
-                {step.label}
-              </div>
+              <div className="text-callout/snug font-medium">{step.label}</div>
               <div
-                className="mt-0.5 text-[13px] leading-snug"
+                className="text-caption/snug mt-0.5"
                 style={{ color: subtitleColor }}
               >
                 {step.description}

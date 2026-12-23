@@ -113,7 +113,7 @@ export default function CategoryTile({
         >
           {emoji}
         </span>
-        <span className="block w-full truncate px-1 text-center text-[13px] font-medium leading-tight">
+        <span className="text-caption/tight block w-full truncate px-1 text-center font-medium">
           {title}
         </span>
       </button>

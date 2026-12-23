@@ -1,0 +1,79 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useBackButton } from "@/hooks/useBackButton";
+import TelegramDrawer from "./TelegramDrawer";
+
+const sdk = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const command = () => Object.assign(vi.fn(), { ifAvailable: vi.fn() });
+  return {
+    press: () => [...listeners].forEach((listener) => listener()),
+    listeners,
+    backButton: {
+      show: vi.fn(),
+      hide: vi.fn(),
+      onClick: vi.fn((listener: () => void) => listeners.add(listener)),
+      offClick: vi.fn((listener: () => void) => listeners.delete(listener)),
+    },
+    swipeBehavior: {
+      isMounted: () => true,
+      mount: command(),
+      disableVertical: command(),
+      enableVertical: command(),
+    },
+  };
+});
+vi.mock("@telegram-apps/sdk-react", () => sdk);
+
+const leave = vi.fn();
+const Page = ({ initial = true }: { initial?: boolean }) => {
+  const [open, setOpen] = useState(initial);
+  useBackButton(leave);
+  return (
+    <TelegramDrawer open={open} onOpenChange={setOpen} title="Rename">
+      Body {String(open)}
+    </TelegramDrawer>
+  );
+};
+
+describe("TelegramDrawer", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    cleanup();
+    expect(sdk.listeners.size).toBe(0);
+  });
+
+  it("closes on Back first, and leaves the page on the next Back", async () => {
+    render(<Page />);
+    expect(sdk.backButton.show).toHaveBeenCalledTimes(1);
+    act(() => sdk.press());
+    expect(leave).not.toHaveBeenCalled();
+    act(() => sdk.press());
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops Telegram's swipe to close only while open", () => {
+    render(<Page />);
+    expect(
+      sdk.swipeBehavior.disableVertical.ifAvailable
+    ).toHaveBeenCalledOnce();
+    expect(sdk.swipeBehavior.enableVertical.ifAvailable).not.toHaveBeenCalled();
+    act(() => sdk.press());
+    expect(sdk.swipeBehavior.enableVertical.ifAvailable).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing while closed", () => {
+    render(<Page initial={false} />);
+    expect(
+      sdk.swipeBehavior.disableVertical.ifAvailable
+    ).not.toHaveBeenCalled();
+    expect(screen.queryByText("Rename")).toBeNull();
+  });
+
+  it("hides the Back button when the page goes away", () => {
+    const { unmount } = render(<Page />);
+    unmount();
+    expect(sdk.backButton.hide).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,7 +1,6 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  backButton,
   hapticFeedback,
   initData,
   initDataRaw,
@@ -34,6 +33,7 @@ import {
 } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
 import ChatHeader from "./ChatHeader";
 
@@ -122,23 +122,14 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
   const groupScheduleLoading = !isPrivateChat && schedulePending;
 
   // Back button → chat.
-  useEffect(() => {
-    backButton.show();
-    return () => {
-      backButton.hide();
-    };
-  }, []);
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      if (isPrivateChat) {
-        navigate({ to: "/chat", search: (prev) => ({ ...prev, title: "" }) });
-      } else {
-        navigate({ to: "..", search: (prev) => ({ ...prev, title: "" }) });
-      }
-    });
-    return () => off();
-  }, [navigate, isPrivateChat]);
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    if (isPrivateChat) {
+      navigate({ to: "/chat", search: (prev) => ({ ...prev, title: "" }) });
+    } else {
+      navigate({ to: "..", search: (prev) => ({ ...prev, title: "" }) });
+    }
+  });
 
   const goto = useCallback(
     (sub: SubKey) => {
