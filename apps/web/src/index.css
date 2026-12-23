@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@repo/ui/globals.css";
 
 .mobile-body {
   overflow: hidden;
