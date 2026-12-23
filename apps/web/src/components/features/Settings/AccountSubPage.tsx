@@ -1,26 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { CircleX, Phone } from "lucide-react";
 import {
   Avatar,
-  ButtonCell,
-  Cell,
-  Navigation,
-  Section,
-  Skeleton,
-  Text,
-} from "@telegram-apps/telegram-ui";
+  AvatarFallback,
+  AvatarImage,
+} from "@repo/ui/components/avatar";
 import {
-  backButton,
-  hapticFeedback,
-  initData,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import { Phone, X } from "lucide-react";
-import { trpc } from "@/utils/trpc";
+  Cell,
+  CellAction,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import {
+  PageHeader,
+  PageHeaderDescription,
+  PageHeaderMedia,
+  PageHeaderTitle,
+} from "@repo/ui/components/page-header";
+import {
+  Section,
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useRequestContact } from "@/hooks";
+import { useBackButton } from "@/hooks/useBackButton";
+import { trpc } from "@/utils/trpc";
 import BaseCurrencyField from "./BaseCurrencyField";
-import IconSquare from "./IconSquare";
 
 interface AccountSubPageProps {
   chatId: number;
@@ -29,8 +42,6 @@ interface AccountSubPageProps {
 export default function AccountSubPage({ chatId }: AccountSubPageProps) {
   const navigate = useNavigate();
   const tUser = useSignal(initData.user);
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
-  const tDestructiveTextColor = useSignal(themeParams.destructiveTextColor);
   const userId = tUser?.id ?? 0;
   const { requestContactInfo, isSupported } = useRequestContact();
   const [busy, setBusy] = useState(false);
@@ -49,21 +60,13 @@ export default function AccountSubPage({ chatId }: AccountSubPageProps) {
     onSuccess: () => trpcUtils.user.getUser.invalidate({ userId }),
   });
 
-  useEffect(() => {
-    backButton.show();
-    return () => backButton.hide();
-  }, []);
-
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      navigate({
-        to: "/chat/$chatId/settings",
-        params: { chatId: String(chatId) },
-      });
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    navigate({
+      to: "/chat/$chatId/settings",
+      params: { chatId: String(chatId) },
     });
-    return () => off();
-  }, [chatId, navigate]);
+  });
 
   const onAddPhone = useCallback(async () => {
     if (!isSupported) return;
@@ -99,60 +102,73 @@ export default function AccountSubPage({ chatId }: AccountSubPageProps) {
     .filter(Boolean)
     .join(" ");
 
-  return (
-    <main className="px-3 pb-8">
-      <div className="flex flex-col items-center px-4 pb-3 pt-4">
-        <Avatar
-          size={48}
-          acronym={(tUser?.firstName?.[0] ?? "?").toUpperCase()}
-          src={tUser?.photoUrl ?? undefined}
-        />
-        <div className="mt-2 text-base font-semibold">{fullName || "You"}</div>
-        {tUser?.username && (
-          <div className="text-sm" style={{ color: tSubtitleTextColor }}>
-            @{tUser.username}
-          </div>
-        )}
-      </div>
+  const canAddPhone = !userPending && !userData?.phoneNumber;
 
-      <Section
-        header="Contact"
-        footer="Used to generate a PayNow QR when someone settles up with you."
-      >
-        <Cell
-          before={
-            <IconSquare color="green">
-              <Phone size={14} />
-            </IconSquare>
-          }
-          after={
-            userPending ? (
-              <Skeleton visible>
-                <Text>+00 0000 0000</Text>
-              </Skeleton>
-            ) : userData?.phoneNumber ? (
-              <Text>{userData.phoneNumber}</Text>
-            ) : (
-              <Navigation>
-                <Text className="text-gray-500">Add</Text>
-              </Navigation>
-            )
-          }
-          onClick={() => !userPending && !userData?.phoneNumber && onAddPhone()}
-        >
-          Phone
-        </Cell>
-        {userData?.phoneNumber && (
-          <ButtonCell
-            before={<X size={20} style={{ color: tDestructiveTextColor }} />}
-            onClick={onRemovePhone}
-            disabled={busy}
-          >
-            <span style={{ color: tDestructiveTextColor }}>
-              {busy ? "Removing…" : "Remove phone number"}
-            </span>
-          </ButtonCell>
+  return (
+    <TelegramScreen className="pb-8">
+      <PageHeader>
+        <PageHeaderMedia>
+          <Avatar size={100}>
+            {tUser?.photoUrl && <AvatarImage src={tUser.photoUrl} alt="" />}
+            <AvatarFallback seed={String(userId)}>
+              {(tUser?.firstName?.[0] ?? "?").toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+        </PageHeaderMedia>
+        <PageHeaderTitle>{fullName || "You"}</PageHeaderTitle>
+        {tUser?.username && (
+          <PageHeaderDescription>@{tUser.username}</PageHeaderDescription>
         )}
+      </PageHeader>
+
+      <Section>
+        <SectionHeader>Contact</SectionHeader>
+        <SectionContent>
+          <Cell
+            render={
+              canAddPhone ? (
+                <button type="button" onClick={onAddPhone} />
+              ) : undefined
+            }
+          >
+            <CellMedia>
+              <IconTile color="green">
+                <Phone fill="currentColor" strokeWidth={0} />
+              </IconTile>
+            </CellMedia>
+            <CellContent>
+              <CellTitle>Phone</CellTitle>
+            </CellContent>
+            <CellAction>
+              {userPending ? (
+                <Skeleton className="w-28" />
+              ) : (
+                userData?.phoneNumber || "Add"
+              )}
+            </CellAction>
+            {canAddPhone && <CellChevron />}
+          </Cell>
+          {userData?.phoneNumber && (
+            <Cell
+              tone="destructive"
+              render={
+                <button type="button" disabled={busy} onClick={onRemovePhone} />
+              }
+            >
+              <CellMedia>
+                <CircleX strokeWidth={1.8} />
+              </CellMedia>
+              <CellContent>
+                <CellTitle>
+                  {busy ? "Removing…" : "Remove phone number"}
+                </CellTitle>
+              </CellContent>
+            </Cell>
+          )}
+        </SectionContent>
+        <SectionFooter>
+          Used to generate a PayNow QR when someone settles up with you.
+        </SectionFooter>
       </Section>
 
       {userId !== 0 && userData?.baseCurrency && (
@@ -164,13 +180,18 @@ export default function AccountSubPage({ chatId }: AccountSubPageProps) {
 
       {!isSupported && !userData?.phoneNumber && (
         <Section>
-          <Cell>
-            <Text className="text-sm text-gray-500">
-              Phone number sharing is not supported in this version of Telegram.
-            </Text>
-          </Cell>
+          <SectionContent>
+            <Cell>
+              <CellContent>
+                <CellTitle wrap className="text-callout text-muted-foreground">
+                  Phone number sharing is not supported in this version of
+                  Telegram.
+                </CellTitle>
+              </CellContent>
+            </Cell>
+          </SectionContent>
         </Section>
       )}
-    </main>
+    </TelegramScreen>
   );
 }

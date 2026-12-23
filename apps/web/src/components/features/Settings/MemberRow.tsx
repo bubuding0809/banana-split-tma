@@ -1,11 +1,15 @@
-import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import { Cell, IconButton } from "@telegram-apps/telegram-ui";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { XCircle } from "lucide-react";
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
+import { Button } from "@repo/ui/components/button";
+import {
+  Cell,
+  CellAction,
+  CellContent,
+  CellDescription,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import MemberAvatar from "@/components/ui/MemberAvatar";
 
 interface MemberRowProps {
   member: {
@@ -32,27 +36,31 @@ export default function MemberRow({
   isYou,
   onRequestRemove,
 }: MemberRowProps) {
-  const tDestructive = useSignal(themeParams.destructiveTextColor);
   return (
-    <Cell
-      before={<ChatMemberAvatar userId={Number(member.id)} size={40} />}
-      subtitle={subtitle(member, isYou)}
-      after={
-        <IconButton
-          size="s"
-          mode="plain"
-          onClick={(e) => {
-            e.stopPropagation();
+    <Cell>
+      <CellMedia variant="avatar">
+        <MemberAvatar userId={Number(member.id)} />
+      </CellMedia>
+      <CellContent>
+        <CellTitle>{fullName(member)}</CellTitle>
+        <CellDescription className="truncate">
+          {subtitle(member, isYou)}
+        </CellDescription>
+      </CellContent>
+      <CellAction>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-destructive -my-1 -mr-[11px]"
+          onClick={() => {
             hapticFeedback.impactOccurred("medium");
             onRequestRemove(member);
           }}
           aria-label={isYou ? "Leave group" : `Remove ${fullName(member)}`}
         >
-          <XCircle size={22} strokeWidth={2} style={{ color: tDestructive }} />
-        </IconButton>
-      }
-    >
-      {fullName(member)}
+          <XCircle className="size-[23px]" />
+        </Button>
+      </CellAction>
     </Cell>
   );
 }

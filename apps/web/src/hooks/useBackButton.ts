@@ -42,7 +42,9 @@ export const useBackButton = (
       handlers.splice(handlers.indexOf(handler), 1);
       if (pages.length + overlays.length > 0) return;
       backButton.offClick(press);
-      backButton.hide();
+      // When a page crashes, the layout unmounts the button first. Throwing here
+      // would replace the real error.
+      backButton.hide.ifAvailable();
     };
   }, [active, overlay]);
 };

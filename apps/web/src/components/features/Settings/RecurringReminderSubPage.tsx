@@ -1,17 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { backButton, hapticFeedback } from "@telegram-apps/sdk-react";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { Calendar, Clock } from "lucide-react";
 import {
   Cell,
-  Navigation,
+  CellAction,
+  CellChevron,
+  CellContent,
+  CellDescription,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import {
   Section,
-  Skeleton,
-  Switch,
-} from "@telegram-apps/telegram-ui";
-import { Calendar, Clock } from "lucide-react";
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
 import EditReminderScheduleModal from "./EditReminderScheduleModal";
-import IconSquare from "./IconSquare";
+import SwitchRow from "./SwitchRow";
 
 interface RecurringReminderSubPageProps {
   chatId: number;
@@ -32,21 +43,13 @@ export default function RecurringReminderSubPage({
     onError: () => hapticFeedback.notificationOccurred("error"),
   });
 
-  useEffect(() => {
-    backButton.show();
-    return () => backButton.hide();
-  }, []);
-
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      navigate({
-        to: "/chat/$chatId/settings",
-        params: { chatId: String(chatId) },
-      });
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    navigate({
+      to: "/chat/$chatId/settings",
+      params: { chatId: String(chatId) },
     });
-    return () => off();
-  }, [chatId, navigate]);
+  });
 
   const onToggle = useCallback(
     (enabled: boolean) => {
@@ -59,51 +62,57 @@ export default function RecurringReminderSubPage({
   const isLoading = status === "pending" || update.status === "pending";
 
   return (
-    <main className="px-3 pb-8">
-      <Section header="Status">
-        <Cell
-          Component="label"
-          before={
-            <IconSquare color="purple">
-              <Clock size={14} />
-            </IconSquare>
-          }
-          after={
-            <Skeleton visible={status === "pending"}>
-              <Switch
-                checked={schedule?.enabled ?? false}
-                onChange={(e) => onToggle(e.target.checked)}
-                disabled={isLoading}
-              />
-            </Skeleton>
-          }
-        >
-          Enabled
-        </Cell>
+    <TelegramScreen>
+      <Section>
+        <SectionHeader>Status</SectionHeader>
+        <SectionContent>
+          <SwitchRow
+            color="purple"
+            icon={<Clock />}
+            label="Enabled"
+            checked={schedule?.enabled ?? false}
+            onCheckedChange={onToggle}
+            loading={status === "pending"}
+            disabled={isLoading}
+          />
+        </SectionContent>
       </Section>
 
       {schedule?.enabled && (
-        <Section
-          header="Schedule"
-          footer="Sends a balance summary so the group settles up."
-        >
-          <Cell
-            before={
-              <IconSquare color="teal">
-                <Calendar size={14} />
-              </IconSquare>
-            }
-            subtitle={schedule.timezone}
-            after={<Navigation>Edit</Navigation>}
-            onClick={() => {
-              hapticFeedback.impactOccurred("light");
-              setEditOpen(true);
-            }}
-            disabled={isLoading}
-          >
-            Every <span className="capitalize">{schedule.dayOfWeek}</span>, at{" "}
-            {schedule.time}
-          </Cell>
+        <Section>
+          <SectionHeader>Schedule</SectionHeader>
+          <SectionContent>
+            <Cell
+              render={
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => {
+                    hapticFeedback.impactOccurred("light");
+                    setEditOpen(true);
+                  }}
+                />
+              }
+            >
+              <CellMedia>
+                <IconTile color="cyan">
+                  <Calendar />
+                </IconTile>
+              </CellMedia>
+              <CellContent>
+                <CellTitle>
+                  Every <span className="capitalize">{schedule.dayOfWeek}</span>
+                  , at {schedule.time}
+                </CellTitle>
+                <CellDescription>{schedule.timezone}</CellDescription>
+              </CellContent>
+              <CellAction>Edit</CellAction>
+              <CellChevron />
+            </Cell>
+          </SectionContent>
+          <SectionFooter>
+            Sends a balance summary so the group settles up.
+          </SectionFooter>
         </Section>
       )}
 
@@ -121,6 +130,6 @@ export default function RecurringReminderSubPage({
             : undefined
         }
       />
-    </main>
+    </TelegramScreen>
   );
 }

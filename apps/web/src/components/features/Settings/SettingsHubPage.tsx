@@ -156,7 +156,7 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
   const categoryPreview = "Manage";
 
   return (
-    <TelegramScreen className="pb-8">
+    <TelegramScreen>
       <ChatHeader
         avatarUrl={isPrivateChat ? tUserData?.photoUrl : chatPhotoSrc}
         title={chat?.title ?? ""}

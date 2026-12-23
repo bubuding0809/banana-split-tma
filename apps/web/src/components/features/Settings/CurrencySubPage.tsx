@@ -1,10 +1,25 @@
-import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { backButton, hapticFeedback } from "@telegram-apps/sdk-react";
-import { Avatar, Cell, Section, Skeleton } from "@telegram-apps/telegram-ui";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Check } from "lucide-react";
+import {
+  Cell,
+  CellAction,
+  CellContent,
+  CellDescription,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import {
+  Section,
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import CurrencyFlag from "@/components/ui/CurrencyFlag";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
-import { getFlagUrl } from "@/utils/emoji";
 
 interface CurrencySubPageProps {
   chatId: number;
@@ -29,21 +44,13 @@ export default function CurrencySubPage({ chatId }: CurrencySubPageProps) {
     onSuccess: () => trpcUtils.chat.getChat.invalidate({ chatId }),
   });
 
-  useEffect(() => {
-    backButton.show();
-    return () => backButton.hide();
-  }, []);
-
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      navigate({
-        to: "/chat/$chatId/settings",
-        params: { chatId: String(chatId) },
-      });
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    navigate({
+      to: "/chat/$chatId/settings",
+      params: { chatId: String(chatId) },
     });
-    return () => off();
-  }, [chatId, navigate]);
+  });
 
   const select = (code: string) => {
     if (chat?.baseCurrency === code) return;
@@ -56,71 +63,103 @@ export default function CurrencySubPage({ chatId }: CurrencySubPageProps) {
   const others = all.filter((c) => c.code !== chat?.baseCurrency);
 
   return (
-    <main className="px-3 pb-8">
-      <Section header="Selected">
-        {status === "pending" || !selected ? (
-          <Cell
-            before={<Avatar size={28} />}
-            subtitle={
-              <Skeleton visible>
-                <span>CODE · ¤</span>
-              </Skeleton>
-            }
-          >
-            <Skeleton visible>
-              <span>Loading currency</span>
-            </Skeleton>
-          </Cell>
-        ) : (
-          <Cell
-            before={
-              <Avatar size={28} src={getFlagUrl(selected.countryCode)}>
-                {selected.flagEmoji}
-              </Avatar>
-            }
-            subtitle={`${selected.code} · ${selected.symbol ?? ""}`}
-            after={<Check size={18} />}
-          >
-            {selected.name}
-          </Cell>
-        )}
+    <TelegramScreen className="pb-8">
+      <Section>
+        <SectionHeader>Selected</SectionHeader>
+        <SectionContent>
+          {status === "pending" || !selected ? (
+            <SkeletonRow />
+          ) : (
+            <CurrencyRow currency={selected} selected />
+          )}
+        </SectionContent>
       </Section>
 
-      <Section
-        header="All currencies"
-        footer="Used as the base currency for splits in this chat."
-      >
-        {status === "pending"
-          ? Array.from({ length: 8 }).map((_, i) => (
-              <Cell
-                key={`skeleton-${i}`}
-                before={<Avatar size={28} />}
-                subtitle={
-                  <Skeleton visible>
-                    <span>CODE · ¤</span>
-                  </Skeleton>
-                }
-              >
-                <Skeleton visible>
-                  <span>Loading currency</span>
-                </Skeleton>
-              </Cell>
-            ))
-          : others.map((c) => (
-              <Cell
-                key={c.code}
-                before={
-                  <Avatar size={28} src={getFlagUrl(c.countryCode)}>
-                    {c.flagEmoji}
-                  </Avatar>
-                }
-                subtitle={`${c.code} · ${c.symbol ?? ""}`}
-                onClick={() => select(c.code)}
-              >
-                {c.name}
-              </Cell>
-            ))}
+      <Section>
+        <SectionHeader>All currencies</SectionHeader>
+        <SectionContent>
+          {status === "pending"
+            ? Array.from({ length: 8 }, (_, i) => (
+                <SkeletonRow key={`skeleton-${i}`} />
+              ))
+            : others.map((c) => (
+                <CurrencyRow
+                  key={c.code}
+                  currency={c}
+                  onClick={() => select(c.code)}
+                />
+              ))}
+        </SectionContent>
+        <SectionFooter>
+          Used as the base currency for splits in this chat.
+        </SectionFooter>
       </Section>
-    </main>
+    </TelegramScreen>
+  );
+}
+
+const ROW_CLASS = "min-h-[58px] py-[9px]";
+const FLAG_SIZE = 30;
+
+interface CurrencyRowProps {
+  currency: {
+    code: string;
+    name: string;
+    symbol: string;
+    flagEmoji: string;
+    countryCode: string;
+  };
+  selected?: boolean;
+  onClick?: () => void;
+}
+
+function CurrencyRow({
+  currency,
+  selected = false,
+  onClick,
+}: CurrencyRowProps) {
+  return (
+    <Cell
+      className={ROW_CLASS}
+      render={onClick && <button type="button" onClick={onClick} />}
+    >
+      <CellMedia>
+        <CurrencyFlag
+          countryCode={currency.countryCode}
+          flagEmoji={currency.flagEmoji}
+          size={FLAG_SIZE}
+        />
+      </CellMedia>
+      <CellContent>
+        <CellTitle>{currency.name}</CellTitle>
+        <CellDescription>
+          {`${currency.code} · ${currency.symbol ?? ""}`}
+        </CellDescription>
+      </CellContent>
+      {selected && (
+        <CellAction className="text-primary">
+          <Check
+            role="img"
+            aria-label="Selected"
+            className="size-[22px]"
+            strokeWidth={2.4}
+          />
+        </CellAction>
+      )}
+    </Cell>
+  );
+}
+
+function SkeletonRow() {
+  return (
+    <Cell className={ROW_CLASS}>
+      <CellMedia>
+        <Skeleton className="size-[30px] rounded-full" />
+      </CellMedia>
+      <CellContent className="gap-2">
+        <Skeleton className="w-36" />
+        <Skeleton className="w-16" />
+      </CellContent>
+    </Cell>
   );
 }

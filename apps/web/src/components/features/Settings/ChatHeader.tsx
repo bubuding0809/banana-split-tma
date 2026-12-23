@@ -56,7 +56,7 @@ export default function ChatHeader({
   const overflow = Math.max(0, memberCount - previewMembers.length);
 
   return (
-    <PageHeader className="pt-4">
+    <PageHeader>
       <PageHeaderMedia>
         <Avatar size={100}>
           {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}

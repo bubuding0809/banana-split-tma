@@ -33,6 +33,9 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
     ],
+    // Shared code from packages/trpc reads server settings from process.env.
+    // `vite build` turns that into {}, the dev server does not and crashes.
+    define: mode === "development" ? { "process.env": {} } : {},
     resolve: {
       alias: {
         "@": "/src",

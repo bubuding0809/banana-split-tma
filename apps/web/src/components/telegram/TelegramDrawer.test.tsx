@@ -12,7 +12,7 @@ const sdk = vi.hoisted(() => {
     listeners,
     backButton: {
       show: vi.fn(),
-      hide: vi.fn(),
+      hide: command(),
       onClick: vi.fn((listener: () => void) => listeners.add(listener)),
       offClick: vi.fn((listener: () => void) => listeners.delete(listener)),
     },
@@ -74,6 +74,6 @@ describe("TelegramDrawer", () => {
   it("hides the Back button when the page goes away", () => {
     const { unmount } = render(<Page />);
     unmount();
-    expect(sdk.backButton.hide).toHaveBeenCalledTimes(1);
+    expect(sdk.backButton.hide.ifAvailable).toHaveBeenCalledTimes(1);
   });
 });

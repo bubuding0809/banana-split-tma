@@ -1,22 +1,31 @@
-import { ReactNode } from "react";
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { ArrowRight } from "lucide-react";
+import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
+import { Button } from "@repo/ui/components/button";
 import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
+  Cell,
+  CellAction,
+  CellContent,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
+import { Quote } from "@repo/ui/components/quote";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import { Spinner } from "@repo/ui/components/spinner";
 import {
-  Button,
-  IconButton,
-  Modal,
-  Spinner,
-  Text,
-  Title,
-} from "@telegram-apps/telegram-ui";
-import { ArrowRight, X } from "lucide-react";
-import ChatMemberAvatar from "@/components/ui/ChatMemberAvatar";
+  Timeline,
+  TimelineDescription,
+  TimelineItem,
+  TimelineTitle,
+} from "@repo/ui/components/timeline";
+import { cn } from "@repo/ui/lib/utils";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import MemberAvatar from "@/components/ui/MemberAvatar";
 import { trpc } from "@/utils/trpc";
 import { formatCurrencyWithCode } from "@/utils/financial";
+import { StepMockup, StepMockupNote } from "./StepMockup";
 
 interface MemberSummary {
   id: string;
@@ -33,12 +42,6 @@ interface RemoveMemberSheetProps {
   onRemoved: (member: MemberSummary, isYou: boolean) => void;
 }
 
-interface StepDef {
-  label: string;
-  description: ReactNode;
-  mockup?: ReactNode;
-}
-
 function fullName(m: MemberSummary) {
   return [m.firstName, m.lastName].filter(Boolean).join(" ");
 }
@@ -51,13 +54,14 @@ export default function RemoveMemberSheet({
   onRemoved,
 }: RemoveMemberSheetProps) {
   const navigate = useNavigate();
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
-  const tButtonColor = useSignal(themeParams.buttonColor);
-  const tDestructiveTextColor = useSignal(themeParams.destructiveTextColor);
-  const tSecondaryBgColor = useSignal(themeParams.secondaryBackgroundColor);
 
   const open = member !== null;
-  const userId = member ? Number(member.id) : null;
+  // The drawer still shows this person while it slides down.
+  const [shown, setShown] = useState({ member, isYou });
+  if (member && (member !== shown.member || isYou !== shown.isYou)) {
+    setShown({ member, isYou });
+  }
+  const userId = shown.member ? Number(shown.member.id) : null;
 
   const trpcUtils = trpc.useUtils();
   const balanceQuery = trpc.chat.getMemberBalanceSummary.useQuery(
@@ -122,335 +126,228 @@ export default function RemoveMemberSheet({
     });
   };
 
-  const cardStyle = { backgroundColor: tSecondaryBgColor };
-
-  const STEPS: StepDef[] = [
-    {
-      label: "Past expenses stay",
-      description:
-        "Their name and share remain on every expense they were part of. History is preserved.",
-      mockup: member ? (
-        <div
-          className="mt-3 rounded-lg border border-white/5 p-2"
-          style={cardStyle}
-        >
-          <div className="flex items-center gap-2">
-            <div className="bg-linear-to-br size-6 shrink-0 rounded-full from-orange-400 to-pink-500" />
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="text-[11px] font-medium">
-                Dinner at Tim&apos;s
-              </div>
-              <div className="text-[9px]" style={{ color: tSubtitleTextColor }}>
-                Split with {fullName(member)} + 2 others
-              </div>
-            </div>
-            <div className="text-[11px] font-semibold">$48.00</div>
-          </div>
-        </div>
-      ) : undefined,
-    },
-    {
-      label: "They stop counting forward",
-      description:
-        "New expenses won't include them. Future balances are calculated as if they aren't in the group.",
-    },
-    {
-      label: "Re-add anytime",
-      description:
-        "Use Add Member to bring them back later. Their history reappears automatically.",
-    },
-  ];
-
   return (
-    <Modal
+    <TelegramDrawer
       open={open}
       onOpenChange={(next) => {
         if (!next && removeMutation.isPending) return;
+        if (!next) hapticFeedback.impactOccurred("light");
         onOpenChange(next);
       }}
-      header={
-        <Modal.Header
-          before={
-            <Title weight="2" level="3">
-              {member ? `Remove ${member.firstName}?` : "Remove member"}
-            </Title>
-          }
-          after={
-            <Modal.Close>
-              <IconButton
-                size="s"
-                mode="gray"
-                onClick={() => hapticFeedback.impactOccurred("light")}
-              >
-                <X
-                  size={20}
-                  strokeWidth={3}
-                  style={{ color: tSubtitleTextColor }}
-                />
-              </IconButton>
-            </Modal.Close>
-          }
-        />
+      title={
+        shown.member ? `Remove ${shown.member.firstName}?` : "Remove member"
       }
     >
-      {member && (
-        <div className="flex flex-col gap-5 px-4 pb-6 pt-2">
-          {/* Hero — avatar + name */}
-          <div className="flex flex-col items-center gap-1 pt-1">
-            <ChatMemberAvatar userId={Number(member.id)} size={48} />
-            <div className="mt-1 text-base font-semibold">
-              {fullName(member)}
+      {shown.member &&
+        (balanceQuery.isPending ? (
+          <DrawerBody>
+            <MemberHero member={shown.member} />
+            <div className="grid h-[150px] place-items-center">
+              <Spinner className="size-7" />
             </div>
-            {member.username && (
-              <div className="text-sm" style={{ color: tSubtitleTextColor }}>
-                @{member.username}
-              </div>
-            )}
-          </div>
+          </DrawerBody>
+        ) : balanceQuery.isError ? (
+          <ErrorState
+            member={shown.member}
+            onRetry={() => balanceQuery.refetch()}
+            onClose={handleClose}
+          />
+        ) : balanceQuery.data.balances.length > 0 ? (
+          <BlockedState
+            member={shown.member}
+            isYou={shown.isYou}
+            balances={balanceQuery.data.balances}
+            onSettleUp={handleSettleUp}
+            onClose={handleClose}
+          />
+        ) : (
+          <ClearState
+            member={shown.member}
+            isYou={shown.isYou}
+            onConfirm={handleConfirm}
+            onClose={handleClose}
+            loading={removeMutation.isPending}
+          />
+        ))}
+    </TelegramDrawer>
+  );
+}
 
-          {balanceQuery.isPending ? (
-            <div className="flex items-center justify-center py-8">
-              <Spinner size="m" />
-            </div>
-          ) : balanceQuery.isError ? (
-            <ErrorState
-              onRetry={() => balanceQuery.refetch()}
-              onClose={handleClose}
-              subtitleColor={tSubtitleTextColor}
-            />
-          ) : balanceQuery.data && balanceQuery.data.balances.length > 0 ? (
-            <BlockedState
-              isYou={isYou}
-              firstName={member.firstName}
-              balances={balanceQuery.data.balances}
-              onSettleUp={handleSettleUp}
-              onClose={handleClose}
-              destructiveColor={tDestructiveTextColor}
-              cardStyle={cardStyle}
-              subtitleColor={tSubtitleTextColor}
-              accentColor={tButtonColor}
-            />
-          ) : (
-            <ClearState
-              isYou={isYou}
-              steps={STEPS}
-              onConfirm={handleConfirm}
-              onClose={handleClose}
-              loading={removeMutation.isPending}
-              destructiveColor={tDestructiveTextColor}
-              accentColor={tButtonColor}
-              subtitleColor={tSubtitleTextColor}
-            />
-          )}
+function MemberHero({ member }: { member: MemberSummary }) {
+  return (
+    <div className="mb-[18px] flex flex-col items-center px-4 text-center">
+      <MemberAvatar userId={Number(member.id)} size={64} />
+      <div className="text-body wrap-anywhere mt-2 font-semibold">
+        {fullName(member)}
+      </div>
+      {member.username && (
+        <div className="text-callout text-muted-foreground">
+          @{member.username}
         </div>
       )}
-    </Modal>
+    </div>
   );
 }
 
 interface BlockedStateProps {
+  member: MemberSummary;
   isYou: boolean;
-  firstName: string;
   balances: { currency: string; amount: number }[];
   onSettleUp: () => void;
   onClose: () => void;
-  destructiveColor: string | undefined;
-  cardStyle: React.CSSProperties;
-  subtitleColor: string | undefined;
-  accentColor: string | undefined;
 }
 
 function BlockedState({
+  member,
   isYou,
-  firstName,
   balances,
   onSettleUp,
   onClose,
-  destructiveColor,
-  cardStyle,
-  subtitleColor,
-  accentColor,
 }: BlockedStateProps) {
+  const { firstName } = member;
   const subject = isYou ? "You" : firstName;
   const verbHas = isYou ? "have" : "has";
 
   return (
     <>
-      <blockquote
-        className="rounded-r-md border-l-[3px] py-1 pl-3"
-        style={{ borderColor: destructiveColor ?? accentColor }}
-      >
-        <Text style={{ color: subtitleColor }}>
+      <DrawerBody>
+        <MemberHero member={member} />
+        <Quote variant="destructive" className="mx-4 mb-4">
           {subject} {verbHas} outstanding balances in this group. Settle up
           before {isYou ? "leaving" : "removing them"}.
-        </Text>
-      </blockquote>
-
-      <div className="flex flex-col gap-2">
-        {balances.map((b) => {
-          const owed = b.amount > 0; // positive = owed to them
-          const label = owed
-            ? `${isYou ? "You are" : `${firstName} is`} owed`
-            : `${isYou ? "You owe" : `${firstName} owes`}`;
-          return (
-            <div
-              key={b.currency}
-              className="flex items-center justify-between rounded-lg border border-white/5 px-3 py-2"
-              style={cardStyle}
-            >
-              <div className="text-[13px]" style={{ color: subtitleColor }}>
-                {label}
-              </div>
-              <div
-                className="text-[15px] font-semibold"
-                style={{
-                  color: owed ? undefined : destructiveColor,
-                }}
-              >
-                {formatCurrencyWithCode(b.amount, b.currency)}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <Button
-          stretched
-          size="l"
-          mode="filled"
-          onClick={onSettleUp}
-          after={<ArrowRight size={20} strokeWidth={2.5} />}
-        >
+        </Quote>
+        <Section className="mb-3">
+          <SectionContent>
+            {balances.map((b) => {
+              const owed = b.amount > 0; // positive = owed to them
+              const label = owed
+                ? `${isYou ? "You are" : `${firstName} is`} owed`
+                : `${isYou ? "You owe" : `${firstName} owes`}`;
+              return (
+                <Cell key={b.currency}>
+                  <CellContent>
+                    <CellTitle>{label}</CellTitle>
+                  </CellContent>
+                  <CellAction
+                    className={cn(
+                      "tabular-nums",
+                      owed ? "text-success" : "text-destructive"
+                    )}
+                  >
+                    {formatCurrencyWithCode(b.amount, b.currency)}
+                  </CellAction>
+                </Cell>
+              );
+            })}
+          </SectionContent>
+        </Section>
+      </DrawerBody>
+      <DrawerFooter>
+        <Button onClick={onSettleUp}>
           Settle up first
+          <ArrowRight className="size-5" strokeWidth={2.5} />
         </Button>
-        <Button stretched size="l" mode="plain" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-      </div>
+      </DrawerFooter>
     </>
   );
 }
 
 interface ClearStateProps {
+  member: MemberSummary;
   isYou: boolean;
-  steps: StepDef[];
   onConfirm: () => void;
   onClose: () => void;
   loading: boolean;
-  destructiveColor: string | undefined;
-  accentColor: string | undefined;
-  subtitleColor: string | undefined;
 }
 
 function ClearState({
+  member,
   isYou,
-  steps,
   onConfirm,
   onClose,
   loading,
-  destructiveColor,
-  accentColor,
-  subtitleColor,
 }: ClearStateProps) {
   return (
     <>
-      <blockquote
-        className="rounded-r-md border-l-[3px] py-1 pl-3"
-        style={{ borderColor: accentColor }}
-      >
-        <Text style={{ color: subtitleColor }}>
+      <DrawerBody>
+        <MemberHero member={member} />
+        <Quote className="mx-4 mb-[22px]">
           {isYou
             ? "Here's what happens when you leave the group."
             : "Here's what happens when you remove them."}
-        </Text>
-      </blockquote>
-
-      <div className="px-2">
-        {steps.map((step, i) => {
-          const isLast = i === steps.length - 1;
-          return (
-            <div
-              key={step.label}
-              className={`relative pl-9 ${isLast ? "" : "pb-6"}`}
-            >
-              {!isLast && (
-                <div
-                  className="absolute bottom-0 left-[9px] top-6 w-[2px]"
-                  style={{ backgroundColor: accentColor, opacity: 0.5 }}
-                />
-              )}
-              <div
-                className="absolute left-0 top-0.5 grid size-5 place-items-center rounded-full border-2"
-                style={{ borderColor: accentColor }}
-              >
-                <div
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: accentColor }}
-                />
+        </Quote>
+        <Timeline className="pb-3">
+          <TimelineItem>
+            <TimelineTitle>Past expenses stay</TimelineTitle>
+            <TimelineDescription>
+              Their name and share remain on every expense they were part of.
+              History is preserved.
+            </TimelineDescription>
+            <StepMockup className="flex items-center gap-2.5">
+              <Avatar size={32}>
+                <AvatarFallback seed="tim">T</AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                Dinner at Tim&apos;s
+                <StepMockupNote>
+                  Split with {fullName(member)} + 2 others
+                </StepMockupNote>
               </div>
-              <div className="text-callout/snug font-medium">{step.label}</div>
-              <div
-                className="text-caption/snug mt-0.5"
-                style={{ color: subtitleColor }}
-              >
-                {step.description}
-              </div>
-              {step.mockup}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <Button
-          stretched
-          size="l"
-          mode="filled"
-          loading={loading}
-          disabled={loading}
-          onClick={onConfirm}
-          style={{
-            backgroundColor: destructiveColor,
-            color: "white",
-          }}
-        >
+              <span className="font-semibold tabular-nums">$48.00</span>
+            </StepMockup>
+          </TimelineItem>
+          <TimelineItem>
+            <TimelineTitle>They stop counting forward</TimelineTitle>
+            <TimelineDescription>
+              New expenses won&apos;t include them. Future balances are
+              calculated as if they aren&apos;t in the group.
+            </TimelineDescription>
+          </TimelineItem>
+          <TimelineItem>
+            <TimelineTitle>Re-add anytime</TimelineTitle>
+            <TimelineDescription>
+              Use Add Member to bring them back later. Their history reappears
+              automatically.
+            </TimelineDescription>
+          </TimelineItem>
+        </Timeline>
+      </DrawerBody>
+      <DrawerFooter>
+        <Button variant="destructive" loading={loading} onClick={onConfirm}>
           {isYou ? "Leave group" : "Remove from group"}
         </Button>
-        <Button
-          stretched
-          size="l"
-          mode="plain"
-          disabled={loading}
-          onClick={onClose}
-        >
+        <Button variant="ghost" disabled={loading} onClick={onClose}>
           Cancel
         </Button>
-      </div>
+      </DrawerFooter>
     </>
   );
 }
 
 interface ErrorStateProps {
+  member: MemberSummary;
   onRetry: () => void;
   onClose: () => void;
-  subtitleColor: string | undefined;
 }
 
-function ErrorState({ onRetry, onClose, subtitleColor }: ErrorStateProps) {
+function ErrorState({ member, onRetry, onClose }: ErrorStateProps) {
   return (
-    <div className="flex flex-col items-center gap-3 py-6">
-      <Text style={{ color: subtitleColor, textAlign: "center" }}>
-        Could not load balance info. Try again before removing.
-      </Text>
-      <div className="flex w-full flex-col gap-2">
-        <Button stretched size="l" mode="filled" onClick={onRetry}>
-          Retry
-        </Button>
-        <Button stretched size="l" mode="plain" onClick={onClose}>
+    <>
+      <DrawerBody>
+        <MemberHero member={member} />
+        <p className="text-callout text-muted-foreground px-8 py-6 text-center">
+          Could not load balance info. Try again before removing.
+        </p>
+      </DrawerBody>
+      <DrawerFooter>
+        <Button onClick={onRetry}>Retry</Button>
+        <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-      </div>
-    </div>
+      </DrawerFooter>
+    </>
   );
 }

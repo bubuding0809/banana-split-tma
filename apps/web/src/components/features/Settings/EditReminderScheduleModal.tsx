@@ -1,21 +1,28 @@
 import React, { useEffect } from "react";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { Button } from "@repo/ui/components/button";
 import {
-  hapticFeedback,
-  themeParams,
-  useSignal,
-} from "@telegram-apps/sdk-react";
-import {
-  Button,
   Cell,
-  Divider,
-  IconButton,
-  Modal,
-  Navigation,
+  CellAction,
+  CellContent,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { DateInput } from "@repo/ui/components/date-input";
+import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
+import {
   Section,
-  Text,
-  Title,
-} from "@telegram-apps/telegram-ui";
-import { X, Clock, Globe, Calendar } from "lucide-react";
+  SectionContent,
+  SectionFooter,
+} from "@repo/ui/components/section";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { trpc } from "@/utils/trpc";
 import { useAppForm } from "@/hooks";
 import { useStore } from "@tanstack/react-form";
@@ -32,7 +39,15 @@ import {
   type Timezone,
   type DayOfWeek,
 } from "@/constants/timezones";
-import FieldInfo from "@/components/ui/FieldInfo";
+
+const TIMEZONE_ITEMS = COMMON_TIMEZONES.map((value) => ({
+  value,
+  label: formatTimezone(value),
+}));
+const DAY_ITEMS = DAYS_OF_WEEK.map((value) => ({
+  value,
+  label: formatDayOfWeek(value),
+}));
 
 interface EditReminderScheduleModalProps {
   open: boolean;
@@ -51,8 +66,7 @@ const EditReminderScheduleModal: React.FC<EditReminderScheduleModalProps> = ({
   chatId,
   initialValues,
 }) => {
-  const tSubtitleTextColor = useSignal(themeParams.subtitleTextColor);
-  const tButtonColor = useSignal(themeParams.buttonColor);
+  const snackbar = useSnackbar();
 
   // TRPC Utils
   const trpcUtils = trpc.useUtils();
@@ -117,20 +131,11 @@ const EditReminderScheduleModal: React.FC<EditReminderScheduleModalProps> = ({
       }
       console.error("Failed to update reminder:", error);
       hapticFeedback.notificationOccurred("error");
-      alert("Failed to update reminder. Please try again.");
+      snackbar.show({
+        title: "Failed to update reminder. Please try again.",
+      });
     },
   });
-
-  // Get current form values for display
-  const currentTimezone = useStore(
-    form.store,
-    (state) => state.values.timezone
-  );
-  const currentDayOfWeek = useStore(
-    form.store,
-    (state) => state.values.dayOfWeek
-  );
-  const currentTime = useStore(form.store, (state) => state.values.time);
 
   // Track if form is dirty (has changes)
   const isDirty = useStore(form.store, (state) => {
@@ -153,191 +158,140 @@ const EditReminderScheduleModal: React.FC<EditReminderScheduleModalProps> = ({
     }
   }, [open, initialValues, form]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    form.handleSubmit();
-  };
-
   const isLoading = updateMutation.status === "pending";
 
   return (
-    <Modal
+    <TelegramDrawer
       open={open}
       onOpenChange={onOpenChange}
-      header={
-        <Modal.Header
-          before={
-            <Title weight="2" level="3">
-              Edit Reminder Schedule
-            </Title>
-          }
-          after={
-            <Modal.Close>
-              <IconButton
-                size="s"
-                mode="gray"
-                onClick={() => hapticFeedback.impactOccurred("light")}
-              >
-                <X
-                  size={20}
-                  strokeWidth={3}
-                  style={{
-                    color: tSubtitleTextColor,
-                  }}
-                />
-              </IconButton>
-            </Modal.Close>
-          }
-        />
-      }
+      title="Edit Reminder Schedule"
     >
-      <form onSubmit={handleSubmit} className="max-h-[75vh] pb-5">
-        <div className="flex flex-col gap-3">
-          <Section className="px-3">
+      <DrawerBody>
+        <Section className="mb-0">
+          <SectionContent>
             <form.AppField name="timezone">
               {(field) => (
-                <div className="flex flex-col">
-                  <Cell
-                    Component="label"
-                    htmlFor="timezone-select"
-                    before={<Globe size={20} />}
-                    after={
-                      <div className="relative">
-                        <select
-                          id="timezone-select"
-                          value={field.state.value}
-                          onChange={(e) => {
-                            field.handleChange(e.target.value as Timezone);
-                            hapticFeedback.impactOccurred("light");
-                          }}
-                          onBlur={field.handleBlur}
-                          className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-                          disabled={isLoading}
-                        >
-                          {COMMON_TIMEZONES.map((tz) => (
-                            <option key={tz} value={tz}>
-                              {formatTimezone(tz)}
-                            </option>
-                          ))}
-                        </select>
-                        <Navigation>
-                          <Text className="max-w-[200px] truncate">
-                            {formatTimezone(currentTimezone)}
-                          </Text>
-                        </Navigation>
-                      </div>
-                    }
-                  >
-                    TZ
-                  </Cell>
-                  <div className="px-2">
-                    <FieldInfo />
-                  </div>
-                </div>
+                <SelectRow
+                  label="TZ"
+                  items={TIMEZONE_ITEMS}
+                  value={field.state.value}
+                  onValueChange={field.handleChange}
+                  disabled={isLoading}
+                />
               )}
             </form.AppField>
             <form.AppField name="dayOfWeek">
               {(field) => (
-                <div className="flex flex-col">
-                  <Cell
-                    Component="label"
-                    htmlFor="dayOfWeek-select"
-                    before={<Calendar size={20} />}
-                    after={
-                      <div className="relative">
-                        <select
-                          id="dayOfWeek-select"
-                          value={field.state.value}
-                          onChange={(e) => {
-                            field.handleChange(e.target.value as DayOfWeek);
-                            hapticFeedback.impactOccurred("light");
-                          }}
-                          onBlur={field.handleBlur}
-                          className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-                          disabled={isLoading}
-                        >
-                          {DAYS_OF_WEEK.map((day) => (
-                            <option key={day} value={day}>
-                              {formatDayOfWeek(day)}
-                            </option>
-                          ))}
-                        </select>
-                        <Navigation>
-                          <Text>{formatDayOfWeek(currentDayOfWeek)}</Text>
-                        </Navigation>
-                      </div>
-                    }
-                  >
-                    Day of Week
-                  </Cell>
-                  <div className="px-2">
-                    <FieldInfo />
-                  </div>
-                </div>
+                <SelectRow
+                  label="Day of Week"
+                  items={DAY_ITEMS}
+                  value={field.state.value}
+                  onValueChange={field.handleChange}
+                  disabled={isLoading}
+                />
               )}
             </form.AppField>
             <form.AppField name="time">
               {(field) => (
-                <div className="flex flex-col">
-                  <Cell
-                    Component="label"
-                    htmlFor="time-input"
-                    before={<Clock size={20} />}
-                    after={
-                      <div className="relative">
-                        <input
-                          type="time"
-                          id="time-input"
-                          value={field.state.value}
-                          onChange={(e) => {
-                            field.handleChange(e.target.value);
-                            hapticFeedback.impactOccurred("light");
-                          }}
-                          onBlur={field.handleBlur}
-                          className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-                          disabled={isLoading}
-                        />
-                        <Navigation>
-                          <Text>{convert24HourTo12Hour(currentTime)}</Text>
-                        </Navigation>
-                      </div>
-                    }
-                  >
-                    Time
-                  </Cell>
-                  <div className="px-2">
-                    <FieldInfo />
-                  </div>
-                </div>
+                <Cell>
+                  <CellContent>
+                    <CellTitle>Time</CellTitle>
+                  </CellContent>
+                  <CellAction>
+                    <DateInput
+                      type="time"
+                      aria-label="Time"
+                      value={field.state.value}
+                      onChange={(e) => {
+                        field.handleChange(e.target.value);
+                        hapticFeedback.impactOccurred("light");
+                      }}
+                      onBlur={field.handleBlur}
+                      disabled={isLoading}
+                    >
+                      {convert24HourTo12Hour(field.state.value) || "--:--"}
+                    </DateInput>
+                  </CellAction>
+                </Cell>
               )}
             </form.AppField>
-          </Section>
-
-          {/* Save Button */}
-          <>
-            <Divider />
-            <Button
-              mode="plain"
-              size="l"
-              onClick={(e) => {
-                if (!isDirty || isLoading) return;
-                hapticFeedback.impactOccurred("medium");
-                handleSubmit(e);
-              }}
-              className="relative mx-2"
-              disabled={!isDirty || isLoading}
-              style={{
-                color:
-                  isDirty && !isLoading ? tButtonColor : tSubtitleTextColor,
-              }}
-            >
-              {isLoading ? "Saving..." : "Save Changes"}
-            </Button>
-          </>
-        </div>
-      </form>
-    </Modal>
+          </SectionContent>
+          {(["timezone", "dayOfWeek", "time"] as const).map((name) => (
+            <form.AppField key={name} name={name}>
+              {(field) =>
+                field.state.meta.isTouched &&
+                field.state.meta.errors.map(
+                  (error) =>
+                    error?.message && (
+                      <SectionFooter key={error.message} variant="error">
+                        {error.message}
+                      </SectionFooter>
+                    )
+                )
+              }
+            </form.AppField>
+          ))}
+        </Section>
+      </DrawerBody>
+      <DrawerFooter>
+        <Button
+          disabled={!isDirty}
+          loading={isLoading}
+          onClick={() => {
+            hapticFeedback.impactOccurred("medium");
+            form.handleSubmit();
+          }}
+        >
+          {isLoading ? "Saving..." : "Save Changes"}
+        </Button>
+      </DrawerFooter>
+    </TelegramDrawer>
   );
 };
+
+interface SelectRowProps<T extends string> {
+  label: string;
+  items: { value: T; label: string }[];
+  value: T;
+  onValueChange: (value: T) => void;
+  disabled: boolean;
+}
+
+function SelectRow<T extends string>({
+  label,
+  items,
+  value,
+  onValueChange,
+  disabled,
+}: SelectRowProps<T>) {
+  return (
+    <Select
+      items={items}
+      value={value}
+      onValueChange={(next) => {
+        if (next === null) return;
+        onValueChange(next);
+        hapticFeedback.impactOccurred("light");
+      }}
+      disabled={disabled}
+    >
+      <Cell render={<SelectTrigger aria-label={label} />}>
+        <CellContent>
+          <CellTitle>{label}</CellTitle>
+        </CellContent>
+        <CellAction>
+          <SelectValue />
+        </CellAction>
+      </Cell>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export default EditReminderScheduleModal;

@@ -1,10 +1,17 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { backButton, hapticFeedback } from "@telegram-apps/sdk-react";
-import { Cell, Section, Skeleton, Switch } from "@telegram-apps/telegram-ui";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Sparkles } from "lucide-react";
+import {
+  Section,
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
-import IconSquare from "./IconSquare";
+import SwitchRow from "./SwitchRow";
 
 interface BotSettingsSubPageProps {
   chatId: number;
@@ -27,21 +34,13 @@ export default function BotSettingsSubPage({
     onError: () => trpcUtils.chat.getChat.invalidate({ chatId }),
   });
 
-  useEffect(() => {
-    backButton.show();
-    return () => backButton.hide();
-  }, []);
-
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      navigate({
-        to: "/chat/$chatId/settings",
-        params: { chatId: String(chatId) },
-      });
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    navigate({
+      to: "/chat/$chatId/settings",
+      params: { chatId: String(chatId) },
     });
-    return () => off();
-  }, [chatId, navigate]);
+  });
 
   const toggleAgent = useCallback(() => {
     const next = !(chat?.agentEnabled ?? false);
@@ -55,31 +54,24 @@ export default function BotSettingsSubPage({
   }, [chat, chatId, updateChat]);
 
   return (
-    <main className="px-3 pb-8">
-      <Section
-        header="AI assistant"
-        footer="Experimental. When on, the bot answers @mentions, replies, /ask and /do in this group. When off, it stays silent."
-      >
-        <Cell
-          Component="label"
-          before={
-            <IconSquare color="indigo">
-              <Sparkles size={14} />
-            </IconSquare>
-          }
-          after={
-            <Skeleton visible={isPending}>
-              <Switch
-                checked={chat?.agentEnabled ?? false}
-                onChange={toggleAgent}
-                disabled={isPending}
-              />
-            </Skeleton>
-          }
-        >
-          AI assistant
-        </Cell>
+    <TelegramScreen>
+      <Section>
+        <SectionHeader>AI assistant</SectionHeader>
+        <SectionContent>
+          <SwitchRow
+            color="indigo"
+            icon={<Sparkles fill="currentColor" />}
+            label="AI assistant"
+            checked={chat?.agentEnabled ?? false}
+            onCheckedChange={toggleAgent}
+            loading={isPending}
+          />
+        </SectionContent>
+        <SectionFooter>
+          Experimental. When on, the bot answers @mentions, replies, /ask and
+          /do in this group. When off, it stays silent.
+        </SectionFooter>
       </Section>
-    </main>
+    </TelegramScreen>
   );
 }

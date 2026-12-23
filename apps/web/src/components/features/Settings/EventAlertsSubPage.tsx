@@ -1,10 +1,17 @@
-import { useCallback, useEffect } from "react";
+import { type ReactNode, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { backButton, hapticFeedback } from "@telegram-apps/sdk-react";
-import { Cell, Section, Skeleton, Switch } from "@telegram-apps/telegram-ui";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Bell, BellOff, BellRing, Forward } from "lucide-react";
+import {
+  Section,
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
+import TelegramScreen from "@/components/telegram/TelegramScreen";
+import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
-import IconSquare from "./IconSquare";
+import SwitchRow from "./SwitchRow";
 
 interface EventAlertsSubPageProps {
   chatId: number;
@@ -16,6 +23,17 @@ type NotifyKey =
   | "notifyOnSettlement"
   | "notifyOnTransfer";
 type NotifyPatch = Partial<Record<NotifyKey, boolean>>;
+
+const ALERTS: { key: NotifyKey; label: string; icon: ReactNode }[] = [
+  { key: "notifyOnExpense", label: "Expense added", icon: <BellRing /> },
+  { key: "notifyOnExpenseUpdate", label: "Expense updated", icon: <Bell /> },
+  {
+    key: "notifyOnSettlement",
+    label: "Settlement recorded",
+    icon: <BellOff />,
+  },
+  { key: "notifyOnTransfer", label: "Debt transferred", icon: <Forward /> },
+];
 
 export default function EventAlertsSubPage({
   chatId,
@@ -33,21 +51,13 @@ export default function EventAlertsSubPage({
     onSuccess: () => trpcUtils.chat.getChat.invalidate({ chatId }),
   });
 
-  useEffect(() => {
-    backButton.show();
-    return () => backButton.hide();
-  }, []);
-
-  useEffect(() => {
-    const off = backButton.onClick(() => {
-      hapticFeedback.notificationOccurred("success");
-      navigate({
-        to: "/chat/$chatId/settings",
-        params: { chatId: String(chatId) },
-      });
+  useBackButton(() => {
+    hapticFeedback.notificationOccurred("success");
+    navigate({
+      to: "/chat/$chatId/settings",
+      params: { chatId: String(chatId) },
     });
-    return () => off();
-  }, [chatId, navigate]);
+  });
 
   const toggle = useCallback(
     (key: NotifyKey) => {
@@ -65,88 +75,26 @@ export default function EventAlertsSubPage({
   );
 
   return (
-    <main className="px-3 pb-8">
-      <Section
-        header="Notify the group when…"
-        footer="Reminders you send manually are unaffected by these settings."
-      >
-        <Cell
-          Component="label"
-          before={
-            <IconSquare color="orange">
-              <BellRing size={14} />
-            </IconSquare>
-          }
-          after={
-            <Skeleton visible={isPending}>
-              <Switch
-                checked={chat?.notifyOnExpense ?? true}
-                onChange={() => toggle("notifyOnExpense")}
-                disabled={isPending}
-              />
-            </Skeleton>
-          }
-        >
-          Expense added
-        </Cell>
-        <Cell
-          Component="label"
-          before={
-            <IconSquare color="orange">
-              <Bell size={14} />
-            </IconSquare>
-          }
-          after={
-            <Skeleton visible={isPending}>
-              <Switch
-                checked={chat?.notifyOnExpenseUpdate ?? true}
-                onChange={() => toggle("notifyOnExpenseUpdate")}
-                disabled={isPending}
-              />
-            </Skeleton>
-          }
-        >
-          Expense updated
-        </Cell>
-        <Cell
-          Component="label"
-          before={
-            <IconSquare color="orange">
-              <BellOff size={14} />
-            </IconSquare>
-          }
-          after={
-            <Skeleton visible={isPending}>
-              <Switch
-                checked={chat?.notifyOnSettlement ?? true}
-                onChange={() => toggle("notifyOnSettlement")}
-                disabled={isPending}
-              />
-            </Skeleton>
-          }
-        >
-          Settlement recorded
-        </Cell>
-        <Cell
-          Component="label"
-          before={
-            <IconSquare color="orange">
-              <Forward size={14} />
-            </IconSquare>
-          }
-          after={
-            <Skeleton visible={isPending}>
-              <Switch
-                checked={chat?.notifyOnTransfer ?? true}
-                onChange={() => toggle("notifyOnTransfer")}
-                disabled={isPending}
-              />
-            </Skeleton>
-          }
-        >
-          Debt transferred
-        </Cell>
+    <TelegramScreen>
+      <Section>
+        <SectionHeader>Notify the group when…</SectionHeader>
+        <SectionContent>
+          {ALERTS.map(({ key, label, icon }) => (
+            <SwitchRow
+              key={key}
+              color="orange"
+              icon={icon}
+              label={label}
+              checked={chat?.[key] ?? true}
+              onCheckedChange={() => toggle(key)}
+              loading={isPending}
+            />
+          ))}
+        </SectionContent>
+        <SectionFooter>
+          Reminders you send manually are unaffected by these settings.
+        </SectionFooter>
       </Section>
-    </main>
+    </TelegramScreen>
   );
 }
