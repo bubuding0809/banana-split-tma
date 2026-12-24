@@ -9,7 +9,8 @@ export type Session = {
 type State =
   | { status: "loading" }
   | { status: "authenticated"; session: Session }
-  | { status: "unauthenticated" };
+  /** telegramLogin: the server has Telegram's new login set up. */
+  | { status: "unauthenticated"; telegramLogin: boolean };
 
 export function useSession() {
   const [state, setState] = useState<State>({ status: "loading" });
@@ -21,10 +22,16 @@ export function useSession() {
         const session = (await res.json()) as Session;
         setState({ status: "authenticated", session });
       } else {
-        setState({ status: "unauthenticated" });
+        const body = (await res.json().catch(() => ({}))) as {
+          telegramLogin?: boolean;
+        };
+        setState({
+          status: "unauthenticated",
+          telegramLogin: body.telegramLogin === true,
+        });
       }
     } catch {
-      setState({ status: "unauthenticated" });
+      setState({ status: "unauthenticated", telegramLogin: false });
     }
   }, []);
 
@@ -33,8 +40,8 @@ export function useSession() {
       method: "POST",
       credentials: "include",
     });
-    setState({ status: "unauthenticated" });
-  }, []);
+    await refresh();
+  }, [refresh]);
 
   useEffect(() => {
     void refresh();

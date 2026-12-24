@@ -19,16 +19,25 @@ declare global {
   }
 }
 
+const LOGIN_ERRORS: Record<string, string> = {
+  denied: "This Telegram account is not on the admin list.",
+  cancelled: "Telegram sign-in was cancelled.",
+  failed: "Telegram sign-in did not work. Please try again.",
+};
+
 type Props = {
+  telegramLogin: boolean;
   onAuthenticated: () => void;
 };
 
-export function LoginPage({ onAuthenticated }: Props) {
+export function LoginPage({ telegramLogin, onAuthenticated }: Props) {
   const widgetRef = useRef<HTMLDivElement>(null);
   const [exchanging, setExchanging] = useState(false);
   const botUsername = import.meta.env.VITE_TELEGRAM_BOT_USERNAME;
   const [apiKey, setApiKey] = useState("");
   const [submittingKey, setSubmittingKey] = useState(false);
+  const [params] = useState(() => new URLSearchParams(window.location.search));
+  const loginError = LOGIN_ERRORS[params.get("login") ?? ""];
 
   const submitApiKey = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +102,7 @@ export function LoginPage({ onAuthenticated }: Props) {
 
   useEffect(() => {
     const container = widgetRef.current;
-    if (!container || !botUsername) return;
+    if (telegramLogin || !container || !botUsername) return;
     container.innerHTML = "";
     const script = document.createElement("script");
     script.src = "https://telegram.org/js/telegram-widget.js?22";
@@ -103,7 +112,7 @@ export function LoginPage({ onAuthenticated }: Props) {
     script.setAttribute("data-onauth", "onTelegramAuth(user)");
     script.setAttribute("data-request-access", "write");
     container.appendChild(script);
-  }, [botUsername]);
+  }, [telegramLogin, botUsername]);
 
   return (
     <div className="bg-background flex min-h-screen items-center justify-center px-4">
@@ -117,7 +126,17 @@ export function LoginPage({ onAuthenticated }: Props) {
           </p>
         </div>
 
-        {!botUsername ? (
+        {loginError && (
+          <p role="alert" className="text-destructive text-center text-sm">
+            {loginError}
+          </p>
+        )}
+
+        {telegramLogin ? (
+          <Button asChild className="w-full">
+            <a href="/api/auth/login">Log in with Telegram</a>
+          </Button>
+        ) : !botUsername ? (
           <p className="text-destructive text-sm">
             Missing <code>VITE_TELEGRAM_BOT_USERNAME</code> — configure the
             admin Vercel project.

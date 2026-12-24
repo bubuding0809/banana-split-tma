@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readSession } from "../_lib/session.js";
 import { isAllowed } from "../_lib/allowlist.js";
 import { env } from "../_lib/env.js";
+import { telegramLogin } from "../_lib/login.js";
 import { DEV_BYPASS_SESSION } from "../_lib/requireSession.js";
 
 export default async function handler(
@@ -20,7 +21,10 @@ export default async function handler(
 
   const session = await readSession(req);
   if (!session || !isAllowed(Number(session.sub))) {
-    res.status(401).json({ error: "Not authenticated" });
+    res.status(401).json({
+      error: "Not authenticated",
+      telegramLogin: telegramLogin !== null,
+    });
     return;
   }
   res.status(200).json({

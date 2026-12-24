@@ -24,7 +24,7 @@ vi.mock("@dko/database", async (original) => ({
 }));
 
 const { createConnectRouter, CALLBACK_PATH } = await import("./index.js");
-const { createTelegramLogin } = await import("./telegramLogin.js");
+const { createTelegramLogin } = await import("@dko/trpc/telegramLogin");
 const { createSealer } = await import("./seal.js");
 const { sha256 } = await import("./provider.js");
 

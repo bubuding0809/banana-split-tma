@@ -25,6 +25,16 @@ const ROUTES: RouteDef[] = [
   },
   {
     method: "GET",
+    match: "/api/auth/login",
+    module: "/api/auth/login.ts",
+  },
+  {
+    method: "GET",
+    match: "/api/auth/callback",
+    module: "/api/auth/callback.ts",
+  },
+  {
+    method: "GET",
     match: "/api/auth/me",
     module: "/api/auth/me.ts",
   },
