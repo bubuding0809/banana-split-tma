@@ -201,15 +201,20 @@ describe("following one person", () => {
     );
   });
 
-  it("removes somebody Telegram no longer knows in the group", async () => {
+  it.each([
+    [400, "Bad Request: chat not found"],
+    [400, "Bad Request: PARTICIPANT_ID_INVALID"],
+    [403, "Forbidden: bot was kicked from the supergroup chat"],
+  ])("removes nobody on error %i %s", async (error_code, description) => {
     const { db } = setup({ members: [1, 2] });
-    const unknown = new GrammyError(
+    const refusal = new GrammyError(
       "x",
-      { ok: false, error_code: 400, description: "PARTICIPANT_ID_INVALID" },
+      { ok: false, error_code, description },
       "getChatMember",
       {}
     );
-    expect(await sync(db, 2, unknown)).toBe("removed");
+    await expect(sync(db, 2, refusal)).rejects.toThrow();
+    expect(removeMemberHandler).not.toHaveBeenCalled();
   });
 
   it("keeps somebody with money outstanding", async () => {

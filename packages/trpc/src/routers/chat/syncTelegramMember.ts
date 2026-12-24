@@ -48,7 +48,12 @@ export const syncTelegramMemberHandler = async (
   try {
     await assertInTelegramGroup(teleBot, chatId, person.id);
   } catch (error) {
-    if (!(error instanceof TRPCError && error.code === "FORBIDDEN"))
+    // Only when Telegram says they left or were kicked. A refusal with a cause
+    // is an error, such as "chat not found", and says nothing about them.
+    if (
+      !(error instanceof TRPCError && error.code === "FORBIDDEN") ||
+      error.cause
+    )
       throw error;
     isIn = false;
   }

@@ -123,6 +123,16 @@ describe("readGroup", () => {
     });
   });
 
+  it("refuses part of a hidden member list", async () => {
+    const client = supergroup(
+      { count: 1, participants: [inGroup(1)], users: [user(1)] },
+      { participantsHidden: true, participantsCount: 5 }
+    );
+    await expect(readGroup(client, -1000000000055, ZERO)).rejects.toThrow(
+      "hidden"
+    );
+  });
+
   it("refuses a group too large for one page, not half of it", async () => {
     const client = supergroup({
       count: MAX_GROUP_SIZE + 1,

@@ -119,6 +119,13 @@ export const readGroup = async (
   if (list._ !== "channels.channelParticipants")
     throw new Error("Telegram did not share the member list");
   if (list.count > MAX_GROUP_SIZE) throw tooLarge();
+  // An admin can hide the list. Part of it would look like everybody.
+  if (
+    fullChat._ === "channelFull" &&
+    fullChat.participantsHidden &&
+    list.participants.length < (fullChat.participantsCount ?? Infinity)
+  )
+    throw new Error("The member list of this group is hidden");
   const migratedFrom =
     fullChat._ === "channelFull" ? fullChat.migratedFromChatId : undefined;
   return {
@@ -133,7 +140,8 @@ let storage: ITelegramStorageProvider | null = null;
 let signedIn = false;
 
 const connectAndRead = async (
-  chatId: number
+  chatId: number,
+  deadline: number
 ): Promise<TelegramGroupMembers> => {
   const apiId = Number(process.env.TELEGRAM_API_ID);
   const apiHash = process.env.TELEGRAM_API_HASH;
@@ -159,7 +167,7 @@ const connectAndRead = async (
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
       () => reject(new Error("Telegram took too long to list the group")),
-      TIMEOUT_MS
+      Math.max(0, deadline - Date.now())
     );
   });
   const read = async () => {
@@ -199,16 +207,18 @@ export const fetchGroupMembers: FetchGroupMembers = (chatId) => {
   const known = recent.get(chatId);
   if (known) return known.result;
 
-  // One connection at a time: they share the sign-in.
+  // One connection at a time: they share the sign-in. The time limit includes
+  // the wait. Those ahead asked earlier, so they are done or stopped by then.
+  const deadline = Date.now() + TIMEOUT_MS;
   const result = queue
     .catch(() => {})
-    .then(() => connectAndRead(chatId))
+    .then(() => connectAndRead(chatId, deadline))
     .catch(async (error: unknown) => {
       // Telegram dropped the sign-in. Start over once.
       if ((error as { code?: number }).code !== 401 || !signedIn) throw error;
       storage = null;
       signedIn = false;
-      return connectAndRead(chatId);
+      return connectAndRead(chatId, deadline);
     });
   queue = result;
   recent.set(chatId, { at: Date.now(), result });
