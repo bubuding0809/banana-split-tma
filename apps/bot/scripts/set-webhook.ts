@@ -12,11 +12,15 @@ async function setWebhook() {
 
   // Dynamic import so env validation doesn't run during preview builds
   const { bot } = await import("../src/bot.js");
+  const { env } = await import("../src/env.js");
+  const { webhookSecret } = await import("../src/utils/webhookSecret.js");
 
   const url = `https://${process.env.VERCEL_URL}/api/webhook`;
   console.log(`Setting webhook to: ${url}`);
 
-  await bot.api.setWebhook(url);
+  await bot.api.setWebhook(url, {
+    secret_token: webhookSecret(env.TELEGRAM_BOT_TOKEN),
+  });
   console.log("Webhook set successfully!");
 }
 
