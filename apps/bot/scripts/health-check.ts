@@ -143,6 +143,9 @@ const readToken = async (): Promise<string> => {
   if (!setting) throw new Error("Vercel has no TELEGRAM_BOT_TOKEN");
   const { value } = (await read(`/${setting.id}`)) as { value?: string };
   if (!value) throw new Error("Vercel did not give the bot token");
+  // GitHub hides only its own secrets by itself. This hides the token as well.
+  if (process.env.GITHUB_ACTIONS === "true")
+    console.log(`::add-mask::${value}`);
   return value;
 };
 
