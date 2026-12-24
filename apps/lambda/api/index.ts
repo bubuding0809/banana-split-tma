@@ -34,7 +34,7 @@ import avatarRouter from "./avatar.js";
 import chatPhotoRouter from "./chat-photo.js";
 import { createHealthRouter } from "./_health.js";
 import { CALLBACK_PATH, createConnectRouter } from "./_connect/index.js";
-import { createTelegramLogin } from "./_connect/telegramLogin.js";
+import { createTelegramLogin } from "@dko/trpc/telegramLogin";
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;

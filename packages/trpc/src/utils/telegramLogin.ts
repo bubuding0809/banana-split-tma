@@ -13,6 +13,12 @@ interface TelegramLoginOptions {
   fetch?: typeof fetch;
 }
 
+interface TelegramPerson {
+  id: bigint;
+  name?: string;
+  username?: string;
+}
+
 /** "Log in with Telegram" (OpenID Connect). Set up in BotFather. */
 export const createTelegramLogin = ({
   clientId,
@@ -35,8 +41,8 @@ export const createTelegramLogin = ({
     return url.href;
   },
 
-  /** The Telegram user ID of the person who logged in. */
-  async userIdFrom(code: string, verifier: string): Promise<bigint> {
+  /** The person who logged in. */
+  async personFrom(code: string, verifier: string): Promise<TelegramPerson> {
     const response = await send(`${ISSUER}/token`, {
       method: "POST",
       headers: {
@@ -68,9 +74,14 @@ export const createTelegramLogin = ({
       requiredClaims: ["exp"],
     });
     // `id` is the Telegram user ID. `sub` is not.
-    return BigInt(
-      z.union([z.number().int(), z.string().regex(/^\d+$/)]).parse(payload.id)
-    );
+    const { id, name, username } = z
+      .object({
+        id: z.union([z.number().int(), z.string().regex(/^\d+$/)]),
+        name: z.string().optional().catch(undefined),
+        username: z.string().optional().catch(undefined),
+      })
+      .parse({ ...payload, username: payload.preferred_username });
+    return { id: BigInt(id), name, username };
   },
 });
 

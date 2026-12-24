@@ -29,7 +29,10 @@ export function App() {
   if (state.status === "unauthenticated") {
     return (
       <>
-        <LoginPage onAuthenticated={refresh} />
+        <LoginPage
+          telegramLogin={state.telegramLogin}
+          onAuthenticated={refresh}
+        />
         <Toaster richColors closeButton position="bottom-right" />
       </>
     );

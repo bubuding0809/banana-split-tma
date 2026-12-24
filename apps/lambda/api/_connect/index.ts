@@ -14,7 +14,7 @@ import {
   type PendingLogin,
 } from "./provider.js";
 import { createSealer } from "./seal.js";
-import type { TelegramLogin } from "./telegramLogin.js";
+import type { TelegramLogin } from "@dko/trpc/telegramLogin";
 
 export const CALLBACK_PATH = "/connect/callback";
 
@@ -124,7 +124,7 @@ export const createConnectRouter = ({
       return backToApp({ error: "access_denied" });
     }
     try {
-      const userId = await login.userIdFrom(code, pending.verifier);
+      const { id: userId } = await login.personFrom(code, pending.verifier);
       const user = await db.user.findUnique({
         where: { id: userId },
         select: { id: true },

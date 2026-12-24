@@ -9,6 +9,7 @@
     ".": "./dist/index.js",
     "./telegramClient": "./dist/utils/telegramClient.js",
     "./liveBot": "./dist/utils/liveBot.js",
+    "./telegramLogin": "./dist/utils/telegramLogin.js",
     "./webhookSecret": "./dist/utils/webhookSecret.js",
     "./src/*": "./src/*.ts"
   },
@@ -45,6 +46,7 @@
     "date-fns": "^4.1.0",
     "decimal.js": "^10.5.0",
     "grammy": "^1.46.0",
+    "jose": "^6.2.2",
     "pino": "^9.5.0",
     "superjson": "^2.2.2",
     "telegramify-markdown": "^1.3.2",
