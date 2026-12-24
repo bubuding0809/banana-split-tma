@@ -1,0 +1,85 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { trpcMock } from "@/test/trpcMock";
+import ConnectedAppsSubPage from "./ConnectedAppsSubPage";
+
+const show = vi.hoisted(() => vi.fn());
+
+vi.mock("@/utils/trpc", async () => await import("@/test/trpcMock"));
+vi.mock("@telegram-apps/sdk-react", () => ({
+  hapticFeedback: { notificationOccurred: vi.fn(), impactOccurred: vi.fn() },
+}));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@repo/ui/components/snackbar", () => ({
+  useSnackbar: () => ({ show, dismiss: vi.fn() }),
+}));
+vi.mock("@/components/telegram/ConfirmDialog", () => ({
+  default: (props: { open: boolean; action: string; onConfirm: () => void }) =>
+    props.open && <button onClick={props.onConfirm}>{props.action}</button>,
+}));
+vi.mock("@/components/telegram/TelegramScreen", () => ({
+  default: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("@/hooks/useBackButton", () => ({ useBackButton: vi.fn() }));
+
+const APP = {
+  id: "a1",
+  name: "Claude",
+  createdAt: new Date(),
+  lastUsedAt: new Date(),
+};
+
+beforeEach(() => {
+  trpcMock.reset();
+  show.mockClear();
+});
+afterEach(cleanup);
+
+const showApps = (apps: object[], connectUrl: string | null = null) => {
+  trpcMock.queries["connectedApp.list"] = { apps, connectUrl };
+  render(<ConnectedAppsSubPage chatId={42} />);
+};
+
+it("disconnects an app after asking", async () => {
+  const disconnect = trpcMock.onMutation("connectedApp.disconnect");
+  showApps([APP]);
+  fireEvent.click(screen.getByText("Claude"));
+  expect(disconnect).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Disconnect"));
+  await waitFor(() =>
+    expect(show).toHaveBeenCalledWith({ title: "Claude disconnected" })
+  );
+  expect(disconnect).toHaveBeenCalledWith({ id: "a1" });
+  expect(trpcMock.invalidated).toContain("connectedApp.list");
+});
+
+it("says so when disconnecting fails", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  trpcMock.mutations["connectedApp.disconnect"] = () => {
+    throw new Error("offline");
+  };
+  showApps([APP]);
+  fireEvent.click(screen.getByText("Claude"));
+  fireEvent.click(screen.getByText("Disconnect"));
+  await waitFor(() =>
+    expect(show).toHaveBeenCalledWith({
+      title: "Couldn't disconnect it. Please try again.",
+    })
+  );
+});
+
+it("shows the link for Claude only when connecting is possible", () => {
+  showApps([]);
+  expect(screen.getByText("No apps connected")).toBeTruthy();
+  expect(screen.queryByText("Copy link")).toBeNull();
+  cleanup();
+  showApps([], "https://banana.test/mcp");
+  expect(screen.getByText("https://banana.test/mcp")).toBeTruthy();
+});

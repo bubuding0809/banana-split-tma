@@ -33,6 +33,8 @@ import reconcileGroupRemindersRouter from "./reconcile-group-reminders.js";
 import avatarRouter from "./avatar.js";
 import chatPhotoRouter from "./chat-photo.js";
 import { createHealthRouter } from "./_health.js";
+import { CALLBACK_PATH, createConnectRouter } from "./_connect/index.js";
+import { createTelegramLogin } from "./_connect/telegramLogin.js";
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -250,6 +252,29 @@ router.use("/panel", async (_req, res) => {
 });
 
 app.use("/api", router);
+
+// Connecting Claude. Off until its settings are there.
+const {
+  PUBLIC_API_URL: publicUrl,
+  TELEGRAM_LOGIN_CLIENT_ID: clientId,
+  TELEGRAM_LOGIN_CLIENT_SECRET: clientSecret,
+} = env;
+if (publicUrl && clientId && clientSecret) {
+  app.use(
+    createConnectRouter({
+      db: prisma,
+      botToken: env.TELEGRAM_BOT_TOKEN,
+      publicUrl,
+      login: createTelegramLogin({
+        clientId,
+        clientSecret,
+        redirectUri: new URL(CALLBACK_PATH, publicUrl).href,
+      }),
+      env,
+      log,
+    })
+  );
+}
 
 //Root path for health check
 app.get("/", (_req, res) => {

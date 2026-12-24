@@ -13,6 +13,7 @@ import {
   Clock,
   DollarSign,
   Key,
+  Link2,
   Tag,
   User as UserIcon,
   Users,
@@ -45,6 +46,7 @@ type SubKey =
   | "reminders"
   | "bot"
   | "account"
+  | "apps"
   | "developer";
 
 const SUB_PATHS: Record<
@@ -56,6 +58,7 @@ const SUB_PATHS: Record<
   | "/chat/$chatId/settings/reminders"
   | "/chat/$chatId/settings/bot"
   | "/chat/$chatId/settings/account"
+  | "/chat/$chatId/settings/apps"
   | "/chat/$chatId/settings/developer"
 > = {
   members: "/chat/$chatId/settings/members",
@@ -65,6 +68,7 @@ const SUB_PATHS: Record<
   reminders: "/chat/$chatId/settings/reminders",
   bot: "/chat/$chatId/settings/bot",
   account: "/chat/$chatId/settings/account",
+  apps: "/chat/$chatId/settings/apps",
   developer: "/chat/$chatId/settings/developer",
 };
 
@@ -114,6 +118,8 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
     { userId },
     { enabled: userId !== 0 }
   );
+
+  const { data: connected } = trpc.connectedApp.list.useQuery();
 
   // Group queries are gated on `!isPrivateChat`; in private chat their
   // isPending stays true forever because they never run. Only treat them
@@ -269,6 +275,17 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
             loading={userPending}
             onClick={() => goto("account")}
           />
+          {(connected?.connectUrl || !!connected?.apps.length) && (
+            <RowLink
+              color="orange"
+              icon={<Link2 />}
+              label="Connected apps"
+              value={
+                connected.apps.length ? String(connected.apps.length) : "None"
+              }
+              onClick={() => goto("apps")}
+            />
+          )}
           <RowLink
             color="red"
             icon={<Key />}

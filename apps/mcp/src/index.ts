@@ -3,11 +3,7 @@
 import express from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { registerChatTools } from "./tools/chat.js";
-import { registerCurrencyTools } from "./tools/currency.js";
-import { registerExpenseTools } from "./tools/expense.js";
-import { registerSettlementTools } from "./tools/settlement.js";
-import { registerSnapshotTools } from "./tools/snapshot.js";
+import { registerAllTools } from "./tools/index.js";
 import { createTrpcClient } from "./client.js";
 
 // env.ts validates required vars and loads dotenv — import triggers validation
@@ -37,11 +33,7 @@ function createMcpServerForRequest(apiKey: string): McpServer {
     version: "1.0.0",
   });
 
-  registerChatTools(server, trpc);
-  registerCurrencyTools(server, trpc);
-  registerExpenseTools(server, trpc);
-  registerSettlementTools(server, trpc);
-  registerSnapshotTools(server, trpc);
+  registerAllTools(server, trpc);
 
   return server;
 }
