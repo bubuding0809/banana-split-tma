@@ -139,6 +139,11 @@ export const readGroup = async (
 let storage: ITelegramStorageProvider | null = null;
 let signedIn = false;
 
+// Telegram keeps each account in one data center, and our staging bot is in this
+// one. The library starts in Amsterdam, gets sent here and has to connect twice,
+// which costs about 3 seconds. A bot from elsewhere is still sent on.
+const SINGAPORE = { id: 5, ipAddress: "91.108.56.162", port: 443 };
+
 const connectAndRead = async (
   chatId: number,
   deadline: number
@@ -152,13 +157,21 @@ const connectAndRead = async (
   // Loaded here so that nothing else on the server waits for it or can break.
   const { BaseTelegramClient, Long, MemoryStorage } =
     await import("@mtcute/node");
+  const { defaultProductionFallbackDcs } =
+    await import("@mtcute/node/utils.js");
   storage ??= new MemoryStorage();
+  // Telegram's separate test network. Only local tests set this.
+  const testMode = process.env.TELEGRAM_TEST_NETWORK === "1";
   const client = new BaseTelegramClient({
     apiId,
     apiHash,
     storage,
-    // Telegram's separate test network. Only local tests set this.
-    testMode: process.env.TELEGRAM_TEST_NETWORK === "1",
+    testMode,
+    // Choosing where to start turns the library's spare addresses off.
+    ...(!testMode && {
+      defaultDcs: { main: SINGAPORE, media: SINGAPORE },
+      fallbackDcs: defaultProductionFallbackDcs,
+    }),
     disableUpdates: true,
     logLevel: 0,
   });
