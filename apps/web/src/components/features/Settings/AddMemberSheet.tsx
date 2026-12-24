@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { UserPlus } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
-  CellChevron,
   CellContent,
   CellControl,
   CellDescription,
@@ -45,10 +43,9 @@ export default function AddMemberSheet({
   const { show } = useSnackbar();
   const trpcUtils = trpc.useUtils();
   const [picked, setPicked] = useState<string[]>([]);
-  const [fromContacts, setFromContacts] = useState(false);
 
-  // Asking Telegram can take a few seconds, and trying again is rarely
-  // better, so a failure goes straight to the contacts way.
+  // Asking Telegram can take a few seconds, and trying again is rarely better,
+  // so a failure goes straight to contacts. That is the only way there.
   const { data: people, isError } = trpc.chat.listAddableMembers.useQuery(
     { chatId },
     { enabled: open, retry: false, refetchOnWindowFocus: false }
@@ -87,13 +84,11 @@ export default function AddMemberSheet({
         onOpenChange(next);
       }}
       onOpenChangeComplete={(isOpen) => {
-        if (isOpen) return;
-        setPicked([]);
-        setFromContacts(false);
+        if (!isOpen) setPicked([]);
       }}
       title="Add members"
     >
-      {fromContacts || isError ? (
+      {isError ? (
         <AddFromContacts
           chatId={chatId}
           onLaunchBot={() => {
@@ -163,38 +158,13 @@ export default function AddMemberSheet({
                   ))
                 )}
               </SectionContent>
-              {people?.length !== 0 && (
-                <SectionFooter>
-                  {people
-                    ? "They're in the group but not on Banana yet. They don't need to open the app."
-                    : "Asking Telegram who's in the group. This can take a few seconds."}
-                </SectionFooter>
-              )}
-            </Section>
-            <Section>
-              <SectionContent>
-                <Cell
-                  tone="primary"
-                  render={
-                    <button
-                      type="button"
-                      disabled={addMutation.isPending}
-                      onClick={() => {
-                        hapticFeedback.impactOccurred("light");
-                        setFromContacts(true);
-                      }}
-                    />
-                  }
-                >
-                  <CellMedia>
-                    <UserPlus />
-                  </CellMedia>
-                  <CellContent>
-                    <CellTitle>Add someone from your contacts</CellTitle>
-                  </CellContent>
-                  <CellChevron />
-                </Cell>
-              </SectionContent>
+              <SectionFooter>
+                {!people
+                  ? "Asking Telegram who's in the group. This can take a few seconds."
+                  : people.length === 0
+                    ? "Invite someone to the Telegram group and Banana adds them for you."
+                    : "They're in the group but not on Banana yet. They don't need to open the app."}
+              </SectionFooter>
             </Section>
           </DrawerBody>
           {people && people.length > 0 && (
