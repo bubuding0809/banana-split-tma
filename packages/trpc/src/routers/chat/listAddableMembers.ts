@@ -29,7 +29,7 @@ export const readMissingPeople = async (
   if (chatId >= 0) return { people: [], migratedFromChatId: null };
 
   const [group, chat] = await Promise.all([
-    fetchMembers(chatId).catch((cause: unknown) => {
+    fetchMembers(chatId, db).catch((cause: unknown) => {
       throw new TRPCError({
         code: "SERVICE_UNAVAILABLE",
         message: "Could not get the list of people from Telegram",
