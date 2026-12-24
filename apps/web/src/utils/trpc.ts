@@ -10,10 +10,10 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: (failureCount, error) => {
-        // Don't retry on NOT_FOUND errors (404)
+        // Neither a missing thing nor a refusal changes by asking again
         if (
           error instanceof TRPCClientError &&
-          error.data?.code === "NOT_FOUND"
+          (error.data?.code === "NOT_FOUND" || error.data?.code === "FORBIDDEN")
         ) {
           return false;
         }

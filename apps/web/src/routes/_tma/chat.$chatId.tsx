@@ -7,6 +7,7 @@ import { GroupPage } from "@components/features";
 import { useStartParams } from "@/hooks";
 import { trpc } from "@/utils/trpc";
 import InvalidGroupScreen from "@/components/features/Chat/InvalidChatScreen";
+import NotInGroupScreen from "@/components/features/Chat/NotInGroupScreen";
 import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 
@@ -130,6 +131,13 @@ function ChatIdRoute() {
     return <LoadingScreen>Preparing bananas</LoadingScreen>;
   if (chatQuery.error?.data?.code === "NOT_FOUND")
     return <InvalidGroupScreen />;
+  if (chatQuery.error?.data?.code === "FORBIDDEN")
+    return (
+      <NotInGroupScreen
+        retrying={chatQuery.isFetching}
+        onRetry={() => void chatQuery.refetch()}
+      />
+    );
   return (
     <LoadErrorScreen
       error={chatQuery.error}
