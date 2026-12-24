@@ -4,8 +4,10 @@ import {
   checkBot,
   checkPage,
   persistent,
+  reconnectBot,
 } from "../../scripts/health-check.js";
-import { LIVE_WEBHOOK_URL } from "./liveBot.js";
+import { LIVE_BOT_USERNAME, LIVE_WEBHOOK_URL } from "./liveBot.js";
+import { webhookSecret } from "./webhookSecret.js";
 
 const TOKEN = "123:made-up-token";
 const now = () => Math.floor(Date.now() / 1000);
@@ -63,6 +65,40 @@ describe("checkBot", () => {
       throw new Error(`fetch failed ${url}`);
     };
     expect(await checkBot(TOKEN, offline)).toBe("Telegram did not answer");
+  });
+});
+
+describe("reconnectBot", () => {
+  /** A stand-in for Telegram that remembers what was registered. */
+  const telegram = (username: string) => {
+    const registered: unknown[] = [];
+    const fetcher = async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/setWebhook"))
+        registered.push(JSON.parse(String(init?.body)));
+      const result = url.endsWith("/getMe") ? { username } : fine;
+      return new Response(JSON.stringify({ result }));
+    };
+    return { registered, fetcher };
+  };
+
+  it("registers the same address and secret as a release", async () => {
+    const { registered, fetcher } = telegram(LIVE_BOT_USERNAME);
+    expect(await reconnectBot(TOKEN, fetcher)).toBe("The bot is reconnected");
+    expect(registered).toEqual([
+      { url: LIVE_WEBHOOK_URL, secret_token: webhookSecret(TOKEN) },
+    ]);
+  });
+
+  it("never touches another bot", async () => {
+    const { registered, fetcher } = telegram("BananaSplitzStgBot");
+    expect(await reconnectBot(TOKEN, fetcher)).toContain("wrong bot");
+    expect(registered).toEqual([]);
+  });
+
+  it("says so when it fails, without the token", async () => {
+    expect(await reconnectBot(TOKEN, answers({}, 401))).toBe(
+      "Reconnecting the bot failed"
+    );
   });
 });
 

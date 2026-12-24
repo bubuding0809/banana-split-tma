@@ -1,11 +1,13 @@
-import { appendFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
-// Run by .github/workflows/health-check.yml with plain Node, before anything is
-// installed: no packages or local imports here. The logs are public.
+// Run by .github/workflows/health-check.yml with plain Node. It holds the live
+// token, so nothing is installed: no packages or local imports here. The tests
+// compare the copied values with the originals. The logs are public.
 
 export const BOT_ADDRESS =
   "https://banana-split-tma-bot.vercel.app/api/webhook";
+const BOT_USERNAME = "BananaSplitzBot";
 const PAGES = {
   "The bot's server": BOT_ADDRESS,
   "The API": "https://banana-split-tma-lambda.vercel.app/",
@@ -54,6 +56,43 @@ export const checkBot = async (
   )
     return `Messages do not get through to the bot: ${result.last_error_message}`;
   return null;
+};
+
+/** Registers the address again, like every release. Returns what happened. */
+export const reconnectBot = async (
+  token: string,
+  fetcher: Fetch = fetch
+): Promise<string> => {
+  const call = async (method: string, body: object = {}) => {
+    const response = await fetcher(
+      `https://api.telegram.org/bot${token}/${method}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!response.ok) throw new Error();
+    return ((await response.json()) as { result: { username?: string } })
+      .result;
+  };
+  try {
+    const { username } = await call("getMe");
+    if (username !== BOT_USERNAME) return "Not reconnected: wrong bot token";
+    await call("setWebhook", {
+      url: BOT_ADDRESS,
+      secret_token: createHmac("sha256", token)
+        .update("telegram-webhook")
+        .digest("hex"),
+    });
+  } catch {
+    return "Reconnecting the bot failed";
+  }
+  const problem = await checkBot(token, fetcher);
+  return problem
+    ? `Reconnected the bot, but: ${problem}`
+    : "The bot is reconnected";
 };
 
 export const checkPage = async (
@@ -126,19 +165,13 @@ const main = async () => {
   const problems = [botProblem, ...pageProblems].filter(
     (problem) => problem !== null
   );
+  if (botProblem && token) problems.push(await reconnectBot(token));
+  if (process.env.TEST_ALERT === "true")
+    problems.push("Test alert, started by hand");
   for (const problem of problems) console.log(`::error::${problem}`);
   if (problems.length === 0) console.log("Everything is up");
-
-  const { GITHUB_OUTPUT, GITHUB_ENV } = process.env;
-  if (GITHUB_OUTPUT) {
-    appendFileSync(GITHUB_OUTPUT, `healthy=${problems.length === 0}\n`);
-    appendFileSync(GITHUB_OUTPUT, `reconnect=${!!botProblem && !!token}\n`);
-  }
-  // Only the reconnect step needs it. Hidden in the logs from here on.
-  if (GITHUB_ENV && botProblem && token) {
-    console.log(`::add-mask::${token}`);
-    appendFileSync(GITHUB_ENV, `TELEGRAM_BOT_TOKEN=${token}\n`);
-  }
+  // A failed run is what makes GitHub send the email, also after a repair.
+  else process.exitCode = 1;
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
