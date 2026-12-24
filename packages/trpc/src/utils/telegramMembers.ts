@@ -1,8 +1,6 @@
-import type {
-  BaseTelegramClient,
-  ITelegramStorageProvider,
-  tl,
-} from "@mtcute/node";
+import type { BaseTelegramClient, tl } from "@mtcute/node";
+import type { Db } from "../trpc.js";
+import { withTelegramSignIn } from "./telegramSignIn.js";
 
 /**
  * Lists the people in a Telegram group. The Bot API cannot do this, so these
@@ -24,7 +22,8 @@ export interface TelegramGroupMembers {
 }
 
 export type FetchGroupMembers = (
-  chatId: number
+  chatId: number,
+  db: Db
 ) => Promise<TelegramGroupMembers>;
 
 /** One page of `channels.getParticipants`. Basic groups never have more. */
@@ -134,14 +133,16 @@ export const readGroup = async (
   };
 };
 
-// The sign-in is only kept in memory, never written anywhere: it can do what
-// the bot token can. A warm server skips the slow part of the next list.
-let storage: ITelegramStorageProvider | null = null;
-let signedIn = false;
+// Telegram keeps each account in one data center, and our staging bot is in this
+// one. The library starts in Amsterdam, gets sent here and has to connect twice,
+// which costs about 3 seconds. A bot from elsewhere is still sent on.
+// The address is the one Telegram itself sent for this data center.
+const SINGAPORE = { id: 5, ipAddress: "91.108.56.162", port: 443 };
 
 const connectAndRead = async (
   chatId: number,
-  deadline: number
+  deadline: number,
+  db: Db
 ): Promise<TelegramGroupMembers> => {
   const apiId = Number(process.env.TELEGRAM_API_ID);
   const apiHash = process.env.TELEGRAM_API_HASH;
@@ -152,75 +153,72 @@ const connectAndRead = async (
   // Loaded here so that nothing else on the server waits for it or can break.
   const { BaseTelegramClient, Long, MemoryStorage } =
     await import("@mtcute/node");
-  storage ??= new MemoryStorage();
-  const client = new BaseTelegramClient({
-    apiId,
-    apiHash,
-    storage,
-    // Telegram's separate test network. Only local tests set this.
-    testMode: process.env.TELEGRAM_TEST_NETWORK === "1",
-    disableUpdates: true,
-    logLevel: 0,
-  });
+  const { defaultProductionFallbackDcs } =
+    await import("@mtcute/node/utils.js");
+  // Telegram's separate test network. Only local tests set this.
+  const testMode = process.env.TELEGRAM_TEST_NETWORK === "1";
 
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("Telegram took too long to list the group")),
-      Math.max(0, deadline - Date.now())
-    );
-  });
-  const read = async () => {
-    if (!signedIn) {
-      await client.call({
-        _: "auth.importBotAuthorization",
-        flags: 0,
-        apiId,
-        apiHash,
-        botAuthToken,
-      });
-      signedIn = true;
+  return withTelegramSignIn(db, botAuthToken, deadline, async (saved, save) => {
+    const client = new BaseTelegramClient({
+      apiId,
+      apiHash,
+      storage: new MemoryStorage(),
+      testMode,
+      // Choosing where to start turns the library's spare addresses off.
+      ...(!testMode && {
+        defaultDcs: { main: SINGAPORE, media: SINGAPORE },
+        fallbackDcs: defaultProductionFallbackDcs,
+      }),
+      disableUpdates: true,
+      logLevel: 0,
+    });
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("Telegram took too long to list the group")),
+        Math.max(0, deadline - Date.now())
+      );
+    });
+    const read = async () => {
+      if (saved) {
+        await client.importSession(saved, true);
+      } else {
+        await client.call({
+          _: "auth.importBotAuthorization",
+          flags: 0,
+          apiId,
+          apiHash,
+          botAuthToken,
+        });
+        await save(await client.exportSession());
+      }
+      return readGroup(client, chatId, Long.ZERO);
+    };
+    try {
+      return await Promise.race([read(), timeout]);
+    } finally {
+      clearTimeout(timer);
+      await client.destroy().catch(() => {});
     }
-    return readGroup(client, chatId, Long.ZERO);
-  };
-  try {
-    return await Promise.race([read(), timeout]);
-  } finally {
-    clearTimeout(timer);
-    await client.destroy().catch(() => {});
-  }
+  });
 };
 
 const recent = new Map<
   number,
   { at: number; result: Promise<TelegramGroupMembers> }
 >();
-let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * Remembers an answer for a minute, so adding people right after seeing the
- * list does not ask Telegram twice, and nobody can make us sign in repeatedly.
+ * list does not ask Telegram twice.
  */
-export const fetchGroupMembers: FetchGroupMembers = (chatId) => {
+export const fetchGroupMembers: FetchGroupMembers = (chatId, db) => {
   for (const [id, { at }] of recent)
     if (Date.now() - at > REUSE_MS) recent.delete(id);
   const known = recent.get(chatId);
   if (known) return known.result;
 
-  // One connection at a time: they share the sign-in. The time limit includes
-  // the wait. Those ahead asked earlier, so they are done or stopped by then.
-  const deadline = Date.now() + TIMEOUT_MS;
-  const result = queue
-    .catch(() => {})
-    .then(() => connectAndRead(chatId, deadline))
-    .catch(async (error: unknown) => {
-      // Telegram dropped the sign-in. Start over once.
-      if ((error as { code?: number }).code !== 401 || !signedIn) throw error;
-      storage = null;
-      signedIn = false;
-      return connectAndRead(chatId, deadline);
-    });
-  queue = result;
+  const result = connectAndRead(chatId, Date.now() + TIMEOUT_MS, db);
   recent.set(chatId, { at: Date.now(), result });
   result.catch(() => recent.delete(chatId));
   return result;

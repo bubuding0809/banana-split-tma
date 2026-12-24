@@ -415,3 +415,15 @@ enum RecurringStatus {
   CANCELED
   ENDED
 }
+
+// The bot's own sign-in to Telegram, used to list group members. One row per
+// bot. Telegram cancels a sign-in that is used from two places at once, so
+// whoever uses it holds the lock.
+model TelegramSignIn {
+  botId       BigInt    @id
+  session     String? // Encrypted with a key made from the bot token
+  signedInAt  DateTime? // Last attempt, also when it failed
+  waitUntil   DateTime? // Telegram asked us to stop until then
+  lockedBy    String?
+  lockedUntil DateTime?
+}
