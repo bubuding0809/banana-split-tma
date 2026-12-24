@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { TRPCError } from "@trpc/server";
-import { assertChatAccess } from "../../middleware/chatScope.js";
+import { ensureChatAccess } from "../../middleware/telegramMembership.js";
 
 const inputSchema = z.object({ chatId: z.number() });
 
@@ -41,7 +41,6 @@ export const getChatHandler = async (
 export default protectedProcedure
   .input(inputSchema)
   .query(async ({ input, ctx }) => {
-    // HOTFIX: Disabled assertChatAccess for getChat specifically to fix chicken and egg issue in useEnsureChatMember
-    // await assertChatAccess(ctx.session, ctx.db, input.chatId);
+    await ensureChatAccess(ctx.session, ctx.db, ctx.teleBot, input.chatId);
     return getChatHandler(input, ctx.db);
   });

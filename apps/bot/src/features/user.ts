@@ -263,29 +263,30 @@ userFeature.on("message:users_shared", async (ctx, next) => {
   }
 
   // Membership guard: confirm the requester is actually in the target group
-  // before letting them add anyone. Fail-closed: any API error (bot kicked
-  // from group, transient failure, etc.) treats the requester as not-a-member.
-  let requesterMember;
+  // before letting them add anyone. When Telegram cannot answer (it only
+  // promises to when the bot is an admin), a member stored in Banana may still
+  // add friends. Fail-closed when both say no.
+  let isNotCurrentMember: boolean;
   try {
-    requesterMember = await ctx.api.getChatMember(groupIdStr, ctx.from!.id);
+    const requesterMember = await ctx.api.getChatMember(
+      groupIdStr,
+      ctx.from!.id
+    );
+    // A "restricted" user with is_member: false has been restricted AND has
+    // already left the chat, so is not a current member either.
+    isNotCurrentMember =
+      requesterMember.status === "left" ||
+      requesterMember.status === "kicked" ||
+      (requesterMember.status === "restricted" && !requesterMember.is_member);
   } catch (err) {
     ctx.log.warn(
       { err, group_id: groupIdStr },
       "user.add_member.membership_guard.failed"
     );
-    ctx.session.addMemberGroupId = undefined;
-    await ctx.reply(BotMessages.ADD_MEMBER_NOT_A_MEMBER, {
-      reply_markup: { remove_keyboard: true },
-    });
-    return;
+    isNotCurrentMember = !(await ctx.trpc.chat
+      .hasMember({ chatId: Number(groupIdStr), userId: ctx.from!.id })
+      .catch(() => false));
   }
-
-  // A "restricted" user with is_member: false has been restricted AND has
-  // already left the chat — not a current member. Reject alongside left/kicked.
-  const isNotCurrentMember =
-    requesterMember.status === "left" ||
-    requesterMember.status === "kicked" ||
-    (requesterMember.status === "restricted" && !requesterMember.is_member);
 
   if (isNotCurrentMember) {
     ctx.session.addMemberGroupId = undefined;
