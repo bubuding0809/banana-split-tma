@@ -3,6 +3,7 @@ import {
   LIVE_BOT_USERNAME,
   LIVE_WEBHOOK_URL,
   assertSafeToPoll,
+  findWebhookProblem,
   registerLiveWebhook,
 } from "./liveBot.js";
 import { webhookSecret } from "./webhookSecret.js";
@@ -61,5 +62,40 @@ describe("assertSafeToPoll", () => {
     await expect(assertSafeToPoll(telegram(username, url).api)).rejects.toThrow(
       "offline"
     );
+  });
+});
+
+describe("findWebhookProblem", () => {
+  const minutesAgo = (minutes: number) =>
+    Math.floor(Date.now() / 1000) - minutes * 60;
+  const problemOf = (info: object) =>
+    findWebhookProblem({
+      getWebhookInfo: async () => ({
+        url: LIVE_WEBHOOK_URL,
+        pending_update_count: 0,
+        ...info,
+      }),
+    } as unknown as Parameters<typeof findWebhookProblem>[0]);
+
+  it("finds a missing address and failing deliveries", async () => {
+    expect(await problemOf({})).toBeNull();
+    expect(await problemOf({ url: "" })).toContain("address");
+    expect(
+      await problemOf({
+        pending_update_count: 4,
+        last_error_date: minutesAgo(1),
+        last_error_message: "500",
+      })
+    ).toContain("500");
+  });
+
+  it("ignores failures that are over", async () => {
+    expect(await problemOf({ last_error_date: minutesAgo(1) })).toBeNull();
+    expect(
+      await problemOf({
+        pending_update_count: 1,
+        last_error_date: minutesAgo(60),
+      })
+    ).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { bot } from "../src/bot.js";
-import { assertSafeToPoll } from "../src/utils/liveBot.js";
+import { assertSafeToPoll } from "@dko/trpc/liveBot";
 
 console.log("Starting bot in local long-polling mode...");
 

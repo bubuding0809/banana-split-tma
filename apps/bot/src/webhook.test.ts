@@ -12,7 +12,7 @@ vi.mock("@vercel/functions", () => ({ waitUntil }));
 
 const { default: webhook } = await import("../api/webhook.js");
 const { WEBHOOK_SECRET_HEADER, webhookSecret } =
-  await import("./utils/webhookSecret.js");
+  await import("@dko/trpc/webhookSecret");
 
 async function send(headers: Record<string, unknown>, method = "POST") {
   const res = { status: vi.fn(), json: vi.fn() };
