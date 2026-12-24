@@ -76,3 +76,45 @@ export function assertNotChatScoped(session: SessionWithScope): void {
     });
   }
 }
+
+/** Asserts that the caller is this user. Our own servers may act for anyone. */
+export function assertSelf(session: SessionWithScope, userId: bigint): void {
+  if (session.authType === "superadmin") return;
+  if (!session.user || BigInt(session.user.id) !== userId) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "You can only change your own profile",
+    });
+  }
+}
+
+/**
+ * Whether the caller may see this user's profile, phone number included: their
+ * own, or that of somebody they share a group with. A chat key sees the members
+ * of its chat. Nobody with an open balance can be removed from a group, so
+ * people who still owe each other always share one.
+ */
+export async function canSeeUser(
+  session: SessionWithScope,
+  db: Db,
+  userId: bigint
+): Promise<boolean> {
+  if (session.authType === "superadmin") return true;
+
+  const isTarget = { members: { some: { id: userId } } };
+  if (session.authType === "chat-api-key") {
+    if (session.chatId === null) return false;
+    return !!(await db.chat.findFirst({
+      where: { id: session.chatId, ...isTarget },
+      select: { id: true },
+    }));
+  }
+
+  if (!session.user) return false;
+  const callerId = BigInt(session.user.id);
+  if (callerId === userId) return true;
+  return !!(await db.chat.findFirst({
+    where: { AND: [{ members: { some: { id: callerId } } }, isTarget] },
+    select: { id: true },
+  }));
+}

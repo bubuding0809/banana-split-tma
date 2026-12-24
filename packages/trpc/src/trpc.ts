@@ -480,6 +480,20 @@ export const protectedProcedure = t.procedure.use(
   }
 );
 
+/**
+ * For calls that only our own servers make, with the server key: the bot, and
+ * scheduled jobs. Checked before the input, so others learn nothing from it.
+ */
+export const serverProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.session.authType !== "superadmin") {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "This operation is not available",
+    });
+  }
+  return next();
+});
+
 export const adminProcedure = t.procedure.use(async ({ ctx, next, path }) => {
   const req = ctx.request as CreateExpressContextOptions["req"];
   const { headers } = req;

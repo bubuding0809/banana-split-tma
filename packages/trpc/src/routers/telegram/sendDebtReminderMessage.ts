@@ -2,7 +2,10 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Logger } from "@repo/logger";
 import { protectedProcedure, trpcLogger } from "../../trpc.js";
-import { assertNotChatScoped } from "../../middleware/chatScope.js";
+import {
+  assertChatAccess,
+  assertNotChatScoped,
+} from "../../middleware/chatScope.js";
 import type { Api } from "grammy";
 import { mentionMarkdown, escapeMarkdown } from "../../utils/telegram.js";
 import { formatCurrencyWithCode } from "../../utils/financial.js";
@@ -68,5 +71,6 @@ export default protectedProcedure
   .input(inputSchema)
   .mutation(async ({ input, ctx }) => {
     assertNotChatScoped(ctx.session);
+    await assertChatAccess(ctx.session, ctx.db, input.chatId);
     return sendDebtReminderMessageHandler(input, ctx.teleBot, ctx.log);
   });

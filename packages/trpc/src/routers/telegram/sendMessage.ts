@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { protectedProcedure } from "../../trpc.js";
-import { assertNotChatScoped } from "../../middleware/chatScope.js";
+import { serverProcedure } from "../../trpc.js";
 import type { Api } from "grammy";
 
 const inputSchema = z.object({
@@ -19,9 +18,8 @@ export const sendMessageHandler = async (
   return message.message_id;
 };
 
-export default protectedProcedure
+export default serverProcedure
   .input(inputSchema)
   .mutation(async ({ input, ctx }) => {
-    assertNotChatScoped(ctx.session);
     return sendMessageHandler(input, ctx.teleBot);
   });
