@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
 import type { TrpcClient } from "../client.js";
-import { toolHandler } from "./utils.js";
+import { READ_ONLY, toolHandler } from "./utils.js";
+import * as input from "./schemas.js";
 
 export function registerCurrencyTools(server: McpServer, trpc: TrpcClient) {
   server.registerTool(
@@ -9,24 +9,14 @@ export function registerCurrencyTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Get Exchange Rate",
       description:
-        "Get the current exchange rate between two currencies. " +
-        "Uses a 3-tier fallback: direct rate, cross-rate via USD, or refreshed rate.",
+        "Get the current exchange rate between two currencies, as Banana Split uses it. " +
+        "Use it to compare or convert amounts. It does not change any expense.",
       inputSchema: {
-        base_currency: z
-          .string()
-          .length(3)
-          .describe("The source currency code (e.g. 'USD')."),
-        target_currency: z
-          .string()
-          .length(3)
-          .describe("The target currency code (e.g. 'SGD')."),
+        base_currency: input.currency("The currency to convert from"),
+        target_currency: input.currency("The currency to convert to"),
       },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+      // Rates come from an outside service when the stored ones are too old.
+      annotations: { ...READ_ONLY, openWorldHint: true },
     },
     toolHandler(
       "banana_get_exchange_rate",
@@ -35,14 +25,11 @@ export function registerCurrencyTools(server: McpServer, trpc: TrpcClient) {
           baseCurrency: base_currency,
           targetCurrency: target_currency,
         });
-        const text =
+        return (
           `**Exchange Rate:**\n` +
           `1 ${result.baseCurrency} = ${result.rate} ${result.targetCurrency}\n` +
-          `Method: ${result.calculationMethod}\n` +
-          `Last Updated: ${new Date(result.lastUpdated).toLocaleString()}`;
-        return {
-          content: [{ type: "text" as const, text }],
-        };
+          `Last Updated: ${new Date(result.lastUpdated).toISOString()}`
+        );
       }
     )
   );
