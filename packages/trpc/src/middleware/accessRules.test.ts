@@ -118,6 +118,8 @@ const reminder = (chatId: number) => ({
 beforeEach(() => {
   vi.stubEnv("TELEGRAM_BOT_TOKEN", BOT_TOKEN);
   vi.stubEnv("API_KEY", "admin-key");
+  // Never lists a real group from a test.
+  vi.stubEnv("TELEGRAM_API_ID", "");
 });
 
 const FORBIDDEN = { code: "FORBIDDEN" };
@@ -185,6 +187,8 @@ describe.each(PEOPLE)("a signed-in person (%s)", (auth) => {
       caller.telegram.sendGroupReminderMessage({ chatId: String(chatId) }),
       caller.telegram.getChat({ chatId }),
       caller.telegram.getChatMember({ chatId, userId: STRANGER }),
+      caller.chat.listAddableMembers({ chatId }),
+      caller.chat.addTelegramMembers({ chatId, userIds: [ME] }),
     ]) {
       await expect(call).rejects.toMatchObject(FORBIDDEN);
     }
@@ -195,6 +199,18 @@ describe.each(PEOPLE)("a signed-in person (%s)", (auth) => {
 });
 
 const BOT_ONLY: [string, (caller: Caller) => Promise<unknown>][] = [
+  [
+    "chat.addAllTelegramMembers",
+    (c) => c.chat.addAllTelegramMembers({ chatId: MY_GROUP }),
+  ],
+  [
+    "chat.syncTelegramMember",
+    (c) =>
+      c.chat.syncTelegramMember({
+        chatId: MY_GROUP,
+        person: { id: 10, firstName: "X", lastName: null, username: null },
+      }),
+  ],
   [
     "chat.migrateChat",
     (c) => c.chat.migrateChat({ oldChatId: MY_GROUP, newChatId: OTHER_GROUP }),
