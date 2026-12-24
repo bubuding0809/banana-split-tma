@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Logger } from "@repo/logger";
-import { Db, protectedProcedure, trpcLogger } from "../../trpc.js";
-import { assertNotChatScoped } from "../../middleware/chatScope.js";
+import { Db, serverProcedure, trpcLogger } from "../../trpc.js";
 import { ChatType } from "@dko/database";
 
 export const inputSchema = z.object({
@@ -106,7 +105,7 @@ export const createUserHandler = async (
   }
 };
 
-export default protectedProcedure
+export default serverProcedure
   .meta({
     openapi: {
       method: "POST",
@@ -120,6 +119,5 @@ export default protectedProcedure
   .input(inputSchema)
   .output(outputSchema)
   .mutation(async ({ input, ctx }) => {
-    assertNotChatScoped(ctx.session);
     return createUserHandler(input, ctx.db, ctx.log);
   });

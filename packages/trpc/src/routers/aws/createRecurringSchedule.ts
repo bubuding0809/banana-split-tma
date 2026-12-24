@@ -6,7 +6,7 @@ import {
   GetScheduleCommand,
 } from "@aws-sdk/client-scheduler";
 import { type Logger } from "@repo/logger";
-import { protectedProcedure, trpcLogger } from "../../trpc.js";
+import { serverProcedure, trpcLogger } from "../../trpc.js";
 import { parseScheduleExpression } from "./utils/scheduleParser.js";
 import {
   assertValidLambdaArn,
@@ -286,7 +286,7 @@ export const createRecurringScheduleHandler = async (
   }
 };
 
-export default protectedProcedure
+export default serverProcedure
   .meta({
     openapi: {
       method: "POST",

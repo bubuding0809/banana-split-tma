@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Db, protectedProcedure } from "../../trpc.js";
-import { assertNotChatScoped } from "../../middleware/chatScope.js";
+import { assertNotChatScoped, assertSelf } from "../../middleware/chatScope.js";
 import { CURRENCY_DATABASE } from "../../utils/currencyApi.js";
 
 export const inputSchema = z.object({
@@ -137,5 +137,6 @@ export default protectedProcedure
   .output(outputSchema)
   .mutation(async ({ input, ctx }) => {
     assertNotChatScoped(ctx.session);
+    assertSelf(ctx.session, input.userId);
     return updateUserHandler(input, ctx.db);
   });
