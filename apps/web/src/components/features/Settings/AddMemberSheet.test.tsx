@@ -102,28 +102,27 @@ it("stays open with the same people ticked when adding fails", async () => {
   expect(button("Add 2 people")).toBeTruthy();
 });
 
-it("says so when everybody is here, and still offers contacts", () => {
+it("says so when everybody is here, without offering contacts", () => {
   mocks.list.mockReturnValue({ data: [], isError: false });
   open();
   expect(screen.getByText(/Everyone's here already/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
-  fireEvent.click(button(/from your contacts/));
+  expect(screen.getByText(/Invite someone to the Telegram group/)).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("only waits while Telegram is still answering", () => {
+  mocks.list.mockReturnValue({ data: undefined, isError: false });
+  open();
+  expect(screen.getByText(/Asking Telegram/)).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("falls back to contacts when Telegram has no list", () => {
+  mocks.list.mockReturnValue({ data: undefined, isError: true });
+  open();
   fireEvent.click(button(/Let's go/));
   expect(mocks.openLink).toHaveBeenCalledWith(
     expect.stringContaining("?start=ADD_MEMBER-1")
   );
   expect(onLaunchBot).toHaveBeenCalled();
-});
-
-it("offers contacts while Telegram is still answering", () => {
-  mocks.list.mockReturnValue({ data: undefined, isError: false });
-  open();
-  expect(screen.getByText(/Asking Telegram/)).toBeTruthy();
-  expect(button(/from your contacts/)).toBeTruthy();
-});
-
-it("goes to the contacts way when Telegram has no list", () => {
-  mocks.list.mockReturnValue({ data: undefined, isError: true });
-  open();
-  expect(button(/Let's go/)).toBeTruthy();
 });
