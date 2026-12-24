@@ -71,6 +71,7 @@ model User {
   ExpenseSnapshot       ExpenseSnapshot[]
   createdApiKeys        ChatApiKey[]
   userApiKeys           UserApiKey[]
+  connectedApps         ConnectedApp[]
   createdChatCategories ChatCategory[]
   sentNudges            Nudge[]           @relation("NudgeSender")
   receivedNudges        Nudge[]           @relation("NudgeReceiver")
@@ -254,6 +255,24 @@ model UserApiKey {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   revokedAt DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// An app, such as Claude, that acts for a user after they logged in with
+/// Telegram. Its tokens are not stored: they are encrypted and name this row.
+model ConnectedApp {
+  id          String    @id @default(uuid())
+  userId      BigInt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  /// 0 until the app has collected its first tokens. Goes up with each renewal,
+  /// and only the newest refresh token works.
+  generation  Int       @default(0)
+  refreshedAt DateTime?
+  lastUsedAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
 
   @@index([userId])
 }

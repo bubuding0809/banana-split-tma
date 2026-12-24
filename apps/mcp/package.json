@@ -4,6 +4,9 @@
   "description": "MCP server for Banana Split expense tracking API",
   "type": "module",
   "main": "dist/index.js",
+  "exports": {
+    "./tools": "./dist/tools/index.js"
+  },
   "scripts": {
     "start": "NODE_ENV=production node dist/index.js",
     "dev": "NODE_ENV=development tsx src/index.ts",

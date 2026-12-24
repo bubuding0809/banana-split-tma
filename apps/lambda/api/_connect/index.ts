@@ -1,0 +1,175 @@
+import express, { Router, type RequestHandler } from "express";
+import { mcpAuthRouter } from "@modelcontextprotocol/sdk/server/auth/router.js";
+import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
+import type { prisma } from "@dko/database";
+import { getRequestId, type Logger } from "@repo/logger";
+import { createMcpHandler } from "./mcp.js";
+import { messagePage } from "./page.js";
+import {
+  createConnectProvider,
+  PENDING_COOKIE,
+  pendingCookie,
+  pendingSchema,
+  sha256,
+  type PendingLogin,
+} from "./provider.js";
+import { createSealer } from "./seal.js";
+import type { TelegramLogin } from "./telegramLogin.js";
+
+export const CALLBACK_PATH = "/connect/callback";
+
+interface ConnectOptions {
+  db: Pick<typeof prisma, "connectedApp" | "user">;
+  botToken: string;
+  /** This server's address. */
+  publicUrl: string;
+  login: TelegramLogin;
+  /** Passed on to the API. */
+  env: Readonly<Record<string, string | undefined>>;
+  log: Pick<Logger, "info" | "warn" | "error">;
+}
+
+const cookieFrom = (header: string | undefined, name: string) =>
+  header
+    ?.split(/;\s*/)
+    .find((part) => part.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
+
+/**
+ * Lets people connect Claude: they paste `<publicUrl>/mcp` there, agree on our
+ * page and log in with Telegram. Mount at the root of the app.
+ */
+export const createConnectRouter = ({
+  db,
+  botToken,
+  publicUrl,
+  login,
+  env,
+  log,
+}: ConnectOptions): Router => {
+  const issuerUrl = new URL(publicUrl);
+  const resourceUrl = new URL("/mcp", issuerUrl);
+  const sealer = createSealer(botToken);
+  const { provider, createCode } = createConnectProvider({
+    db,
+    sealer,
+    resourceUrl,
+    log,
+  });
+  const pendingFrom = (cookies: string | undefined): PendingLogin | null => {
+    const cookie = cookieFrom(cookies, PENDING_COOKIE);
+    return cookie ? sealer.open("pending", cookie, pendingSchema) : null;
+  };
+
+  const router = Router();
+
+  // The library counts requests per address and per copy of the server. Behind
+  // Vercel, and with all of Claude behind a few addresses, that would lock out
+  // real users. Nothing here writes to the database before a Telegram login.
+  const noLimit = { rateLimit: false as const };
+  router.use(
+    mcpAuthRouter({
+      provider,
+      issuerUrl,
+      resourceServerUrl: resourceUrl,
+      resourceName: "Banana Splitz",
+      authorizationOptions: noLimit,
+      tokenOptions: noLimit,
+      clientRegistrationOptions: noLimit,
+    })
+  );
+
+  const expired: RequestHandler = (_req, res) =>
+    messagePage(
+      res,
+      400,
+      "That took too long",
+      "Go back to Claude and press Connect again."
+    );
+
+  router.post("/connect/telegram", (req, res, next) => {
+    const pending = pendingFrom(req.headers.cookie);
+    if (!pending) return expired(req, res, next);
+    res.set("Cache-Control", "no-store").redirect(
+      303,
+      login.loginUrl({
+        state: pending.state,
+        challenge: sha256(pending.verifier),
+      })
+    );
+  });
+
+  router.get(CALLBACK_PATH, async (req, res, next) => {
+    // Only the browser that agreed on our page has this cookie.
+    const pending = pendingFrom(req.headers.cookie);
+    if (!pending || req.query.state !== pending.state) {
+      return expired(req, res, next);
+    }
+    res.clearCookie(PENDING_COOKIE, pendingCookie);
+    res.set("Cache-Control", "no-store");
+
+    const backToApp = (result: Record<string, string>) => {
+      const url = new URL(pending.redirectUri);
+      for (const [key, value] of Object.entries(result)) {
+        url.searchParams.set(key, value);
+      }
+      if (pending.appState !== undefined) {
+        url.searchParams.set("state", pending.appState);
+      }
+      res.redirect(302, url.href);
+    };
+
+    const { code } = req.query;
+    if (typeof code !== "string") {
+      return backToApp({ error: "access_denied" });
+    }
+    try {
+      const userId = await login.userIdFrom(code, pending.verifier);
+      const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+      if (!user) {
+        return messagePage(
+          res,
+          403,
+          "Open Banana Splitz first",
+          "This Telegram account has not used Banana Splitz yet. Open the bot once, then connect again.",
+          { href: "https://t.me/BananaSplitzBot", label: "Open the bot" }
+        );
+      }
+      backToApp({ code: await createCode(pending, user.id) });
+    } catch (err) {
+      log.error({ err, request_id: getRequestId() }, "connect.login.failed");
+      messagePage(
+        res,
+        502,
+        "Telegram login failed",
+        "Go back to Claude and press Connect again."
+      );
+    }
+  });
+
+  const mustBeConnected = requireBearerAuth({
+    verifier: provider,
+    resourceMetadataUrl: new URL(
+      "/.well-known/oauth-protected-resource/mcp",
+      issuerUrl
+    ).href,
+  });
+  const handleMcp = createMcpHandler(env);
+  router.post(
+    "/mcp",
+    mustBeConnected,
+    express.json({ limit: "1mb" }),
+    (req, res, next) => {
+      handleMcp(req, res).catch(next);
+    }
+  );
+  // Claude asks this way whether it has to log in, and whether we can push.
+  router.all("/mcp", mustBeConnected, (_req, res) => {
+    res.status(405).set("Allow", "POST").end();
+  });
+
+  return router;
+};

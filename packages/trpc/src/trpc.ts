@@ -61,10 +61,12 @@ type SessionCtx = {
 const createTRPCContext = ({
   botToken,
   apiRoot,
+  connectedUser,
   ...rest
 }: Record<string, unknown> & {
   botToken: string;
   apiRoot?: string;
+  connectedUser?: TelegramUser;
 }) => {
   const requestId = getRequestId();
   const log: Logger = trpcLogger.child({ request_id: requestId });
@@ -76,9 +78,26 @@ const createTRPCContext = ({
     request: rest.req,
     response: rest.res,
     info: rest.info,
+    /** Set only by our own code, see createConnectedAppContext. */
+    connectedUser,
     log,
   };
 };
+
+/**
+ * For a connected app that acts for a user our own server has already
+ * identified. Without request headers, so that no other key can slip in.
+ */
+export const createConnectedAppContext = (
+  user: TelegramUser,
+  env: Readonly<Record<string, string | undefined>>
+) =>
+  createTRPCContext({
+    req: { headers: {} },
+    botToken: env.TELEGRAM_BOT_TOKEN || "",
+    apiRoot: env.TELEGRAM_API_ROOT || undefined,
+    connectedUser: user,
+  });
 
 export const withCreateTRPCContext = (
   env: Readonly<{
@@ -178,8 +197,13 @@ export const protectedProcedure = t.procedure.use(
       | "agent" = "superadmin";
     let chatId: bigint | null = null;
 
+    // The same rights as the user's own API key.
+    if (ctx.connectedUser) {
+      authType = "user-api-key";
+      user = ctx.connectedUser;
+    }
     // Check for internal agent authentication
-    if (agentKey && process.env.INTERNAL_AGENT_KEY) {
+    else if (agentKey && process.env.INTERNAL_AGENT_KEY) {
       const validAgentKey = process.env.INTERNAL_AGENT_KEY;
       // Hash both to prevent timing attacks and length mismatch crashes
       const expectedHash = crypto
