@@ -1,0 +1,56 @@
+name: Health check
+
+# Is the live bot connected to Telegram, and do the app and the API answer?
+# A lost bot connection is restored. The run then still fails, so that GitHub
+# emails whoever last changed the schedule below.
+#
+# GitHub may run this late, and stops it after 60 days without repo activity.
+# The logs are public: print nothing private.
+on:
+  schedule:
+    - cron: "4-59/10 * * * *" # not on the hour, when GitHub is busiest
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: Fail on purpose, to see that the alert arrives
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-check
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check
+        id: check
+        run: node --experimental-strip-types apps/bot/scripts/health-check.ts
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_BOT }}
+
+      # The same step as after a release.
+      - name: Install what reconnecting needs
+        if: steps.check.outputs.reconnect == 'true'
+        uses: ./.github/actions/setup
+      - name: Reconnect the bot
+        if: steps.check.outputs.reconnect == 'true'
+        working-directory: apps/bot
+        run: pnpm exec tsx scripts/set-webhook.ts
+
+      - name: Alert
+        if: ${{ !cancelled() && (steps.check.outputs.healthy != 'true' || inputs.test_alert) }}
+        run: |
+          echo "::error::${{ inputs.test_alert && 'Test alert, nothing is wrong' || 'Something was down. See the messages above and the Reconnect step.' }}"
+          exit 1
