@@ -33,6 +33,7 @@
     "@aws-sdk/client-eventbridge": "^3.873.0",
     "@aws-sdk/client-scheduler": "^3.873.0",
     "@dko/database": "workspace:*",
+    "@mtcute/node": "0.32.9",
     "@repo/categories": "workspace:*",
     "@repo/logger": "workspace:*",
     "@telegram-apps/init-data-node": "^2.0.10",

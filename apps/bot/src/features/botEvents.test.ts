@@ -25,6 +25,8 @@ function makeCtx(update: Record<string, unknown>, extra = {}) {
         getChat: vi.fn(),
         createChat: vi.fn().mockResolvedValue({}),
         updateChat: vi.fn().mockResolvedValue({}),
+        addAllTelegramMembers: vi.fn().mockResolvedValue({ added: 2 }),
+        syncTelegramMember: vi.fn().mockResolvedValue("added"),
       },
     },
     api: {
@@ -45,6 +47,20 @@ function renameCtx(newTitle: string) {
     chat,
     new_chat_title: newTitle,
   };
+  return makeCtx({ message }, { chat, message });
+}
+
+function newGroupCtx() {
+  const ctx = reAddCtx("Trip", "");
+  vi.mocked(ctx.trpc.chat.getChat).mockRejectedValue(
+    Object.assign(new Error("not found"), { code: "NOT_FOUND" })
+  );
+  return ctx;
+}
+
+function serviceCtx(fields: Record<string, unknown>) {
+  const chat = { id: CHAT_ID, type: "supergroup", title: "Trip" };
+  const message = { message_id: 11, date: 0, chat, ...fields };
   return makeCtx({ message }, { chat, message });
 }
 
@@ -119,6 +135,88 @@ describe("bot_events", () => {
 
       expect(ctx.trpc.chat.updateChat).not.toHaveBeenCalled();
       expect(ctx.reply).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("my_chat_member for a new group", () => {
+    it("welcomes the group, then adds everybody in it", async () => {
+      const ctx = newGroupCtx();
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      const { createChat, addAllTelegramMembers } = ctx.trpc.chat;
+      expect(addAllTelegramMembers).toHaveBeenCalledWith({ chatId: CHAT_ID });
+      const order = (mock: unknown) =>
+        vi.mocked(mock as () => void).mock.invocationCallOrder.at(-1)!;
+      expect(order(createChat)).toBeLessThan(order(ctx.reply));
+      expect(order(ctx.reply)).toBeLessThan(order(addAllTelegramMembers));
+    });
+
+    it("is still set up when the members cannot be listed", async () => {
+      const ctx = newGroupCtx();
+      vi.mocked(ctx.trpc.chat.addAllTelegramMembers).mockRejectedValue(
+        new Error("down")
+      );
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      expect(ctx.reply).toHaveBeenCalledTimes(2);
+      expect(ctx.log.warn).toHaveBeenCalled();
+      expect(ctx.log.error).not.toHaveBeenCalled();
+    });
+
+    it("does not add anybody to a group that was here before", async () => {
+      const ctx = reAddCtx("Same", "Same");
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      expect(ctx.trpc.chat.addAllTelegramMembers).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("people who join or leave later", () => {
+    const alex = { id: 5, is_bot: false, first_name: "Alex", username: "alex" };
+    const sam = { id: 6, is_bot: false, first_name: "Sam", last_name: "Lee" };
+    const robot = { id: 999, is_bot: true, first_name: "Bot" };
+
+    it("follows everybody who joined, and carries on after a failure", async () => {
+      const ctx = serviceCtx({ new_chat_members: [robot, alex, sam] });
+      vi.mocked(ctx.trpc.chat.syncTelegramMember).mockRejectedValueOnce(
+        new Error("down")
+      );
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      expect(
+        vi
+          .mocked(ctx.trpc.chat.syncTelegramMember)
+          .mock.calls.map(([input]) => input)
+      ).toEqual([
+        {
+          chatId: CHAT_ID,
+          person: {
+            id: 5,
+            firstName: "Alex",
+            lastName: null,
+            username: "alex",
+          },
+        },
+        {
+          chatId: CHAT_ID,
+          person: { id: 6, firstName: "Sam", lastName: "Lee", username: null },
+        },
+      ]);
+      expect(ctx.reply).not.toHaveBeenCalled();
+    });
+
+    it("follows somebody who left, but not a bot", async () => {
+      const ctx = serviceCtx({ left_chat_member: alex });
+      await botEventsFeature.middleware()(ctx, vi.fn());
+      expect(ctx.trpc.chat.syncTelegramMember).toHaveBeenCalledOnce();
+
+      const botLeft = serviceCtx({ left_chat_member: robot });
+      await botEventsFeature.middleware()(botLeft, vi.fn());
+      expect(botLeft.trpc.chat.syncTelegramMember).not.toHaveBeenCalled();
     });
   });
 });

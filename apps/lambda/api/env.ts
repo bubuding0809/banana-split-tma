@@ -13,6 +13,10 @@ export const env = createEnv({
     TELEGRAM_BOT_TOKEN: z
       .string()
       .min(1, "TELEGRAM_BOT_TOKEN is required, grab this from BotFather"),
+    // Optional. From my.telegram.org. Needed to list the people in a group;
+    // without them members are added from contacts or by opening the app.
+    TELEGRAM_API_ID: z.string().min(1).optional(),
+    TELEGRAM_API_HASH: z.string().min(1).optional(),
     // Optional. Only the local UAT recording proxy sets this so Bot API
     // traffic can be captured. Never set in a deployed environment.
     TELEGRAM_API_ROOT: z.string().url().optional(),
