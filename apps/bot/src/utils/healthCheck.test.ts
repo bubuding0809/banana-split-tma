@@ -6,8 +6,8 @@ import {
   persistent,
   reconnectBot,
 } from "../../scripts/health-check.js";
-import { LIVE_BOT_USERNAME, LIVE_WEBHOOK_URL } from "./liveBot.js";
-import { webhookSecret } from "./webhookSecret.js";
+import { LIVE_BOT_USERNAME, LIVE_WEBHOOK_URL } from "@dko/trpc/liveBot";
+import { webhookSecret } from "@dko/trpc/webhookSecret";
 
 const TOKEN = "123:made-up-token";
 const now = () => Math.floor(Date.now() / 1000);

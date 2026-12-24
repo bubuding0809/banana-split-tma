@@ -1,5 +1,5 @@
 import { Api } from "grammy";
-import { registerLiveWebhook } from "../src/utils/liveBot.js";
+import { registerLiveWebhook } from "@dko/trpc/liveBot";
 
 // Runs after each production release (see .github/workflows/deploy.yml). A
 // failure here must fail the release: without an address the bot gets nothing.

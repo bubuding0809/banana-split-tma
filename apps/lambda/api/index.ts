@@ -32,6 +32,7 @@ import recurringExpenseTickRouter from "./recurring-expense-tick.js";
 import reconcileGroupRemindersRouter from "./reconcile-group-reminders.js";
 import avatarRouter from "./avatar.js";
 import chatPhotoRouter from "./chat-photo.js";
+import { createHealthRouter } from "./_health.js";
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -202,6 +203,15 @@ router.use(
   reconcileGroupRemindersRouter
 );
 
+// Opened by an uptime monitor every few minutes.
+router.use(
+  createHealthRouter({
+    api: createTelegramClient(),
+    botToken: env.TELEGRAM_BOT_TOKEN,
+    pingDatabase: () => prisma.$queryRaw`SELECT 1`,
+    log,
+  })
+);
 router.use("/avatar", avatarRouter);
 router.use("/chat-photo", chatPhotoRouter);
 

@@ -8,6 +8,8 @@
   "exports": {
     ".": "./dist/index.js",
     "./telegramClient": "./dist/utils/telegramClient.js",
+    "./liveBot": "./dist/utils/liveBot.js",
+    "./webhookSecret": "./dist/utils/webhookSecret.js",
     "./src/*": "./src/*.ts"
   },
   "scripts": {

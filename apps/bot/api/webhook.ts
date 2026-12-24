@@ -1,9 +1,6 @@
 import { bot } from "../src/bot.js";
 import { env } from "../src/env.js";
-import {
-  WEBHOOK_SECRET_HEADER,
-  isFromTelegram,
-} from "../src/utils/webhookSecret.js";
+import { WEBHOOK_SECRET_HEADER, isFromTelegram } from "@dko/trpc/webhookSecret";
 import { waitUntil } from "@vercel/functions";
 import { flush } from "@repo/logger";
 
