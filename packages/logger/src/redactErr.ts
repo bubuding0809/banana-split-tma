@@ -24,6 +24,25 @@ function isRebuildable(value: object): boolean {
   return proto === Object.prototype || proto === null || proto === pinoErrProto;
 }
 
+// A failed Telegram call (GrammyError) carries the whole request, including the
+// message text. Only these fields are safe to log.
+const SAFE_PAYLOAD_KEYS = ["chat_id", "message_thread_id", "message_id"];
+
+function safePayload(payload: object): Record<string, unknown> {
+  const src = payload as Record<string, unknown>;
+  return Object.fromEntries(
+    SAFE_PAYLOAD_KEYS.filter((key) => key in src).map((key) => [key, src[key]])
+  );
+}
+
+function isTelegramCall(src: Record<string, unknown>): boolean {
+  return (
+    typeof src.method === "string" &&
+    typeof src.payload === "object" &&
+    src.payload !== null
+  );
+}
+
 function scrub(value: unknown, seen: WeakMap<object, unknown>): unknown {
   if (typeof value === "string") return redactBotTokens(value);
   if (value === null || typeof value !== "object") return value;
@@ -47,6 +66,7 @@ function scrub(value: unknown, seen: WeakMap<object, unknown>): unknown {
   seen.set(value, out);
   const src = value as Record<string, unknown>;
   for (const key of Object.keys(src)) out[key] = scrub(src[key], seen);
+  if (isTelegramCall(src)) out.payload = safePayload(src.payload as object);
   if (proto === pinoErrProto) {
     // `raw` is a non-enumerable accessor pino uses to hand hooks the original
     // error; keep the reference so the shape matches stdSerializers.err.
@@ -59,7 +79,8 @@ function scrub(value: unknown, seen: WeakMap<object, unknown>): unknown {
  * Drop-in replacement for pino's `stdSerializers.err` that scrubs Telegram
  * bot tokens from every string in the serialized error, recursively
  * (message, stack, nested `error`, causes folded into message/stack, extra
- * fields). Output shape is otherwise identical.
+ * fields), and drops the message content of failed Telegram calls. Output
+ * shape is otherwise identical.
  */
 export function redactingErrSerializer(err: Error): SerializedError {
   return scrub(stdSerializers.err(err), new WeakMap()) as SerializedError;

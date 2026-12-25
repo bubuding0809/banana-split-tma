@@ -36,7 +36,7 @@ describe("bot logger middleware", () => {
     expect(start.username).toBe("alice");
     expect(start.request_id).toMatch(/^[0-9a-f-]{36}$/);
     // update_type is the low-cardinality categorical (Telegram event class).
-    // action is the raw human-readable detail.
+    // action is the command name or button id, never what someone wrote.
     expect(start.update_type).toBe("message");
     expect(start.action).toBe("/start");
     expect((ctx as unknown as { log: unknown }).log).toBeDefined();
@@ -65,6 +65,38 @@ describe("bot logger middleware", () => {
       .find((p) => p.msg === "bot.update.start");
     expect(start.update_type).toBe("callback_query");
     expect(start.action).toBe("expense:edit:abc");
+  });
+
+  it.each([
+    ["plain text", { message: { text: "dinner SECRET 45" } }, undefined],
+    ["a command", { message: { text: "/ask SECRET plans" } }, "/ask"],
+    [
+      "a command naming the bot",
+      { message: { text: "/ask@SplitBot\nSECRET" } },
+      "/ask@SplitBot",
+    ],
+    ["a path", { message: { text: "/SECRET/notes" } }, undefined],
+    ["a caption", { message: { caption: "SECRET", photo: [] } }, undefined],
+    ["an inline query", { inlineQuery: { query: "SECRET" } }, undefined],
+  ])("never logs what someone wrote: %s", async (_name, update, action) => {
+    const lines: string[] = [];
+    const log = createLogger("bot", {
+      destination: { write: (s) => lines.push(s) },
+    });
+
+    const middleware = makeLoggerMiddleware(log) as MiddlewareFn;
+    const ctx = {
+      update: { update_id: 3, ...update },
+      ...update,
+    } as unknown as BotContext;
+
+    await middleware(ctx, async () => {});
+
+    expect(lines.join("")).not.toContain("SECRET");
+    const start = lines
+      .map((l) => JSON.parse(l))
+      .find((p) => p.msg === "bot.update.start");
+    expect(start.action).toBe(action);
   });
 
   it("logs bot.update.unhandled when next throws", async () => {
