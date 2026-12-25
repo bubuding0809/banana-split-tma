@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { formatDistanceToNow } from "date-fns";
@@ -24,7 +24,9 @@ import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
 import AppLogo from "./AppLogo";
 import SittingBanana from "./SittingBanana";
-import { useConnectClaude } from "./useConnectClaude";
+import ConnectClaudeSheet from "./ConnectClaudeSheet";
+
+const WAITING_POLL_MS = 3000;
 
 const lastUsed = (at: Date) =>
   Date.now() - at.getTime() < 60_000
@@ -46,8 +48,12 @@ export default function ConnectedAppsSubPage({
   const navigate = useNavigate();
   const { show: showSnackbar } = useSnackbar();
   const trpcUtils = trpc.useUtils();
-  const { data, isPending, isError, connectUrl, hasClaude, sheet } =
-    useConnectClaude(guideOpen, onGuideOpenChange);
+  const [waiting, setWaiting] = useState(false);
+  const { data, isPending, isError } = trpc.connectedApp.list.useQuery(
+    undefined,
+    // Claude connects in another app, some time after people come back here.
+    { refetchInterval: waiting && WAITING_POLL_MS }
+  );
   const disconnect = trpc.connectedApp.disconnect.useMutation();
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(
     null
@@ -77,8 +83,49 @@ export default function ConnectedAppsSubPage({
     await trpcUtils.connectedApp.list.invalidate();
   };
 
+  const handleGuideChange = (open: boolean) => {
+    if (open) hapticFeedback.impactOccurred("light");
+    onGuideOpenChange(open);
+  };
+
+  const handleCopy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      hapticFeedback.impactOccurred("light");
+      showSnackbar({
+        title: "Link copied",
+        description: "In Claude, add it as a custom connector.",
+      });
+    } catch (err) {
+      console.error("Failed to copy to clipboard:", err);
+      hapticFeedback.notificationOccurred("error");
+      showSnackbar({ title: "Couldn't copy it. Please try again." });
+    }
+  };
+
   const apps = data?.apps ?? [];
+  const connectUrl = data?.connectUrl;
+  const hasClaude = apps.some((app) => app.name.startsWith("Claude"));
   const offersClaude = !!connectUrl && !hasClaude;
+
+  const finishing = !hasClaude && !!data?.finishing;
+
+  // People come back here from the Telegram login, and still have to go on.
+  useEffect(() => {
+    if (!finishing) return;
+    setWaiting(true);
+    onGuideOpenChange(true);
+    hapticFeedback.notificationOccurred("warning");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time
+  }, [finishing]);
+
+  useEffect(() => {
+    if (!waiting || !hasClaude) return;
+    setWaiting(false);
+    onGuideOpenChange(false);
+    hapticFeedback.notificationOccurred("success");
+    showSnackbar({ title: "Claude is connected" });
+  }, [waiting, hasClaude, onGuideOpenChange, showSnackbar]);
 
   return (
     <TelegramScreen>
@@ -151,10 +198,7 @@ export default function ConnectedAppsSubPage({
                 <Button
                   size="sm"
                   aria-label="Connect Claude"
-                  onClick={() => {
-                    hapticFeedback.impactOccurred("light");
-                    onGuideOpenChange(true);
-                  }}
+                  onClick={() => handleGuideChange(true)}
                 >
                   Connect
                 </Button>
@@ -176,7 +220,20 @@ export default function ConnectedAppsSubPage({
         </SectionFooter>
       </Section>
 
-      {sheet}
+      {connectUrl && (
+        <ConnectClaudeSheet
+          open={guideOpen}
+          onOpenChange={handleGuideChange}
+          connectUrl={connectUrl}
+          onCopy={() => {
+            setWaiting(true);
+            void handleCopy(connectUrl);
+          }}
+          waiting={waiting}
+          finishing={finishing}
+          onStart={() => setWaiting(true)}
+        />
+      )}
 
       <ConfirmDialog
         open={asking}

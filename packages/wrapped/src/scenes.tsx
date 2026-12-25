@@ -8,7 +8,6 @@ import {
   categoryCard,
   formatWhole,
   NEW_THIS_YEAR,
-  type NewFeature,
   type SceneId,
   waitParts,
   wrappedTexts,
@@ -24,8 +23,6 @@ export interface WrappedActions {
   openMyPage?: () => void;
   addToGroup?: () => void;
   logFirst?: () => void;
-  /** Tells more about it on top of the story, so nobody loses their place. */
-  showFeature?: (feature: NewFeature) => void;
   tryIdea?: (idea: "spending" | "recurring" | "claude") => void;
   share?: (picture: File) => void;
 }
@@ -565,12 +562,12 @@ const category: Draw = (props) => {
 
 // * Banana for just you =========================================================
 
-const grewUp: Draw = ({ data, actions }) => {
+const grewUp: Draw = ({ data }) => {
   const line = wrappedTexts(data).grewUp;
   return {
     page: "#14a39a",
     banana: "flexing",
-    says: `${line}: ${NEW_THIS_YEAR.map(({ name }) => name).join(", ")}.`,
+    says: `${line}: ${NEW_THIS_YEAR.map(([, what]) => what).join(", ")}.`,
     art: (
       <>
         <div
@@ -584,48 +581,50 @@ const grewUp: Draw = ({ data, actions }) => {
         </div>
         <Banana
           name="flexing"
-          style={at({ l: 47, t: 33, w: 50, delay: 0.3 })}
+          style={at({ l: 35, t: 86, w: 88, delay: 0.3 })}
         />
         <Floor h={26} color="#0c5f5a" />
         {/* A door frame, with a mark for each time it was measured. */}
         <div
           className="wr-up"
           style={at(
-            { t: 70, delay: 0.15 },
+            { t: 46, delay: 0.15 },
             {
               left: "-100cqw",
-              width: `calc(100cqw + ${u(92)})`,
+              width: `calc(100cqw + ${u(58)})`,
               bottom: "-50cqh",
               background: PAPER,
             }
           )}
         />
+        {NEW_THIS_YEAR.map(([month, what], i) => (
+          <div
+            key={what}
+            className="wr-hand wr-in"
+            style={at(
+              {
+                l: 0,
+                w: 58,
+                b: 12 + i * 18.5,
+                size: 6.1,
+                delay: 0.4 + i * 0.28,
+              },
+              {
+                borderBottom: `${u(0.8)} solid ${RED}`,
+                padding: `0 0 ${u(1)} ${u(4)}`,
+                lineHeight: 1,
+                whiteSpace: "nowrap",
+              }
+            )}
+          >
+            <span style={{ display: "block", color: RED, fontSize: u(5.2) }}>
+              {month}
+            </span>
+            {what}
+          </div>
+        ))}
       </>
     ),
-    controls: NEW_THIS_YEAR.map(({ month, id, name }, i) => (
-      <button
-        key={id}
-        type="button"
-        onClick={() => actions.showFeature?.(id)}
-        className="wr-hand wr-mark wr-in"
-        style={at({
-          l: 0,
-          w: 92,
-          h: 15.5,
-          b: 9 + i * 15.5,
-          size: 6.2,
-          delay: 0.4 + i * 0.28,
-        })}
-      >
-        <span>
-          <span className="wr-month">{month}</span>
-          {name}
-        </span>
-        <svg aria-hidden viewBox="0 0 24 24">
-          <path d="m9 5 7 7-7 7" />
-        </svg>
-      </button>
-    )),
   };
 };
 

@@ -8,14 +8,9 @@ import {
   useSignal,
   viewport,
 } from "@telegram-apps/sdk-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import {
-  type NewFeature,
-  Note,
-  type Wrapped,
-  WrappedDeck,
-} from "@repo/wrapped";
+import { Note, type Wrapped, WrappedDeck } from "@repo/wrapped";
 import { TelegramScreen } from "@repo/ui/telegram";
 import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
@@ -24,9 +19,7 @@ import { useBackButton } from "@/hooks/useBackButton";
 import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
 import { SNAPSHOT_TITLES } from "../Snapshot/SnapshotParts";
-import { useConnectClaude } from "../Settings/useConnectClaude";
 import FeatureMockup from "./FeatureMockup";
-import FeatureSheet from "./FeatureSheet";
 import { type Feature, FEATURE_STEPS } from "./featureSteps";
 import SquareNotes from "./SquareNotes";
 
@@ -80,16 +73,6 @@ const Story = ({ data }: { data: Wrapped }) => {
     },
     [themeColor]
   );
-
-  const [feature, setFeature] = useState<NewFeature | null>(null);
-  const [connecting, setConnecting] = useState(false);
-  const claude = useConnectClaude(connecting, setConnecting);
-  const showFeature = (picked: NewFeature) => {
-    tap();
-    if (picked === "claude" && claude.sheet && !claude.hasClaude)
-      setConnecting(true);
-    else setFeature(picked);
-  };
 
   const tap = () => hapticFeedback.impactOccurred.ifAvailable("light");
   /** Where to try a feature. */
@@ -154,16 +137,20 @@ const Story = ({ data }: { data: Wrapped }) => {
               `${import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK}?startgroup=true`
             );
           },
-          showFeature,
           tryIdea: (idea) => {
-            if (idea === "claude") return showFeature(idea);
             tap();
             if (idea === "recurring") addExpense(chatId);
-            else
+            else if (idea === "spending")
               void navigate({
                 to: "/chat/$chatId/create-snapshot",
                 params: { chatId: String(chatId) },
                 search: { title: SNAPSHOT_TITLES.create },
+              });
+            else
+              void navigate({
+                to: "/chat/$chatId/settings/apps",
+                params: { chatId: String(userId) },
+                search: { guide: "claude" },
               });
           },
           share: (picture) => void share(picture),
@@ -175,8 +162,6 @@ const Story = ({ data }: { data: Wrapped }) => {
           isFullscreen ? "pt-26" : "pt-4"
         )}
       />
-      <FeatureSheet feature={feature} onClose={() => setFeature(null)} />
-      {claude.sheet}
     </TelegramScreen>
   );
 };
