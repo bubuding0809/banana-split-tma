@@ -35,12 +35,10 @@ function displayName(firstName: string, lastName: string | null): string {
   return lastName ? `${firstName} ${lastName}` : firstName;
 }
 
-export async function getMyBalancesAcrossChatsHandler(
-  callerId: number,
-  db: Db
-): Promise<Output> {
+/** The chats of these users, with everything their balances are made of. */
+async function loadBalanceChats(db: Db, userIds: bigint[]) {
   const chats = await db.chat.findMany({
-    where: { members: { some: { id: BigInt(callerId) } } },
+    where: { members: { some: { id: { in: userIds } } } },
     select: {
       id: true,
       title: true,
@@ -48,11 +46,9 @@ export async function getMyBalancesAcrossChatsHandler(
       members: { select: { id: true } },
     },
   });
-  if (chats.length === 0) return { balances: [] };
-
   const chatIds = chats.map((c) => c.id);
 
-  // Batch fetch expense shares + settlements across ALL caller's chats
+  // Batch fetch expense shares + settlements across all these chats
   const allShares = await db.expenseShare.findMany({
     where: { expense: { chatId: { in: chatIds } } },
     select: {
@@ -79,7 +75,7 @@ export async function getMyBalancesAcrossChatsHandler(
     },
   });
 
-  // Native transfers touching any of the caller's chats (as source or target).
+  // Native transfers touching any of these chats (as source or target).
   const allTransfers = await db.debtTransfer.findMany({
     where: {
       OR: [
@@ -126,8 +122,20 @@ export async function getMyBalancesAcrossChatsHandler(
     }
   }
 
+  return { chats, sharesByChat, settlementsByChat, transfersByChat };
+}
+
+/** What the caller owes and is owed in each of the chats. Names are empty. */
+function balancesIn(
+  callerId: number,
+  {
+    chats,
+    sharesByChat,
+    settlementsByChat,
+    transfersByChat,
+  }: Awaited<ReturnType<typeof loadBalanceChats>>
+): Output["balances"] {
   const balances: Output["balances"] = [];
-  const counterpartyIds = new Set<number>();
 
   for (const chat of chats) {
     const chatIdNum = Number(chat.id);
@@ -196,7 +204,6 @@ export async function getMyBalancesAcrossChatsHandler(
               currency,
               net: -edge.amount,
             });
-            counterpartyIds.add(edge.toUserId);
           } else if (edge.toUserId === callerId) {
             counterpartyRows.push({
               userId: edge.fromUserId,
@@ -204,7 +211,6 @@ export async function getMyBalancesAcrossChatsHandler(
               currency,
               net: edge.amount,
             });
-            counterpartyIds.add(edge.fromUserId);
           }
         }
       } else {
@@ -223,7 +229,6 @@ export async function getMyBalancesAcrossChatsHandler(
               currency,
               net: p.amount, // debtor owes caller → positive
             });
-            counterpartyIds.add(p.debtorId);
           } else if (p.debtorId === callerId) {
             counterpartyRows.push({
               userId: p.creditorId,
@@ -231,7 +236,6 @@ export async function getMyBalancesAcrossChatsHandler(
               currency,
               net: -p.amount, // caller owes creditor → negative
             });
-            counterpartyIds.add(p.creditorId);
           }
         }
       }
@@ -247,6 +251,30 @@ export async function getMyBalancesAcrossChatsHandler(
       counterparties: counterpartyRows,
     });
   }
+
+  return balances;
+}
+
+/** Everybody's balances in one go. Names are empty. */
+export async function getBalancesOf(
+  userIds: bigint[],
+  db: Db
+): Promise<Map<bigint, Output["balances"]>> {
+  const chats = await loadBalanceChats(db, userIds);
+  return new Map(userIds.map((id) => [id, balancesIn(Number(id), chats)]));
+}
+
+export async function getMyBalancesAcrossChatsHandler(
+  callerId: number,
+  db: Db
+): Promise<Output> {
+  const balances = balancesIn(
+    callerId,
+    await loadBalanceChats(db, [BigInt(callerId)])
+  );
+  const counterpartyIds = new Set(
+    balances.flatMap((chat) => chat.counterparties.map((cp) => cp.userId))
+  );
 
   // Resolve names in one query
   if (counterpartyIds.size > 0) {

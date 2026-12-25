@@ -15,7 +15,13 @@ page in December and January.
    edited and retracted on the broadcast page.
 3. `wrapped.getMyWrapped` reads the row of the person Telegram signed for.
    Until it is released there is no banner and no story.
-4. The receipt is drawn on the phone. The picture is never uploaded.
+4. After the facts come screens with something to do: the balances of the
+   personal page as they are at that moment, one screen for each of up to three
+   new features the person has not used yet (`getNews.ts`, `featureSteps.tsx` and
+   the texts are to write again each December), and a button to add the bot to a
+   group. A small animated phone shows the way to the feature. Its labels are
+   copied from the real screens, so check them when those change. None of it is saved in the row or on the receipt.
+5. The receipt is drawn on the phone. The picture is never uploaded.
 
 ## Running it
 
@@ -30,6 +36,11 @@ On the admin site, under Wrapped:
 Who has the message is skipped, unless you press "Send again" in their deck. Who
 never started the bot only gets the banner. The page sends in batches of 50, and
 stopping halfway is safe: send again and it carries on.
+
+**New Year reminder…** lists who has open balances at that moment, by the same
+rules as the personal page. It never goes out by itself: tick people, press send
+and confirm. The server refuses outside January, and skips who has it already or
+settled up in the meantime.
 
 ## Privacy
 

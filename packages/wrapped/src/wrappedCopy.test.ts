@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Wrapped } from "./types";
 import {
+  actionTexts,
   formatWait,
   hourName,
   receiptRank,
@@ -139,6 +140,15 @@ describe("receiptRows", () => {
       "$88,900",
     ]);
   });
+});
+
+it("looks ahead to the year after, and knows who has one group", () => {
+  const { square, nextGroup } = actionTexts(full);
+  expect(square.headline).toBe("Start 2027 square.");
+  expect(nextGroup.line).not.toContain("one group");
+  expect(actionTexts({ ...full, groups: 1 }).nextGroup.line).toContain(
+    "in one group"
+  );
 });
 
 it("formats waits and hours", () => {

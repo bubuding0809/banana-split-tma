@@ -10,6 +10,8 @@ import broadcastResumeSend from "./broadcastResumeSend.js";
 import wrapGenerate from "./wrapGenerate.js";
 import wrapGet from "./wrapGet.js";
 import wrapList from "./wrapList.js";
+import wrapReminderList from "./wrapReminderList.js";
+import wrapReminderSend from "./wrapReminderSend.js";
 import wrapSend from "./wrapSend.js";
 
 export const adminRouter = createTRPCRouter({
@@ -24,5 +26,7 @@ export const adminRouter = createTRPCRouter({
   wrapGenerate,
   wrapGet,
   wrapList,
+  wrapReminderList,
+  wrapReminderSend,
   wrapSend,
 });

@@ -2,7 +2,12 @@ import {
   createBroadcast,
   type BroadcastContext,
 } from "../../services/broadcast.js";
-import { messageStates, whoStartedBot, wrappedLink } from "./messages.js";
+import {
+  appLink,
+  messageStates,
+  whoStartedBot,
+  wrappedParam,
+} from "./messages.js";
 import { wrappedYear } from "./season.js";
 
 /** One request has to finish in time. */
@@ -30,7 +35,7 @@ export async function sendWraps(
   const [{ username }, started, messages] = await Promise.all([
     ctx.teleBot.getMe(),
     whoStartedBot(ctx.db, ids),
-    messageStates(ctx.db, ids, year),
+    messageStates(ctx.db, ids, wrappedParam(year)),
   ]);
   // Before the message, or its button would open an empty page.
   await ctx.db.yearWrap.updateMany({
@@ -46,7 +51,10 @@ export async function sendWraps(
     ? await createBroadcast(ctx, {
         message: messageFor(year),
         targetUserIds: targets.map(Number),
-        button: { text: `Open my ${year}`, url: wrappedLink(username, year) },
+        button: {
+          text: `Open my ${year}`,
+          url: appLink(username, wrappedParam(year)),
+        },
         createdByTelegramId: null,
       })
     : { successCount: 0, failCount: 0 };

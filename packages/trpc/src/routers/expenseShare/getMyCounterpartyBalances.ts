@@ -61,30 +61,14 @@ const defaultDeps: Deps = {
   fetchRates: async (base) => (await fetchExchangeRates(base)).rates,
 };
 
-export async function getMyCounterpartyBalancesHandler(
-  args: { callerId: number; baseCurrency?: string },
-  db: Db,
-  deps: Deps = defaultDeps
-): Promise<Output> {
-  // Resolve base currency: explicit > stored > "SGD"
-  let baseCurrency = args.baseCurrency;
-  if (!baseCurrency) {
-    const u = await db.user.findUnique({
-      where: { id: BigInt(args.callerId) },
-      select: { baseCurrency: true },
-    });
-    baseCurrency = u?.baseCurrency ?? "SGD";
-  }
-
-  const acrossChats = await deps.getAcrossChats(args.callerId, db);
-  if (acrossChats.balances.length === 0) {
-    return { baseCurrency, ratesAsOf: null, counterparties: [] };
-  }
-
-  // Fetch rates with USD as the API base; we cross-pivot in memory.
-  const rates = await deps.fetchRates("USD");
-  const ratesAsOf = new Date();
-
+/** Who is not square with the caller over all chats, and by how much. */
+export function sumByCounterparty(
+  balances: Awaited<
+    ReturnType<typeof getMyBalancesAcrossChatsHandler>
+  >["balances"],
+  baseCurrency: string,
+  rates: Record<string, number>
+) {
   // Group by counterparty userId
   type Bucket = {
     chatId: number;
@@ -95,7 +79,7 @@ export async function getMyCounterpartyBalancesHandler(
   };
   const byUser = new Map<number, { groups: Bucket[]; total: number }>();
 
-  for (const chat of acrossChats.balances) {
+  for (const chat of balances) {
     for (const cp of chat.counterparties) {
       const baseNet = convertNativeToBase(
         cp.net,
@@ -122,6 +106,34 @@ export async function getMyCounterpartyBalancesHandler(
     if (Math.abs(entry.total) <= FINANCIAL_THRESHOLDS.DISPLAY)
       byUser.delete(uid);
   }
+  return byUser;
+}
+
+export async function getMyCounterpartyBalancesHandler(
+  args: { callerId: number; baseCurrency?: string },
+  db: Db,
+  deps: Deps = defaultDeps
+): Promise<Output> {
+  // Resolve base currency: explicit > stored > "SGD"
+  let baseCurrency = args.baseCurrency;
+  if (!baseCurrency) {
+    const u = await db.user.findUnique({
+      where: { id: BigInt(args.callerId) },
+      select: { baseCurrency: true },
+    });
+    baseCurrency = u?.baseCurrency ?? "SGD";
+  }
+
+  const acrossChats = await deps.getAcrossChats(args.callerId, db);
+  if (acrossChats.balances.length === 0) {
+    return { baseCurrency, ratesAsOf: null, counterparties: [] };
+  }
+
+  // Fetch rates with USD as the API base; we cross-pivot in memory.
+  const rates = await deps.fetchRates("USD");
+  const ratesAsOf = new Date();
+
+  const byUser = sumByCounterparty(acrossChats.balances, baseCurrency, rates);
 
   if (byUser.size === 0) {
     return { baseCurrency, ratesAsOf, counterparties: [] };

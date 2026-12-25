@@ -284,6 +284,61 @@ export const wrappedSlides = (data: Wrapped): Slide[] => {
   return slides.filter((slide) => !!slide);
 };
 
+type ActionText = Pick<Slide, "label" | "headline" | "line">;
+
+/** The screens with something to do, after the facts. */
+export const actionTexts = ({
+  year,
+  groups,
+}: Pick<Wrapped, "year" | "groups">) => ({
+  square: {
+    label: "One thing left",
+    headline: `Start ${year + 1} square.`,
+    line: "Tap a name to settle up, or to give them a nudge.",
+  } satisfies ActionText,
+  /** Instead, for who has nothing left to settle. */
+  isSquare: {
+    label: `Before ${year + 1}`,
+    headline: "All square. Clean start.",
+    line: "You owe nobody, and nobody owes you.",
+  } satisfies ActionText,
+  /** A screen each, of 2026. To write again each December. */
+  features: {
+    recurring: {
+      label: "New in Banana",
+      headline: "Same bill every month?",
+      line: "Log it once. It logs itself after that.",
+      cta: "Set one up",
+    },
+    move: {
+      label: "New in Banana",
+      headline: "Move a debt.",
+      line: "Put it in another group, and settle there.",
+      cta: "Move a debt",
+    },
+    category: {
+      label: "New in Banana",
+      headline: "Make your own categories.",
+      line: "For what Food and Transport don't cover.",
+      cta: "Make one",
+    },
+    claude: {
+      label: "New in Banana",
+      headline: "Ask Claude.",
+      line: "Connect it to log and look up expenses by chat.",
+      cta: "Connect Claude",
+    },
+  },
+  nextGroup: {
+    label: "What's next",
+    headline: "Bring Banana to your next group.",
+    line:
+      groups === 1
+        ? `All your splitting in ${year} was in one group. Got a trip or a new flat in ${year + 1}? Add Banana before the first bill.`
+        : `Got a trip or a new flat in ${year + 1}? Add Banana before the first bill.`,
+  } satisfies ActionText,
+});
+
 /**
  * Lines of the shared picture. Only the user's own totals: no names of people
  * or groups, and nothing about who owes whom.

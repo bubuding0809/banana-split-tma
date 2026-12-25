@@ -4,7 +4,10 @@ import type { AppRouter } from "@dko/trpc";
 export type Person =
   inferRouterOutputs<AppRouter>["admin"]["wrapList"]["people"][number];
 
-export const personName = ({ firstName, lastName }: Person) =>
+export const personName = ({
+  firstName,
+  lastName,
+}: Pick<Person, "firstName" | "lastName">) =>
   [firstName, lastName].filter(Boolean).join(" ");
 
 /** Still has something to get: the message, or at least the banner. */

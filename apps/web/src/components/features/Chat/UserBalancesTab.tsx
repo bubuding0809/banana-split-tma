@@ -18,11 +18,13 @@ interface Props {
    * re-open the sheet.
    */
   autoOpenCounterpartyId?: string;
+  className?: string;
 }
 
 export default function UserBalancesTab({
   initialBaseCurrency,
   autoOpenCounterpartyId,
+  className = "pb-24",
 }: Props) {
   const [openUserId, setOpenUserId] = useState<number | null>(null);
   const autoOpenConsumed = useRef(false);
@@ -92,7 +94,7 @@ export default function UserBalancesTab({
   };
 
   return (
-    <section className="pb-24">
+    <section className={className}>
       {q.isError ? (
         <Section>
           <SectionContent>
