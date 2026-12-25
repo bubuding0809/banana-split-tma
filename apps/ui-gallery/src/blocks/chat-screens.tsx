@@ -2,18 +2,21 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApertureIcon,
   ArrowLeftRightIcon,
+  ChevronsUpDownIcon,
   HandCoinsIcon,
   PlusIcon,
   WandSparklesIcon,
 } from "lucide-react";
-import { ActionBar, ActionBarItem } from "@repo/ui/components/action-bar";
-import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarGroup,
+} from "@repo/ui/components/avatar";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
   CellAction,
-  CellAside,
   CellChevron,
   CellContent,
   CellCaption,
@@ -27,12 +30,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@repo/ui/components/drawer";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
+import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import { IconTile } from "@repo/ui/components/icon-tile";
 import {
   PageHeader,
@@ -62,58 +60,38 @@ import {
   Confirm,
   Face,
   firstName,
+  Money,
+  Nothing,
+  PersonRow,
   RowEmoji,
   Sticker,
   tap,
   toneClass,
+  VerticalLine,
 } from "./chat-parts";
 import {
-  type Balance,
   BASE,
   convertAll,
   counterparties,
   flag,
   groupBalances,
   type PersonBalance,
-  toBase,
   update,
   useChat,
 } from "./chat-store";
 import { TransactionList } from "./chat-transactions";
-import { CURRENCIES, fmt, GROUP, ME, person } from "./data";
+import { CURRENCIES, GROUP, ME, person } from "./data";
 import { NativeButtons, type Params, useNav } from "./shell";
 
-const sumInBase = (balances: Balance[]) =>
-  balances.reduce(
-    (sum, { amount, currency }) => sum + toBase(amount, currency),
-    0
-  );
-
-const HEADLINES = {
-  "-1": "You owe overall",
-  "0": "Your balance",
-  "1": "You’re owed overall",
-};
-
-const Legend = ({
-  dot,
-  label,
-  amount,
-  className,
-}: {
-  dot: string;
-  label: string;
-  amount: string;
-  className?: string;
-}) => (
-  <span className={cn("flex min-w-0 flex-col", className)}>
-    <span className="text-muted-foreground flex items-center gap-1.5">
-      <span aria-hidden className={cn("size-2 rounded-full", dot)} />
-      {label}
-    </span>
-    <span className="text-callout font-semibold tabular-nums">{amount}</span>
-  </span>
-);
+const plain = (amount: number) =>
+  new Intl.NumberFormat("en", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(amount));
+const withSign = (amount: number) =>
+  plain(amount) === "0.00"
+    ? "0.00"
+    : `${amount > 0 ? "+" : "−"}${plain(amount)}`;
 
 const BalanceSummary = ({ nets }: { nets: number[] }) => {
   const sum = (amounts: number[]) =>
@@ -121,34 +99,33 @@ const BalanceSummary = ({ nets }: { nets: number[] }) => {
   const owe = sum(nets.filter((net) => net < 0));
   const owed = sum(nets.filter((net) => net > 0));
   const net = Number((owed - owe).toFixed(2));
-  const [whole, cents] = fmt(net, BASE).split(".");
   return (
-    <div className="flex flex-col px-4 pb-4 pt-1">
-      <span className="text-callout text-muted-foreground">
-        {HEADLINES[Math.sign(net) as -1 | 0 | 1]}
-      </span>
-      <span className="text-hero font-bold tabular-nums tracking-tight">
-        {whole}
-        <span className="text-heading font-semibold">.{cents}</span>
-      </span>
-      <SplitBar
-        className="mb-2.5 mt-2"
-        aria-label={`You owe ${fmt(owe, BASE)}, you are owed ${fmt(owed, BASE)}`}
-        segments={[
-          { value: owe, tone: "destructive" },
-          { value: owed, tone: "success" },
-        ]}
-      />
-      <div className="text-footnote flex justify-between gap-3">
-        <Legend dot="bg-destructive" label="You owe" amount={fmt(owe, BASE)} />
-        <Legend
-          dot="bg-success"
-          label="Owed to you"
-          amount={fmt(owed, BASE)}
-          className="items-end"
-        />
-      </div>
-    </div>
+    <Section>
+      <SectionContent className="flex items-center gap-4 px-4 py-3.5 tabular-nums">
+        <div>
+          <div className="text-caption text-muted-foreground font-semibold">
+            {BASE}
+          </div>
+          <div className={cn("text-heading font-bold", toneClass(net))}>
+            {withSign(net)}
+          </div>
+        </div>
+        <VerticalLine />
+        <div className="min-w-0 flex-1">
+          <SplitBar
+            aria-label={`You owe ${plain(owe)}, you are owed ${plain(owed)}`}
+            segments={[
+              { value: owe, tone: "destructive" },
+              { value: owed, tone: "success" },
+            ]}
+          />
+          <div className="text-footnote mt-[7px] flex justify-between font-semibold">
+            <span className={toneClass(-owe)}>{withSign(-owe)}</span>
+            <span className={toneClass(owed)}>{withSign(owed)}</span>
+          </div>
+        </div>
+      </SectionContent>
+    </Section>
   );
 };
 
@@ -173,92 +150,41 @@ const ProfileRow = ({
   </Cell>
 );
 
-const ChatActions = ({ id }: { id: string }) => {
+const SnapshotsRow = ({ id }: { id: string }) => {
   const { push } = useNav();
-  const isGroup = id === GROUP.id;
   return (
-    <ActionBar className="mb-5">
-      <ActionBarItem onClick={() => push("snapshots", { id })}>
-        <ApertureIcon />
-        Snapshots
-      </ActionBarItem>
-      {isGroup && (
-        <ActionBarItem onClick={() => push("record-payment", { group: id })}>
-          <HandCoinsIcon />
-          Pay
-        </ActionBarItem>
-      )}
-      <ActionBarItem
-        className="bg-primary text-primary-foreground"
-        onClick={() => push("add-expense", isGroup ? { group: id } : { id })}
-      >
-        <PlusIcon strokeWidth={2.4} />
-        Add expense
-      </ActionBarItem>
-    </ActionBar>
+    <Cell render={tap(() => push("snapshots", { id }))}>
+      <CellMedia>
+        <IconTile color="red">
+          <ApertureIcon />
+        </IconTile>
+      </CellMedia>
+      <CellContent>
+        <CellTitle>Snapshots</CellTitle>
+        <CellCaption>See what you have spent</CellCaption>
+      </CellContent>
+      <CellAction>3</CellAction>
+      <CellChevron />
+    </Cell>
   );
 };
 
-/** A person, and on the right what is between them and the user. */
-const BalanceRow = ({
-  id,
-  name,
-  owes,
+const BalanceSection = ({
+  title,
+  empty,
   children,
-  onClick,
 }: {
-  id: string;
-  name: string;
-  /** They owe the user. */
-  owes: boolean;
-  children: ReactNode;
-  onClick: () => void;
+  title: string;
+  empty: string;
+  children: ReactNode[];
 }) => (
-  <Cell render={tap(onClick)}>
-    <CellMedia variant="avatar" className="self-center">
-      <Face id={id} />
-    </CellMedia>
-    <CellContent>
-      <CellTitle className="font-medium">
-        {!owes && <span className="sr-only">You owe </span>}
-        {name}
-        {owes && <span className="sr-only"> owes you</span>}
-      </CellTitle>
-    </CellContent>
-    <CellAside>{children}</CellAside>
-    <CellChevron />
-  </Cell>
+  <Section>
+    <SectionHeader variant="title">{title}</SectionHeader>
+    <SectionContent>
+      {children.length ? children : <Nothing>{empty}</Nothing>}
+    </SectionContent>
+  </Section>
 );
-
-const BalanceSections = ({
-  owe,
-  owed,
-}: {
-  owe: ReactNode[];
-  owed: ReactNode[];
-}) =>
-  owe.length + owed.length === 0 ? (
-    <Empty>
-      <EmptyMedia>🍌</EmptyMedia>
-      <EmptyTitle>All settled up</EmptyTitle>
-      <EmptyDescription>
-        You don’t owe anyone, and no one owes you.
-      </EmptyDescription>
-    </Empty>
-  ) : (
-    [
-      { title: "You owe", rows: owe },
-      { title: "Owed to you", rows: owed },
-    ].map(
-      ({ title, rows }) =>
-        rows.length > 0 && (
-          <Section key={title}>
-            <SectionHeader variant="title">{title}</SectionHeader>
-            <SectionContent>{rows}</SectionContent>
-          </Section>
-        )
-    )
-  );
 
 const ViewTabs = ({
   screen,
@@ -304,17 +230,18 @@ export const Home = () => {
     people
       .filter(({ total }) => total * sign > 0)
       .map(({ person: id, total }) => (
-        <BalanceRow
+        <PersonRow
           key={id}
-          id={id}
-          name={person(id).name}
-          owes={total > 0}
+          media={<Face id={id} />}
+          top={
+            total < 0
+              ? `You owe ${person(id).name}`
+              : `${person(id).name} owes you`
+          }
+          title={<Money balance={{ currency: BASE, amount: total }} />}
+          aside={<CellChevron />}
           onClick={() => open("counterparty", { id })}
-        >
-          <span className={cn("font-medium", toneClass(total))}>
-            {fmt(total, BASE)}
-          </span>
-        </BalanceRow>
+        />
       ));
   return (
     <>
@@ -326,17 +253,35 @@ export const Home = () => {
             description="Personal Space"
             onClick={() => push("settings", { id: "me" })}
           />
-          <BalanceSummary nets={people.map(({ total }) => total)} />
+          <SnapshotsRow id="me" />
         </SectionContent>
       </Section>
-      <ChatActions id="me" />
+      <div className="mx-4 mb-5 grid">
+        <Button onClick={() => push("add-expense", { id: "me" })}>
+          <PlusIcon className="size-[22px]" strokeWidth={2.4} />
+          Add expense
+        </Button>
+      </div>
       <ViewTabs
         screen="home"
         tabs={[
           {
             value: "people",
             label: "People",
-            content: <BalanceSections owe={rows(-1)} owed={rows(1)} />,
+            content: (
+              <>
+                <BalanceSummary nets={people.map(({ total }) => total)} />
+                <BalanceSection title="🚨 Debts" empty="🔥 You are all settled">
+                  {rows(-1)}
+                </BalanceSection>
+                <BalanceSection
+                  title="🤑 Collectables"
+                  empty="💁 No one owes you"
+                >
+                  {rows(1)}
+                </BalanceSection>
+              </>
+            ),
           },
           {
             value: "personal",
@@ -388,23 +333,38 @@ const ConvertCurrencies = () => {
   return (
     <>
       {foreign.length > 0 && (
-        <Cell
-          render={tap(() => {
-            setStep({ name: "from" });
-            setOpen(true);
-          })}
-        >
-          <CellMedia>
-            <IconTile color="cyan">
-              <ArrowLeftRightIcon />
-            </IconTile>
-          </CellMedia>
-          <CellContent>
-            <CellTitle>Convert currencies</CellTitle>
-          </CellContent>
-          <CellAction>{foreign.map(flag).join(" ")}</CellAction>
-          <CellChevron />
-        </Cell>
+        <Section>
+          <SectionContent>
+            <Cell
+              render={tap(() => {
+                setStep({ name: "from" });
+                setOpen(true);
+              })}
+            >
+              <CellMedia>
+                <IconTile color="cyan">
+                  <ArrowLeftRightIcon />
+                </IconTile>
+              </CellMedia>
+              <CellContent>
+                <CellTitle>Convert currencies</CellTitle>
+              </CellContent>
+              <CellAction>
+                <AvatarGroup className="-my-1">
+                  {foreign.map((currency) => (
+                    <EmojiTile
+                      key={currency}
+                      className="size-7 rounded-full text-[17px]"
+                    >
+                      {flag(currency)}
+                    </EmojiTile>
+                  ))}
+                </AvatarGroup>
+                <ChevronsUpDownIcon className="size-[18px]" />
+              </CellAction>
+            </Cell>
+          </SectionContent>
+        </Section>
       )}
       <Drawer open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <DrawerContent>
@@ -512,8 +472,6 @@ export const Group = () => {
   const { push, open } = useNav();
   const [asking, setAsking] = useState(false);
   const { simplified } = state;
-  const owe = groupBalances(state, -1);
-  const owed = groupBalances(state, 1);
   // The alert keeps its text while it fades out after a change.
   const [disabling, setDisabling] = useState(simplified);
 
@@ -521,22 +479,24 @@ export const Group = () => {
     type: "creditor" | "debtor",
     { person: id, balances }: PersonBalance
   ) => (
-    <BalanceRow
+    <PersonRow
       key={id}
-      id={id}
-      name={firstName(id)}
-      owes={type === "debtor"}
-      onClick={() => open("multi-currency", { id, type })}
-    >
-      {balances.map(({ currency, amount }) => (
-        <span key={currency} className={cn("font-medium", toneClass(amount))}>
-          {fmt(amount, currency)}
+      media={<Face id={id} />}
+      top={
+        type === "debtor"
+          ? `${firstName(id)} owes you`
+          : `You owe ${firstName(id)}`
+      }
+      title={
+        <span className="grid gap-0.5">
+          {balances.map((balance) => (
+            <Money key={balance.currency} balance={balance} withFlag />
+          ))}
         </span>
-      ))}
-      {balances.some(({ currency }) => currency !== BASE) && (
-        <CellCaption>≈ {fmt(sumInBase(balances), BASE)}</CellCaption>
-      )}
-    </BalanceRow>
+      }
+      aside={<CellChevron />}
+      onClick={() => open("multi-currency", { id, type })}
+    />
   );
 
   return (
@@ -553,12 +513,43 @@ export const Group = () => {
             description={`${GROUP.members} members`}
             onClick={() => push("settings", { id: GROUP.id })}
           />
-          <BalanceSummary
-            nets={[...owe, ...owed].map(({ balances }) => sumInBase(balances))}
-          />
+          <SnapshotsRow id={GROUP.id} />
+          <Cell render={<label />}>
+            <CellMedia>
+              <IconTile color="blue">
+                <WandSparklesIcon />
+              </IconTile>
+            </CellMedia>
+            <CellContent>
+              <CellTitle>Simplify debts</CellTitle>
+              <CellCaption>Combine debts to simplify payments</CellCaption>
+            </CellContent>
+            <CellAction>
+              <Switch
+                aria-label="Simplify debts"
+                checked={simplified}
+                onCheckedChange={() => {
+                  setDisabling(simplified);
+                  setAsking(true);
+                }}
+              />
+            </CellAction>
+          </Cell>
         </SectionContent>
       </Section>
-      <ChatActions id={GROUP.id} />
+      <div className="mx-4 mb-5 grid grid-cols-2 gap-2.5">
+        <Button
+          variant="secondary"
+          onClick={() => push("record-payment", { group: GROUP.id })}
+        >
+          <HandCoinsIcon className="size-[22px]" />
+          Pay
+        </Button>
+        <Button onClick={() => push("add-expense", { group: GROUP.id })}>
+          <PlusIcon className="size-[22px]" strokeWidth={2.4} />
+          Expense
+        </Button>
+      </div>
       <ViewTabs
         screen="group"
         tabs={[
@@ -567,38 +558,18 @@ export const Group = () => {
             label: "Balances",
             content: (
               <>
-                <BalanceSections
-                  owe={owe.map((item) => row("creditor", item))}
-                  owed={owed.map((item) => row("debtor", item))}
-                />
-                <Section>
-                  <SectionContent>
-                    <ConvertCurrencies />
-                    <Cell render={<label />}>
-                      <CellMedia>
-                        <IconTile color="blue">
-                          <WandSparklesIcon />
-                        </IconTile>
-                      </CellMedia>
-                      <CellContent>
-                        <CellTitle>Simplify debts</CellTitle>
-                        <CellCaption>
-                          Combine debts to simplify payments
-                        </CellCaption>
-                      </CellContent>
-                      <CellAction>
-                        <Switch
-                          aria-label="Simplify debts"
-                          checked={simplified}
-                          onCheckedChange={() => {
-                            setDisabling(simplified);
-                            setAsking(true);
-                          }}
-                        />
-                      </CellAction>
-                    </Cell>
-                  </SectionContent>
-                </Section>
+                <ConvertCurrencies />
+                <BalanceSection title="🚨 Debts" empty="🔥 You are all settled">
+                  {groupBalances(state, -1).map((item) =>
+                    row("creditor", item)
+                  )}
+                </BalanceSection>
+                <BalanceSection
+                  title="🤑 Collectables"
+                  empty="💁 No one owes you"
+                >
+                  {groupBalances(state, 1).map((item) => row("debtor", item))}
+                </BalanceSection>
               </>
             ),
           },

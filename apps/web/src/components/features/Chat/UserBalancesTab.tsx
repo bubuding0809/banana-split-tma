@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cn } from "@repo/ui/lib/utils";
+import { Section, SectionContent } from "@repo/ui/components/section";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { useLastValue } from "@/hooks/useLastValue";
-import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import { balanceTone } from "./BalanceAmount";
+import BalanceAmount from "./BalanceAmount";
+import BalanceSplitBar from "./BalanceSplitBar";
 import type { CurrencyMap } from "./ChatBalanceCell";
-import { BalanceRow, BalanceSections } from "./ChatPageParts";
+import { BalanceRow, BalanceSection } from "./ChatPageParts";
 import { CounterpartyBalanceSheet } from "./CounterpartyBalanceSheet";
 
 interface Props {
@@ -24,7 +24,7 @@ interface Props {
 export default function UserBalancesTab({
   initialBaseCurrency,
   autoOpenCounterpartyId,
-  className = "pb-24 pt-2",
+  className = "pb-24",
 }: Props) {
   const [openUserId, setOpenUserId] = useState<number | null>(null);
   const autoOpenConsumed = useRef(false);
@@ -56,8 +56,8 @@ export default function UserBalancesTab({
     if (hit) setOpenUserId(target);
     autoOpenConsumed.current = true;
   }, [autoOpenCounterpartyId, counterparties, q.data]);
-  // totalBaseNet < 0 → user owes them → "You owe" section
-  // totalBaseNet > 0 → they owe user → "Owed to you" section
+  // totalBaseNet < 0 → user owes them → "Debts" section
+  // totalBaseNet > 0 → they owe user → "Collectables" section
   const debts = counterparties.filter((c) => c.totalBaseNet < 0);
   const collectables = counterparties.filter((c) => c.totalBaseNet > 0);
 
@@ -72,7 +72,6 @@ export default function UserBalancesTab({
 
   const renderRow = (c: (typeof counterparties)[number]) => {
     const fullName = [c.firstName, c.lastName].filter(Boolean).join(" ");
-    const chats = new Map(c.groups.map((g) => [g.chatId, g.chatTitle]));
     // Net total only — bucket breakdown lives in the drill-in sheet.
     // Mixed-direction buckets within one counterparty would be misleading
     // here (e.g. user is net-owed by X but owes X in one specific chat).
@@ -80,28 +79,53 @@ export default function UserBalancesTab({
       <BalanceRow
         key={c.userId}
         avatar={<MemberAvatar userId={c.userId} />}
-        name={fullName}
-        note={
-          chats.size > 1 ? `${chats.size} groups` : [...chats.values()].at(0)
+        label={
+          c.totalBaseNet < 0 ? `You owe ${fullName}` : `${fullName} owes you`
         }
-        direction={c.totalBaseNet < 0 ? "owe" : "owed"}
         onClick={() => setOpenUserId(c.userId)}
       >
-        <span className={cn("font-medium", balanceTone(c.totalBaseNet))}>
-          {formatCurrencyWithCode(c.totalBaseNet, initialBaseCurrency)}
-        </span>
+        <BalanceAmount
+          amount={c.totalBaseNet}
+          currency={initialBaseCurrency}
+          baseCurrency={initialBaseCurrency}
+        />
       </BalanceRow>
     );
   };
 
   return (
     <section className={className}>
-      <BalanceSections
-        loading={q.isLoading}
-        failed={q.isError}
-        owe={debts.map(renderRow)}
-        owed={collectables.map(renderRow)}
-      />
+      {q.isError ? (
+        <Section>
+          <SectionContent>
+            <p className="text-callout text-muted-foreground p-4 text-center">
+              Failed to load balances. Please try again later.
+            </p>
+          </SectionContent>
+        </Section>
+      ) : (
+        <>
+          <BalanceSplitBar
+            nets={counterparties.map((c) => c.totalBaseNet)}
+            currency={q.data?.baseCurrency ?? initialBaseCurrency}
+            isLoading={q.isLoading}
+          />
+          <BalanceSection
+            title="🚨 Debts"
+            empty="🔥 You are all settled"
+            loading={q.isLoading}
+          >
+            {debts.map(renderRow)}
+          </BalanceSection>
+          <BalanceSection
+            title="🤑 Collectables"
+            empty="💁 No one owes you"
+            loading={q.isLoading}
+          >
+            {collectables.map(renderRow)}
+          </BalanceSection>
+        </>
+      )}
 
       {shown && (
         <CounterpartyBalanceSheet

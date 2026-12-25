@@ -6,10 +6,10 @@ import { Section, SectionContent } from "@repo/ui/components/section";
 import { trpc } from "@utils/trpc";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
+import AddExpenseButton from "../Expense/AddExpenseButton";
+import SnapshotsLink from "../Snapshot/SnapshotsLink";
 import WrappedLink from "../Wrapped/WrappedLink";
-import BalanceSummary from "./BalanceSummary";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
-import ChatActions from "./ChatActions";
 import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -46,7 +46,7 @@ const UserPage = () => {
   // * Variables ===================================================================================
   const userId = tUserData?.id ?? 0;
 
-  // Map the tab values to ChatActions' expected shape (it predates this
+  // Map the tab values to AddExpenseButton's expected shape (it predates this
   // tab split and only knows "balance" | "transaction").
   const addExpenseTab: "balance" | "transaction" =
     selectedTab === "personal" ? "transaction" : "balance";
@@ -66,12 +66,6 @@ const UserPage = () => {
   const { data: meData } = trpc.user.getUser.useQuery(
     { userId },
     { enabled: userId > 0 }
-  );
-
-  // The same query as the People tab, so both show the same numbers.
-  const balances = trpc.expenseShare.getMyCounterpartyBalances.useQuery(
-    { baseCurrency: meData?.baseCurrency ?? "SGD" },
-    { enabled: !!meData }
   );
 
   const categoryCounts = useMemo(() => {
@@ -219,19 +213,12 @@ const UserPage = () => {
               onClick={handleSettingsClick}
             />
           </div>
-          <BalanceSummary
-            nets={(balances.data?.counterparties ?? []).map(
-              (c) => c.totalBaseNet
-            )}
-            currency={meData?.baseCurrency ?? "SGD"}
-            isLoading={balances.isLoading || !meData}
-            unavailable={balances.isError}
-          />
+          <SnapshotsLink chatId={userId} />
         </SectionContent>
       </Section>
-
-      <ChatActions chatId={userId} selectedTab={addExpenseTab} />
       <WrappedLink />
+
+      <AddExpenseButton chatId={userId} selectedTab={addExpenseTab} />
 
       {/* Tabs section — height sized to viewport minus the fixed header
           so the selected tab always fills the remaining space. */}

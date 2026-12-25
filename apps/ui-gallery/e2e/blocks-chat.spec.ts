@@ -17,7 +17,7 @@ test("home: settling everything with someone removes them from debts", async ({
 }) => {
   await openBlock(page, "home");
   await expect(
-    page.getByRole("img", { name: "You owe $63.20, you are owed $94.00" })
+    page.getByRole("img", { name: "You owe 63.20, you are owed 94.00" })
   ).toBeVisible();
   await button(page, /You owe Sam Wilson \$38\.20/).click();
   const drawer = page.getByRole("dialog", { name: "Settle Debts?" });
@@ -26,7 +26,7 @@ test("home: settling everything with someone removes them from debts", async ({
   await expect(page.getByText("Settled all with Sam")).toBeVisible();
   await expect(button(page, /Sam Wilson/)).toHaveCount(0);
   await expect(
-    page.getByRole("img", { name: "You owe $25.00, you are owed $94.00" })
+    page.getByRole("img", { name: "You owe 25.00, you are owed 94.00" })
   ).toBeVisible();
 });
 

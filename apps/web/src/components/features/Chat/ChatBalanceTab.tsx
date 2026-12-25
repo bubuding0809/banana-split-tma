@@ -1,51 +1,135 @@
-import { type ReactNode, useMemo, useState } from "react";
-import { Section, SectionContent } from "@repo/ui/components/section";
+import { initData, useSignal } from "@telegram-apps/sdk-react";
+import { useMemo, useState } from "react";
 import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
 import ChatBalanceCell, {
   type CurrencyMap,
   type MemberWithBalances,
 } from "./ChatBalanceCell";
-import { BalanceSections } from "./ChatPageParts";
+import { BalanceSection } from "./ChatPageParts";
 import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
 import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
-import { useGroupBalances } from "./useGroupBalances";
 
 interface ChatBalanceTabProps {
   chatId: number;
-  baseCurrency: string;
   isSimplified: boolean;
-  /** Rows under the balances, for how the group settles. */
-  options: ReactNode;
 }
-
-const ChatBalanceTab = ({
-  chatId,
-  baseCurrency,
-  isSimplified,
-  options,
-}: ChatBalanceTabProps) => {
+const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
   // * Hooks =======================================================================================
+  const tUserData = useSignal(initData.user);
   const [selected, setSelected] = useState<{
     id: number;
     type: "debtor" | "creditor";
   } | null>(null);
-  const { debtors, creditors, pending, failed, ratesPending, toBase } =
-    useGroupBalances(chatId, baseCurrency, isSimplified);
+
+  // * Variables ===================================================================================
+  const userId = tUserData?.id ?? 0;
 
   // * Queries =====================================================================================
+  const { data: debtors, status: getDebtorStatus } =
+    trpc.chat.getDebtorsMultiCurrency.useQuery({
+      userId,
+      chatId,
+    });
+  const { data: creditors, status: getCreditorStatus } =
+    trpc.chat.getCreditorsMultiCurrency.useQuery({
+      userId,
+      chatId,
+    });
+
+  const { data: chatData } = trpc.chat.getChat.useQuery({ chatId });
   const { data: supportedCurrencies } =
     trpc.currency.getSupportedCurrencies.useQuery({});
+
+  const baseCurrency = chatData?.baseCurrency ?? "SGD";
   const currencyMap = useMemo<CurrencyMap>(
     () => new Map((supportedCurrencies ?? []).map((c) => [c.code, c])),
     [supportedCurrencies]
   );
 
+  // Simplified debts query - only fetch when simplified mode is enabled
+  const { data: simplifiedDebtsData, status: simplifiedDebtsStatus } =
+    trpc.chat.getSimplifiedDebtsMultiCurrency.useQuery(
+      {
+        chatId,
+      },
+      {
+        enabled: isSimplified,
+      }
+    );
+
+  // * Data Transformation =========================================================================
+  // Transform simplified debts into debtors/creditors format
+  const transformedData = useMemo(() => {
+    if (!isSimplified || !simplifiedDebtsData) {
+      return { debtors: debtors || [], creditors: creditors || [] };
+    }
+
+    const { simplifiedDebts, chatMembers } = simplifiedDebtsData;
+    const memberMap = new Map(chatMembers.map((member) => [member.id, member]));
+
+    const transformedDebtors: Array<NonNullable<typeof debtors>[0]> = [];
+    const transformedCreditors: Array<NonNullable<typeof creditors>[0]> = [];
+
+    // Process each simplified debt transaction
+    for (const debt of simplifiedDebts) {
+      if (debt.toUserId === userId) {
+        // Current user will receive money (debtor owes current user)
+        const debtorMember = memberMap.get(debt.fromUserId);
+        if (debtorMember) {
+          transformedDebtors.push({
+            ...debtorMember,
+            firstName: debtorMember.firstName || "Unknown",
+            balances: debt.balances, // Array of currency balances
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            phoneNumber: null,
+            phoneNumberRequested: false,
+          });
+        }
+      } else if (debt.fromUserId === userId) {
+        // Current user owes money (current user is debtor)
+        const creditorMember = memberMap.get(debt.toUserId);
+        if (creditorMember) {
+          transformedCreditors.push({
+            ...creditorMember,
+            firstName: creditorMember.firstName || "Unknown",
+            balances: debt.balances.map((balance) => ({
+              ...balance,
+              amount: -balance.amount, // Negative balance = money current user owes
+            })),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            phoneNumber: null,
+            phoneNumberRequested: false,
+          });
+        }
+      }
+    }
+
+    return {
+      debtors: transformedDebtors,
+      creditors: transformedCreditors,
+    };
+  }, [isSimplified, simplifiedDebtsData, debtors, creditors, userId]);
+
+  // * Conditional Data Sources ====================================================================
+  const displayDebtors = isSimplified ? transformedData.debtors : debtors || [];
+  const displayCreditors = isSimplified
+    ? transformedData.creditors
+    : creditors || [];
+  const displayDebtorStatus = isSimplified
+    ? simplifiedDebtsStatus
+    : getDebtorStatus;
+  const displayCreditorStatus = isSimplified
+    ? simplifiedDebtsStatus
+    : getCreditorStatus;
+
   // Settling removes the person from the list. That closes the drawer, which
   // keeps showing them until it is gone.
   const found =
     selected &&
-    (selected.type === "debtor" ? debtors : creditors).find(
+    (selected.type === "debtor" ? displayDebtors : displayCreditors).find(
       (member) => member.id === selected.id
     );
   const shown = useLastValue(found);
@@ -57,26 +141,28 @@ const ChatBalanceTab = ({
       member={member}
       balanceType={type}
       baseCurrency={baseCurrency}
-      converted={toBase(member.balances)}
-      converting={ratesPending}
+      currencyMap={currencyMap}
       onClick={() => setSelected({ id: member.id, type })}
     />
   );
 
   return (
-    <section className="pb-24 pt-2">
-      <BalanceSections
-        loading={pending}
-        failed={failed}
-        owe={creditors.map(row("creditor"))}
-        owed={debtors.map(row("debtor"))}
-      />
-      <Section>
-        <SectionContent>
-          <ConvertCurrenciesCell chatId={chatId} />
-          {options}
-        </SectionContent>
-      </Section>
+    <section className="pb-24">
+      <ConvertCurrenciesCell chatId={chatId} />
+      <BalanceSection
+        title="🚨 Debts"
+        empty="🔥 You are all settled"
+        loading={displayCreditorStatus === "pending"}
+      >
+        {displayCreditors.map(row("creditor"))}
+      </BalanceSection>
+      <BalanceSection
+        title="🤑 Collectables"
+        empty="💁 No one owes you"
+        loading={displayDebtorStatus === "pending"}
+      >
+        {displayDebtors.map(row("debtor"))}
+      </BalanceSection>
 
       {shown && (
         <MultiCurrencyBalanceModal

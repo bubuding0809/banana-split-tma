@@ -8,14 +8,13 @@ import {
 } from "@repo/ui/components/avatar";
 import {
   Cell,
-  CellAside,
   CellCaption,
   CellChevron,
   CellContent,
+  CellLabel,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { Empty, EmptyDescription, EmptyTitle } from "@repo/ui/components/empty";
 import {
   Section,
   SectionContent,
@@ -24,7 +23,6 @@ import {
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { cn } from "@repo/ui/lib/utils";
-import SittingBanana from "../Settings/SittingBanana";
 
 /** Parts shared by the group page and the personal page. */
 
@@ -142,19 +140,14 @@ export const ViewTabs = <Value extends string>({
   </div>
 );
 
-/** A person, and on the right what is between them and the user. */
 export const BalanceRow = ({
   avatar,
-  name,
-  note,
-  direction,
+  label,
   children,
   onClick,
 }: {
   avatar: ReactNode;
-  name: string;
-  note?: string;
-  direction: "owe" | "owed";
+  label: string;
   children: ReactNode;
   onClick: () => void;
 }) => (
@@ -169,19 +162,11 @@ export const BalanceRow = ({
       />
     }
   >
-    <CellMedia variant="avatar" className="self-center">
-      {avatar}
-    </CellMedia>
+    <CellMedia variant="avatar">{avatar}</CellMedia>
     <CellContent>
-      <CellTitle className="font-medium">
-        {/* The heading and the color say it to everyone else. */}
-        {direction === "owe" && <span className="sr-only">You owe </span>}
-        {name}
-        {direction === "owed" && <span className="sr-only"> owes you</span>}
-      </CellTitle>
-      {note && <CellCaption className="truncate">{note}</CellCaption>}
+      <CellLabel className="text-muted-foreground">{label}</CellLabel>
+      {children}
     </CellContent>
-    <CellAside>{children}</CellAside>
     <CellChevron />
   </Cell>
 );
@@ -191,69 +176,39 @@ const BalanceRowSkeleton = () => (
     <CellMedia variant="avatar">
       <Skeleton className="size-10 rounded-full" />
     </CellMedia>
-    <CellContent>
-      <Skeleton className="h-4 w-28" />
-    </CellContent>
-    <CellAside>
+    <CellContent className="gap-1.5">
+      <Skeleton className="h-3.5 w-28" />
       <Skeleton className="h-4 w-20" />
-    </CellAside>
+    </CellContent>
   </Cell>
 );
 
-/** The people the user owes, then the people who owe them. */
-export const BalanceSections = ({
+export const BalanceSection = ({
+  title,
+  empty,
   loading,
-  failed,
-  owe,
-  owed,
+  children,
 }: {
+  title: string;
+  empty: string;
   loading: boolean;
-  failed: boolean;
-  owe: ReactNode[];
-  owed: ReactNode[];
-}) => {
-  if (failed)
-    return (
-      <Section>
-        <SectionContent>
-          <p className="text-callout text-muted-foreground p-4 text-center">
-            Failed to load balances. Please try again later.
-          </p>
-        </SectionContent>
-      </Section>
-    );
-  if (loading)
-    return (
-      <Section aria-busy>
-        <SectionHeader variant="title">
-          <Skeleton className="my-[3px] h-4 w-20" />
-        </SectionHeader>
-        <SectionContent>
+  children: ReactNode[];
+}) => (
+  <Section aria-busy={loading}>
+    <SectionHeader variant="title">{title}</SectionHeader>
+    <SectionContent>
+      {loading ? (
+        <>
           <BalanceRowSkeleton />
           <BalanceRowSkeleton />
-        </SectionContent>
-      </Section>
-    );
-  if (owe.length === 0 && owed.length === 0)
-    return (
-      <Empty>
-        <SittingBanana className="mb-3" />
-        <EmptyTitle>All settled up</EmptyTitle>
-        <EmptyDescription>
-          You don’t owe anyone, and no one owes you.
-        </EmptyDescription>
-      </Empty>
-    );
-  return [
-    { title: "You owe", rows: owe },
-    { title: "Owed to you", rows: owed },
-  ].map(
-    ({ title, rows }) =>
-      rows.length > 0 && (
-        <Section key={title}>
-          <SectionHeader variant="title">{title}</SectionHeader>
-          <SectionContent>{rows}</SectionContent>
-        </Section>
-      )
-  );
-};
+        </>
+      ) : children.length > 0 ? (
+        children
+      ) : (
+        <p className="text-callout text-muted-foreground grid min-h-16 place-items-center p-4 text-center">
+          {empty}
+        </p>
+      )}
+    </SectionContent>
+  </Section>
+);
