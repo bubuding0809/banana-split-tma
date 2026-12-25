@@ -112,7 +112,7 @@ const FactSlide = ({ slide }: { slide: Slide }) => (
         {slide.value}
       </p>
     )}
-    <p className="wrap-anywhere mt-1 line-clamp-4 text-balance text-[length:min(34px,8vw)] font-extrabold leading-[1.1]">
+    <p className="wrap-anywhere mt-1 line-clamp-4 text-balance text-[min(34px,8vw)] font-extrabold leading-[1.1]">
       {slide.headline}
     </p>
     {!!slide.figures?.length && (
@@ -123,7 +123,7 @@ const FactSlide = ({ slide }: { slide: Slide }) => (
             className="flex-1 border-t-[3px] border-current pt-2"
           >
             <dt className="text-footnote">{label}</dt>
-            <dd className="text-[length:min(30px,7vw)] font-black leading-tight">
+            <dd className="text-[min(30px,7vw)] font-black leading-tight">
               {value}
             </dd>
           </div>
