@@ -54,6 +54,40 @@ describe("redactingErrSerializer", () => {
     );
   });
 
+  it("keeps only the ids of a failed Telegram call, not the message", () => {
+    const failed = Object.assign(new Error("Call to 'sendMessage' failed!"), {
+      method: "sendMessage",
+      error_code: 400,
+      payload: {
+        chat_id: -100,
+        message_thread_id: 7,
+        message_id: 8,
+        text: "dinner PRIVATE",
+        reply_markup: { inline_keyboard: [[{ text: "PRIVATE" }]] },
+      },
+    });
+    const wrapped = Object.assign(new Error("outer"), { error: failed });
+
+    for (const err of [failed, wrapped]) {
+      expect(JSON.stringify(redactingErrSerializer(err))).not.toContain(
+        "PRIVATE"
+      );
+    }
+    const out = redactingErrSerializer(failed) as unknown as {
+      method: string;
+      error_code: number;
+      payload: unknown;
+    };
+    expect(out.method).toBe("sendMessage");
+    expect(out.error_code).toBe(400);
+    expect(out.payload).toEqual({
+      chat_id: -100,
+      message_thread_id: 7,
+      message_id: 8,
+    });
+    expect(failed.payload.text).toBe("dinner PRIVATE");
+  });
+
   it("is the err serializer createLogger installs", () => {
     const lines: string[] = [];
     const logger = createLogger("lambda", {
