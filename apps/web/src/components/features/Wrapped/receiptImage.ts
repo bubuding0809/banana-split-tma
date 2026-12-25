@@ -1,4 +1,4 @@
-import { receiptRows } from "./wrappedCopy";
+import { receiptRank, receiptRows } from "./wrappedCopy";
 import type { Wrapped } from "./types";
 
 const WIDTH = 1080;
@@ -6,11 +6,12 @@ const HEIGHT = 1440;
 const PAPER = { x: 110, width: 860 };
 const PADDING = 70;
 const ROW = 72;
+const RANK = 120;
 const TOOTH = 43;
 
-const BANANA = "#ffd83d";
-const INK = "#1d1a12";
-const WHITE = "#fffdf5";
+const YELLOW = "#ffe135";
+const INK = "#1c1606";
+const WHITE = "#fffdf3";
 const FADED = "#8a8371";
 const MONO = 'ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace';
 
@@ -71,10 +72,11 @@ export const drawReceipt = (
   const rows = receiptRows(data, showAmounts);
   const left = PAPER.x + PADDING;
   const right = PAPER.x + PAPER.width - PADDING;
-  const height = 420 + rows.length * ROW;
+  const rank = receiptRank(data);
+  const height = 420 + rows.length * ROW + (rank ? RANK : 0);
   const top = (HEIGHT - height) / 2;
 
-  ctx.fillStyle = BANANA;
+  ctx.fillStyle = YELLOW;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   drawPaper(ctx, top, height);
 
@@ -82,10 +84,10 @@ export const drawReceipt = (
   ctx.textAlign = "center";
   ctx.fillStyle = INK;
   ctx.font = `700 60px ${MONO}`;
-  ctx.fillText("🍌 Banana Splitz", WIDTH / 2, top + 125);
+  ctx.fillText("🍌 BANANA SPLITZ", WIDTH / 2, top + 125);
   ctx.font = `400 36px ${MONO}`;
   ctx.fillStyle = FADED;
-  ctx.fillText(`${data.year}, itemised`, WIDTH / 2, top + 185);
+  ctx.fillText(`Year receipt · ${data.year}`, WIDTH / 2, top + 185);
   drawRule(ctx, top + 230);
 
   rows.forEach(([label, value], index) => {
@@ -101,7 +103,17 @@ export const drawReceipt = (
     ctx.fillText(fit(ctx, value, right - left - labelWidth - 40), right, y);
   });
 
-  const end = top + 300 + rows.length * ROW;
+  let end = top + 300 + rows.length * ROW;
+  if (rank) {
+    drawRule(ctx, end - 28);
+    ctx.font = `800 52px ${MONO}`;
+    ctx.fillStyle = INK;
+    ctx.textAlign = "left";
+    ctx.fillText("LOGGER", left, end + 50);
+    ctx.textAlign = "right";
+    ctx.fillText(rank, right, end + 50);
+    end += RANK;
+  }
   drawRule(ctx, end - 28);
   ctx.textAlign = "center";
   ctx.font = `400 32px ${MONO}`;

@@ -214,9 +214,9 @@ const UserPage = () => {
             />
           </div>
           <SnapshotsLink chatId={userId} />
-          <WrappedLink />
         </SectionContent>
       </Section>
+      <WrappedLink />
 
       <AddExpenseButton chatId={userId} selectedTab={addExpenseTab} />
 

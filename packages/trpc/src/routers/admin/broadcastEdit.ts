@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure } from "../../trpc.js";
 import { withRateLimit } from "../../services/withRateLimit.js";
+import { savedButton } from "../../services/broadcast.js";
 import { editDelivery } from "../../services/broadcastActions.js";
 
 export default adminProcedure
@@ -19,7 +20,7 @@ export default adminProcedure
   .mutation(async ({ input, ctx }) => {
     const broadcast = await ctx.db.broadcast.findUnique({
       where: { id: input.broadcastId },
-      select: { mediaKind: true },
+      select: { mediaKind: true, buttonText: true, buttonUrl: true },
     });
     if (!broadcast) throw new TRPCError({ code: "NOT_FOUND" });
 
@@ -52,6 +53,7 @@ export default adminProcedure
         text: input.text,
         media,
         removeMedia: input.removeMedia,
+        button: savedButton(broadcast),
       })
     );
     const results = await Promise.all(deliveries.map((d) => runOne(d.id)));

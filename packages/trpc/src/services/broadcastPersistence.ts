@@ -53,6 +53,7 @@ export async function createBroadcastRows(
     mediaFileId: string | null;
     mediaFileName: string | null;
     parentBroadcastId: string | null;
+    button?: { text: string; url: string } | null;
     recipients: PersistedRecipient[];
   }
 ): Promise<{ broadcastId: string; deliveryIdByUserId: Map<bigint, string> }> {
@@ -65,6 +66,8 @@ export async function createBroadcastRows(
         mediaFileId: args.mediaFileId,
         mediaFileName: args.mediaFileName,
         parentBroadcastId: args.parentBroadcastId,
+        buttonText: args.button?.text,
+        buttonUrl: args.button?.url,
       },
       select: { id: true },
     });

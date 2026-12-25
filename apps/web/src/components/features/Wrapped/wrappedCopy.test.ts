@@ -1,102 +1,149 @@
 import { describe, expect, it } from "vitest";
 import type { Wrapped } from "./types";
-import { formatWhole, receiptRows, wrappedSlides } from "./wrappedCopy";
+import {
+  formatWait,
+  hourName,
+  receiptRank,
+  receiptRows,
+  wrappedSlides,
+} from "./wrappedCopy";
 
-const ME = 1;
-const wei = { userId: 2, name: "Wei" };
-const data: Wrapped = {
+const full: Wrapped = {
   year: 2026,
   baseCurrency: "SGD",
-  asOf: null,
-  isConverted: false,
-  bills: 40,
-  people: 6,
-  groups: 2,
-  total: { amount: 1200, comparison: null },
-  months: [1, 2, 20, 3, 2, 2, 2, 2, 2, 2, 1, 1],
-  topCategory: { emoji: "🍜", title: "Food", amount: 600, percent: 50 },
-  biggestBill: {
-    description: "Villa",
-    chatTitle: "Bali",
-    amount: 900,
-    myShare: 150,
-    payer: wei,
+  asOf: "2026-12-25T04:00:00.000Z",
+  logged: {
+    count: 1200,
+    lastYear: { fromMonth: 7, toMonth: 12, current: 600, previous: 200 },
   },
-  topGroup: { title: "Bali", bills: 30 },
-  topPerson: { ...wei, bills: 25 },
-  fronted: {
-    chatTitle: "Bali",
-    paidPercent: 41,
-    usedPercent: 23,
-    topPayer: { userId: ME, name: "Robin" },
-    topPayerPercent: 41,
+  expenses: 1500,
+  groups: 4,
+  top: { logged: 3, expenses: 8, groups: 70 },
+  shared: { total: 88_900, paid: 54_500, share: 34_200 },
+  covered: { name: "Alex", given: 17_700, received: 769 },
+  people: [
+    { name: "Sam", expenses: 300 },
+    { name: "Alex", expenses: 150 },
+  ],
+  when: {
+    hour: 21,
+    hourCount: 200,
+    weekday: 5,
+    months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 90, 11, 12],
   },
-  settleSpeed: { chatTitle: "Bali", days: 1, groupDays: 9 },
+  trip: { name: "Tokyo", expenses: 80, total: 5000 },
+  habits: {
+    transit: 88,
+    coffee: 0,
+    recurring: 12,
+    categories: [
+      { emoji: "🍜", title: "Food", count: 555 },
+      { emoji: "🚕", title: "Transport", count: 258 },
+    ],
+  },
+  personal: { count: 60, amount: 700, category: null },
+  settled: {
+    received: { count: 97, amount: 24_000 },
+    sent: { count: 31, amount: 8400 },
+    nudges: 16,
+  },
+  openTab: { name: "Flat", days: 125, amount: 3176 },
+  fastest: { name: "Sam", hours: 60, tabs: 4 },
 };
-const slide = (id: string, changes: Partial<Wrapped> = {}) =>
-  wrappedSlides({ ...data, ...changes }, ME).find((s) => s.id === id);
-const totalLine = (comparison: Wrapped["total"]["comparison"]) =>
-  slide("total", { total: { amount: 1200, comparison } })?.line;
+const bare: Wrapped = {
+  ...full,
+  logged: { count: 6, lastYear: null },
+  groups: 0,
+  top: { logged: null, expenses: null, groups: null },
+  shared: null,
+  covered: null,
+  people: [],
+  trip: null,
+  habits: { transit: 0, coffee: 0, recurring: 0, categories: [] },
+  personal: null,
+  settled: null,
+  openTab: null,
+  fastest: null,
+};
+const slide = (data: Wrapped, id: string) =>
+  wrappedSlides(data).find((s) => s.id === id);
 
 describe("wrappedSlides", () => {
-  it("leaves out the facts that are missing", () => {
-    const slides = wrappedSlides(
-      {
-        ...data,
-        groups: 1,
-        topCategory: null,
-        biggestBill: null,
-        topPerson: null,
-        fronted: null,
-        settleSpeed: null,
-      },
-      ME
-    );
-    expect(slides.map((s) => s.id)).toEqual(["bills", "total", "month"]);
+  it("tells the whole story in order", () => {
+    expect(wrappedSlides(full).map((s) => s.id)).toEqual([
+      "cover",
+      "rank",
+      "shared",
+      "banker",
+      "open-tab",
+      "fastest",
+      "person",
+      "when",
+      "trip",
+      "habits",
+      "personal",
+      "settled",
+    ]);
   });
 
-  it("says which months it compares", () => {
-    const window = { kind: "lastYear", toMonth: 12, previous: 100 } as const;
-    expect(totalLine({ ...window, fromMonth: 7, current: 120 })).toBe(
-      "July to December came to $120, 20% more than the same months last year."
-    );
-    expect(totalLine({ ...window, fromMonth: 1, current: 80 })).toBe(
-      "That is 20% less than last year."
-    );
-    expect(totalLine({ ...window, fromMonth: 1, current: 101 })).toBe(
-      "That is about the same as last year."
-    );
-    expect(totalLine({ ...window, fromMonth: 1, current: 250 })).toBe(
-      "That is 2.5 times last year."
-    );
-    expect(totalLine(null)).toBe("That is $30 a bill.");
+  it("leaves out what is not there", () => {
+    expect(wrappedSlides(bare).map((s) => s.id)).toEqual(["cover", "when"]);
+    for (const { headline, line } of wrappedSlides(bare))
+      expect(`${headline} ${line}`).not.toMatch(/undefined|null|NaN|Infinity/);
   });
 
-  it("speaks to the user when they are the answer", () => {
-    expect(slide("fronted")?.note).toBe("Nobody in the group fronted more.");
-    expect(slide("biggest")?.line).toContain("Wei paid");
-    expect(slide("settle")).toMatchObject({
-      value: "1 day",
-      line: "Everyone else in Bali: 9 days.",
-    });
-    expect(slide("month")).toMatchObject({
-      value: "March",
-      line: "20 of your 40 bills. One every 2 days.",
-    });
+  it("compares only the months both years have", () => {
+    expect(slide(full, "cover")?.line).toBe(
+      "July to December had 600, 3× as many as the same months last year."
+    );
+  });
+
+  it("says who fronted whom, and the ratio", () => {
+    expect(slide(full, "banker")?.line).toBe(
+      "Alex covered $769 of yours. That's 23 to 1."
+    );
+    const never = { ...full, covered: { ...full.covered!, received: 0 } };
+    expect(slide(never, "banker")?.line).toContain("yet to return");
+  });
+
+  it("does not brag about being in the top 70%", () => {
+    expect(slide(full, "rank")?.bars?.map((b) => b.label)).toEqual([
+      "Logged",
+      "Expenses in",
+    ]);
+    const low = { ...full, top: { ...full.top, logged: 51 } };
+    expect(slide(low, "rank")).toBeUndefined();
+    expect(receiptRank(low)).toBeNull();
   });
 });
 
 describe("receiptRows", () => {
-  it("has no money on it unless asked", () => {
-    expect(JSON.stringify(receiptRows(data, false))).not.toContain("$");
-    expect(receiptRows(data, true)).toContainEqual([
-      "My share (SGD)",
-      "$1,200",
+  it("names no people or groups, and no debts", () => {
+    const text = JSON.stringify(receiptRows(full, true));
+    expect(text).not.toMatch(/Alex|Sam|Flat|Tokyo|3,176|17,700|125|24,000/);
+    expect(receiptRank(full)).toBe("TOP 3%");
+  });
+  it("hides amounts until asked", () => {
+    expect(JSON.stringify(receiptRows(full, false))).not.toMatch(/88,900|54,5/);
+    expect(receiptRows(full, true)).toContainEqual([
+      "Split with others",
+      "$88,900",
     ]);
   });
 });
 
-it("formats money without cents", () => {
-  expect(formatWhole(1234.56, "SGD")).toBe("$1,235");
-  expect(formatWhole(1234.56, "JPY")).toBe("¥1,235");
+it("formats waits and hours", () => {
+  expect([0, 1, 30, 60, 500].map(formatWait)).toEqual([
+    "Under an hour",
+    "1 hour",
+    "30 hours",
+    "2.5 days",
+    "21 days",
+  ]);
+  expect([0, 9, 12, 21].map(hourName)).toEqual([
+    "12 AM",
+    "9 AM",
+    "12 PM",
+    "9 PM",
+  ]);
 });

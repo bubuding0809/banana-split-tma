@@ -1,18 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { ReceiptText } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
-  Cell,
-  CellCaption,
-  CellChevron,
-  CellContent,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
-import { IconTile } from "@repo/ui/components/icon-tile";
+  Banner,
+  BannerContent,
+  BannerDescription,
+  BannerTitle,
+} from "@repo/ui/components/banner";
 import { trpc } from "@/utils/trpc";
 
-/** Only there in December and January, for people with enough bills. */
+/** Only there in December and January, for people who have one. */
 const WrappedLink = () => {
   const { data } = trpc.wrapped.getStatus.useQuery(undefined, {
     staleTime: Infinity,
@@ -20,26 +17,25 @@ const WrappedLink = () => {
   if (!data?.available) return null;
 
   return (
-    <Cell
-      render={
-        <Link
-          onClick={() => hapticFeedback.impactOccurred("light")}
-          to="/wrapped"
-          search={{ title: "" }}
-        />
-      }
+    <Link
+      to="/wrapped"
+      search={{ title: "" }}
+      onClick={() => hapticFeedback.impactOccurred.ifAvailable("light")}
+      className="rounded-card mx-4 mb-4 block bg-[#ffe135] text-[#1c1606] active:opacity-80"
     >
-      <CellMedia>
-        <IconTile color="orange">
-          <ReceiptText />
-        </IconTile>
-      </CellMedia>
-      <CellContent>
-        <CellTitle>Banana Wrapped</CellTitle>
-        <CellCaption>Your {data.year}, itemised</CellCaption>
-      </CellContent>
-      <CellChevron />
-    </Cell>
+      <Banner className="items-center pr-4">
+        <span aria-hidden className="text-3xl">
+          🍌
+        </span>
+        <BannerContent>
+          <BannerTitle>Your {data.year} Wrapped</BannerTitle>
+          <BannerDescription className="text-[#1c1606]/75">
+            One year, itemised
+          </BannerDescription>
+        </BannerContent>
+        <ChevronRight className="text-[#1c1606]!" />
+      </Banner>
+    </Link>
   );
 };
 

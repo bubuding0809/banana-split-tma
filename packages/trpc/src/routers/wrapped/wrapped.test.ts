@@ -1,247 +1,176 @@
-import { describe, expect, it } from "vitest";
-import { Decimal } from "decimal.js";
-import {
-  buildWrapped,
-  type WrappedExpense,
-  type WrappedInput,
-} from "./buildWrapped.js";
-import { isWrappedSeason, wrappedYear } from "./season.js";
-import { settlementWaits, typicalWait } from "./settleSpeed.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SessionWithScope } from "../../middleware/chatScope.js";
+import type { BroadcastContext } from "../../services/broadcast.js";
+import type { Db } from "../../trpc.js";
+import { getMyWrappedHandler } from "./getMyWrapped.js";
+import { getStatusHandler } from "./getStatus.js";
+import { isWrappedSeason, monthStarts, wrappedYear } from "./season.js";
+import { sendWraps } from "./sendWraps.js";
+import { viewerId } from "./session.js";
+import type { WrapStats } from "./stats.js";
 
-const d = (n: number) => new Decimal(n);
-const [ME, WEI, SAM] = [1, 2, 3];
-const day = (iso: string) => new Date(`${iso}T00:00:00+08:00`);
+const { createBroadcast } = vi.hoisted(() => ({ createBroadcast: vi.fn() }));
+vi.mock("../../services/broadcast.js", () => ({ createBroadcast }));
 
-/** Split equally between `among`. */
-const bill = (
-  date: string,
-  payerId: number,
-  amount: number,
-  among = [ME, WEI, SAM],
-  rest: Partial<WrappedExpense> = {}
-): WrappedExpense => ({
-  chatId: 10,
-  date: day(date),
-  payerId,
-  description: "Dinner",
-  amount: d(amount),
-  currency: "SGD",
-  categoryId: null,
-  isRecurring: false,
-  shares: among.map((userId) => ({ userId, amount: d(amount / among.length) })),
-  ...rest,
+const NOW = new Date("2026-12-26T04:00:00Z");
+const stats: WrapStats = {
+  version: 1,
+  baseCurrency: "SGD",
+  asOf: NOW.toISOString(),
+  logged: { count: 9, lastYear: null },
+  expenses: 9,
+  groups: 1,
+  top: { logged: null, expenses: null, groups: null },
+  shared: null,
+  covered: [
+    { userId: 2, given: 50, received: 0 },
+    { userId: 3, given: 40, received: 5 },
+  ],
+  people: [
+    { userId: 2, expenses: 5 },
+    { userId: 3, expenses: 4 },
+  ],
+  when: null,
+  trips: [{ chatId: -9, expenses: 5, total: 50 }],
+  habits: { transit: 0, coffee: 0, recurring: 0, categories: [] },
+  personal: null,
+  settled: null,
+  openTabs: [{ chatId: -8, days: 40, amount: 12 }],
+  fastest: [{ userId: 2, hours: 3, tabs: 2 }],
+};
+
+const mockDb = () => ({
+  yearWrap: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn() },
+  user: { findMany: vi.fn() },
+  chat: { findMany: vi.fn() },
+  broadcastDelivery: { findMany: vi.fn() },
+});
+let db = mockDb();
+const asDb = () => db as unknown as Db;
+beforeEach(() => {
+  db = mockDb();
+  createBroadcast.mockReset();
 });
 
-const build = (expenses: WrappedExpense[], rest: Partial<WrappedInput> = {}) =>
-  buildWrapped({
-    userId: ME,
-    year: 2026,
-    now: day("2027-01-05"),
-    baseCurrency: "SGD",
-    rates: { USD: 1, SGD: 1.25 },
-    chats: [
-      { id: 10, title: "Bali", timezone: null, categories: [] },
-      { id: 20, title: "Flat", timezone: null, categories: [] },
-    ],
-    expenses,
-    settlements: [],
-    transfers: [],
-    ...rest,
+describe("getMyWrapped", () => {
+  it("reads the caller's row and names only who they share a group with", async () => {
+    db.yearWrap.findUnique.mockResolvedValue({ stats });
+    db.user.findMany.mockResolvedValue([{ id: 3n, firstName: "Alex" }]);
+    db.chat.findMany.mockResolvedValue([{ id: -8n, title: "Flat" }]);
+
+    const { wrapped } = await getMyWrappedHandler(1, asDb(), NOW);
+
+    expect(db.yearWrap.findUnique.mock.calls[0]![0].where).toEqual({
+      userId_year: { userId: 1n, year: 2026 },
+    });
+    const shared = {
+      type: { not: "private" },
+      members: { some: { id: 1n } },
+    };
+    expect(db.user.findMany.mock.calls[0]![0].where.chats).toEqual({
+      some: shared,
+    });
+    expect(db.chat.findMany.mock.calls[0]![0].where).toMatchObject(shared);
+    expect(wrapped).toMatchObject({
+      covered: { name: "Alex", given: 40 },
+      people: [{ name: "Alex", expenses: 4 }],
+      fastest: null,
+      trip: null,
+      openTab: { name: "Flat", days: 40 },
+    });
   });
 
-const five = (month = "03", rest: Partial<WrappedExpense> = {}) =>
-  [1, 2, 3, 4, 5].map((n) =>
-    bill(`2026-${month}-0${n}`, WEI, 30, undefined, rest)
-  );
+  it("has nothing without a row, or with one it cannot read", async () => {
+    db.yearWrap.findUnique.mockResolvedValueOnce(null);
+    expect((await getMyWrappedHandler(1, asDb(), NOW)).wrapped).toBeNull();
+    db.yearWrap.findUnique.mockResolvedValueOnce({ stats: { version: 0 } });
+    expect((await getMyWrappedHandler(1, asDb(), NOW)).wrapped).toBeNull();
+  });
+});
+
+describe("viewerId", () => {
+  const session = (authType: string, user: unknown = { id: 7 }) =>
+    ({ authType, user }) as unknown as SessionWithScope;
+
+  it("takes only a user Telegram signed for", () => {
+    expect(viewerId(session("telegram"))).toBe(7);
+    expect(viewerId(session("superadmin"))).toBe(7);
+    for (const authType of ["agent", "user-api-key", "chat-api-key"])
+      expect(() => viewerId(session(authType))).toThrow("Telegram");
+    expect(() => viewerId(session("superadmin", null))).toThrow("Telegram");
+  });
+});
 
 describe("season", () => {
-  it("looks back on this year in December and on the last one after", () => {
-    expect(wrappedYear(day("2026-12-01"))).toBe(2026);
-    expect(wrappedYear(day("2027-01-01"))).toBe(2026);
-    expect(isWrappedSeason(day("2026-11-30"))).toBe(false);
-    expect(isWrappedSeason(day("2027-01-31"))).toBe(true);
-    expect(isWrappedSeason(day("2027-02-01"))).toBe(false);
+  it("runs through December and January", async () => {
+    const january = new Date("2027-01-20T04:00:00Z");
+    expect([wrappedYear(NOW), wrappedYear(january)]).toEqual([2026, 2026]);
+    expect(isWrappedSeason(january)).toBe(true);
+    expect(isWrappedSeason(new Date("2027-02-02T04:00:00Z"))).toBe(false);
+    expect(monthStarts(2026, "Asia/Singapore")[0]).toEqual(
+      new Date("2025-12-31T16:00:00Z")
+    );
+
+    db.yearWrap.count.mockResolvedValue(1);
+    const status = (now: Date) => getStatusHandler(1, asDb(), now);
+    expect(await status(january)).toEqual({ year: 2026, available: true });
+    expect((await status(new Date("2027-02-02"))).available).toBe(false);
+    db.yearWrap.count.mockResolvedValue(0);
+    expect((await status(NOW)).available).toBe(false);
   });
 });
 
-describe("settlementWaits", () => {
-  const expense = (date: string, payerId: number, amount: number) => ({
-    date: day(date),
-    payerId,
-    shares: [{ userId: payerId === ME ? WEI : ME, amount: d(amount) }],
-  });
-  const payment = (date: string, amount: number) => ({
-    date: day(date),
-    senderId: ME,
-    receiverId: WEI,
-    amount: d(amount),
-    isPayment: true,
-  });
-  const own = (waits: ReturnType<typeof settlementWaits>) =>
-    waits
-      .filter((w) => w.userId === ME)
-      .map((w) => [w.amount.toNumber(), w.days]);
-
-  it("pays the oldest debt first and keeps the rest open", () => {
-    const waits = settlementWaits(
-      [expense("2026-01-01", WEI, 10), expense("2026-01-05", WEI, 20)],
-      [payment("2026-01-11", 15)]
+describe("sendWraps", () => {
+  const url = "https://t.me/some_bot?startapp=wrapped2026";
+  const send = (to: number[] | "everyone", dryRun = false) =>
+    sendWraps(
+      {
+        db: asDb(),
+        teleBot: {
+          getMe: async () => ({ username: "some_bot" }),
+        },
+      } as unknown as BroadcastContext,
+      to,
+      { dryRun, now: NOW }
     );
-    expect(own(waits)).toEqual([
-      [10, 10],
-      [5, 6],
-      [15, Infinity],
-    ]);
-  });
-
-  it("ignores debts that the next bill evened out", () => {
-    const waits = settlementWaits(
-      [expense("2026-01-01", WEI, 10), expense("2026-01-02", ME, 10)],
-      []
+  beforeEach(() => {
+    db.yearWrap.findMany.mockResolvedValue(
+      [1n, 2n, 3n].map((userId) => ({ userId }))
     );
-    expect(waits).toEqual([]);
+    // 3 never started the bot, 1 already has the message.
+    db.chat.findMany.mockResolvedValue([{ id: 1n }, { id: 2n }]);
+    db.broadcastDelivery.findMany.mockResolvedValue([{ userId: 1n }]);
+    createBroadcast.mockResolvedValue({ successCount: 1, failCount: 0 });
   });
 
-  it("has no typical wait while most of the money is open", () => {
-    expect(typicalWait([{ amount: d(1), days: 0 }])).toBe(0);
+  it("goes once to everyone the bot can write to", async () => {
+    expect(await send("everyone")).toEqual({
+      withWrap: 3,
+      cannotReceive: 1,
+      alreadyTried: 1,
+      sent: 1,
+      failed: 0,
+      remaining: 0,
+    });
+    expect(createBroadcast.mock.calls[0]![1]).toMatchObject({
+      targetUserIds: [2],
+      button: { url },
+    });
     expect(
-      typicalWait([
-        { amount: d(1), days: 0 },
-        { amount: d(9), days: Infinity },
-      ])
-    ).toBeNull();
-    expect(typicalWait([])).toBeNull();
-  });
-});
-
-describe("buildWrapped", () => {
-  it("needs five bills that were split", () => {
-    expect(build(five().slice(1))).toBeNull();
-    // Paid and used by the same person, so nobody split it
-    expect(
-      build([...five().slice(1), bill("2026-04-01", ME, 5, [ME])])
-    ).toBeNull();
+      db.broadcastDelivery.findMany.mock.calls[0]![0].where.broadcast
+    ).toEqual({ buttonUrl: url });
   });
 
-  it("uses local time for the year and the month", () => {
-    const wrapped = build([
-      ...five(),
-      bill("2026-01-01", WEI, 30), // Still 2025 in UTC
-      bill("2027-01-01", WEI, 30), // Still 2026 in UTC
-    ])!;
-    expect(wrapped.bills).toBe(6);
-    expect(wrapped.months.slice(0, 3)).toEqual([1, 0, 5]);
-    expect(wrapped.total.amount).toBe(60);
-  });
-
-  it("converts currencies and skips those without a rate", () => {
-    const wrapped = build([
-      ...five(),
-      bill("2026-04-01", WEI, 30, undefined, { currency: "USD" }),
-      bill("2026-04-02", WEI, 9999, undefined, { currency: "XXX" }),
-    ])!;
-    expect(wrapped.total.amount).toBe(62.5);
-    expect(wrapped.isConverted).toBe(true);
-    expect(wrapped.biggestBill?.amount).toBe(37.5);
-  });
-
-  it("compares only the months that both years have", () => {
-    const last = [
-      bill("2025-06-28", WEI, 3000),
-      ...[1, 2, 3, 4, 5].map((n) => bill(`2025-08-0${n}`, WEI, 60)),
-    ];
-    const wrapped = build([...last, ...five("03"), ...five("08")])!;
-    expect(wrapped.total.comparison).toEqual({
-      kind: "lastYear",
-      fromMonth: 7,
-      toMonth: 12,
-      current: 50,
-      previous: 100,
+  it("sends nothing in a dry run", async () => {
+    expect(await send("everyone", true)).toMatchObject({
+      sent: 0,
+      remaining: 1,
     });
+    expect(createBroadcast).not.toHaveBeenCalled();
   });
 
-  it("stops last year at the same day while the year runs", () => {
-    const last = [
-      bill("2025-06-28", WEI, 30),
-      ...[1, 2, 3, 4, 5].map((n) => bill(`2025-08-0${n}`, WEI, 60)),
-      bill("2025-12-30", WEI, 3000),
-    ];
-    const now = day("2026-12-25");
-    const wrapped = build([...last, ...five("08")], { now })!;
-    expect(wrapped.asOf).toEqual(now);
-    expect(wrapped.total.comparison).toMatchObject({ previous: 100 });
-  });
-
-  it("compares with the group when last year is too short", () => {
-    const wrapped = build([
-      ...five(),
-      bill("2026-03-09", WEI, 60, [WEI, SAM]),
-    ])!;
-    expect(wrapped.total.comparison).toEqual({
-      kind: "group",
-      chatTitle: "Bali",
-      mine: 50,
-      othersAverage: 80,
-    });
-  });
-
-  it("names a category only when most bills have one", () => {
-    const food = { categoryId: "base:food" };
-    const other = { categoryId: "base:other" };
-    const wrapped = build([
-      ...five("03", food),
-      bill("2026-04-01", WEI, 300, undefined, other),
-    ])!;
-    expect(wrapped.topCategory).toMatchObject({ title: "Food", percent: 33 });
-    expect(
-      build([...five("03", food), ...five(), ...five()])!.topCategory
-    ).toBe(null);
-  });
-
-  it("leaves recurring bills out of the biggest one", () => {
-    const wrapped = build([
-      ...five(),
-      bill("2026-04-01", WEI, 3000, undefined, { isRecurring: true }),
-    ])!;
-    expect(wrapped.biggestBill?.amount).toBe(30);
-  });
-
-  it("picks the group where paying and using differ most", () => {
-    const flat = { chatId: 20 };
-    const wrapped = build([
-      ...five(),
-      ...[1, 2, 3, 4].map((n) =>
-        bill(`2026-05-0${n}`, ME, 50, [ME, WEI], flat)
-      ),
-      bill("2026-05-05", WEI, 50, [ME, WEI], flat),
-    ])!;
-    // Bali: paid 0%, used 33%. Flat: paid 80%, used 50%.
-    expect(wrapped.fronted).toEqual({
-      chatTitle: "Bali",
-      paidPercent: 0,
-      usedPercent: 33,
-      topPayerId: WEI,
-      topPayerPercent: 100,
-    });
-    expect(wrapped.topPerson).toEqual({ userId: WEI, bills: 10 });
-  });
-
-  it("compares how fast people settle", () => {
-    const settle = (senderId: number, date: string) => ({
-      chatId: 10,
-      date: day(date),
-      senderId,
-      receiverId: WEI,
-      amount: d(50),
-      currency: "SGD",
-    });
-    const wrapped = build(five(), {
-      settlements: [settle(ME, "2026-03-06"), settle(SAM, "2026-03-13")],
-    })!;
-    expect(wrapped.settleSpeed).toEqual({
-      chatTitle: "Bali",
-      days: 3,
-      groupDays: 10,
-    });
+  it("can send again to people who are named", async () => {
+    await send([1, 2]);
+    expect(createBroadcast.mock.calls[0]![1].targetUserIds).toEqual([1, 2]);
   });
 });

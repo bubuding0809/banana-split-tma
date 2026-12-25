@@ -1,49 +1,67 @@
-# Banana Wrapped, first version
+# Banana Wrapped
 
 A look back at a person's year: one fact per screen, then a receipt to share.
-Opens at `/wrapped`, from a row on the personal page in December and January.
+Opens at `/wrapped`, from the bot's message or from a banner on the personal
+page in December and January.
 
-## What the data allows
+## How it works
 
-Counts are from production on 25 December 2026. 163 people had at least one
-share in 2026 (median 13), and 131 had five or more, private chats included.
+1. `admin.wrapGenerate` works out everybody's year in one pass, because the
+   percentiles need everybody, and writes one `YearWrap` row a person.
+2. `wrapped.getMyWrapped` reads the row of the person Telegram signed for.
+   No row, no banner and no story.
+3. `admin.wrapSend` has the bot tell people, with a button to
+   `t.me/<bot>?startapp=wrapped2026`. It is a normal broadcast, so it can be
+   edited and retracted on the broadcast page.
+4. The receipt is drawn on the phone. The picture is never uploaded.
 
-| Fact                     | Possible    | Notes                                                                                      |
-| ------------------------ | ----------- | ------------------------------------------------------------------------------------------ |
-| Total, bills, people     | Yes         | No share lacks an amount                                                                   |
-| Busiest month            | Yes         | Local time of the group; no group has set one, so Singapore                                |
-| Biggest bill             | Yes         | Recurring bills left out, or it would be the rent                                          |
-| Top group, top person    | Yes         | By number of bills together                                                                |
-| Who fronted              | Yes         | Share of money paid against share used, in the group where they differ most                |
-| Top category             | Mostly      | 79% of 2026 bills have one, 14% of 2025. Hidden if under half of a person's bills do       |
-| Time to pay back         | Derived     | Settlements do not name bills. Payments go to the oldest debts first                       |
-| Compared with last year  | Limited     | Data starts 28 June 2025, so same months only. About 27 people have enough on both sides   |
-| Compared with friends    | Yes         | Used when last year is too short. Average of at least two others in the top group          |
-| Amounts in one currency  | Approximate | 12 currencies in use. Only current rates are kept, so old bills use today's rate           |
-| Time of day              | No          | Times cluster at midnight, because the form picks a day                                    |
+## Running it
 
-## Choices
+Both endpoints are tRPC mutations that need the admin `x-api-key`, and answer
+with counts only.
 
-- **Groups only.** Private chats hold 1,066 of the 2026 expenses, all of them
-  personal. They are not split, and people may not expect to see them here.
-- **No amounts on the receipt** unless the person switches them on.
-- **A missing fact has no screen.** Under five bills there is no story at all.
-- **Paying back** uses the time until half of the money was returned. While most
-  of it is still open, the screen is left out, so one fast payment cannot hide
-  a pile of debts.
-- **The receipt is drawn on a canvas**, so what people see is the exact picture
-  they send. It uses the system share sheet, or else asks to hold the picture.
+| Step              | Call             | Input                                  |
+| ----------------- | ---------------- | -------------------------------------- |
+| Testers only      | `wrapGenerate`   | `{ "to": [<id>, <id>] }`               |
+|                   | `wrapSend`       | `{ "to": [<id>, <id>], "dryRun": false }` |
+| Everyone          | `wrapGenerate`   | `{ "to": "everyone" }`                 |
+| Count first       | `wrapSend`       | `{ "to": "everyone" }`                 |
+| Send              | `wrapSend`       | `{ "to": "everyone", "dryRun": false }` |
+
+- `wrapSend` handles 100 people a call. Repeat until `remaining` is 0.
+- "everyone" skips whoever was sent this year's message before, the testers too.
+- Generating again replaces the rows, so it can be repeated on 31 December.
+
+## Privacy
+
+- The row has ids of friends and groups, never names. Names are looked up when
+  the owner opens it, and only for people in a group with them at that moment.
+- Only a session with Telegram's signed data can read a row. Access tokens and
+  the agent cannot.
+- Ranks are "top X%", among at least 50 people, and shown only up to 50%.
+- The receipt has the person's own totals. No names, no groups, no debts, and
+  amounts only when switched on.
+
+## The numbers
+
+- **Test groups** (`DEV-BOX…`, or "test" as a word in the title) are left out.
+- **Logged** is what the person typed in, personal expenses too. Recurring ones
+  log themselves and are counted apart.
+- **Last year** is compared over the same months only. The data starts on 28
+  June 2025, so a plain "3× last year" would mostly measure that.
+- **Covered** is the friend's part of bills the person paid. That is not debt.
+- **Debts** follow each person's balance with the whole group over time. With
+  simplified debts people pay whoever the app says, so a payment from A to B
+  says nothing about what A owed B. The long wait therefore names a group, and
+  "fastest to pay back" is the time from owing the group until a payment
+  cleared it, for people who paid while the group owed the viewer.
+- **Peak hour** uses when an expense was typed in. Its date is mostly midnight.
+- **Trips** are groups with mostly foreign currency, or a fifth on travel.
+- **Currencies** use today's rates, because older ones are not kept.
 
 ## Where it is
 
-- `packages/trpc/src/routers/wrapped`: `buildWrapped.ts` and `settleSpeed.ts`
-  hold the calculations and need no database. `season.ts` picks the year.
+- `packages/trpc/src/routers/wrapped`: `computeWraps.ts` and `balances.ts` hold
+  the calculations and need no database.
 - `apps/web/src/components/features/Wrapped`: `wrappedCopy.ts` has every
   sentence, `receiptImage.ts` draws the receipt.
-
-## Next
-
-- Test sharing on real phones. Telegram on Android may lack the share sheet; if
-  so, let the bot send the picture as a message, which also allows forwarding.
-- Telegram Stories need the picture at a public address.
-- A group version, and a message from the bot when it opens.

@@ -3,9 +3,6 @@ import { ymdInTimezone, wallClockMidnightInTz } from "../aws/utils/tzDate.js";
 /** Same fallback as `getMySpendByMonth`, for chats without a timezone. */
 export const DEFAULT_TIMEZONE = "Asia/Singapore";
 
-/** Fewer bills than this do not make a year worth looking back on. */
-export const MIN_BILLS = 5;
-
 /** The year to look back on: this one in December, otherwise the last one. */
 export function wrappedYear(now: Date): number {
   const { year, month } = ymdInTimezone(now, DEFAULT_TIMEZONE);

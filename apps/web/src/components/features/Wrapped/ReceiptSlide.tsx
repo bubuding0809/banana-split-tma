@@ -4,7 +4,7 @@ import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Switch } from "@repo/ui/components/switch";
 import { drawReceipt } from "./receiptImage";
 import type { Wrapped } from "./types";
-import { receiptRows } from "./wrappedCopy";
+import { receiptRank, receiptRows } from "./wrappedCopy";
 
 const link = (import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK ?? "")
   .replace("https://", "")
@@ -59,8 +59,11 @@ const ReceiptSlide = ({ data }: { data: Wrapped }) => {
         {picture && (
           <img
             src={picture.url}
-            alt={receiptRows(data, showAmounts)
-              .map(([label, value]) => `${label}: ${value}`)
+            alt={[
+              ...receiptRows(data, showAmounts).map((row) => row.join(": ")),
+              receiptRank(data),
+            ]
+              .filter(Boolean)
               .join(", ")}
             className="max-h-full max-w-full select-auto object-contain"
           />
@@ -69,6 +72,9 @@ const ReceiptSlide = ({ data }: { data: Wrapped }) => {
           <p className="text-body">Your receipt could not be drawn.</p>
         )}
       </div>
+      <p className="text-callout text-center opacity-70">
+        Only your own totals. No names, no debts.
+      </p>
       <label className="text-body flex min-h-11 w-full items-center justify-between font-medium">
         Show amounts
         <Switch checked={showAmounts} onCheckedChange={setShowAmounts} />
@@ -77,7 +83,7 @@ const ReceiptSlide = ({ data }: { data: Wrapped }) => {
         <button
           type="button"
           onClick={() => void share()}
-          className="text-body min-h-12 w-full rounded-full bg-[#1d1a12] font-semibold text-[#ffd83d] active:opacity-80"
+          className="text-body min-h-12 w-full rounded-full bg-[#ffe135] font-semibold text-[#1c1606] active:opacity-80"
         >
           Share
         </button>
