@@ -1,0 +1,280 @@
+/*
+ * The stage is 100 wide and 194 high, in units of --u, and always fits whole.
+ * What is left of the screen around it gets the same colors, because floors
+ * run on past the edges.
+ */
+.wr {
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.3s;
+  --ink: #1c1606;
+  --paper: #fffdf3;
+  color: var(--ink);
+  font-family: "Figtree Variable", system-ui, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wr-bars {
+  position: absolute;
+  inset: 0 24px auto;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+.wr-bars span {
+  flex: 1;
+  height: 3px;
+  border-radius: 99px;
+  background: #fff;
+  transition: opacity 0.2s;
+}
+.wr-bars span[data-ahead] {
+  opacity: 0.4;
+}
+/* Tap left or right, like a story. */
+.wr-tap {
+  position: absolute;
+  inset: 0 0 0 33%;
+  outline: none;
+}
+.wr-tap[data-back] {
+  inset: 0 67% 0 0;
+}
+.wr-frame {
+  container-type: size;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  pointer-events: none;
+}
+.wr-stage {
+  --u: min(1cqw, calc(100cqh / 194));
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 194);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.wr-stage > *,
+.wr-scene,
+.wr-scene > * {
+  position: absolute;
+}
+.wr-scene {
+  inset: 0;
+}
+.wr-stage button,
+.wr-stage [data-live] {
+  pointer-events: auto;
+}
+.wr-stage button {
+  cursor: pointer;
+  outline: none;
+}
+.wr-stage button:focus-visible {
+  outline: 3px solid #0a62ff;
+  outline-offset: 2px;
+}
+.wr-stage svg {
+  overflow: visible;
+}
+
+.wr-floor {
+  left: -100cqw;
+  right: -100cqw;
+  margin-bottom: -50cqh;
+  padding-bottom: 50cqh;
+  box-sizing: content-box;
+}
+.wr-fat {
+  font-family: "Bagel Fat One", system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+}
+.wr-hand {
+  font-family: Gaegu, "Comic Sans MS", cursive;
+  font-weight: 700;
+}
+.wr-line {
+  left: calc(var(--u) * 7);
+  right: calc(var(--u) * 7);
+  font-weight: 800;
+  font-size: calc(var(--u) * 7.4);
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.wr-small {
+  text-wrap: balance;
+  font-weight: 700;
+  font-size: calc(var(--u) * 4.7);
+  line-height: 1.3;
+}
+.wr-banana {
+  aspect-ratio: 1;
+}
+.wr-button {
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  border-radius: 99px;
+  font-weight: 800;
+  background: #ffe135;
+  color: var(--ink);
+  padding: calc(var(--u) * 3.6) calc(var(--u) * 9);
+  font-size: calc(var(--u) * 5.6);
+  line-height: 1.2;
+}
+.wr-button[data-plain] {
+  background: var(--paper);
+  padding: calc(var(--u) * 2.8) calc(var(--u) * 8);
+  font-size: calc(var(--u) * 4.8);
+}
+/* 44px to tap, however small the screen. */
+.wr-button::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: max(100%, 44px);
+  translate: 0 -50%;
+}
+.wr-button:active,
+.wr-note:active {
+  opacity: 0.8;
+}
+
+/* Coming in. --d is when. */
+.wr-up {
+  animation: wr-up 0.55s var(--d, 0s) cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+.wr-in {
+  animation: wr-in 0.4s var(--d, 0s) ease-out backwards;
+}
+.wr-out {
+  animation: wr-in 0.4s ease-in reverse forwards;
+}
+.wr-stamp {
+  animation: wr-stamp 0.35s var(--d, 0s) cubic-bezier(0.2, 1.4, 0.5, 1)
+    backwards;
+}
+.wr-draw {
+  stroke-dasharray: 1;
+  animation: wr-draw var(--l, 0.8s) var(--d, 0s) ease-in-out backwards;
+}
+.wr-hand-of-clock {
+  transform-origin: 41px 53px;
+  transform: rotate(30deg);
+  animation: wr-clock 1.3s 0.3s ease-out backwards;
+}
+.wr-page-off {
+  opacity: 0;
+  animation: wr-page-off 1.1s var(--d, 0s) ease-in;
+}
+@keyframes wr-up {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+@keyframes wr-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wr-stamp {
+  from {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+@keyframes wr-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes wr-clock {
+  from {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes wr-page-off {
+  from,
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--u) * 120)) rotate(var(--r));
+  }
+}
+
+/* The banana to peel. */
+.wr-peel {
+  transform-origin: 50% 100%;
+  animation: wr-wobble 1.6s ease-in-out infinite;
+}
+.wr-peel path {
+  transform-origin: 50px 138px;
+  transition:
+    transform 0.7s cubic-bezier(0.3, 1.2, 0.5, 1),
+    opacity 0.4s;
+}
+.wr-peel[data-open] {
+  animation: none;
+}
+.wr-peel[data-open] path:is([data-part="left"], [data-part="right"]) {
+  opacity: 0;
+  transition-delay: 0s, 0.5s;
+}
+.wr-peel[data-open] [data-part="left"] {
+  transform: rotate(-75deg);
+}
+.wr-peel[data-open] [data-part="right"] {
+  transform: rotate(75deg);
+}
+.wr-peel[data-open] [data-part="front"] {
+  transform: translateY(120px) scaleY(0.3);
+  opacity: 0;
+}
+.wr-peel[data-open] [data-part="inside"] {
+  opacity: 0;
+}
+@keyframes wr-wobble {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  70%,
+  90% {
+    transform: rotate(-3deg);
+  }
+  80% {
+    transform: rotate(3deg);
+  }
+}
+.wr-reveal {
+  animation: wr-reveal 0.7s 0.35s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+}
+@keyframes wr-reveal {
+  from {
+    transform: translateY(50%) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr *,
+  .wr {
+    animation: none !important;
+    transition: none !important;
+  }
+  .wr-out {
+    visibility: hidden;
+  }
+}

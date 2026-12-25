@@ -69,9 +69,9 @@ const FeatureMockup = ({ steps }: { steps: MockupStep[] }) => {
       <div
         aria-hidden
         inert
-        className="mt-5 flex max-h-96 min-h-0 flex-1 flex-col items-center"
+        className="flex min-h-0 flex-1 flex-col items-center justify-center"
       >
-        <div className="bg-background text-foreground relative min-h-0 w-full max-w-72 flex-1 overflow-hidden rounded-[30px] border-[5px] border-[#1c1606]">
+        <div className="bg-background text-foreground max-h-88 relative min-h-0 w-full max-w-72 flex-1 overflow-hidden rounded-[30px] border-[5px] border-[#1c1606]">
           <div
             key={round}
             className="starting:opacity-0 absolute inset-0 transition-opacity duration-300 [zoom:0.75]"

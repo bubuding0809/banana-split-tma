@@ -1,24 +1,22 @@
 import {
+  Aperture,
   Calendar,
-  DollarSign,
+  Check,
   Link2,
   Plus,
   Repeat,
-  Tag,
   User,
-  Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
+import { BarChart } from "@repo/ui/components/bar-chart";
 import { buttonVariants } from "@repo/ui/components/button";
 import {
   Cell,
   CellAction,
-  CellAside,
   CellCaption,
   CellChevron,
   CellContent,
-  CellLabel,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
@@ -107,61 +105,6 @@ const Row = ({
   </Cell>
 );
 
-const Friend = ({
-  name,
-  amount,
-  tap,
-}: {
-  name: string;
-  amount: string;
-  tap?: boolean;
-}) => (
-  <Cell>
-    <CellMedia variant="avatar">
-      <Avatar>
-        <AvatarFallback seed={name}>{name.charAt(0)}</AvatarFallback>
-      </Avatar>
-    </CellMedia>
-    <CellContent>
-      <CellLabel className="text-muted-foreground">{name} owes you</CellLabel>
-      <CellTitle className="text-success font-medium">{amount}</CellTitle>
-    </CellContent>
-    <CellChevron />
-    {tap && <TapDot />}
-  </Cell>
-);
-
-const GroupDebt = ({
-  title,
-  amount,
-  tap,
-}: {
-  title: string;
-  amount: string;
-  tap?: boolean;
-}) => (
-  <Cell>
-    <CellContent>
-      <CellTitle>{title}</CellTitle>
-    </CellContent>
-    <CellAside className="text-success">+ {amount}</CellAside>
-    <CellChevron />
-    {tap && <TapDot />}
-  </Cell>
-);
-
-const Balances = ({ tap }: { tap?: boolean }) => (
-  <Screen title="🙂 You">
-    <Section>
-      <SectionHeader variant="title">🤑 Collectables</SectionHeader>
-      <SectionContent>
-        <Friend name="Alex" amount="SGD 80.00" tap={tap} />
-        <Friend name="Sam" amount="SGD 12.50" />
-      </SectionContent>
-    </Section>
-  </Screen>
-);
-
 const ExpenseForm = ({ repeat, tap }: { repeat: string; tap?: boolean }) => (
   <Screen title="+ Add expense">
     <Section>
@@ -237,106 +180,19 @@ export const FEATURE_STEPS: Record<Feature, MockupStep[]> = {
       screen: <ExpenseForm repeat="Monthly" />,
     },
   ],
-  move: [
+  spending: [
     {
-      caption: "Tap a person in your balances",
-      screen: <Balances tap />,
-    },
-    {
-      caption: "Tap the group it is in",
-      enter: "sheet",
-      screen: (
-        <MockupSheet title="Settle debts?">
-          <Section>
-            <SectionHeader>Breakdown</SectionHeader>
-            <SectionContent>
-              <GroupDebt title="Bali trip" amount="SGD 60.00" tap />
-              <GroupDebt title="Flat 12" amount="SGD 20.00" />
-            </SectionContent>
-          </Section>
-        </MockupSheet>
-      ),
-    },
-    {
-      caption: "Pick where it goes",
-      enter: "sheet",
-      screen: (
-        <MockupSheet title="Move debt">
-          <Section>
-            <SectionHeader>Moving to</SectionHeader>
-            <SectionContent>
-              <Cell>
-                <CellMedia variant="avatar">
-                  <Avatar>
-                    <AvatarFallback seed="Flat 12">F</AvatarFallback>
-                  </Avatar>
-                </CellMedia>
-                <CellContent>
-                  <CellTitle className="font-semibold">Flat 12</CellTitle>
-                  <CellCaption>3 members</CellCaption>
-                </CellContent>
-                <CellChevron />
-                <TapDot />
-              </Cell>
-            </SectionContent>
-          </Section>
-        </MockupSheet>
-      ),
-    },
-    {
-      caption: "Now it is all in one group",
-      enter: "swap",
-      screen: (
-        <>
-          <Balances />
-          <div className="absolute inset-0">
-            <MockupSheet title="Settle debts?">
-              <Section>
-                <SectionHeader>Breakdown</SectionHeader>
-                <SectionContent>
-                  <GroupDebt title="Flat 12" amount="SGD 80.00" />
-                </SectionContent>
-              </Section>
-            </MockupSheet>
-          </div>
-        </>
-      ),
-    },
-  ],
-  category: [
-    {
-      caption: "Tap the name of your group",
+      caption: "Tap Snapshots in a group",
       screen: (
         <Screen title="👥 Group">
-          <Profile name="Bali trip" note="5 members" tap />
-          <div className="mx-4 grid">
-            <span className={buttonVariants()}>
-              <Plus className="size-[22px]" strokeWidth={2.4} />
-              Add expense
-            </span>
-          </div>
-        </Screen>
-      ),
-    },
-    {
-      caption: "Tap Categories",
-      screen: (
-        <Screen title="Bali trip">
+          <Profile name="Bali trip" note="5 members" />
           <Section>
-            <SectionHeader>Group</SectionHeader>
             <SectionContent>
-              <Row icon={<Users />} color="cyan" label="Members" value="5" />
               <Row
-                icon={<DollarSign />}
-                color="blue"
-                label="Currency"
-                value="SGD"
-              />
-              <Row
-                icon={<Tag />}
-                color="green"
-                label="Categories"
-                value="Manage"
+                icon={<Aperture />}
+                color="red"
+                label="Snapshots"
+                value="0"
                 tap
               />
             </SectionContent>
@@ -345,18 +201,17 @@ export const FEATURE_STEPS: Record<Feature, MockupStep[]> = {
       ),
     },
     {
-      caption: "Tap Create custom category",
+      caption: "Tap Add snapshot",
       screen: (
-        <Screen title="Categories">
+        <Screen title="📸 Snapshots">
           <Section>
-            <SectionHeader>Custom</SectionHeader>
             <SectionContent>
               <Cell tone="primary">
                 <CellMedia>
                   <Plus />
                 </CellMedia>
                 <CellContent>
-                  <CellTitle>Create custom category</CellTitle>
+                  <CellTitle>Add snapshot</CellTitle>
                 </CellContent>
                 <TapDot />
               </Cell>
@@ -366,18 +221,43 @@ export const FEATURE_STEPS: Record<Feature, MockupStep[]> = {
       ),
     },
     {
-      caption: "Name it. The emoji follows",
+      caption: "Pick the expenses",
       screen: (
-        <Screen title="New category">
-          <span className="bg-card animate-mockup-pop mx-auto mb-5 grid size-[88px] place-items-center rounded-[28px] text-[50px]">
-            🎤
-          </span>
+        <Screen title="📸 Create snapshot">
           <Section>
-            <SectionHeader>Name</SectionHeader>
+            <SectionHeader>
+              Include expenses <span>3 selected</span>
+            </SectionHeader>
             <SectionContent>
-              <Cell>
-                <CellTitle className="animate-mockup-type">Karaoke</CellTitle>
-              </Cell>
+              {["🏝️ Villa", "🍜 Dinner", "🛵 Scooters"].map((label) => (
+                <Cell key={label}>
+                  <CellContent>
+                    <CellTitle>{label}</CellTitle>
+                  </CellContent>
+                  <Check className="text-primary size-5" />
+                </Cell>
+              ))}
+            </SectionContent>
+          </Section>
+        </Screen>
+      ),
+    },
+    {
+      caption: "See where it went",
+      screen: (
+        <Screen title="Bali trip">
+          <Section>
+            <SectionHeader>By category · your share</SectionHeader>
+            <SectionContent>
+              <BarChart
+                aria-label="Your share by category"
+                data={[
+                  { key: "stay", label: "🏝️ Travel", value: 300 },
+                  { key: "food", label: "🍜 Food", value: 180 },
+                  { key: "ride", label: "🛵 Transport", value: 60 },
+                ]}
+                formatValue={(value) => `$${value}`}
+              />
             </SectionContent>
           </Section>
         </Screen>

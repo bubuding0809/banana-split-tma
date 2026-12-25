@@ -14,20 +14,16 @@ const wrappedSchema = statsSchema
   .omit({
     version: true,
     owedToMe: true,
-    owedByMe: true,
     paidMe: true,
-    paidByMe: true,
   })
   .extend({
     year: z.number(),
     people: z.array(shape.people.element.omit({ userId: true }).extend(name)),
-    /** Who owed the owner the most, and whom the owner owed the most. */
+    /** Who owed the owner the most. */
     topDebtor: debt.nullable(),
-    topCreditor: debt.nullable(),
-    /** Who paid the owner back, and who got paid back by the owner. */
+    /** Who paid the owner back. */
     quickest: speed.nullable(),
     slowest: speed.nullable(),
-    quickestByMe: speed.nullable(),
   });
 
 /** Once may be luck. */
@@ -61,16 +57,9 @@ export async function getWrapped(
   });
   const parsed = statsSchema.safeParse(row?.stats);
   if (!parsed.success) return { year, wrapped: null };
-  const {
-    version: _,
-    owedToMe,
-    owedByMe,
-    paidMe,
-    paidByMe,
-    ...stats
-  } = parsed.data;
+  const { version: _, owedToMe, paidMe, ...stats } = parsed.data;
 
-  const ids = [stats.people, owedToMe, owedByMe, paidMe, paidByMe]
+  const ids = [stats.people, owedToMe, paidMe]
     .flat()
     .map((entry) => BigInt(entry.userId));
   const users = await db.user.findMany({
@@ -103,13 +92,11 @@ export async function getWrapped(
       year,
       people: named(stats.people).slice(0, 5),
       topDebtor: named(owedToMe)[0] ?? null,
-      topCreditor: named(owedByMe)[0] ?? null,
       quickest,
       slowest:
         last && last.userId !== quickest?.userId && last.hours >= SLOW_HOURS
           ? last
           : null,
-      quickestByMe: named(paidByMe).find(isHabit) ?? null,
     },
   };
 }

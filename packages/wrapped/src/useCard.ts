@@ -1,24 +1,21 @@
 import { useEffect, useState } from "react";
-import { drawReceipt } from "./receiptImage";
-import type { Wrapped } from "./types";
-import { receiptRank, receiptRows } from "./wrappedCopy";
+import { drawCard } from "./shareCard";
+import type { Card } from "./wrappedCopy";
 
 /** The picture to share. Drawn ahead, so that sharing can start on a tap. */
-export const useReceipt = (
-  data: Wrapped,
-  { showAmounts, link }: { showAmounts: boolean; link: string }
-) => {
+export const useCard = (card: Card, link: string) => {
   const [picture, setPicture] = useState<{ file: File; url: string }>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let url: string | undefined;
     let stale = false;
-    drawReceipt(data, { showAmounts, link })
+    drawCard(card, link)
       .then((blob) => {
         if (stale) return;
-        const name = `banana-splitz-${data.year}.png`;
-        const file = new File([blob], name, { type: "image/png" });
+        const file = new File([blob], "banana-wrapped.png", {
+          type: "image/png",
+        });
         url = URL.createObjectURL(blob);
         setPicture({ file, url });
       })
@@ -27,13 +24,10 @@ export const useReceipt = (
       stale = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [data, showAmounts, link]);
+  }, [card, link]);
 
-  const alt = [
-    ...receiptRows(data, showAmounts).map((row) => row.join(": ")),
-    receiptRank(data),
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const alt = [card.title, ...card.rows.map((row) => row.join(": "))].join(
+    ", "
+  );
   return { picture, failed, alt };
 };
