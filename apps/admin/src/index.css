@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@source "../../../packages/wrapped/src";
 
 @custom-variant dark (&:is(.dark *));
 

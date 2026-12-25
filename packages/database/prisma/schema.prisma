@@ -95,14 +95,16 @@ model Nudge {
   @@index([senderId, receiverId, sentAt])
 }
 
-/// A person's year in numbers, for Banana Wrapped. Written by a batch and only
-/// shown to that person. Holds ids of friends and groups, never their names.
+/// A person's year in numbers, for Banana Wrapped. Written by a batch, checked
+/// on the admin page and then shown to that person. Holds ids of friends and groups, never their names.
 model YearWrap {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      BigInt
   year        Int
   stats       Json // See statsSchema in packages/trpc/src/routers/wrapped
   generatedAt DateTime
+  /// Until then its owner sees nothing.
+  releasedAt  DateTime?
 
   @@id([userId, year])
 }

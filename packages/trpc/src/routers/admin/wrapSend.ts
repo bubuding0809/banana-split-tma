@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { adminProcedure } from "../../trpc.js";
-import { sendWraps } from "../wrapped/sendWraps.js";
+import { MAX_SEND, sendWraps } from "../wrapped/sendWraps.js";
 
 export default adminProcedure
   .input(
     z.object({
-      to: z.union([z.array(z.number()).min(1).max(100), z.literal("everyone")]),
-      /** Only counts who would get it. Say `false` to really send. */
-      dryRun: z.boolean().default(true),
+      userIds: z.array(z.bigint()).min(1).max(MAX_SEND),
+      /** Also message those who have the message already. */
+      again: z.boolean().default(false),
     })
   )
   .mutation(({ input, ctx }) =>
-    sendWraps(ctx, input.to, { dryRun: input.dryRun })
+    sendWraps(ctx, input.userIds, { again: input.again })
   );

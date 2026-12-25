@@ -27,21 +27,28 @@ const wrappedSchema = statsSchema
       .nullable(),
   });
 
-const outputSchema = z.object({
+export const wrappedOutputSchema = z.object({
   year: z.number(),
   /** Null when there is nothing to look back on. */
   wrapped: wrappedSchema.nullable(),
 });
 
-export async function getMyWrappedHandler(
-  callerId: number,
+/**
+ * A person's Wrapped as that person sees it. `preview` is for the admin page,
+ * before it is released.
+ */
+export async function getWrapped(
+  ownerId: number,
   db: Db,
-  now: Date = new Date()
-): Promise<z.infer<typeof outputSchema>> {
+  { preview, now = new Date() }: { preview: boolean; now?: Date }
+): Promise<z.infer<typeof wrappedOutputSchema>> {
   const year = wrappedYear(now);
-  const userId = BigInt(callerId);
+  const userId = BigInt(ownerId);
   const row = await db.yearWrap.findUnique({
-    where: { userId_year: { userId, year } },
+    where: {
+      userId_year: { userId, year },
+      ...(!preview && { releasedAt: { not: null } }),
+    },
     select: { stats: true },
   });
   const parsed = statsSchema.safeParse(row?.stats);
@@ -95,5 +102,7 @@ export async function getMyWrappedHandler(
 
 export default protectedProcedure
   // Zod drops the ids, so they never leave the server.
-  .output(outputSchema)
-  .query(({ ctx }) => getMyWrappedHandler(viewerId(ctx.session), ctx.db));
+  .output(wrappedOutputSchema)
+  .query(({ ctx }) =>
+    getWrapped(viewerId(ctx.session), ctx.db, { preview: false })
+  );

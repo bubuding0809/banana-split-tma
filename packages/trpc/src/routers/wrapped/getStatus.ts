@@ -5,7 +5,7 @@ import { viewerId } from "./session.js";
 
 const outputSchema = z.object({ year: z.number(), available: z.boolean() });
 
-/** Whether to show the banner. Without a row there is nothing to open. */
+/** Whether to show the banner. Without a released row there is nothing to open. */
 export async function getStatusHandler(
   callerId: number,
   db: Db,
@@ -14,7 +14,7 @@ export async function getStatusHandler(
   const year = wrappedYear(now);
   if (!isWrappedSeason(now)) return { year, available: false };
   const rows = await db.yearWrap.count({
-    where: { userId: BigInt(callerId), year },
+    where: { userId: BigInt(callerId), year, releasedAt: { not: null } },
   });
   return { year, available: rows > 0 };
 }

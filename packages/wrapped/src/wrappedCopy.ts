@@ -1,4 +1,3 @@
-import { isSignificantAmount } from "@/utils/financial";
 import type { Wrapped } from "./types";
 
 export type Tone = "banana" | "ink" | "brown" | "green" | "cream";
@@ -24,6 +23,8 @@ export interface Slide {
   /** Expenses per month, January first. */
   months?: number[];
 }
+
+const isSignificantAmount = (amount: number) => amount >= 0.01;
 
 type Maybe<T> = T | null | undefined | false;
 

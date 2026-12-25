@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Switch } from "@repo/ui/components/switch";
-import { drawReceipt } from "./receiptImage";
-import type { Wrapped } from "./types";
-import { receiptRank, receiptRows } from "./wrappedCopy";
+import { type Wrapped, useReceipt } from "@repo/wrapped";
 
 const link = (import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK ?? "")
   .replace("https://", "")
@@ -13,27 +11,7 @@ const link = (import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK ?? "")
 const ReceiptSlide = ({ data }: { data: Wrapped }) => {
   const { show } = useSnackbar();
   const [showAmounts, setShowAmounts] = useState(false);
-  const [picture, setPicture] = useState<{ file: File; url: string }>();
-  const [failed, setFailed] = useState(false);
-
-  // Drawn ahead, because sharing has to start right when the user taps.
-  useEffect(() => {
-    let url: string | undefined;
-    let stale = false;
-    drawReceipt(data, { showAmounts, link })
-      .then((blob) => {
-        if (stale) return;
-        const name = `banana-splitz-${data.year}.png`;
-        const file = new File([blob], name, { type: "image/png" });
-        url = URL.createObjectURL(blob);
-        setPicture({ file, url });
-      })
-      .catch(() => !stale && setFailed(true));
-    return () => {
-      stale = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [data, showAmounts]);
+  const { picture, failed, alt } = useReceipt(data, { showAmounts, link });
 
   const canShare =
     !!picture && !!navigator.canShare?.({ files: [picture.file] });
@@ -59,12 +37,7 @@ const ReceiptSlide = ({ data }: { data: Wrapped }) => {
         {picture && (
           <img
             src={picture.url}
-            alt={[
-              ...receiptRows(data, showAmounts).map((row) => row.join(": ")),
-              receiptRank(data),
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            alt={alt}
             className="max-h-full max-w-full select-auto object-contain"
           />
         )}

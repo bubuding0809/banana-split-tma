@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionWithScope } from "../../middleware/chatScope.js";
 import type { BroadcastContext } from "../../services/broadcast.js";
 import type { Db } from "../../trpc.js";
-import { getMyWrappedHandler } from "./getMyWrapped.js";
+import { getWrapped } from "./getMyWrapped.js";
 import { getStatusHandler } from "./getStatus.js";
+import { listWraps } from "./listWraps.js";
 import { isWrappedSeason, monthStarts, wrappedYear } from "./season.js";
 import { sendWraps } from "./sendWraps.js";
 import { viewerId } from "./session.js";
@@ -40,7 +41,12 @@ const stats: WrapStats = {
 };
 
 const mockDb = () => ({
-  yearWrap: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn() },
+  yearWrap: {
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    updateMany: vi.fn(),
+  },
   user: { findMany: vi.fn() },
   chat: { findMany: vi.fn() },
   broadcastDelivery: { findMany: vi.fn() },
@@ -58,10 +64,14 @@ describe("getMyWrapped", () => {
     db.user.findMany.mockResolvedValue([{ id: 3n, firstName: "Alex" }]);
     db.chat.findMany.mockResolvedValue([{ id: -8n, title: "Flat" }]);
 
-    const { wrapped } = await getMyWrappedHandler(1, asDb(), NOW);
+    const { wrapped } = await getWrapped(1, asDb(), {
+      preview: false,
+      now: NOW,
+    });
 
     expect(db.yearWrap.findUnique.mock.calls[0]![0].where).toEqual({
       userId_year: { userId: 1n, year: 2026 },
+      releasedAt: { not: null },
     });
     const shared = {
       type: { not: "private" },
@@ -80,11 +90,23 @@ describe("getMyWrapped", () => {
     });
   });
 
+  it("shows one that is not released only as a preview", async () => {
+    db.yearWrap.findUnique.mockResolvedValue(null);
+    await getWrapped(1, asDb(), { preview: true, now: NOW });
+    expect(db.yearWrap.findUnique.mock.calls[0]![0].where).toEqual({
+      userId_year: { userId: 1n, year: 2026 },
+    });
+  });
+
   it("has nothing without a row, or with one it cannot read", async () => {
     db.yearWrap.findUnique.mockResolvedValueOnce(null);
-    expect((await getMyWrappedHandler(1, asDb(), NOW)).wrapped).toBeNull();
+    expect(
+      (await getWrapped(1, asDb(), { preview: false, now: NOW })).wrapped
+    ).toBeNull();
     db.yearWrap.findUnique.mockResolvedValueOnce({ stats: { version: 0 } });
-    expect((await getMyWrappedHandler(1, asDb(), NOW)).wrapped).toBeNull();
+    expect(
+      (await getWrapped(1, asDb(), { preview: false, now: NOW })).wrapped
+    ).toBeNull();
   });
 });
 
@@ -118,63 +140,81 @@ describe("season", () => {
     db.yearWrap.count.mockResolvedValue(1);
     const status = (now: Date) => getStatusHandler(1, asDb(), now);
     expect(await status(january)).toEqual({ year: 2026, available: true });
+    expect(db.yearWrap.count.mock.calls[0]![0].where.releasedAt).toEqual({
+      not: null,
+    });
     expect((await status(new Date("2027-02-02"))).available).toBe(false);
     db.yearWrap.count.mockResolvedValue(0);
     expect((await status(NOW)).available).toBe(false);
   });
 });
 
-describe("sendWraps", () => {
+describe("sending", () => {
   const url = "https://t.me/some_bot?startapp=wrapped2026";
-  const send = (to: number[] | "everyone", dryRun = false) =>
+  const send = (userIds: bigint[], again = false) =>
     sendWraps(
       {
         db: asDb(),
-        teleBot: {
-          getMe: async () => ({ username: "some_bot" }),
-        },
+        teleBot: { getMe: async () => ({ username: "some_bot" }) },
       } as unknown as BroadcastContext,
-      to,
-      { dryRun, now: NOW }
+      userIds,
+      { again, now: NOW }
     );
   beforeEach(() => {
     db.yearWrap.findMany.mockResolvedValue(
-      [1n, 2n, 3n].map((userId) => ({ userId }))
+      [1n, 2n, 3n, 4n].map((userId) => ({
+        userId,
+        stats,
+        user: { firstName: `Friend ${userId}` },
+      }))
     );
-    // 3 never started the bot, 1 already has the message.
-    db.chat.findMany.mockResolvedValue([{ id: 1n }, { id: 2n }]);
-    db.broadcastDelivery.findMany.mockResolvedValue([{ userId: 1n }]);
-    createBroadcast.mockResolvedValue({ successCount: 1, failCount: 0 });
+    // 3 never started the bot, 1 already has the message, 4 failed before.
+    db.chat.findMany.mockResolvedValue([{ id: 1n }, { id: 2n }, { id: 4n }]);
+    db.broadcastDelivery.findMany.mockResolvedValue([
+      { userId: 1n, status: "SENT" },
+      { userId: 1n, status: "FAILED" },
+      { userId: 4n, status: "FAILED" },
+    ]);
+    createBroadcast.mockResolvedValue({ successCount: 2, failCount: 0 });
   });
 
-  it("goes once to everyone the bot can write to", async () => {
-    expect(await send("everyone")).toEqual({
-      withWrap: 3,
-      cannotReceive: 1,
-      alreadyTried: 1,
-      sent: 1,
+  it("releases first, then messages who does not have it yet", async () => {
+    createBroadcast.mockImplementation(async () => {
+      expect(db.yearWrap.updateMany).toHaveBeenCalledOnce();
+      return { successCount: 2, failCount: 0 };
+    });
+    expect(await send([1n, 2n, 3n, 4n])).toEqual({
+      released: 4,
+      sent: 2,
       failed: 0,
-      remaining: 0,
+      cannotMessage: 1,
+      skipped: 1,
     });
     expect(createBroadcast.mock.calls[0]![1]).toMatchObject({
-      targetUserIds: [2],
+      targetUserIds: [2, 4],
       button: { url },
     });
-    expect(
-      db.broadcastDelivery.findMany.mock.calls[0]![0].where.broadcast
-    ).toEqual({ buttonUrl: url });
-  });
-
-  it("sends nothing in a dry run", async () => {
-    expect(await send("everyone", true)).toMatchObject({
-      sent: 0,
-      remaining: 1,
+    expect(db.yearWrap.updateMany.mock.calls[0]![0]).toEqual({
+      where: { year: 2026, userId: { in: [1n, 2n, 3n, 4n] }, releasedAt: null },
+      data: { releasedAt: NOW },
     });
-    expect(createBroadcast).not.toHaveBeenCalled();
   });
 
-  it("can send again to people who are named", async () => {
-    await send([1, 2]);
-    expect(createBroadcast.mock.calls[0]![1].targetUserIds).toEqual([1, 2]);
+  it("messages somebody twice only when asked", async () => {
+    db.yearWrap.findMany.mockResolvedValue([{ userId: 1n }]);
+    expect(await send([1n])).toMatchObject({ sent: 0, skipped: 1 });
+    expect(createBroadcast).not.toHaveBeenCalled();
+    await send([1n], true);
+    expect(createBroadcast.mock.calls[0]![1].targetUserIds).toEqual([1]);
+  });
+
+  it("lists how far everybody is", async () => {
+    const { people } = await listWraps(asDb(), NOW);
+    expect(people.map((p) => [p.message, p.canMessage, p.expenses])).toEqual([
+      ["sent", true, 9],
+      ["none", true, 9],
+      ["none", false, 9],
+      ["failed", true, 9],
+    ]);
   });
 });

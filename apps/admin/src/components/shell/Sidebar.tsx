@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { LogOut, MessageSquare, Send, History } from "lucide-react";
+import { Gift, LogOut, MessageSquare, Send, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Session } from "@/hooks/useSession";
 
@@ -44,6 +44,14 @@ export function Sidebar({ session, onLogout }: Props) {
             </NavLink>
           </li>
         </ul>
+        <NavLink
+          to="/wrapped"
+          className={({ isActive }) =>
+            `hover:bg-muted mt-4 flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${isActive ? "bg-muted font-medium" : ""}`
+          }
+        >
+          <Gift className="h-3.5 w-3.5" /> Wrapped
+        </NavLink>
       </nav>
 
       <div className="flex flex-col gap-1 border-t px-3 py-3">

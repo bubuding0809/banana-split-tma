@@ -7,37 +7,38 @@ page in December and January.
 ## How it works
 
 1. `admin.wrapGenerate` works out everybody's year in one pass, because the
-   percentiles need everybody, and writes one `YearWrap` row a person.
-2. `wrapped.getMyWrapped` reads the row of the person Telegram signed for.
-   No row, no banner and no story.
-3. `admin.wrapSend` has the bot tell people, with a button to
+   percentiles need everybody, and writes one `YearWrap` row a person. Nobody
+   sees theirs yet.
+2. `admin.wrapSend` releases the rows of the people it is given (`releasedAt`)
+   and has the bot tell them, with a button to
    `t.me/<bot>?startapp=wrapped2026`. It is a normal broadcast, so it can be
    edited and retracted on the broadcast page.
+3. `wrapped.getMyWrapped` reads the row of the person Telegram signed for.
+   Until it is released there is no banner and no story.
 4. The receipt is drawn on the phone. The picture is never uploaded.
 
 ## Running it
 
-Both endpoints are tRPC mutations that need the admin `x-api-key`, and answer
-with counts only.
+On the admin site, under Wrapped:
 
-| Step              | Call             | Input                                  |
-| ----------------- | ---------------- | -------------------------------------- |
-| Testers only      | `wrapGenerate`   | `{ "to": [<id>, <id>] }`               |
-|                   | `wrapSend`       | `{ "to": [<id>, <id>], "dryRun": false }` |
-| Everyone          | `wrapGenerate`   | `{ "to": "everyone" }`                 |
-| Count first       | `wrapSend`       | `{ "to": "everyone" }`                 |
-| Send              | `wrapSend`       | `{ "to": "everyone", "dryRun": false }` |
+1. **Work out numbers.** Tells nobody. Can be repeated, also on 31 December:
+   it replaces the numbers, and released ones stay released.
+2. **Open a name** to go through that person's deck.
+3. **Send** from the deck, or tick people and send to all of them. Start with
+   the testers.
 
-- `wrapSend` handles 100 people a call. Repeat until `remaining` is 0.
-- "everyone" skips whoever was sent this year's message before, the testers too.
-- Generating again replaces the rows, so it can be repeated on 31 December.
+Who has the message is skipped, unless you press "Send again" in their deck. Who
+never started the bot only gets the banner. The page sends in batches of 50, and
+stopping halfway is safe: send again and it carries on.
 
 ## Privacy
 
 - The row has ids of friends and groups, never names. Names are looked up when
   the owner opens it, and only for people in a group with them at that moment.
-- Only a session with Telegram's signed data can read a row. Access tokens and
+- In the app, only a session with Telegram's signed data can read a row. Access tokens and
   the agent cannot.
+- Admins can open anybody's deck to check it, debts and personal spending
+  included. Every look is logged as `admin.wrap.previewed`.
 - Ranks are "top X%", among at least 50 people, and shown only up to 50%.
 - The receipt has the person's own totals. No names, no groups, no debts, and
   amounts only when switched on.
@@ -63,5 +64,7 @@ with counts only.
 
 - `packages/trpc/src/routers/wrapped`: `computeWraps.ts` and `balances.ts` hold
   the calculations and need no database.
-- `apps/web/src/components/features/Wrapped`: `wrappedCopy.ts` has every
-  sentence, `receiptImage.ts` draws the receipt.
+- `packages/wrapped`: the deck, for the app and the admin site. `wrappedCopy.ts`
+  has every sentence, `receiptImage.ts` draws the receipt.
+- `apps/web/src/components/features/Wrapped` and
+  `apps/admin/src/components/wrapped`: the pages around it.
