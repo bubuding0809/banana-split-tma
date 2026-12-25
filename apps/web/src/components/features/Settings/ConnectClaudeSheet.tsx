@@ -1,4 +1,8 @@
-import { hapticFeedback, openLink } from "@telegram-apps/sdk-react";
+import {
+  hapticFeedback,
+  openLink,
+  useLaunchParams,
+} from "@telegram-apps/sdk-react";
 import { Button } from "@repo/ui/components/button";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import banana from "@/assets/banana-sparkly.webp";
@@ -10,6 +14,9 @@ const addToClaudeUrl = (connectUrl: string) =>
   "https://claude.ai/customize/connectors?modal=add-custom-connector" +
   `&connectorName=Banana%20Splitz&connectorUrl=${encodeURIComponent(connectUrl)}`;
 
+/** Claude's phone app opens links to this page itself. */
+const BACK_TO_CLAUDE = "https://claude.ai/settings/connectors";
+
 interface ConnectClaudeSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -17,6 +24,8 @@ interface ConnectClaudeSheetProps {
   onCopy: () => void;
   /** Claude was opened, and has not connected yet. */
   waiting: boolean;
+  /** Telegram said yes. Claude only has to come to the front. */
+  finishing: boolean;
   onStart: () => void;
 }
 
@@ -27,8 +36,14 @@ export default function ConnectClaudeSheet({
   connectUrl,
   onCopy,
   waiting,
+  finishing,
   onStart,
 }: ConnectClaudeSheetProps) {
+  const isIPhone = useLaunchParams().platform === "ios";
+  const addToClaude = () => {
+    onStart();
+    openLink(addToClaudeUrl(connectUrl));
+  };
   return (
     <TelegramDrawer
       open={open}
@@ -48,24 +63,32 @@ export default function ConnectClaudeSheet({
             <AppLogo name="Claude" className="rounded-tile size-[76px]" />
           </div>
           <p className="text-body mt-5 text-balance">
-            {waiting
-              ? "Waiting for Claude. Finish there, then come back."
-              : "Tell Claude “$12 for lunch”, and it's in Banana."}
+            {finishing
+              ? `Almost done. Go back to Claude to finish${isIPhone ? ", or tap ◀\uFE0E Claude at the top left" : ""}.`
+              : waiting
+                ? "Waiting for Claude…"
+                : "Tell Claude “$12 for lunch”, and it's in Banana."}
           </p>
         </div>
       </DrawerBody>
       <DrawerFooter>
-        <Button
-          onClick={() => {
-            onStart();
-            openLink(addToClaudeUrl(connectUrl));
-          }}
-        >
-          Add to Claude
-        </Button>
-        <Button variant="ghost" onClick={onCopy}>
-          Copy link instead
-        </Button>
+        {waiting ? (
+          <>
+            <Button onClick={() => openLink(BACK_TO_CLAUDE)}>
+              Back to Claude
+            </Button>
+            <Button variant="ghost" onClick={addToClaude}>
+              Start again
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={addToClaude}>Add to Claude</Button>
+            <Button variant="ghost" onClick={onCopy}>
+              Copy link instead
+            </Button>
+          </>
+        )}
       </DrawerFooter>
     </TelegramDrawer>
   );

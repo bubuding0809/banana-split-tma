@@ -5,9 +5,17 @@ import { type Db, protectedProcedure } from "../../trpc.js";
 /** An app that was not used for this long has to be connected again. */
 export const CONNECTION_IDLE_DAYS = 90;
 
+/** How long an app has to collect its code after the Telegram login. */
+export const CONNECT_CODE_MS = 5 * 60_000;
+
+/** What Claude is called here. Other programs say that they are on a computer. */
+export const CLAUDE_NAME = "Claude";
+
 const outputSchema = z.object({
   /** What people paste into Claude. Null while connecting is switched off. */
   connectUrl: z.string().nullable(),
+  /** Telegram said yes to Claude, but Claude has not come back for it yet. */
+  finishing: z.boolean(),
   apps: z.array(
     z.object({
       id: z.string(),
@@ -50,7 +58,16 @@ export const listConnectedAppsHandler = async (db: Db, userId?: number) => {
     select: { id: true, name: true, createdAt: true, lastUsedAt: true },
     orderBy: { createdAt: "desc" },
   });
-  return { connectUrl: connectUrl(), apps };
+  const latest = await db.connectedApp.findFirst({
+    where: { userId: BigInt(userId), name: CLAUDE_NAME },
+    select: { generation: true, createdAt: true, revokedAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+  const finishing =
+    latest?.generation === 0 &&
+    !latest.revokedAt &&
+    Date.now() - latest.createdAt.getTime() < CONNECT_CODE_MS;
+  return { connectUrl: connectUrl(), finishing, apps };
 };
 
 export default protectedProcedure

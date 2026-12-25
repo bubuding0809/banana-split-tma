@@ -18,12 +18,12 @@ import {
 } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import banana from "@/assets/banana-sparkly.webp";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
 import AppLogo from "./AppLogo";
+import SittingBanana from "./SittingBanana";
 import ConnectClaudeSheet from "./ConnectClaudeSheet";
 
 const WAITING_POLL_MS = 3000;
@@ -108,6 +108,17 @@ export default function ConnectedAppsSubPage({
   const hasClaude = apps.some((app) => app.name.startsWith("Claude"));
   const offersClaude = !!connectUrl && !hasClaude;
 
+  const finishing = !hasClaude && !!data?.finishing;
+
+  // People come back here from the Telegram login, and still have to go on.
+  useEffect(() => {
+    if (!finishing) return;
+    setWaiting(true);
+    onGuideOpenChange(true);
+    hapticFeedback.notificationOccurred("warning");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time
+  }, [finishing]);
+
   useEffect(() => {
     if (!waiting || !hasClaude) return;
     setWaiting(false);
@@ -128,7 +139,7 @@ export default function ConnectedAppsSubPage({
           </p>
         </div>
         {/* Sits on the card below. */}
-        <img src={banana} alt="" className="-mb-px h-24 flex-none" />
+        <SittingBanana className="-mb-px" />
       </div>
       <Section>
         <SectionContent>
@@ -219,6 +230,7 @@ export default function ConnectedAppsSubPage({
             void handleCopy(connectUrl);
           }}
           waiting={waiting}
+          finishing={finishing}
           onStart={() => setWaiting(true)}
         />
       )}
