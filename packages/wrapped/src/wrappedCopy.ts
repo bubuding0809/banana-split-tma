@@ -207,7 +207,6 @@ export const wrappedTexts = (data: Wrapped) => {
   const [closest] = data.people;
   const [category] = data.habits.categories;
   const [spent] = data.spending;
-  const split = shared && money(shared.total);
 
   return {
     cover: {
@@ -224,23 +223,27 @@ export const wrappedTexts = (data: Wrapped) => {
     },
     category: category && `${category.title} again? You really like that.`,
     grewUp: "Banana grew up this year",
-    justYou: personal
-      ? split
-        ? `You split ${split} with friends. This was just you.`
-        : "Banana is for just you too."
-      : split
-        ? `You split ${split} with friends. And the rest?`
-        : "Banana is for just you too.",
-    justYouRows: (personal
-      ? [
-          ["Expenses", number(personal.count)],
-          ["Spent", money(personal.amount)],
-        ]
-      : [
-          ["Lunch", "$6"],
-          ["Grab home", "$14"],
-          ["Haircut", "$28"],
-        ]) as Rows,
+    split: shared && {
+      headline: `You split ${money(shared.total)} with friends.`,
+      rows: [
+        ["Your share", money(shared.share)],
+        ["You paid", money(shared.paid)],
+      ] as Rows,
+    },
+    /** Instead, for who has not split anything. */
+    justYou: {
+      headline: "Banana is for just you too.",
+      rows: (personal
+        ? [
+            ["Expenses", number(personal.count)],
+            ["Spent", money(personal.amount)],
+          ]
+        : [
+            ["Lunch", "$6"],
+            ["Grab home", "$14"],
+            ["Haircut", "$28"],
+          ]) as Rows,
+    },
     spending:
       spent &&
       `Where did ${year} go? ${spent.percent}% went to ${spent.title}.`,

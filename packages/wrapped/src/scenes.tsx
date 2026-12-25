@@ -632,20 +632,27 @@ const grewUp: Draw = ({ data, actions }) => {
 };
 
 const justYou: Draw = ({ data, actions }) => {
-  const { justYou: line, justYouRows: rows } = wrappedTexts(data);
+  const { split, justYou: alone } = wrappedTexts(data);
+  const { headline, rows } = split ?? alone;
+  const banana = split ? "cash" : "sinking-in-bath";
   return {
     page: "#6cc4ff",
-    banana: "sinking-in-bath",
-    says: `${line} Your own page is for what you don't split.`,
+    banana,
+    says: split
+      ? `${headline} ${rows.map((row) => row.join(" ")).join(". ")}.`
+      : `${headline} Your own page is for what you don't split.`,
     art: (
       <>
-        <Banana name="sinking-in-bath" style={at({ l: 14, t: 9, w: 72 })} />
+        <Banana
+          name={banana}
+          style={at(split ? { l: 5, t: 6, w: 90 } : { l: 14, t: 9, w: 72 })}
+        />
         <Floor h={108} color="#1463b8" />
         <div
           className="wr-line wr-in"
           style={at({ t: 89, delay: 0.2 }, { color: PAPER })}
         >
-          {line}
+          {headline}
         </div>
         <div
           className="wr-hand wr-up"
@@ -653,7 +660,7 @@ const justYou: Draw = ({ data, actions }) => {
             {
               l: 9,
               r: 9,
-              t: data.personal ? 121 : 115,
+              t: rows.length > 2 ? 115 : 121,
               size: 8,
               turn: -2,
               delay: 0.4,
@@ -666,7 +673,7 @@ const justYou: Draw = ({ data, actions }) => {
             }
           )}
         >
-          <span style={{ color: RED }}>Just me</span>
+          {!split && <span style={{ color: RED }}>Just me</span>}
           {rows.map(([label, value], i) => (
             <div
               key={label}
