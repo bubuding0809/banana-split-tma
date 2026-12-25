@@ -436,7 +436,7 @@ pnpm install
 cp packages/database/.env.example packages/database/.env
 cp apps/web/.env.example apps/web/.env.local
 # Edit apps/web/.env.local with your Tailscale URLs — see "Local Development Tunneling" below.
-# Ask a teammate for VITE_API_KEY and the Telegram bot token if the project uses them.
+# Ask a teammate for the Telegram bot token.
 
 # Start local Postgres (pinned to postgres:17 in docker-compose.yaml; data persists in a named volume)
 docker compose up -d postgres
@@ -469,7 +469,7 @@ Each app validates its required env at boot (mostly via `@t3-oss/env-core`, see 
 
 **Cross-app variable consistency rules** — these have to match across apps to authenticate:
 
-- `API_KEY` on `apps/bot` **must equal** `API_KEY` on `apps/lambda` (bot calls lambda's tRPC with `x-api-key`). Same value also goes into `VITE_API_KEY` on `apps/web` and `apps/admin`.
+- `API_KEY` on `apps/bot` **must equal** `API_KEY` on `apps/lambda` (bot calls lambda's tRPC with `x-api-key`). It is the master key: never put it in a `VITE_` variable, because those end up in the page for anyone to read. The web app signs in with Telegram only.
 - `INTERNAL_AGENT_KEY` on `apps/bot` **must equal** `INTERNAL_AGENT_KEY` on `apps/lambda`.
 - `TELEGRAM_BOT_TOKEN` on `apps/bot` and `apps/lambda` both point at the **same** bot — use `@BananaSplitzStgBot` (the staging bot) for local dev, not the prod bot.
 - `MINI_APP_DEEPLINK` in `apps/bot` is the Telegram deep link (`https://t.me/<BotUsername>?startapp`), **not** your tunnel URL. The tunnel URL goes into `VITE_TRPC_URL` in `apps/web/.env.local` (pointing at your `:8081` backend funnel).
