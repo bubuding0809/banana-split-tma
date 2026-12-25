@@ -40,21 +40,48 @@ const hourName = (hour: number) =>
 const busiestMonth = (months: number[]) =>
   months.indexOf(Math.max(...months)) + 1;
 
-/** Further down it is not much of a title. */
+/** Further down it is not much to brag about. */
 const TITLE_RANK = 25;
 
-/** What kind of bill logger somebody is. */
-export const loggerTitle = ({ top, logged, when }: Wrapped): string => {
-  if (top.logged !== null && top.logged <= TITLE_RANK)
-    return `I'm a top ${top.logged}% bill logger`;
-  if (!logged.count) return "I let others do the logging";
-  if (!when) return "I'm a now-and-then bill logger";
+type Persona = [who: string, says: string];
+
+/** By what they buy most, for who hardly logs. Titles of the base categories. */
+const BUYERS: Record<string, Persona> = {
+  Food: ["The one ordering seconds", "Eh, who's finishing this?"],
+  Transport: ["The one 5 minutes away", "Reaching! Just left home."],
+  Travel: ["The one planning the next trip", "Cheap flights, last call."],
+  Groceries: ["The one with the shopping list", "Eggs. We need eggs."],
+  Home: ["The house grown-up", "Who finished the toilet paper?"],
+  Utilities: ["The house grown-up", "Who left the aircon on?"],
+  Entertainment: ["The fun committee", "Tickets are out. Go, go, go."],
+  Shopping: ["The one just looking", "It was on sale, okay?"],
+};
+
+/** Who somebody is when the bill comes. Only from what they did themselves. */
+export const personaOf = (data: Wrapped): Persona => {
+  const { logged, when, shared, expenses, habits } = data;
+  if (!logged.count) return ["The VIP guest", "Someone key it in for me?"];
+  if (shared && shared.paid >= shared.total * 0.65)
+    return ["The human ATM", "I'll get this one first."];
+  if (when && logged.count >= expenses * 0.8)
+    return ["The group accountant", "Wait. Who had the extra rice?"];
+  if (!when)
+    return (
+      BUYERS[habits.categories[0]?.title ?? ""] ?? [
+        "The one who forgot",
+        "Oh. We have an app for that.",
+      ]
+    );
   const { hour } = when;
-  if (hour >= 21 || hour < 4) return "I'm a late-night bill logger";
-  if (hour < 9) return "I'm an early-bird bill logger";
-  if (hour >= 11 && hour < 14) return "I'm a lunch-break bill logger";
-  if (hour >= 17) return "I'm an after-dinner bill logger";
-  return "I'm an office-hours bill logger";
+  if (hour >= 21 || hour < 4)
+    return ["The midnight auditor", "Can't sleep. Who paid for supper?"];
+  if (hour < 9)
+    return ["The morning-after detective", "So what happened last night?"];
+  if (hour >= 11 && hour < 14)
+    return ["The lunch table cashier", "Hold on, let me key it in."];
+  if (hour >= 17)
+    return ["The dinner table cashier", "Nobody move. I'm logging this."];
+  return ["The one logging at work", "This is a very serious email."];
 };
 
 type Rows = [label: string, value: string][];
@@ -63,7 +90,11 @@ type Rows = [label: string, value: string][];
 export interface Card {
   color: string;
   banana: "confetti" | "chocolate-dipped";
+  /** Starts the sentence that the title ends. */
+  intro?: string;
   title: string;
+  /** What they would say. */
+  quote?: string;
   rows: Rows;
   footer: string;
 }
@@ -81,18 +112,26 @@ const period = ({ year, asOf }: Wrapped) => {
 };
 
 export const answerCard = (data: Wrapped): Card => {
-  const { when, groups } = data;
-  const rows: Rows = [["Expenses logged", number(data.logged.count)]];
-  if (groups) rows.push(["Groups", number(groups)]);
+  const { when, groups, top, logged, habits } = data;
+  const [title, quote] = personaOf(data);
+  const [category] = habits.categories;
+  const rows: Rows = [];
+  if (logged.count) rows.push(["Bills typed in", `×${number(logged.count)}`]);
+  if (category) rows.push([`${category.title}, again`, `×${category.count}`]);
   if (when)
-    rows.push(
-      ["Busiest month", monthName(busiestMonth(when.months))],
-      ["Peak hour", hourName(when.hour)]
-    );
+    rows.push([`Logging at ${hourName(when.hour)}`, `×${when.hourCount}`]);
+  if (groups)
+    rows.push([groups === 1 ? "Group" : "Groups juggled", `×${groups}`]);
+  if (top.logged !== null && top.logged <= TITLE_RANK)
+    rows.push(["Total", `Top ${top.logged}%`]);
+  else if (when)
+    rows.push(["Wildest month", monthName(busiestMonth(when.months))]);
   return {
     color: "#ff8a1f",
     banana: "confetti",
-    title: loggerTitle(data),
+    intro: "When the bill comes, I'm",
+    title,
+    quote: `“${quote}”`,
     rows,
     footer: period(data),
   };
@@ -182,7 +221,7 @@ export const wrappedTexts = (data: Wrapped) => {
 
   return {
     cover: {
-      headline: "What kind of bill logger are you?",
+      headline: "Who are you when the bill comes?",
       note: "Tap through to find out.",
     },
     debtor: topDebtor && {
@@ -217,7 +256,7 @@ export const wrappedTexts = (data: Wrapped) => {
       `Where did ${year} go? ${spent.percent}% went to ${spent.title}.`,
     recurring: "Set it once. They log themselves.",
     claude: "Bring your own AI. It logs to Banana.",
-    answer: "So, what kind of bill logger are you?",
+    answer: "So, who are you when the bill comes?",
     square: {
       headline: `Start ${year + 1} square.`,
       line: "Tap a name to settle up or send a nudge.",
@@ -228,6 +267,6 @@ export const wrappedTexts = (data: Wrapped) => {
       line: "You owe nobody, and nobody owes you.",
     },
     nextGroup: "Bring Banana to your next group",
-    ownYear: "Next year, get a Wrapped of your own.",
+    ownYear: `What you log in ${year + 1} goes in. Even what's just for you.`,
   };
 };

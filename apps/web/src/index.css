@@ -31,7 +31,8 @@
 
 /* What moves on the small phones of Wrapped. */
 @theme {
-  --animate-mockup-tap: mockup-tap 1s 0.9s ease-out both;
+  --animate-mockup-tap: mockup-tap 1.6s 0.4s ease-out both;
+  --animate-mockup-ring: mockup-ring 0.5s 1.2s ease-out both;
   --animate-mockup-pop: mockup-pop 0.35s 1.3s var(--ease-ios) backwards;
   --animate-mockup-type: mockup-type 0.8s 0.5s steps(7) backwards;
 }
@@ -56,19 +57,36 @@
 @keyframes mockup-tap {
   0% {
     opacity: 0;
-    transform: scale(1.5);
+    transform: translate(40px, 60px);
   }
   40% {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
-  65% {
+  55% {
+    transform: scale(0.82);
+  }
+  70% {
     opacity: 1;
-    transform: scale(0.75);
+    transform: none;
   }
   100% {
     opacity: 0;
-    transform: scale(1.1);
+    transform: none;
+  }
+}
+
+@keyframes mockup-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
   }
 }
 

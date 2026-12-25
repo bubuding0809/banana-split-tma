@@ -931,7 +931,7 @@ const Bubble = ({
   </div>
 );
 
-const claude: Draw = ({ data, actions, demos }) => {
+const claude: Draw = ({ data, actions }) => {
   const line = wrappedTexts(data).claude;
   return {
     page: "#2f6bff",
@@ -939,7 +939,7 @@ const claude: Draw = ({ data, actions, demos }) => {
     says: `${line} It works with Claude and the command line now, and with more AI apps soon.`,
     art: (
       <>
-        <Idea demo={demos?.claude}>
+        <>
           <Banana name="loving-it" style={at({ l: -8, t: 4, w: 66 })} />
           <Bubble mine t={24} delay={0.4}>
             <div
@@ -999,7 +999,7 @@ const claude: Draw = ({ data, actions, demos }) => {
               </span>
             ))}
           </div>
-        </Idea>
+        </>
         <div
           className="wr-line wr-in"
           style={at({ b: 26, delay: 0.3 }, { color: PAPER })}
@@ -1089,7 +1089,7 @@ const Answer = ({ data, actions, link, peeled }: SceneProps) => {
             className="wr-line"
             style={at({ t: 60 }, { position: "absolute" })}
           >
-            {card.title}
+            {card.intro} {card.title}
           </p>
         )}
       </div>
@@ -1330,9 +1330,9 @@ const ownYear: Draw = ({ data, actions }) => {
             className="wr-hand"
             style={{ fontSize: u(6.4), lineHeight: 1.1 }}
           >
-            just you
+            Your next Wrapped
             <br />
-            don&apos;t open till Dec
+            Opens in December
           </div>
         </div>
         <div

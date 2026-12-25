@@ -20,9 +20,23 @@ const ENTER = {
   swap: "starting:opacity-0",
 };
 
-/** Put it in the thing to tap, which must be `relative`. */
+/** Banana's hand. Put it in the thing to tap, which must be `relative`. */
 export const TapDot = () => (
-  <span className="animate-mockup-tap bg-foreground/25 ring-foreground/40 absolute left-1/2 top-1/2 z-10 -ml-6 -mt-6 size-12 rounded-full ring-2" />
+  <span className="absolute left-1/2 top-1/2 z-10">
+    <span className="animate-mockup-ring absolute -left-6 -top-6 size-12 rounded-full bg-[#ffc531]/60" />
+    <svg
+      viewBox="0 0 48 60"
+      className="animate-mockup-tap absolute -left-4 -top-1 w-14 max-w-none origin-top"
+    >
+      <path
+        d="M13 7c0-6 9-6 9 0v18c1-4 8-3 8 1 1-3 8-2 8 2 2-3 7-1 7 3v12c0 9-6 15-15 15h-3c-6 0-9-3-12-8L4 37c-3-5 3-9 7-5l2 3z"
+        fill="#ffe135"
+        stroke="#1c1606"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+    </svg>
+  </span>
 );
 
 /** For a step with `enter: "sheet"`. */
@@ -42,8 +56,8 @@ export const MockupSheet = ({
 );
 
 /**
- * A small phone that plays the way to a feature, over and over. Made of the
- * app's own parts, so it looks like the real thing in light and dark.
+ * Plays the way to a feature, over and over, on a sheet of paper like the rest
+ * of the story. Made of the app's own parts, so people know them again.
  */
 const FeatureMockup = ({ steps }: { steps: MockupStep[] }) => {
   // Counts on, so each round gets fresh screens.
@@ -71,16 +85,27 @@ const FeatureMockup = ({ steps }: { steps: MockupStep[] }) => {
         inert
         className="flex min-h-0 flex-1 flex-col items-center justify-center"
       >
-        <div className="bg-background text-foreground max-h-88 ring-foreground/20 relative min-h-0 w-full max-w-72 flex-1 overflow-hidden rounded-[30px] border-[5px] border-[#1c1606] ring-1">
+        <p
+          key={tick}
+          className="text-body starting:opacity-0 mb-3 flex items-center gap-2 font-extrabold transition-opacity duration-300"
+        >
+          <span className="text-callout grid size-7 -rotate-6 place-items-center rounded-full border-2 border-[#1c1606] bg-[#ffe135] text-[#1c1606]">
+            {step + 1}
+          </span>
+          {steps[step]?.caption}
+        </p>
+        {/* Always light: it is paper. */}
+        {/* eslint-disable-next-line better-tailwindcss/no-unknown-classes -- from @repo/ui */}
+        <div className="light bg-background text-foreground max-h-88 relative min-h-0 w-full max-w-80 flex-1 overflow-hidden rounded-[22px] shadow-[0_6px_0_rgb(28_22_6/0.3)] ring-4 ring-[#fffdf3]">
           <div
             key={round}
-            className="starting:opacity-0 absolute inset-0 transition-opacity duration-300 [zoom:0.75]"
+            className="starting:opacity-0 **:data-[slot=section-content]:overflow-visible absolute inset-0 transition-opacity duration-300 [zoom:0.8]"
           >
             {steps.slice(0, step + 1).map(({ screen, enter = "push" }, i) => (
               <div
                 key={i}
                 className={cn(
-                  "ease-ios duration-400 absolute inset-0 overflow-hidden transition-[translate,opacity] motion-reduce:transition-none",
+                  "ease-ios duration-400 absolute inset-0 isolate overflow-hidden transition-[translate,opacity] motion-reduce:transition-none",
                   enter !== "sheet" && "bg-background",
                   i > 0 && ENTER[enter]
                 )}
@@ -90,15 +115,6 @@ const FeatureMockup = ({ steps }: { steps: MockupStep[] }) => {
             ))}
           </div>
         </div>
-        <p
-          key={tick}
-          className="text-callout starting:opacity-0 mt-3 flex items-center gap-2 font-semibold transition-opacity duration-300"
-        >
-          <span className="text-caption grid size-5 place-items-center rounded-full bg-[#1c1606] text-[#ffe135]">
-            {step + 1}
-          </span>
-          {steps[step]?.caption}
-        </p>
       </div>
     </>
   );

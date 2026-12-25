@@ -22,10 +22,10 @@ const FeatureSheet = ({ feature, onClose }: FeatureSheetProps) => {
       title={title}
     >
       <DrawerBody>
-        <p className="text-body text-balance px-6 pb-4 text-center">{about}</p>
-        <div className="flex h-[min(60vh,392px)] flex-col px-4 pb-4">
+        <div className="rounded-card mx-4 flex h-[min(56vh,400px)] flex-col bg-[#14a39a] px-4 pb-6 pt-4 text-[#fffdf3]">
           <FeatureMockup key={shown} steps={steps} />
         </div>
+        <p className="text-body text-balance px-6 py-4 text-center">{about}</p>
       </DrawerBody>
     </TelegramDrawer>
   );

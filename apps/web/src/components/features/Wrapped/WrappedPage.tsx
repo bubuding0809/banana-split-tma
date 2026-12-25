@@ -48,7 +48,6 @@ const link = (import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK ?? "")
 const DEMOS = {
   spending: <FeatureMockup steps={FEATURE_STEPS.spending} />,
   recurring: <FeatureMockup steps={FEATURE_STEPS.recurring} />,
-  claude: <FeatureMockup steps={FEATURE_STEPS.claude} />,
 };
 const NO_IDEAS: Feature[] = [];
 
