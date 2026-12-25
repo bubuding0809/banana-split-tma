@@ -204,6 +204,13 @@ export const defaultResponder: Responder = (method, body) => {
           first_name: `Live ${String(body.user_id)}`,
         },
       };
+    case "sendAnimation":
+      return {
+        message_id: 1,
+        date: 0,
+        chat,
+        animation: { file_id: "clip-id" },
+      };
     case "sendPhoto":
       return { message_id: 1, date: 0, chat, photo };
     case "sendVideo":

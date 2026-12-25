@@ -295,6 +295,7 @@ model ConnectedApp {
 enum BroadcastMediaKind {
   PHOTO
   VIDEO
+  ANIMATION
 }
 
 enum BroadcastStatus {

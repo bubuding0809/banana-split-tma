@@ -15,6 +15,12 @@ export function isWrappedSeason(now: Date): boolean {
   return month === 12 || month === 1;
 }
 
+/** What to wish people. Christmas until the year is over. */
+export const greeting = (now: Date, year: number) =>
+  wrappedYear(now) === ymdInTimezone(now, DEFAULT_TIMEZONE).year
+    ? `🎄 **Merry Christmas and a happy ${year + 1}!**`
+    : `🎉 **Happy ${year + 1}!**`;
+
 /** "New year" only makes sense in January. */
 export function isReminderSeason(now: Date): boolean {
   return ymdInTimezone(now, DEFAULT_TIMEZONE).month === 1;

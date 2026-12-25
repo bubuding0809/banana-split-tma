@@ -247,4 +247,50 @@ describe("telegram wire snapshots", () => {
 
     expect(server.calls).toMatchSnapshot();
   });
+
+  it("sendAnimation uploads once, then sends the same file (Wrapped message)", async () => {
+    server.calls.length = 0;
+    const OTHER = 2n;
+    const tx = {
+      broadcast: { create: vi.fn().mockResolvedValue({ id: "b1" }) },
+      broadcastDelivery: {
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([
+          { id: "d1", userId: RUNNER },
+          { id: "d2", userId: OTHER },
+        ]),
+      },
+    };
+    const db = {
+      user: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: RUNNER, username: "one", firstName: "One" },
+          { id: OTHER, username: "two", firstName: "Two" },
+        ]),
+      },
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(tx)),
+      broadcast: { update: vi.fn().mockResolvedValue({}) },
+      broadcastDelivery: { update: vi.fn().mockResolvedValue({}) },
+    } as unknown as Db;
+
+    await createBroadcast(
+      { db, teleBot: teleBot as never, log },
+      {
+        message: "Hello *world*",
+        targetUserIds: [Number(RUNNER), Number(OTHER)],
+        media: { kind: "animation", buffer: PHOTO, filename: "clip.mp4" },
+        createdByTelegramId: null,
+      }
+    );
+
+    expect(server.calls.map((call) => call.method)).toEqual([
+      "sendAnimation",
+      "sendAnimation",
+    ]);
+    expect(JSON.stringify(server.calls[1])).toContain("clip-id");
+    expect(db.broadcast.update).toHaveBeenCalledWith({
+      where: { id: "b1" },
+      data: { mediaFileId: "clip-id" },
+    });
+  });
 });
