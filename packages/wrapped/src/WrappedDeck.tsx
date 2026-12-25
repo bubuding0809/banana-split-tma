@@ -30,30 +30,6 @@ const valueSize = (value: string) => {
   return "text-[40px]";
 };
 
-const MonthBars = ({ months }: { months: number[] }) => {
-  const max = Math.max(...months);
-  return (
-    <div aria-hidden className="mt-8 flex h-32 gap-1">
-      {months.map((expenses, index) => (
-        <div key={index} className="flex flex-1 flex-col gap-1.5">
-          <div className="flex flex-1 items-end">
-            <div
-              className={clsx(
-                "w-full rounded-t-[3px] bg-current",
-                expenses < max && "opacity-35"
-              )}
-              style={{ height: expenses ? `${(expenses / max) * 100}%` : 2 }}
-            />
-          </div>
-          <span className="text-center text-[13px] font-semibold leading-4">
-            {"JFMAMJJASOND"[index]}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-};
-
 const FactBars = ({ bars, color }: { bars: Bar[]; color: string }) => (
   <div className="mt-6 grid gap-2.5 text-[15px] font-semibold leading-5">
     {bars.map(({ label, size, value }, index) => (
@@ -113,7 +89,6 @@ const FactSlide = ({ slide }: { slide: Slide }) => (
       </p>
     )}
     {slide.bars && <FactBars bars={slide.bars} color={BARS[slide.tone]} />}
-    {slide.months && <MonthBars months={slide.months} />}
     {slide.note && (
       <p className="mt-5 text-[14px] leading-[18px] opacity-60">{slide.note}</p>
     )}

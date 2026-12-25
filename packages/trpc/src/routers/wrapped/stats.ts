@@ -7,7 +7,20 @@ const window = z.object({
   current: z.number(),
   previous: z.number(),
 });
-const flow = z.object({ count: z.number(), amount: z.number() });
+/** The most that was owed at once, as the app showed it. */
+const debt = z.object({
+  userId: z.number(),
+  amount: z.number(),
+  on: z.string().datetime(),
+  /** Still open now. */
+  left: z.number(),
+});
+/** Average time from owing to paying, by amount. */
+const speed = z.object({
+  userId: z.number(),
+  hours: z.number(),
+  payments: z.number(),
+});
 const category = z.object({
   emoji: z.string(),
   title: z.string(),
@@ -20,7 +33,7 @@ const category = z.object({
  * than needed, so there is a next one when the first may not be shown.
  */
 export const statsSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   baseCurrency: z.string(),
   asOf: z.string().datetime(),
   /** Typed in by the user. Recurring ones log themselves. */
@@ -37,10 +50,12 @@ export const statsSchema = z.object({
   shared: z
     .object({ total: z.number(), paid: z.number(), share: z.number() })
     .nullable(),
-  /** What the user covered for somebody, and the other way round. */
-  covered: z.array(
-    z.object({ userId: z.number(), given: z.number(), received: z.number() })
-  ),
+  /** Most first. */
+  owedToMe: z.array(debt),
+  owedByMe: z.array(debt),
+  /** Quickest first. */
+  paidMe: z.array(speed),
+  paidByMe: z.array(speed),
   people: z.array(z.object({ userId: z.number(), expenses: z.number() })),
   when: z
     .object({
@@ -51,26 +66,13 @@ export const statsSchema = z.object({
       months: z.array(z.number()).length(12),
     })
     .nullable(),
-  trips: z.array(
-    z.object({ chatId: z.number(), expenses: z.number(), total: z.number() })
-  ),
   habits: z.object({
     transit: z.number(),
     coffee: z.number(),
-    recurring: z.number(),
     categories: z.array(category),
   }),
   /** From the private chat with the bot, not split with anybody. */
-  personal: flow.extend({ category: category.nullable() }).nullable(),
-  settled: z
-    .object({ received: flow, sent: flow, nudges: z.number() })
-    .nullable(),
-  openTabs: z.array(
-    z.object({ chatId: z.number(), days: z.number(), amount: z.number() })
-  ),
-  fastest: z.array(
-    z.object({ userId: z.number(), hours: z.number(), tabs: z.number() })
-  ),
+  personal: z.object({ count: z.number(), amount: z.number() }).nullable(),
 });
 
 export type WrapStats = z.infer<typeof statsSchema>;

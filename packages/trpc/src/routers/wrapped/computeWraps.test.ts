@@ -51,11 +51,16 @@ const compute = (over: Partial<WrapData>) =>
       { id: TRIP, title: "Tokyo" },
       { id: PRIVATE, title: "me", isPrivate: true },
       { id: DEV, title: "DEV-BOX-2" },
-    ].map((c) => ({ isPrivate: false, timezone: null, categories: [], ...c })),
+    ].map((c) => ({
+      isPrivate: false,
+      simplify: false,
+      timezone: null,
+      categories: [],
+      ...c,
+    })),
     expenses: [],
     settlements: [],
     transfers: [],
-    nudges: [],
     ...over,
   });
 const mine = (over: Partial<WrapData>) => compute(over).get(ME)!;
@@ -93,7 +98,7 @@ describe("computeWraps", () => {
     expect(wrap.logged.count).toBe(12);
     expect(wrap.expenses).toBe(12);
     expect(wrap.groups).toBe(1);
-    expect(wrap.personal).toEqual({ count: 7, amount: 28, category: null });
+    expect(wrap.personal).toEqual({ count: 7, amount: 28 });
     expect(wrap.shared).toEqual({ total: 100, paid: 100, share: 50 });
   });
 
@@ -103,10 +108,9 @@ describe("computeWraps", () => {
     });
     expect(wrap.logged.count).toBe(5);
     expect(wrap.expenses).toBe(8);
-    expect(wrap.habits.recurring).toBe(3);
   });
 
-  it("adds up what was covered each way, in the user's currency", () => {
+  it("nets what both paid, in the user's currency", () => {
     const wrap = computeWraps({
       ...({} as WrapData),
       year: 2026,
@@ -118,6 +122,7 @@ describe("computeWraps", () => {
           id: HOME,
           title: "Flat",
           isPrivate: false,
+          simplify: false,
           timezone: null,
           categories: [],
         },
@@ -131,11 +136,12 @@ describe("computeWraps", () => {
       ],
       settlements: [],
       transfers: [],
-      nudges: [],
     }).get(ME)!;
-    expect(wrap.covered).toEqual([
-      { userId: FRIEND, given: 50, received: 12.5 },
+    // They owe 50, and 12.5 the other way.
+    expect(wrap.owedToMe).toMatchObject([
+      { userId: FRIEND, amount: 37.5, left: 37.5 },
     ]);
+    expect(wrap.owedByMe).toEqual([]);
   });
 
   it("takes the hour from when it was typed in, in Singapore", () => {
@@ -163,13 +169,6 @@ describe("computeWraps", () => {
     });
   });
 
-  it("finds trips, and not the group at home", () => {
-    const wrap = mine({
-      expenses: [...times(8), ...times(6, { chatId: TRIP, currency: "JPY" })],
-    });
-    expect(wrap.trips.map((t) => [t.chatId, t.expenses])).toEqual([[TRIP, 6]]);
-  });
-
   it("counts habits by whole words", () => {
     const wrap = mine({
       expenses: [
@@ -183,52 +182,26 @@ describe("computeWraps", () => {
     expect(wrap.habits).toMatchObject({ transit: 2, coffee: 2 });
   });
 
-  describe("with simplified debts", () => {
-    // THIRD owes FRIEND, FRIEND owes ME. THIRD pays ME instead, twice.
-    const round = (month: number) => ({
-      expenses: [
-        expense({
-          date: at(month, 1),
-          payerId: FRIEND,
-          shares: { [THIRD]: 30 },
-        }),
-        expense({ date: at(month, 1, 5), shares: { [FRIEND]: 30 } }),
+  it("says who paid whom, and how quickly", () => {
+    const wrap = mine({
+      expenses: times(5, { date: at(3, 10) }),
+      settlements: [
+        {
+          chatId: HOME,
+          date: at(3, 12),
+          createdAt: at(3, 12),
+          senderId: FRIEND,
+          receiverId: ME,
+          amount: new Decimal(50),
+          currency: "USD",
+        },
       ],
-      settlement: {
-        chatId: HOME,
-        date: at(month, 3),
-        createdAt: at(month, 3),
-        senderId: THIRD,
-        receiverId: ME,
-        amount: new Decimal(30),
-        currency: "USD",
-      },
     });
-    const rounds = [round(2), round(5)];
-    const base = [
-      ...rounds.flatMap((r) => r.expenses),
-      ...times(5, { shares: { [ME]: 10 } }),
-    ];
-
-    it("sees the debt paid, and by whom", () => {
-      const wrap = mine({
-        expenses: base,
-        settlements: rounds.map((r) => r.settlement),
-      });
-      expect(wrap.openTabs).toEqual([]);
-      expect(wrap.fastest).toEqual([{ userId: THIRD, hours: 48, tabs: 2 }]);
-      expect(wrap.settled).toMatchObject({
-        received: { count: 2, amount: 60 },
-      });
-    });
-
-    it("says how long the group owes, not who", () => {
-      const wrap = mine({
-        expenses: base,
-        settlements: [rounds[0]!.settlement],
-      });
-      expect(wrap.openTabs).toEqual([{ chatId: HOME, days: 237, amount: 30 }]);
-    });
+    expect(wrap.owedToMe).toMatchObject([
+      { userId: FRIEND, amount: 50, left: 0 },
+    ]);
+    expect(wrap.paidMe).toEqual([{ userId: FRIEND, hours: 48, payments: 1 }]);
+    expect(wrap.paidByMe).toEqual([]);
   });
 });
 

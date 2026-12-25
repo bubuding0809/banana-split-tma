@@ -20,11 +20,7 @@ export interface Slide {
   note?: string;
   bars?: Bar[];
   figures?: [label: string, value: string][];
-  /** Expenses per month, January first. */
-  months?: number[];
 }
-
-const isSignificantAmount = (amount: number) => amount >= 0.01;
 
 type Maybe<T> = T | null | undefined | false;
 
@@ -34,10 +30,6 @@ const count = (n: number, one: string, many = `${one}s`) =>
 
 export const monthName = (month: number) =>
   new Date(2000, month - 1, 1).toLocaleDateString("en", { month: "long" });
-
-/** 0 is Sunday, and 2 January 2000 was one. */
-const weekdayName = (weekday: number) =>
-  new Date(2000, 0, 2 + weekday).toLocaleDateString("en", { weekday: "long" });
 
 export const hourName = (hour: number) =>
   `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
@@ -77,8 +69,10 @@ export const busiestMonth = (months: number[]) =>
 const goodRank = (percent: number | null) =>
   percent !== null && percent <= 50 ? percent : null;
 
-const coverSlide = ({ year, logged, expenses, asOf }: Wrapped): Slide => {
+const coverSlide = (data: Wrapped): Slide => {
+  const { year, logged, expenses, asOf } = data;
   const lastYear = logged.lastYear;
+  const rank = goodRank(data.top.logged);
   let line = "All of it typed in with a thumb.";
   if (lastYear) {
     const { fromMonth, toMonth, current, previous } = lastYear;
@@ -106,34 +100,11 @@ const coverSlide = ({ year, logged, expenses, asOf }: Wrapped): Slide => {
     headline: logged.count
       ? `You logged ${count(logged.count, "expense")} this year.`
       : `You were part of ${count(expenses, "expense")} this year.`,
-    line,
+    line: rank ? `${line} Top ${rank}% of loggers on Banana.` : line,
     note:
       until.getFullYear() === year
         ? `Up to ${until.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`
         : undefined,
-  };
-};
-
-const rankSlide = ({ top }: Wrapped): Maybe<Slide> => {
-  const logged = goodRank(top.logged);
-  if (!logged) return null;
-  const ranks: [string, number | null][] = [
-    ["Logged", logged],
-    ["Expenses in", goodRank(top.expenses)],
-    ["Groups", goodRank(top.groups)],
-  ];
-  return {
-    id: "rank",
-    tone: "brown",
-    label: "Leaderboard",
-    value: `Top ${logged}%`,
-    headline: "of loggers on Banana.",
-    line: "There is no prize. There is only the list.",
-    bars: ranks.flatMap(([label, percent]) =>
-      percent
-        ? { label, size: (101 - percent) / 100, value: `Top ${percent}%` }
-        : []
-    ),
   };
 };
 
@@ -165,120 +136,130 @@ const sharedSlide = (data: Wrapped): Maybe<Slide> => {
   };
 };
 
-const bankerSlide = (data: Wrapped): Maybe<Slide> => {
-  const { covered } = data;
-  if (!covered || !isSignificantAmount(covered.given)) return null;
-  const { name, given, received } = covered;
+type Debt = NonNullable<Wrapped["topDebtor"]>;
+type Speed = NonNullable<Wrapped["quickest"]>;
+
+const dayName = (date: string) =>
+  new Date(date).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Singapore",
+  });
+/** Only change is left. */
+const isPaid = ({ left, amount }: Debt) => left < Math.max(1, amount * 0.02);
+
+/** The most there ever was is what there is now. */
+const isStillOpen = ({ left, amount }: Debt) => left > amount * 0.98;
+
+const debtorSlide = (data: Wrapped): Maybe<Slide> => {
+  const debt = data.topDebtor;
+  if (!debt) return null;
   const money = (amount: number) => formatWhole(amount, data.baseCurrency);
-  const ratio = given / received;
-  const most = Math.max(given, received);
   return {
-    id: "banker",
+    id: "debtor",
     tone: "brown",
-    label: "The Banker award",
-    value: money(given),
-    headline: `of ${name}'s share went on your card.`,
-    line: !isSignificantAmount(received)
-      ? `${name} has yet to return the favour.`
-      : ratio >= 1.5
-        ? `${name} covered ${money(received)} of yours. That's ${ratio < 10 ? Number(ratio.toFixed(1)) : Math.round(ratio)} to 1.`
-        : ratio > 0.67
-          ? `${name} covered ${money(received)} of yours. Close to even.`
-          : `${name} covered ${money(received)} of yours, so who's the banker?`,
-    bars: [
-      { label: "You", size: given / most, value: money(given) },
-      { label: name, size: received / most, value: money(received) },
-    ],
+    label: "Owed you the most",
+    value: money(debt.amount),
+    headline: isStillOpen(debt)
+      ? `is what ${debt.name} owes you.`
+      : `is what ${debt.name} owed you.`,
+    line: isPaid(debt)
+      ? `That was on ${dayName(debt.on)}. All paid back since. Still friends.`
+      : isStillOpen(debt)
+        ? "It was never higher than today. Just saying."
+        : `That was on ${dayName(debt.on)}. ${money(debt.left)} to go.`,
   };
 };
 
-const whenSlide = ({ when }: Wrapped): Maybe<Slide> =>
-  when && {
-    id: "when",
-    tone: "banana",
-    label: "When you log",
-    value: hourName(when.hour),
-    headline: "is when the phone comes out.",
-    line: `${count(when.hourCount, "entry", "entries")} in that hour. ${weekdayName(when.weekday)} was your busiest day, ${monthName(busiestMonth(when.months))} your busiest month.`,
-    months: when.months,
+const creditorSlide = (data: Wrapped): Maybe<Slide> => {
+  const debt = data.topCreditor;
+  if (!debt) return null;
+  const money = (amount: number) => formatWhole(amount, data.baseCurrency);
+  return {
+    id: "creditor",
+    tone: "ink",
+    label: "You owed the most",
+    value: money(debt.amount),
+    headline: isStillOpen(debt)
+      ? `is what you owe ${debt.name}.`
+      : `is what you owed ${debt.name}.`,
+    line: isPaid(debt)
+      ? `That was on ${dayName(debt.on)}. You're square now. Sleep well.`
+      : isStillOpen(debt)
+        ? `It was never higher than today. ${debt.name} has been very polite about it.`
+        : `That was on ${dayName(debt.on)}. ${money(debt.left)} to go.`,
   };
+};
 
-const habitsSlide = ({ habits }: Wrapped): Maybe<Slide> => {
-  const { transit, coffee, recurring, categories } = habits;
-  const [first, second] = categories;
-  const all: [string, number][] = [
-    ["Bus and MRT", transit],
-    ["Kopi and coffee", coffee],
-    ["Recurring", recurring],
+const over = ({ payments }: Speed) =>
+  payments > 1 ? `On average, over ${number(payments)} payments.` : "";
+
+const speedSlides = (data: Wrapped): Maybe<Slide>[] => {
+  const { quickest, slowest, quickestByMe } = data;
+  return [
+    quickest && {
+      id: "quickest",
+      tone: "green",
+      label: "Quickest to pay you",
+      value: formatWait(quickest.hours),
+      headline: `is all ${quickest.name} needs.`,
+      line: `${over(quickest)} Keep this one.`,
+    },
+    slowest && {
+      id: "slowest",
+      tone: "banana",
+      label: "Took the longest to pay you",
+      value: formatWait(slowest.hours),
+      headline: `is how long ${slowest.name} took.`,
+      line: `${over(slowest)} Patience is also a kind of interest.`.trim(),
+    },
+    creditorSlide(data),
+    quickestByMe && {
+      id: "quickest-by-me",
+      tone: "green",
+      label: "You paid the quickest",
+      value: formatWait(quickestByMe.hours),
+      headline: `and you had paid ${quickestByMe.name}.`,
+      line: `${over(quickestByMe)} Somebody's the favourite.`,
+    },
   ];
-  const figures = all.filter(([, n]) => n > 0);
+};
+
+const habitsSlide = (data: Wrapped): Maybe<Slide> => {
+  const { transit, coffee, categories } = data.habits;
+  const [first, second] = categories;
   if (!first) return null;
+  const { personal } = data;
+  const figures: [string, number][] = [
+    ["Bus, MRT", transit],
+    ["Coffee", coffee],
+    ["Just you", personal?.count ?? 0],
+  ];
   return {
     id: "habits",
     tone: "ink",
     label: "Small habits",
     value: `${first.emoji} ${first.title}`,
     headline: `was your top category, ${count(first.count, "time")}.`,
-    line: second && `${second.title} came second with ${number(second.count)}.`,
-    figures: figures.map(([label, n]) => [label, number(n)]),
-  };
-};
-
-const settledSlide = (data: Wrapped): Maybe<Slide> => {
-  const { settled } = data;
-  if (!settled) return null;
-  const { received, sent, nudges } = settled;
-  const money = (amount: number) => formatWhole(amount, data.baseCurrency);
-  const isReceiver = received.count > 0;
-  const main = isReceiver ? received : sent;
-  const nudged = nudges > 0 && `You sent ${count(nudges, "nudge")}.`;
-  const other =
-    isReceiver && sent.count > 0
-      ? `against ${count(sent.count, "payment")} out for ${money(sent.amount)}.`
-      : isReceiver
-        ? "and you never had to send one."
-        : "and nobody owed you any.";
-  return {
-    id: "settled",
-    tone: "brown",
-    label: "Settling up",
-    value: number(main.count),
-    headline: `${main.count === 1 ? "payment" : "payments"} ${isReceiver ? "came back to you" : "you sent"}.`,
-    line: [`${money(main.amount)} in all, ${other}`, nudged]
-      .filter(Boolean)
-      .join(" "),
+    line: personal
+      ? `The ones just for you came to ${formatWhole(personal.amount, data.baseCurrency)}. Nobody to split with, no maths required.`
+      : second && `${second.title} came second with ${number(second.count)}.`,
+    figures: figures
+      .filter(([, n]) => n > 0)
+      .map(([label, n]) => [label, number(n)]),
   };
 };
 
 /** The story, without the card at the end. Facts we do not have are left out. */
 export const wrappedSlides = (data: Wrapped): Slide[] => {
-  const { people, trip, personal, openTab, fastest } = data;
-  const money = (amount: number) => formatWhole(amount, data.baseCurrency);
+  const { people } = data;
   const [closest] = people;
 
   const slides: Maybe<Slide>[] = [
     coverSlide(data),
-    rankSlide(data),
     sharedSlide(data),
-    bankerSlide(data),
-    // What the group owes, because with simplified debts it is nobody's tab in
-    // particular.
-    openTab && {
-      id: "open-tab",
-      tone: "ink",
-      label: "The long wait",
-      value: number(openTab.days),
-      headline: `days ${openTab.name} has owed you.`,
-      line: `It stands at ${money(openTab.amount)} today. Patience is also a kind of interest.`,
-    },
-    fastest && {
-      id: "fastest",
-      tone: "green",
-      label: "Fastest to pay back",
-      value: formatWait(fastest.hours),
-      headline: `is all ${fastest.name} needs to clear a tab.`,
-      line: `On average, over ${count(fastest.tabs, "tab")}. Keep this one.`,
-    },
+    debtorSlide(data),
+    ...speedSlides(data),
     closest && {
       id: "person",
       tone: "cream",
@@ -298,25 +279,7 @@ export const wrappedSlides = (data: Wrapped): Slide[] => {
             }))
           : undefined,
     },
-    whenSlide(data),
-    trip && {
-      id: "trip",
-      tone: "green",
-      label: "On the road",
-      value: number(trip.expenses),
-      headline: `expenses in ${trip.name}.`,
-      line: `${money(trip.total)} split for one trip. The app got no days off.`,
-    },
     habitsSlide(data),
-    personal && {
-      id: "personal",
-      tone: "cream",
-      label: "Table for one",
-      value: number(personal.count),
-      headline: "expenses you split with nobody.",
-      line: `${money(personal.amount)}${personal.category ? `, mostly ${personal.category.title.toLowerCase()}` : ""}. No maths required.`,
-    },
-    settledSlide(data),
   ];
   return slides.filter((slide) => !!slide);
 };
