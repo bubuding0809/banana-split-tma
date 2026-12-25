@@ -32,8 +32,8 @@ userFeature.command("start", async (ctx, next) => {
 
   const startArg = ctx.match;
 
-  if (startArg && startArg.startsWith("ADD_MEMBER")) {
-    const groupIdStr = startArg.replace("ADD_MEMBER", "");
+  const groupIdStr = /^ADD_MEMBER(-?\d+)$/.exec(startArg)?.[1];
+  if (groupIdStr) {
     ctx.session.addMemberGroupId = groupIdStr;
 
     const runStart = Date.now();
@@ -88,7 +88,11 @@ userFeature.command("start", async (ctx, next) => {
   });
 
   const runStart = Date.now();
-  ctx.log.info({ start_arg: startArg || null }, "user.start.begin");
+  // People can type anything after /start, so log only the value we know.
+  ctx.log.info(
+    { start_arg: startArg === "register" ? "register" : null },
+    "user.start.begin"
+  );
 
   try {
     let exists = false;
