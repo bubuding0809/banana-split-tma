@@ -146,7 +146,8 @@ export type SceneId =
   | "answer"
   | "square"
   | "next-group"
-  | "own-year";
+  | "own-year"
+  | "thanks";
 
 /**
  * The screens of this person, in order. Facts we do not have are left out.
@@ -173,6 +174,7 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
     ideas.includes("claude") && "claude",
     "next-group",
     "own-year",
+    "thanks",
   ];
   return story.filter((id) => !!id);
 };
@@ -180,9 +182,9 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
 /** What Banana learned this year, oldest first. To write again each December. */
 export const NEW_THIS_YEAR = [
   { month: "Mar", id: "my-page", name: "Personal spending" },
-  { month: "Apr", id: "categories", name: "Auto categories" },
+  { month: "Apr", id: "categories", name: "Categories" },
   { month: "Apr", id: "recurring", name: "Rent on repeat" },
-  { month: "Apr", id: "spending", name: "Trip charts" },
+  { month: "Apr", id: "spending", name: "Snapshots" },
   { month: "May", id: "friends", name: "Total per friend" },
   { month: "Jun", id: "move-debt", name: "Move a debt" },
   { month: "Dec", id: "claude", name: "Chat with Claude" },
@@ -255,6 +257,7 @@ export const wrappedTexts = (data: Wrapped) => {
       line: "You owe nobody, and nobody owes you.",
     },
     nextGroup: "Bring Banana to your next group",
+    thanks: "Thanks for splitting with Banana this year",
     ownYear: `What you log in ${year + 1} goes in. Even what's just for you.`,
   };
 };

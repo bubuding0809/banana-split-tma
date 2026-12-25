@@ -81,6 +81,7 @@ describe("storyOf", () => {
       "claude",
       "next-group",
       "own-year",
+      "thanks",
     ]);
   });
 
@@ -93,6 +94,7 @@ describe("storyOf", () => {
       "just-you",
       "next-group",
       "own-year",
+      "thanks",
     ]);
   });
 

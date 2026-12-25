@@ -10,7 +10,7 @@ const FEATURES: Record<NewFeature, { about: string; where?: string }> = {
     where: "Your own page › Personal",
   },
   categories: {
-    about: "Banana reads what it was and picks a category.",
+    about: "Give each expense one, and see what you spend on.",
     where: "Add expense › Category",
   },
   recurring: {

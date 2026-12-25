@@ -25,6 +25,8 @@ export interface WrappedActions {
   openMyPage?: () => void;
   addToGroup?: () => void;
   logFirst?: () => void;
+  /** Where people can write to who makes this. */
+  openSupport?: () => void;
   /** Tells more about it on top of the story, so nobody loses their place. */
   showFeature?: (feature: NewFeature) => void;
   tryIdea?: (idea: "spending" | "recurring" | "claude") => void;
@@ -1352,6 +1354,39 @@ const ownYear: Draw = ({ data, actions }) => {
   };
 };
 
+const thanks: Draw = ({ data, actions }) => {
+  const line = wrappedTexts(data).thanks;
+  return {
+    page: "#a5ead0",
+    banana: "hugging",
+    says: `${line}. From Ding.`,
+    art: (
+      <>
+        <Banana name="hugging" style={at({ l: 12, t: 8, w: 76 })} />
+        <div
+          className="wr-hand wr-up"
+          style={at(
+            { l: 9, r: 9, t: 78, size: 11, turn: -1.5, delay: 0.15 },
+            {
+              background: PAPER,
+              boxShadow: `0 ${u(2)} 0 #4fb592`,
+              padding: `${u(9)} ${u(8)} ${u(7)}`,
+              lineHeight: 1.1,
+              textWrap: "balance",
+            }
+          )}
+        >
+          {line}
+          <div style={{ marginTop: u(6), color: PEN, textAlign: "right" }}>
+            Ding
+          </div>
+        </div>
+      </>
+    ),
+    controls: <Cta onClick={actions.openSupport}>Drop me a note</Cta>,
+  };
+};
+
 export const SCENES: Record<SceneId, Draw> = {
   cover,
   debtor,
@@ -1367,4 +1402,5 @@ export const SCENES: Record<SceneId, Draw> = {
   square,
   "next-group": nextGroup,
   "own-year": ownYear,
+  thanks,
 };

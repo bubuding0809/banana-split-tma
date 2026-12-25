@@ -170,21 +170,21 @@ const SORTED = [
   { emoji: "🚕", what: "Grab to airport", category: "Transport" },
 ];
 const categories: Film = {
-  beats: [900, 800, 2000, 900, 2000],
+  beats: [900, 900, 1800, 1400, 1800],
   draw: (beat) => {
-    // Typed in odd beats, sorted in the one after.
+    // Typed in odd beats, tapped in the one after.
     const current = beat < 3 ? 0 : 1;
     const sorted = beat === 2 || beat === 4;
     return (
       <>
-        <Peek name="sparkly-eyes" y={-22} w={36} />
-        <Piece y={2} w={84} h={24} className="film-card" />
-        <Piece x={-28} y={2} w={17} h={17} className="film-slot" />
+        <Peek name="sparkly-eyes" y={-25} w={36} />
+        <Piece y={-2} w={84} h={22} className="film-card" />
+        <Piece x={-28} y={-2} w={17} h={17} className="film-slot" />
         {SORTED.map(({ what, category }, i) => (
           <Fragment key={what}>
             <Piece
               x={12}
-              y={sorted ? -2 : 2}
+              y={sorted ? -6 : -2}
               w={56}
               hidden={i !== current || beat === 0}
               className="film-text"
@@ -203,7 +203,7 @@ const categories: Film = {
             </Piece>
             <Piece
               x={12}
-              y={sorted ? 6.5 : 10}
+              y={sorted ? 2.5 : 6}
               w={56}
               hidden={i !== current || !sorted}
               delay={0.12}
@@ -219,7 +219,7 @@ const categories: Film = {
             <Piece
               key={emoji}
               x={picked ? -28 : (i - 2) * 18}
-              y={picked ? 2 : 28}
+              y={picked ? -2 : 20}
               w={14}
               h={14}
               scale={picked ? 1.1 : sorted ? 0.85 : 1}
@@ -230,6 +230,12 @@ const categories: Film = {
             </Piece>
           );
         })}
+        <Hand
+          x={current === 0 ? -18 : 18}
+          y={20}
+          taps={sorted}
+          hidden={beat === 0}
+        />
       </>
     );
   },

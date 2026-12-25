@@ -41,6 +41,9 @@ const paintTelegram = (color: `#${string}`) => {
   miniApp.setBottomBarColor.ifAvailable(color);
 };
 
+/** Also in what the bot says about itself on Telegram. */
+const SUPPORT_CHAT = "https://t.me/BananaSplitzSupport";
+
 const link = (import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK ?? "")
   .replace("https://", "")
   .replace(/\?.*$/, "");
@@ -149,6 +152,10 @@ const Story = ({ data }: { data: Wrapped }) => {
             openTelegramLink(
               `${import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK}?startgroup=true`
             );
+          },
+          openSupport: () => {
+            tap();
+            openTelegramLink(SUPPORT_CHAT);
           },
           showFeature,
           tryIdea: (idea) => {
