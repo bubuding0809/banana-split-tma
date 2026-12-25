@@ -52,10 +52,8 @@ export const statsSchema = z.object({
     .nullable(),
   /** Most first. */
   owedToMe: z.array(debt),
-  owedByMe: z.array(debt),
   /** Quickest first. */
   paidMe: z.array(speed),
-  paidByMe: z.array(speed),
   people: z.array(z.object({ userId: z.number(), expenses: z.number() })),
   when: z
     .object({
@@ -66,11 +64,14 @@ export const statsSchema = z.object({
       months: z.array(z.number()).length(12),
     })
     .nullable(),
-  habits: z.object({
-    transit: z.number(),
-    coffee: z.number(),
-    categories: z.array(category),
-  }),
+  habits: z.object({ categories: z.array(category) }),
+  /**
+   * What the user's own share went to, in whole percents, biggest first. Rows
+   * from before 26 December 2026 do not have it.
+   */
+  spending: z
+    .array(category.omit({ count: true }).extend({ percent: z.number() }))
+    .default([]),
   /** From the private chat with the bot, not split with anybody. */
   personal: z.object({ count: z.number(), amount: z.number() }).nullable(),
 });

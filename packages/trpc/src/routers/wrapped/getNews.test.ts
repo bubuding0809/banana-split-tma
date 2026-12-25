@@ -2,60 +2,45 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "../../trpc.js";
 import { getNewsHandler } from "./getNews.js";
 
-const { listConnectedAppsHandler, getBalancesOf } = vi.hoisted(() => ({
+const { listConnectedAppsHandler } = vi.hoisted(() => ({
   listConnectedAppsHandler: vi.fn(),
-  getBalancesOf: vi.fn(),
 }));
 vi.mock("../connectedApp/list.js", () => ({ listConnectedAppsHandler }));
-vi.mock("../expenseShare/getMyBalancesAcrossChats.js", () => ({
-  getBalancesOf,
-}));
 
 const news = ({
+  snapshots = 0,
   recurring = 0,
-  moved = 0,
-  category = 0,
-  groups = 2,
-  debts = 1,
+  apps = 0,
   connectUrl = "https://example.com/mcp" as string | null,
   chatId = -5n as bigint | null,
 }) => {
-  listConnectedAppsHandler.mockResolvedValue({ connectUrl, apps: [] });
-  getBalancesOf.mockResolvedValue(new Map([[1n, Array(debts).fill({})]]));
+  listConnectedAppsHandler.mockResolvedValue({
+    connectUrl,
+    apps: Array(apps).fill({}),
+  });
   const count = (n: number) => ({ count: async () => n });
   return getNewsHandler(1, {
+    expenseSnapshot: count(snapshots),
     recurringExpenseTemplate: count(recurring),
-    debtTransfer: count(moved),
-    chatCategory: count(category),
-    chat: count(groups),
     expense: { findFirst: async () => chatId && { chatId } },
   } as unknown as Db);
 };
 afterEach(() => vi.clearAllMocks());
 
 describe("getNews", () => {
-  it("suggests three at most, in the chat used last", async () => {
+  it("suggests what is new to them, in the chat used last", async () => {
     expect(await news({})).toEqual({
       chatId: -5,
-      ideas: ["recurring", "move", "category"],
+      ideas: ["spending", "recurring", "claude"],
     });
     expect((await news({ chatId: null })).chatId).toBe(1);
   });
 
   it("leaves out what they use already or cannot use", async () => {
-    expect((await news({ recurring: 1, category: 2 })).ideas).toEqual([
-      "move",
+    expect((await news({ snapshots: 1, recurring: 2 })).ideas).toEqual([
       "claude",
     ]);
-    for (const cannotMove of [{ debts: 0 }, { groups: 1 }])
-      expect((await news(cannotMove)).ideas).toEqual([
-        "recurring",
-        "category",
-        "claude",
-      ]);
-    expect((await news({ debts: 0, connectUrl: null })).ideas).toEqual([
-      "recurring",
-      "category",
-    ]);
+    for (const noClaude of [{ apps: 1 }, { connectUrl: null }])
+      expect((await news(noClaude)).ideas).toEqual(["spending", "recurring"]);
   });
 });

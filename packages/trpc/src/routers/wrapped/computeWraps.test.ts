@@ -141,7 +141,6 @@ describe("computeWraps", () => {
     expect(wrap.owedToMe).toMatchObject([
       { userId: FRIEND, amount: 37.5, left: 37.5 },
     ]);
-    expect(wrap.owedByMe).toEqual([]);
   });
 
   it("takes the hour from when it was typed in, in Singapore", () => {
@@ -169,17 +168,20 @@ describe("computeWraps", () => {
     });
   });
 
-  it("counts habits by whole words", () => {
+  it("ranks categories by times and by the user's own share", () => {
     const wrap = mine({
       expenses: [
-        "Bus 36",
-        "MRT home",
-        "Business lunch",
-        "Kopi peng",
-        "latte",
-      ].map((description) => expense({ description })),
+        ...times(3, { categoryId: "base:food" }),
+        ...times(1, {
+          categoryId: "base:travel",
+          shares: { [ME]: 60, [FRIEND]: 600 },
+        }),
+        ...times(1, { categoryId: "base:other" }),
+      ],
     });
-    expect(wrap.habits).toMatchObject({ transit: 2, coffee: 2 });
+    expect(wrap.habits.categories.map((c) => c.count)).toEqual([3, 1]);
+    // 30 and 60 of 100. The other 10 has no category worth naming.
+    expect(wrap.spending.map((c) => c.percent)).toEqual([60, 30]);
   });
 
   it("says who paid whom, and how quickly", () => {
@@ -201,7 +203,6 @@ describe("computeWraps", () => {
       { userId: FRIEND, amount: 50, left: 0 },
     ]);
     expect(wrap.paidMe).toEqual([{ userId: FRIEND, hours: 48, payments: 1 }]);
-    expect(wrap.paidByMe).toEqual([]);
   });
 });
 

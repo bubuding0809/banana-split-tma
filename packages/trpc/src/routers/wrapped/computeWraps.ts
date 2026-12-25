@@ -16,11 +16,10 @@ const MIN_EXPENSES = 5;
 /** In a smaller pool "top 3%" would point at a person. */
 export const MIN_POOL = 50;
 const LIST = 5;
+/** Lines on the order slip, and pieces of the bar. */
+const CATEGORIES = 4;
 /** Everything is added up in this, then shown in the user's own currency. */
 const UNIT = "USD";
-
-const TRANSIT = /\b(bus|buses|mrt|lrt)\b/i;
-const COFFEE = /\b(kopi\w*|coffees?|lattes?|cappuccinos?|espresso)\b/i;
 
 /** Our own test groups. */
 export const isTestChat = (title: string) =>
@@ -269,39 +268,24 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
     const months = Array.from({ length: 12 }, () => 0);
     for (const e of loggedNow) months[e.month! - 1]! += 1;
 
-    const categoriesOf = (list: Expense[]) => {
-      const seen = new Map<string, { emoji: string; title: string }>();
-      const counts = tally(list, (e) => {
-        const found = resolveCategory(e.categoryId, e.chat.categories);
-        if (!found || found.id === "base:other") return null;
-        // The same custom category may exist in several groups.
-        const key = found.title.toLowerCase();
-        seen.set(key, { emoji: found.emoji, title: found.title });
-        return key;
+    const categories = new Map<
+      string,
+      { emoji: string; title: string; count: number; spent: Decimal }
+    >();
+    for (const e of mine) {
+      const found = resolveCategory(e.categoryId, e.chat.categories);
+      if (!found || found.id === "base:other") continue;
+      // The same custom category may exist in several groups.
+      const key = found.title.toLowerCase();
+      const before = categories.get(key);
+      categories.set(key, {
+        emoji: found.emoji,
+        title: found.title,
+        count: (before?.count ?? 0) + 1,
+        spent: (before?.spent ?? ZERO).plus(shareOf(e)),
       });
-      return counts.map(([key, count]) => ({ ...seen.get(key)!, count }));
-    };
-
-    const debts = (who: "debtorId" | "creditorId") =>
-      peaks
-        .filter((p) => p[who === "debtorId" ? "creditorId" : "debtorId"] === id)
-        .sort((a, b) => b.amount.cmp(a.amount))
-        .slice(0, LIST)
-        .map((p) => ({
-          userId: p[who],
-          amount: money(p.amount),
-          on: p.on.toISOString(),
-          left: money(p.now),
-        }));
-    const speeds = (who: "senderId" | "receiverId") =>
-      waits
-        .filter((w) => w[who === "senderId" ? "receiverId" : "senderId"] === id)
-        .sort((a, b) => a.hours - b.hours)
-        .map((w) => ({
-          userId: w[who],
-          hours: w.hours,
-          payments: w.payments,
-        }));
+    }
+    const spent = sum(mine.map(shareOf));
 
     wraps.set(id, {
       version: 2,
@@ -323,10 +307,24 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
             share: money(sum(split.map((e) => shareOf(e)))),
           }
         : null,
-      owedToMe: debts("debtorId"),
-      owedByMe: debts("creditorId"),
-      paidMe: speeds("senderId"),
-      paidByMe: speeds("receiverId"),
+      owedToMe: peaks
+        .filter((p) => p.creditorId === id)
+        .sort((a, b) => b.amount.cmp(a.amount))
+        .slice(0, LIST)
+        .map((p) => ({
+          userId: p.debtorId,
+          amount: money(p.amount),
+          on: p.on.toISOString(),
+          left: money(p.now),
+        })),
+      paidMe: waits
+        .filter((w) => w.receiverId === id)
+        .sort((a, b) => a.hours - b.hours)
+        .map(({ senderId, hours, payments }) => ({
+          userId: senderId,
+          hours,
+          payments,
+        })),
       people: tally(
         split.flatMap((e) => [...new Set([...e.shares.keys(), e.payerId])]),
         (who) => (who === id ? null : who)
@@ -343,10 +341,23 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
             }
           : null,
       habits: {
-        transit: mine.filter((e) => TRANSIT.test(e.description)).length,
-        coffee: mine.filter((e) => COFFEE.test(e.description)).length,
-        categories: categoriesOf(mine).slice(0, 2),
+        categories: [...categories.values()]
+          .sort((a, b) => b.count - a.count)
+          .slice(0, CATEGORIES)
+          .map(({ emoji, title, count }) => ({ emoji, title, count })),
       },
+      spending: spent.gt(0)
+        ? [...categories.values()]
+            .sort((a, b) => b.spent.cmp(a.spent))
+            .slice(0, CATEGORIES)
+            .map(({ emoji, title, spent: part }) => ({
+              emoji,
+              title,
+              // Down, so the pieces never add up to more than all of it.
+              percent: part.div(spent).times(100).floor().toNumber(),
+            }))
+            .filter(({ percent }) => percent > 0)
+        : [],
       personal:
         personal.length >= MIN_EXPENSES
           ? {

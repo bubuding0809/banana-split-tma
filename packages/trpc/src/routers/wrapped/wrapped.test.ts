@@ -27,20 +27,19 @@ const stats: WrapStats = {
     { userId: 2, amount: 50, on: NOW.toISOString(), left: 0 },
     { userId: 3, amount: 40, on: NOW.toISOString(), left: 5 },
   ],
-  owedByMe: [{ userId: 2, amount: 9, on: NOW.toISOString(), left: 9 }],
   paidMe: [
     { userId: 4, hours: 1, payments: 1 },
     { userId: 2, hours: 3, payments: 2 },
     { userId: 3, hours: 5, payments: 2 },
     { userId: 4, hours: 80, payments: 1 },
   ],
-  paidByMe: [],
   people: [
     { userId: 2, expenses: 5 },
     { userId: 3, expenses: 4 },
   ],
   when: null,
-  habits: { transit: 0, coffee: 0, categories: [] },
+  habits: { categories: [] },
+  spending: [],
   personal: null,
 };
 
@@ -85,13 +84,24 @@ describe("getMyWrapped", () => {
     expect(wrapped).toMatchObject({
       people: [{ name: "Alex", expenses: 4 }],
       topDebtor: { name: "Alex", amount: 40, left: 5 },
-      topCreditor: null,
       // Sam was quicker, but only once.
       quickest: { name: "Alex", hours: 5 },
       slowest: { name: "Sam", hours: 80 },
-      quickestByMe: null,
     });
     expect(JSON.stringify(wrapped)).not.toContain('userId":2');
+  });
+
+  it("still reads a row from before the redesign", async () => {
+    const { spending: _, ...old } = stats;
+    db.yearWrap.findUnique.mockResolvedValue({
+      stats: { ...old, owedByMe: [], paidByMe: [] },
+    });
+    db.user.findMany.mockResolvedValue([]);
+    const { wrapped } = await getWrapped(1, asDb(), {
+      preview: false,
+      now: NOW,
+    });
+    expect(wrapped).toMatchObject({ expenses: 9, spending: [] });
   });
 
   it("shows one that is not released only as a preview", async () => {

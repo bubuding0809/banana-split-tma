@@ -13,8 +13,11 @@
   },
   "dependencies": {
     "@dko/trpc": "workspace:*",
+    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource/bagel-fat-one": "5.3.1",
+    "@fontsource/gaegu": "5.3.1",
     "@trpc/server": "^11.0.0",
-    "clsx": "^2.1.1"
+    "lottie-web": "5.13.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"

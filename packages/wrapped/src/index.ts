@@ -1,4 +1,3 @@
-export { default as WrappedDeck, ActionSlide } from "./WrappedDeck";
-export { actionTexts } from "./wrappedCopy";
-export { useReceipt } from "./useReceipt";
+export { default as WrappedDeck } from "./WrappedDeck";
+export { Note } from "./parts";
 export type { Wrapped } from "./types";
