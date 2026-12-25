@@ -1,29 +1,29 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { format, formatDistanceToNow } from "date-fns";
-import { Link2 } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { Button } from "@repo/ui/components/button";
 import {
   Cell,
+  CellAction,
   CellCaption,
-  CellChevron,
   CellContent,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { IconTile } from "@repo/ui/components/icon-tile";
 import {
   Section,
   SectionContent,
   SectionFooter,
-  SectionHeader,
 } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useSnackbar } from "@repo/ui/components/snackbar";
+import banana from "@/assets/banana-sparkly.webp";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
+import AppLogo from "./AppLogo";
 import ConnectClaudeSheet from "./ConnectClaudeSheet";
 
 interface ConnectedAppsSubPageProps {
@@ -80,7 +80,10 @@ export default function ConnectedAppsSubPage({
     try {
       await navigator.clipboard.writeText(url);
       hapticFeedback.impactOccurred("light");
-      showSnackbar({ title: "Link copied", timeout: 3000 });
+      showSnackbar({
+        title: "Link copied",
+        description: "In Claude, add it as a custom connector.",
+      });
     } catch (err) {
       console.error("Failed to copy to clipboard:", err);
       hapticFeedback.notificationOccurred("error");
@@ -90,81 +93,103 @@ export default function ConnectedAppsSubPage({
 
   const apps = data?.apps ?? [];
   const connectUrl = data?.connectUrl;
+  const offersClaude =
+    !!connectUrl && !apps.some((app) => app.name.startsWith("Claude"));
 
   return (
     <TelegramScreen>
+      <div className="mx-4 flex items-end justify-between gap-3 pl-4 pr-3">
+        <div className="pb-4">
+          <h1 className="text-heading text-balance font-bold">
+            Bring your own AI
+          </h1>
+          <p className="text-callout text-muted-foreground mt-1">
+            Just tell it what you spent.
+          </p>
+        </div>
+        {/* Sits on the card below. */}
+        <img src={banana} alt="" className="-mb-px h-24 flex-none" />
+      </div>
       <Section>
-        <SectionHeader>Connected apps</SectionHeader>
         <SectionContent>
           {isPending && (
             <Cell>
-              <AppMedia />
+              <CellMedia variant="avatar">
+                <Skeleton className="size-10 rounded-[10px]" />
+              </CellMedia>
               <CellContent className="gap-2 py-1">
-                <Skeleton className="w-28" />
-                <Skeleton className="h-3 w-48" />
-              </CellContent>
-            </Cell>
-          )}
-          {!isPending && apps.length === 0 && (
-            <Cell>
-              <CellContent>
-                <CellTitle className="text-muted-foreground">
-                  {isError ? "Couldn't load your apps" : "No apps connected"}
-                </CellTitle>
+                <Skeleton className="w-20" />
+                <Skeleton className="h-3 w-36" />
               </CellContent>
             </Cell>
           )}
           {apps.map((app) => (
-            <Cell
-              key={app.id}
-              render={
-                <button
-                  type="button"
+            <Cell key={app.id}>
+              <CellMedia variant="avatar">
+                <AppLogo name={app.name} />
+              </CellMedia>
+              <CellContent>
+                <CellTitle className="font-semibold">{app.name}</CellTitle>
+                <CellCaption className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="bg-success size-2 flex-none rounded-full"
+                  />
+                  <span className="truncate">
+                    {formatDistanceToNow(app.lastUsedAt, { addSuffix: true })}
+                  </span>
+                </CellCaption>
+              </CellContent>
+              <CellAction>
+                <Button
+                  size="sm"
+                  variant="glass"
+                  aria-label={`Disconnect ${app.name}`}
                   disabled={disconnect.isPending}
                   onClick={() => {
                     setSelected(app);
                     setAsking(true);
                   }}
-                />
-              }
-            >
-              <AppMedia />
-              <CellContent>
-                <CellTitle>{app.name}</CellTitle>
-                <CellCaption>
-                  Since {format(app.createdAt, "d MMM yyyy")} · Used{" "}
-                  {formatDistanceToNow(app.lastUsedAt, { addSuffix: true })}
-                </CellCaption>
-              </CellContent>
-              <CellChevron />
+                >
+                  Disconnect
+                </Button>
+              </CellAction>
             </Cell>
           ))}
+          {offersClaude && (
+            <Cell>
+              <CellMedia variant="avatar">
+                <AppLogo name="Claude" />
+              </CellMedia>
+              <CellContent>
+                <CellTitle className="font-semibold">Claude</CellTitle>
+                <CellCaption>Not connected</CellCaption>
+              </CellContent>
+              <CellAction>
+                <Button
+                  size="sm"
+                  aria-label="Connect Claude"
+                  onClick={() => handleGuideChange(true)}
+                >
+                  Connect
+                </Button>
+              </CellAction>
+            </Cell>
+          )}
+          {!isPending && apps.length === 0 && !offersClaude && (
+            <Cell>
+              <CellTitle className="text-muted-foreground">
+                {isError ? "Couldn't load your apps" : "No apps connected"}
+              </CellTitle>
+            </Cell>
+          )}
         </SectionContent>
         <SectionFooter>
-          These apps act as you in all your groups. Tap one to disconnect it.
+          {apps.length > 0
+            ? "Connected apps can act as you in all your groups."
+            : connectUrl && "More AI apps soon."}
         </SectionFooter>
       </Section>
-
-      {connectUrl && (
-        <Section>
-          <SectionHeader>Add an app</SectionHeader>
-          <SectionContent>
-            <Cell
-              render={
-                <button type="button" onClick={() => handleGuideChange(true)} />
-              }
-            >
-              <AppMedia />
-              <CellContent>
-                <CellTitle>Connect Claude</CellTitle>
-                <CellCaption>Log and look up expenses by chat</CellCaption>
-              </CellContent>
-              <CellChevron />
-            </Cell>
-          </SectionContent>
-          <SectionFooter>More AI apps soon.</SectionFooter>
-        </Section>
-      )}
 
       {connectUrl && (
         <ConnectClaudeSheet
@@ -185,15 +210,5 @@ export default function ConnectedAppsSubPage({
         onConfirm={handleDisconnect}
       />
     </TelegramScreen>
-  );
-}
-
-function AppMedia() {
-  return (
-    <CellMedia>
-      <IconTile color="orange">
-        <Link2 />
-      </IconTile>
-    </CellMedia>
   );
 }

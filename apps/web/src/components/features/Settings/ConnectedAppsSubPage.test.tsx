@@ -23,8 +23,8 @@ vi.mock("@repo/ui/components/snackbar", () => ({
   useSnackbar: () => ({ show, dismiss: vi.fn() }),
 }));
 vi.mock("@/components/telegram/ConfirmDialog", () => ({
-  default: (props: { open: boolean; action: string; onConfirm: () => void }) =>
-    props.open && <button onClick={props.onConfirm}>{props.action}</button>,
+  default: (props: { open: boolean; onConfirm: () => void }) =>
+    props.open && <button onClick={props.onConfirm}>Confirm</button>,
 }));
 vi.mock("@/components/telegram/TelegramScreen", () => ({
   default: ({ children }: { children: ReactNode }) => children,
@@ -73,9 +73,9 @@ const showApps = (
 it("disconnects an app after asking", async () => {
   const disconnect = trpcMock.onMutation("connectedApp.disconnect");
   showApps([APP]);
-  fireEvent.click(screen.getByText("Claude"));
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
   expect(disconnect).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Disconnect"));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   await waitFor(() =>
     expect(show).toHaveBeenCalledWith({ title: "Claude disconnected" })
   );
@@ -89,8 +89,8 @@ it("says so when disconnecting fails", async () => {
     throw new Error("offline");
   };
   showApps([APP]);
-  fireEvent.click(screen.getByText("Claude"));
-  fireEvent.click(screen.getByText("Disconnect"));
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   await waitFor(() =>
     expect(show).toHaveBeenCalledWith({
       title: "Couldn't disconnect it. Please try again.",
@@ -101,11 +101,10 @@ it("says so when disconnecting fails", async () => {
 it("offers the Claude guide only when connecting is possible", () => {
   showApps([], null, true);
   expect(screen.getByText("No apps connected")).toBeTruthy();
-  expect(screen.queryByText("Connect Claude")).toBeNull();
-  expect(screen.queryByText("Copy link")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
   cleanup();
   showApps([], "https://banana.test/mcp");
-  fireEvent.click(screen.getByText("Connect Claude"));
+  fireEvent.click(screen.getByRole("button", { name: "Connect Claude" }));
   expect(onGuideOpenChange).toHaveBeenCalledWith(true);
 });
 
@@ -113,37 +112,27 @@ it("copies the link from the guide", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });
   showApps([], "https://banana.test/mcp", true);
-  fireEvent.click(screen.getByText("Copy link"));
+  fireEvent.click(screen.getByText("Copy link instead"));
   await waitFor(() =>
-    expect(show).toHaveBeenCalledWith({ title: "Link copied", timeout: 3000 })
+    expect(show).toHaveBeenCalledWith({
+      title: "Link copied",
+      description: "In Claude, add it as a custom connector.",
+    })
   );
   expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
   expect(openLink).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
 
-it.each([
-  ["once the link is copied", true],
-  ["even if copying fails", false],
-])("opens Claude %s", async (_, copies) => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  let finish = () => {};
-  const writeText = vi.fn(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        finish = copies ? resolve : () => reject(new Error("blocked"));
-      })
-  );
-  vi.stubGlobal("navigator", { clipboard: { writeText } });
+it("does not offer Claude again once it is connected", () => {
+  showApps([APP], "https://banana.test/mcp");
+  expect(screen.queryByRole("button", { name: "Connect Claude" })).toBeNull();
+});
+
+it("opens Claude with everything filled in", () => {
   showApps([], "https://banana.test/mcp", true);
   fireEvent.click(screen.getByRole("button", { name: "Add to Claude" }));
-  expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
-  expect(openLink).not.toHaveBeenCalled();
-  finish();
-  await waitFor(() =>
-    expect(openLink).toHaveBeenCalledWith(
-      "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Banana%20Splitz&connectorUrl=https%3A%2F%2Fbanana.test%2Fmcp"
-    )
+  expect(openLink).toHaveBeenCalledWith(
+    "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Banana%20Splitz&connectorUrl=https%3A%2F%2Fbanana.test%2Fmcp"
   );
-  vi.unstubAllGlobals();
 });
