@@ -27,9 +27,7 @@ const NewsSlide = ({ data }: { data: Wrapped }) => {
     <ActionSlide {...texts}>
       {!!news?.ideas.length && (
         <>
-          <p className="mt-6 text-[15px] font-semibold leading-5">
-            {ideasLine}
-          </p>
+          <p className="text-callout/5 mt-6 font-semibold">{ideasLine}</p>
           <ul className="no-scrollbar mt-3 grid min-h-0 gap-2.5 overflow-y-auto">
             {news.ideas.map((idea) => (
               <li key={idea}>
