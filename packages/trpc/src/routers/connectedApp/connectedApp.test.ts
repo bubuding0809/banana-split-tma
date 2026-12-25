@@ -5,9 +5,10 @@ import { listConnectedAppsHandler } from "./list.js";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 
-const makeDb = (count = 1) => {
+const makeDb = (count = 1, latest: object | null = null) => {
   const connectedApp = {
     findMany: vi.fn(async () => []),
+    findFirst: vi.fn(async () => latest),
     updateMany: vi.fn(async () => ({ count })),
   };
   return { db: { connectedApp } as unknown as Db, connectedApp };
@@ -27,6 +28,22 @@ describe("connected apps", () => {
       })
     );
   });
+
+  it.each([
+    ["Claude still has to collect it", 0, 1, null, true],
+    ["Claude has it", 1, 1, null, false],
+    ["it took too long", 0, 6, null, false],
+    ["it was stopped", 0, 1, new Date(), false],
+  ])(
+    "knows after the Telegram login: %s",
+    async (_, generation, minutes, revokedAt, finishing) => {
+      const createdAt = new Date(Date.now() - minutes * 60_000);
+      const { db } = makeDb(1, { generation, createdAt, revokedAt });
+      expect((await listConnectedAppsHandler(db, 42)).finishing).toBe(
+        finishing
+      );
+    }
+  );
 
   it("disconnects only the caller's own", async () => {
     const { db, connectedApp } = makeDb();

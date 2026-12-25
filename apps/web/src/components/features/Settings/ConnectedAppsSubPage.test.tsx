@@ -17,6 +17,7 @@ vi.mock("@/utils/trpc", async () => await import("@/test/trpcMock"));
 vi.mock("@telegram-apps/sdk-react", () => ({
   hapticFeedback: { notificationOccurred: vi.fn(), impactOccurred: vi.fn() },
   openLink,
+  useLaunchParams: () => ({ platform: "ios" }),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@repo/ui/components/snackbar", () => ({
@@ -37,6 +38,7 @@ vi.mock("@repo/ui/components/drawer", () => ({
   DrawerBody: ({ children }: { children: ReactNode }) => children,
   DrawerFooter: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock("./SittingBanana", () => ({ default: () => null }));
 vi.mock("@/hooks/useBackButton", () => ({ useBackButton: vi.fn() }));
 
 const APP = {
@@ -155,4 +157,26 @@ it("notices when Claude has connected", () => {
   rerender(page());
   expect(show).toHaveBeenCalledWith({ title: "Claude is connected" });
   expect(onGuideOpenChange).toHaveBeenCalledWith(false);
+});
+
+it("sends people back to Claude after the Telegram login", () => {
+  onGuideOpenChange.mockClear();
+  trpcMock.queries["connectedApp.list"] = {
+    apps: [],
+    connectUrl: "https://banana.test/mcp",
+    finishing: true,
+  };
+  render(
+    <ConnectedAppsSubPage
+      chatId={42}
+      guideOpen
+      onGuideOpenChange={onGuideOpenChange}
+    />
+  );
+  expect(onGuideOpenChange).toHaveBeenCalledWith(true);
+  expect(screen.getByText(/Go back to Claude to finish/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Back to Claude" }));
+  expect(openLink).toHaveBeenCalledWith(
+    "https://claude.ai/settings/connectors"
+  );
 });

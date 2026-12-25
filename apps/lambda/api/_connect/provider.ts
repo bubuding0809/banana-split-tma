@@ -10,7 +10,7 @@ import type { OAuthServerProvider } from "@modelcontextprotocol/sdk/server/auth/
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { prisma } from "@dko/database";
-import { CONNECTION_IDLE_DAYS } from "@dko/trpc";
+import { CLAUDE_NAME, CONNECT_CODE_MS, CONNECTION_IDLE_DAYS } from "@dko/trpc";
 import type { Logger } from "@repo/logger";
 import { z } from "zod";
 import { consentPage } from "./page.js";
@@ -18,7 +18,6 @@ import type { Sealer } from "./seal.js";
 
 const MINUTE = 60_000;
 export const PENDING_MS = 10 * MINUTE;
-const CODE_MS = 5 * MINUTE;
 const ACCESS_MS = 60 * MINUTE;
 const IDLE_MS = CONNECTION_IDLE_DAYS * 24 * 60 * MINUTE;
 /** An app may repeat a renewal whose reply it did not get. */
@@ -213,7 +212,7 @@ export const createConnectProvider = ({
         clientHash: sha256(client.client_id),
         // A program on a computer can call itself anything, so say where it is.
         name: isClaude
-          ? "Claude"
+          ? CLAUDE_NAME
           : `${client.client_name ?? "An app"} (on your computer)`,
         redirectUri: params.redirectUri,
         codeChallenge: params.codeChallenge,
@@ -333,7 +332,7 @@ export const createConnectProvider = ({
           redirectUri: pending.redirectUri,
           codeChallenge: pending.codeChallenge,
         },
-        Date.now() + CODE_MS
+        Date.now() + CONNECT_CODE_MS
       );
     },
   };

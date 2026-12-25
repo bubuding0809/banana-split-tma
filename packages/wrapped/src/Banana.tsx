@@ -58,12 +58,16 @@ const Banana = ({
   name,
   className,
   style,
+  onReady,
 }: {
   name: BananaName;
   className?: string;
   style?: CSSProperties;
+  /** It is there, so a still picture in its place can go. */
+  onReady?: () => void;
 }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const ready = useRef(onReady);
 
   useEffect(() => {
     let stop = () => {};
@@ -85,6 +89,7 @@ const Banana = ({
         });
         if (calm) player.goToAndStop(player.totalFrames * 0.6, true);
         stop = () => player.destroy();
+        ready.current?.();
       })
       .catch(() => {});
     return () => {

@@ -37,7 +37,11 @@ export type {
 } from "./services/broadcast.js";
 
 export { callForConnectedApp } from "./utils/callForConnectedApp.js";
-export { CONNECTION_IDLE_DAYS } from "./routers/connectedApp/list.js";
+export {
+  CLAUDE_NAME,
+  CONNECT_CODE_MS,
+  CONNECTION_IDLE_DAYS,
+} from "./routers/connectedApp/list.js";
 export { createExpenseHandler } from "./routers/expense/createExpense.js";
 export { createGroupReminderScheduleHandler } from "./routers/aws/createGroupReminderSchedule.js";
 export {
