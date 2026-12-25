@@ -91,9 +91,7 @@ export function registerSnapshotTools(server: McpServer, trpc: TrpcClient) {
           .number()
           .int()
           .optional()
-          .describe(
-            "Who creates it. Leave out: it is the user. Required only with an API key that belongs to a group."
-          ),
+          .describe("Who creates it. Leave out: it is the user."),
       },
       annotations: ADDS,
     },
@@ -101,7 +99,9 @@ export function registerSnapshotTools(server: McpServer, trpc: TrpcClient) {
       const chatId = await resolveChatId(trpc, args.chat_id);
       const creatorId = await resolveCreatorId(trpc, args.creator_id);
       if (creatorId === undefined) {
-        throw new Error("creator_id is required with this API key.");
+        throw new Error(
+          "creator_id is required, because this connection belongs to a group and not to a person."
+        );
       }
       const s = await trpc.snapshot.create.mutate({
         chatId,

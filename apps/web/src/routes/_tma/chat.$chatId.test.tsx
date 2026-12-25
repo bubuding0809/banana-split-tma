@@ -1,8 +1,9 @@
 // apps/web/src/routes/_tma/chat.$chatId.spec.tsx
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Route } from "./chat.$chatId";
 import { useStartParams } from "@/hooks";
+import { trpc } from "@/utils/trpc";
 
 const mockNavigate = vi.fn();
 const mockSetItem = vi.fn();
@@ -34,6 +35,12 @@ vi.mock("@components/features", () => ({
 
 vi.mock("@/components/features/Chat/InvalidChatScreen", () => ({
   default: () => <div data-testid="invalid-chat" />,
+}));
+
+vi.mock("@/components/features/Chat/NotInGroupScreen", () => ({
+  default: ({ onRetry }: { onRetry: () => void }) => (
+    <button data-testid="not-in-group" onClick={onRetry} />
+  ),
 }));
 
 vi.mock("@/components/telegram/LoadingScreen", () => ({
@@ -218,5 +225,36 @@ describe("chat.$chatId Deep Link Routing", () => {
     render(<ChatIdRoute />);
 
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("chat.$chatId when the group does not load", () => {
+  const refetch = vi.fn();
+  const showError = (code: string) => {
+    cleanup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (useStartParams as any).mockReturnValue({ chat_id: "1234" });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (trpc.chat.getChat.useQuery as any).mockReturnValueOnce({
+      data: undefined,
+      status: "error",
+      error: { data: { code } },
+      isFetching: false,
+      refetch,
+    });
+    render(<ChatIdRoute />);
+  };
+
+  it("tells a person who is not in the group, and lets them try again", () => {
+    showError("FORBIDDEN");
+    fireEvent.click(screen.getByTestId("not-in-group"));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the other two screens for their own errors", () => {
+    showError("NOT_FOUND");
+    expect(screen.getByTestId("invalid-chat")).toBeDefined();
+    showError("SERVICE_UNAVAILABLE");
+    expect(screen.getByTestId("load-error")).toBeDefined();
   });
 });

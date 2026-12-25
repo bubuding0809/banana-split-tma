@@ -1,4 +1,6 @@
 import { bot } from "../src/bot.js";
+import { env } from "../src/env.js";
+import { WEBHOOK_SECRET_HEADER, isFromTelegram } from "@dko/trpc/webhookSecret";
 import { waitUntil } from "@vercel/functions";
 import { flush } from "@repo/logger";
 
@@ -12,6 +14,17 @@ export default async function (req: any, res: any) {
     return res
       .status(200)
       .json({ status: "ok", message: "Bot webhook is active" });
+  }
+
+  // Anybody can reach this URL, and the bot acts with the server key.
+  if (
+    !isFromTelegram(
+      req.headers?.[WEBHOOK_SECRET_HEADER],
+      env.TELEGRAM_BOT_TOKEN
+    )
+  ) {
+    console.warn("bot.webhook.refused");
+    return res.status(401).json({ error: "Unauthorized" });
   }
 
   if (req.method === "POST" && req.body) {

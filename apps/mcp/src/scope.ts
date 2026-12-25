@@ -68,9 +68,7 @@ export async function resolveChatId(
   }
 
   if (userProvidedChatId === undefined) {
-    throw new Error(
-      "chat_id is required. This API key is not scoped to a specific chat."
-    );
+    throw new Error("chat_id is required. Use banana_list_chats to find it.");
   }
 
   return userProvidedChatId;
@@ -156,7 +154,7 @@ export async function getAccessibleChat(trpc: TrpcClient, chatId: number) {
   const scope = await getScope(trpc);
   if (scope.scoped) {
     if (scope.chatId !== chatId) {
-      throw new Error("This API key does not have access to that group.");
+      throw new Error("This connection does not cover that group.");
     }
   } else {
     const chats = await trpc.chat.getAllChats.query({});

@@ -1,7 +1,9 @@
 import { createTRPCRouter } from "../../trpc.js";
 import getNetShare from "../expenseShare/getNetShare.js";
+import addAllTelegramMembers from "./addAllTelegramMembers.js";
 import addMember from "./addMember.js";
 import addMemberByUsername from "./addMemberByUsername.js";
+import addTelegramMembers from "./addTelegramMembers.js";
 import createChat from "./createChat.js";
 import getAllChats from "./getAllChats.js";
 import getBulkChatDebts from "./getBulkChatDebts.js";
@@ -15,9 +17,11 @@ import getMembers from "./getMembers.js";
 import getSimplifiedDebts from "./getSimplifiedDebts.js";
 import getSimplifiedDebtsMultiCurrency from "./getSimplifiedDebtsMultiCurrency.js";
 import hasMember from "./hasMember.js";
+import listAddableMembers from "./listAddableMembers.js";
 import listMembers from "./listMembers.js";
 import migrateChat from "./migrateChat.js";
 import removeMember from "./removeMember.js";
+import syncTelegramMember from "./syncTelegramMember.js";
 import updateChat from "./updateChat.js";
 
 export const chatRouter = createTRPCRouter({
@@ -33,6 +37,10 @@ export const chatRouter = createTRPCRouter({
   getMemberBalanceSummary,
   hasMember,
   listMembers,
+  listAddableMembers,
+  addTelegramMembers,
+  addAllTelegramMembers,
+  syncTelegramMember,
   getNetShare,
   getDebtors,
   getDebtorsMultiCurrency,

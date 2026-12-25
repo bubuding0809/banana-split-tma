@@ -23,8 +23,7 @@ import {
 import { getDebtsAsShown } from "./debts.js";
 import * as input from "./schemas.js";
 
-const OWN_DEBTS_ONLY =
-  "With the user's own API key, the user has to be one of the two people.";
+const OWN_DEBTS_ONLY = "The user has to be one of the two people.";
 
 type Chat = Awaited<ReturnType<typeof getAccessibleChat>>;
 
@@ -130,7 +129,8 @@ export function registerSettlementTools(server: McpServer, trpc: TrpcClient) {
       title: "Settle Everything Between Two People in a Group",
       description:
         "Record that one person has paid another everything they owe in ONE group, in every currency at once. " +
-        "Leave out balances to settle exactly what is owed now. Tell the user the amounts from banana_get_chat_debts and get their agreement first. " +
+        "Call it without confirm first: that only shows what would be settled. Show this to the user, and call it again with confirm: true only after they agree. " +
+        "Leave out balances to settle exactly what is owed now. " +
         "Only records that money changed hands, it does not move any. The bot announces each currency in the Telegram group unless the group turned that off. " +
         `For all shared groups at once, use banana_settle_all_with. ${OWN_DEBTS_ONLY}`,
       inputSchema: {
@@ -148,6 +148,12 @@ export function registerSettlementTools(server: McpServer, trpc: TrpcClient) {
           .optional()
           .describe(
             "Amounts to settle, one for each currency. Leave out to settle everything the sender owes the receiver."
+          ),
+        confirm: z
+          .boolean()
+          .default(false)
+          .describe(
+            "False shows a preview and changes nothing. True records the settlements."
           ),
       },
       annotations: { ...ADDS, ...MESSAGES_PEOPLE, destructiveHint: true },
@@ -168,6 +174,13 @@ export function registerSettlementTools(server: McpServer, trpc: TrpcClient) {
       if (balances.length === 0) {
         throw new Error(
           `${name(sender_id)} owes ${name(receiver_id)} nothing in this group.`
+        );
+      }
+      if (!args.confirm) {
+        return (
+          `**Preview, nothing is settled yet.** This would record in '${chat.title}' that ${name(sender_id)} paid ${name(receiver_id)}:\n` +
+          balances.map((b) => `- ${money(b.amount, b.currency)}`).join("\n") +
+          `\nAsk the user to confirm, then call this again with confirm: true${args.balances ? " and the same balances" : ""}.`
         );
       }
       const { settlements } = await trpc.settlement.settleAllDebts.mutate({

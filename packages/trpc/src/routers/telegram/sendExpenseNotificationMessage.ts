@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Logger } from "@repo/logger";
-import { Db, protectedProcedure, trpcLogger } from "../../trpc.js";
-import { assertNotChatScoped } from "../../middleware/chatScope.js";
+import { Db, serverProcedure, trpcLogger } from "../../trpc.js";
 import type { Api } from "grammy";
 import {
   mentionMarkdown,
@@ -289,10 +288,9 @@ export const sendExpenseNotificationMessageHandler = async (
   }
 };
 
-export default protectedProcedure
+export default serverProcedure
   .input(inputSchema.omit({ force: true }))
   .mutation(async ({ input, ctx }) => {
-    assertNotChatScoped(ctx.session);
     return sendExpenseNotificationMessageHandler(
       { ...input, force: false },
       ctx.db,

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { ChatType } from "@dko/database";
-import { assertChatAccess } from "../../middleware/chatScope.js";
+import { assertInTelegramGroup } from "../../middleware/telegramMembership.js";
+import { hasMemberHandler } from "./hasMember.js";
 
 export const inputSchema = z.object({
   chatId: z.number().transform((val) => BigInt(val)),
@@ -87,8 +88,8 @@ export default protectedProcedure
   .input(inputSchema)
   .output(outputSchema)
   .mutation(async ({ input, ctx }) => {
-    // We bypass assertChatAccess because a user needs to be able to add themselves
-    // to a chat they belong to in Telegram, but aren't yet in our database for.
+    // No assertChatAccess: people add themselves to a group they are in on
+    // Telegram but not stored in yet. Telegram confirms that below.
 
     if (ctx.session.authType === "superadmin") {
       return addMemberHandler(input, ctx.db);
@@ -111,6 +112,14 @@ export default protectedProcedure
           code: "FORBIDDEN",
           message: "You can only add yourself to a chat",
         });
+      }
+      // Somebody already stored gets the handler's CONFLICT, as before.
+      const isStored = await hasMemberHandler(
+        { chatId: Number(input.chatId), userId: Number(input.userId) },
+        ctx.db
+      );
+      if (!isStored) {
+        await assertInTelegramGroup(ctx.teleBot, input.chatId, input.userId);
       }
     }
 

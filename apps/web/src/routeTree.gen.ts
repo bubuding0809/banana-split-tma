@@ -30,6 +30,7 @@ import { Route as TmaChatChatIdSettingsDeveloperRouteImport } from './routes/_tm
 import { Route as TmaChatChatIdSettingsCurrencyRouteImport } from './routes/_tma/chat.$chatId_.settings.currency'
 import { Route as TmaChatChatIdSettingsCategoriesRouteImport } from './routes/_tma/chat.$chatId_.settings.categories'
 import { Route as TmaChatChatIdSettingsBotRouteImport } from './routes/_tma/chat.$chatId_.settings.bot'
+import { Route as TmaChatChatIdSettingsAppsRouteImport } from './routes/_tma/chat.$chatId_.settings.apps'
 import { Route as TmaChatChatIdSettingsAccountRouteImport } from './routes/_tma/chat.$chatId_.settings.account'
 import { Route as TmaChatChatIdEditSnapshotSnapshotIdRouteImport } from './routes/_tma/chat.$chatId_.edit-snapshot.$snapshotId'
 import { Route as TmaChatChatIdEditRecurringTemplateIdRouteImport } from './routes/_tma/chat.$chatId_.edit-recurring.$templateId'
@@ -155,6 +156,12 @@ const TmaChatChatIdSettingsBotRoute =
     path: '/bot',
     getParentRoute: () => TmaChatChatIdSettingsRoute,
   } as any)
+const TmaChatChatIdSettingsAppsRoute =
+  TmaChatChatIdSettingsAppsRouteImport.update({
+    id: '/apps',
+    path: '/apps',
+    getParentRoute: () => TmaChatChatIdSettingsRoute,
+  } as any)
 const TmaChatChatIdSettingsAccountRoute =
   TmaChatChatIdSettingsAccountRouteImport.update({
     id: '/account',
@@ -220,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/chat/$chatId/edit-recurring/$templateId': typeof TmaChatChatIdEditRecurringTemplateIdRoute
   '/chat/$chatId/edit-snapshot/$snapshotId': typeof TmaChatChatIdEditSnapshotSnapshotIdRoute
   '/chat/$chatId/settings/account': typeof TmaChatChatIdSettingsAccountRoute
+  '/chat/$chatId/settings/apps': typeof TmaChatChatIdSettingsAppsRoute
   '/chat/$chatId/settings/bot': typeof TmaChatChatIdSettingsBotRoute
   '/chat/$chatId/settings/categories': typeof TmaChatChatIdSettingsCategoriesRouteWithChildren
   '/chat/$chatId/settings/currency': typeof TmaChatChatIdSettingsCurrencyRoute
@@ -248,6 +256,7 @@ export interface FileRoutesByTo {
   '/chat/$chatId/edit-recurring/$templateId': typeof TmaChatChatIdEditRecurringTemplateIdRoute
   '/chat/$chatId/edit-snapshot/$snapshotId': typeof TmaChatChatIdEditSnapshotSnapshotIdRoute
   '/chat/$chatId/settings/account': typeof TmaChatChatIdSettingsAccountRoute
+  '/chat/$chatId/settings/apps': typeof TmaChatChatIdSettingsAppsRoute
   '/chat/$chatId/settings/bot': typeof TmaChatChatIdSettingsBotRoute
   '/chat/$chatId/settings/currency': typeof TmaChatChatIdSettingsCurrencyRoute
   '/chat/$chatId/settings/developer': typeof TmaChatChatIdSettingsDeveloperRoute
@@ -279,6 +288,7 @@ export interface FileRoutesById {
   '/_tma/chat/$chatId_/edit-recurring/$templateId': typeof TmaChatChatIdEditRecurringTemplateIdRoute
   '/_tma/chat/$chatId_/edit-snapshot/$snapshotId': typeof TmaChatChatIdEditSnapshotSnapshotIdRoute
   '/_tma/chat/$chatId_/settings/account': typeof TmaChatChatIdSettingsAccountRoute
+  '/_tma/chat/$chatId_/settings/apps': typeof TmaChatChatIdSettingsAppsRoute
   '/_tma/chat/$chatId_/settings/bot': typeof TmaChatChatIdSettingsBotRoute
   '/_tma/chat/$chatId_/settings/categories': typeof TmaChatChatIdSettingsCategoriesRouteWithChildren
   '/_tma/chat/$chatId_/settings/currency': typeof TmaChatChatIdSettingsCurrencyRoute
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
     | '/chat/$chatId/edit-recurring/$templateId'
     | '/chat/$chatId/edit-snapshot/$snapshotId'
     | '/chat/$chatId/settings/account'
+    | '/chat/$chatId/settings/apps'
     | '/chat/$chatId/settings/bot'
     | '/chat/$chatId/settings/categories'
     | '/chat/$chatId/settings/currency'
@@ -339,6 +350,7 @@ export interface FileRouteTypes {
     | '/chat/$chatId/edit-recurring/$templateId'
     | '/chat/$chatId/edit-snapshot/$snapshotId'
     | '/chat/$chatId/settings/account'
+    | '/chat/$chatId/settings/apps'
     | '/chat/$chatId/settings/bot'
     | '/chat/$chatId/settings/currency'
     | '/chat/$chatId/settings/developer'
@@ -369,6 +381,7 @@ export interface FileRouteTypes {
     | '/_tma/chat/$chatId_/edit-recurring/$templateId'
     | '/_tma/chat/$chatId_/edit-snapshot/$snapshotId'
     | '/_tma/chat/$chatId_/settings/account'
+    | '/_tma/chat/$chatId_/settings/apps'
     | '/_tma/chat/$chatId_/settings/bot'
     | '/_tma/chat/$chatId_/settings/categories'
     | '/_tma/chat/$chatId_/settings/currency'
@@ -538,6 +551,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TmaChatChatIdSettingsBotRouteImport
       parentRoute: typeof TmaChatChatIdSettingsRoute
     }
+    '/_tma/chat/$chatId_/settings/apps': {
+      id: '/_tma/chat/$chatId_/settings/apps'
+      path: '/apps'
+      fullPath: '/chat/$chatId/settings/apps'
+      preLoaderRoute: typeof TmaChatChatIdSettingsAppsRouteImport
+      parentRoute: typeof TmaChatChatIdSettingsRoute
+    }
     '/_tma/chat/$chatId_/settings/account': {
       id: '/_tma/chat/$chatId_/settings/account'
       path: '/account'
@@ -623,6 +643,7 @@ const TmaChatChatIdSettingsCategoriesRouteWithChildren =
 
 interface TmaChatChatIdSettingsRouteChildren {
   TmaChatChatIdSettingsAccountRoute: typeof TmaChatChatIdSettingsAccountRoute
+  TmaChatChatIdSettingsAppsRoute: typeof TmaChatChatIdSettingsAppsRoute
   TmaChatChatIdSettingsBotRoute: typeof TmaChatChatIdSettingsBotRoute
   TmaChatChatIdSettingsCategoriesRoute: typeof TmaChatChatIdSettingsCategoriesRouteWithChildren
   TmaChatChatIdSettingsCurrencyRoute: typeof TmaChatChatIdSettingsCurrencyRoute
@@ -635,6 +656,7 @@ interface TmaChatChatIdSettingsRouteChildren {
 
 const TmaChatChatIdSettingsRouteChildren: TmaChatChatIdSettingsRouteChildren = {
   TmaChatChatIdSettingsAccountRoute: TmaChatChatIdSettingsAccountRoute,
+  TmaChatChatIdSettingsAppsRoute: TmaChatChatIdSettingsAppsRoute,
   TmaChatChatIdSettingsBotRoute: TmaChatChatIdSettingsBotRoute,
   TmaChatChatIdSettingsCategoriesRoute:
     TmaChatChatIdSettingsCategoriesRouteWithChildren,

@@ -110,8 +110,7 @@ export default function MembersSubPage({ chatId }: MembersSubPageProps) {
               ))}
         </SectionContent>
         <SectionFooter>
-          Tap &quot;Add Member&quot; to pick people from your Telegram contacts
-          via the bot.
+          Tap &quot;Add Member&quot; to add people from this Telegram group.
         </SectionFooter>
       </Section>
 

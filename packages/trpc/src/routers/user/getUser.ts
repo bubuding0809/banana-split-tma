@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Db, protectedProcedure } from "../../trpc.js";
+import { canSeeUser } from "../../middleware/chatScope.js";
 
 export const inputSchema = z.object({
   userId: z.number().transform((val) => BigInt(val)),
@@ -17,6 +18,12 @@ export const outputSchema = z.object({
   updatedAt: z.date(),
 });
 
+const userNotFound = (userId: bigint) =>
+  new TRPCError({
+    code: "NOT_FOUND",
+    message: `User with ID ${userId} not found`,
+  });
+
 export const getUserHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db
@@ -25,10 +32,7 @@ export const getUserHandler = async (
     const user = await db.user.findUnique({ where: { id: input.userId } });
 
     if (!user) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `User with ID ${input.userId} not found`,
-      });
+      throw userNotFound(input.userId);
     }
 
     return user;
@@ -59,5 +63,9 @@ export default protectedProcedure
   .input(inputSchema)
   .output(outputSchema)
   .query(async ({ input, ctx }) => {
+    if (!(await canSeeUser(ctx.session, ctx.db, input.userId))) {
+      // The same answer as for an unknown id, so nobody can probe who is here.
+      throw userNotFound(input.userId);
+    }
     return getUserHandler(input, ctx.db);
   });

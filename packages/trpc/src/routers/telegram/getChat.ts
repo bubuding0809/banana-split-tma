@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { protectedProcedure } from "../../trpc.js";
-import { assertNotChatScoped } from "../../middleware/chatScope.js";
+import {
+  assertChatAccess,
+  assertNotChatScoped,
+} from "../../middleware/chatScope.js";
 import type { Api } from "grammy";
 
 const inputSchema = z.object({ chatId: z.number() });
@@ -21,5 +24,6 @@ export default protectedProcedure
   .input(inputSchema)
   .query(async ({ input, ctx }) => {
     assertNotChatScoped(ctx.session);
+    await assertChatAccess(ctx.session, ctx.db, input.chatId);
     return getChatHandler(input, ctx.teleBot);
   });

@@ -62,7 +62,7 @@ export function registerTransferTools(server: McpServer, trpc: TrpcClient) {
         "Move a debt between two people from one group to another, so they can settle it in one place. It does not settle anything or count as spending. " +
         "Both people must be in both groups, and the debtor must owe at least this much in the first group. " +
         "The bot announces it in both Telegram groups unless they turned that off. " +
-        "Needs the user's own API key, and the user has to be one of the two people.",
+        "The user has to be one of the two people.",
       inputSchema: {
         from_chat_id: z
           .number()

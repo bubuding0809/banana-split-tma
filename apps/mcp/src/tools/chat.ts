@@ -49,7 +49,7 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
       const scope = await getScope(trpc);
       if (scope.scoped && scope.chatId !== null) {
         const chat = await trpc.chat.getChat.query({ chatId: scope.chatId });
-        return `This API key is scoped to a single chat:\n${line(chat)}`;
+        return `This connection only covers one group:\n${line(chat)}`;
       }
 
       const [caller, chats] = await Promise.all([
@@ -256,7 +256,7 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
           .positive()
           .optional()
           .describe(
-            "Their numeric Telegram user ID. Only works with an API key that belongs to the group. Otherwise use username."
+            "Their numeric Telegram user ID. Usually refused, so use username."
           ),
       },
       annotations: ADDS,

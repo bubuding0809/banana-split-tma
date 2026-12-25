@@ -6,7 +6,7 @@
   "packageManager": "pnpm@9.0.0",
   "scripts": {
     "dev": "tsx watch scripts/dev.ts",
-    "build": "tsx scripts/set-webhook.ts && tsx scripts/set-commands.ts",
+    "build": "tsx scripts/set-commands.ts",
     "lint": "eslint .",
     "check-types": "tsc --noEmit",
     "test": "vitest run",

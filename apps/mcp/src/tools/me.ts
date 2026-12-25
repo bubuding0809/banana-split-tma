@@ -11,9 +11,6 @@ import {
 import { fullName, money } from "./format.js";
 import * as input from "./schemas.js";
 
-const NEEDS_USER_KEY =
-  "Needs the user's own API key, not one that belongs to a group.";
-
 /** "owes you 5 SGD" or "you owe 5 SGD". Positive means they owe the user. */
 const owed = (net: number, currency: string) =>
   `${net < 0 ? "you owe" : "owes you"} ${money(Math.abs(net), currency)}`;
@@ -25,8 +22,7 @@ export function registerMeTools(server: McpServer, trpc: TrpcClient) {
       title: "List My Balances by Group",
       description:
         "List what the user owes and is owed in each of their groups, and with whom, in the original currencies. " +
-        "Use it for 'which groups do I owe money in?'. For one total per person, use banana_list_counterparty_balances. " +
-        NEEDS_USER_KEY,
+        "Use it for 'which groups do I owe money in?'. For one total per person, use banana_list_counterparty_balances.",
       inputSchema: {},
       annotations: READ_ONLY,
     },
@@ -59,8 +55,7 @@ export function registerMeTools(server: McpServer, trpc: TrpcClient) {
       title: "List My Monthly Spending",
       description:
         "Add up the user's own share of expenses for one month, for each group and in total. " +
-        "Use it for 'how much did I spend in April?'. It counts the user's share, not what they paid up front, and leaves out settlements. " +
-        NEEDS_USER_KEY,
+        "Use it for 'how much did I spend in April?'. It counts the user's share, not what they paid up front, and leaves out settlements.",
       inputSchema: {
         month: z
           .string()
@@ -91,8 +86,7 @@ export function registerMeTools(server: McpServer, trpc: TrpcClient) {
       title: "List My Balances by Person",
       description:
         "List the user's balance with each person across all shared groups, converted to one currency. " +
-        "Use it for 'who owes me money?' or 'how much do I owe Alice in total?'. " +
-        NEEDS_USER_KEY,
+        "Use it for 'who owes me money?' or 'how much do I owe Alice in total?'.",
       inputSchema: {
         base_currency: input
           .currency(
@@ -130,9 +124,8 @@ export function registerMeTools(server: McpServer, trpc: TrpcClient) {
       description:
         "Record that the user and one other person have settled every balance between them, in ALL their shared groups and currencies at once. " +
         "Call it without confirm first: that only shows what would be settled. Show this to the user, and call it again with confirm: true only after they agree. " +
-        "Only records that money changed hands, it does not move any. The other person gets a Telegram message. " +
-        "For one group only, use banana_settle_all_debts. " +
-        NEEDS_USER_KEY,
+        "Only records that money changed hands, it does not move any. The other person gets a Telegram message if they have started the bot. " +
+        "For one group only, use banana_settle_all_debts.",
       inputSchema: {
         user_id: z
           .number()

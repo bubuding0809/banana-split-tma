@@ -1059,6 +1059,31 @@ describe("settling", () => {
     settlements: [{ id: UUID, amount: 40.5, currency: "JPY" }],
   };
 
+  it("previews one group's debts, and changes nothing until confirmed", async () => {
+    const t = await connect({
+      ...asAlice,
+      "chat.getBulkChatDebts": { debts: [debt(1, 2), debt(1, 2, "SGD")] },
+      [settleAll]: settled,
+    });
+    const people = { chat_id: GROUP, sender_id: 1, receiver_id: 2 };
+    const preview = await t.call("banana_settle_all_debts", people);
+    expect(preview.isError).toBe(false);
+    expect(preview.text).toContain("nothing is settled yet");
+    expect(preview.text).toContain("Alice Tan (1) paid Bob (2)");
+    expect(preview.text).toContain("- 40.50 JPY\n- 40.50 SGD");
+    const balances = [{ currency: "USD", amount: 15 }];
+    const given = await t.call("banana_settle_all_debts", {
+      ...people,
+      balances,
+    });
+    expect(given.text).toContain("- 15 USD");
+    expect(given.text).toContain("the same balances");
+    expect(t.mutations()).toEqual([]);
+
+    await t.call("banana_settle_all_debts", { ...people, confirm: true });
+    expect(t.mutations()).toHaveLength(1);
+  });
+
   it("settles exactly what is owed in that direction", async () => {
     const t = await connect({
       ...asAlice,
@@ -1071,6 +1096,7 @@ describe("settling", () => {
       chat_id: GROUP,
       sender_id: 1,
       receiver_id: 2,
+      confirm: true,
     });
     expect(t.sent(settleAll)).toMatchObject([
       {
@@ -1098,6 +1124,7 @@ describe("settling", () => {
       chat_id: GROUP,
       sender_id: 1,
       receiver_id: 2,
+      confirm: true,
     });
     expect(t.sent(settleAll)).toMatchObject([
       { balances: [{ currency: "JPY", amount: 7 }] },
@@ -1116,7 +1143,11 @@ describe("settling", () => {
     expect(t.mutations()).toEqual([]);
 
     const balances = [{ currency: "USD", amount: 15 }];
-    await t.call("banana_settle_all_debts", { ...people, balances });
+    await t.call("banana_settle_all_debts", {
+      ...people,
+      balances,
+      confirm: true,
+    });
     expect(t.sent(settleAll)).toMatchObject([{ balances }]);
   });
 

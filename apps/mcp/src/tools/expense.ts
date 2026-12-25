@@ -34,9 +34,7 @@ const creatorId = z
   .number()
   .int()
   .optional()
-  .describe(
-    "Who recorded it. Leave out: it is the user. Only an API key that belongs to a group can name somebody."
-  );
+  .describe("Who recorded it. Leave out: it is the user.");
 
 const newExpense = {
   payer_id: input.userId("Who paid"),

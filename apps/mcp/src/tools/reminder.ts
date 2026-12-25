@@ -14,7 +14,7 @@ export function registerReminderTools(server: McpServer, trpc: TrpcClient) {
       description:
         "Send a message to the Telegram group now that lists all outstanding debts and tags everyone who owes money. " +
         "Everyone in the group sees it and it cannot be taken back, so only send it when the user clearly asks, and only once. " +
-        "To remind one person, use banana_send_debt_reminder. Needs the user's own API key.",
+        "To remind one person, use banana_send_debt_reminder.",
       inputSchema: { chat_id: input.chatId },
       annotations: { ...ADDS, ...MESSAGES_PEOPLE },
     },
@@ -40,7 +40,7 @@ export function registerReminderTools(server: McpServer, trpc: TrpcClient) {
       description:
         "Send a message to the Telegram group now that tags one person and says how much they still owe the user. " +
         "The whole group sees it and it cannot be taken back, so only send it when the user clearly asks, and only once. " +
-        "The amount is always what they really owe now. Needs the user's own API key.",
+        "The amount is always what they really owe now.",
       inputSchema: {
         chat_id: input.chatId,
         debtor_id: input.userId("Who to remind"),
@@ -60,7 +60,9 @@ export function registerReminderTools(server: McpServer, trpc: TrpcClient) {
       const caller = await getCaller(trpc);
       const creditorId = args.creditor_id ?? caller?.id;
       if (creditorId === undefined) {
-        throw new Error("creditor_id is required with this API key.");
+        throw new Error(
+          "creditor_id is required, because this connection belongs to a group and not to a person."
+        );
       }
       if (caller && creditorId !== caller.id) {
         throw new Error("You can only remind people about money they owe you.");

@@ -1,25 +1,19 @@
-async function setWebhook() {
-  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") {
-    console.log("Skipping webhook setup for non-production environment.");
-    return;
-  }
+import { Api } from "grammy";
+import { registerLiveWebhook } from "@dko/trpc/liveBot";
 
-  // Fallback gracefully instead of failing the build
-  if (!process.env.VERCEL_URL) {
-    console.warn("⚠️ VERCEL_URL is not set. Skipping webhook setup.");
-    return;
-  }
+// Runs after each production release (see .github/workflows/deploy.yml). A
+// failure here must fail the release: without an address the bot gets nothing.
+const token = process.env.TELEGRAM_BOT_TOKEN;
 
-  // Dynamic import so env validation doesn't run during preview builds
-  const { bot } = await import("../src/bot.js");
-
-  const url = `https://${process.env.VERCEL_URL}/api/webhook`;
-  console.log(`Setting webhook to: ${url}`);
-
-  await bot.api.setWebhook(url);
-  console.log("Webhook set successfully!");
+try {
+  if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set");
+  const { url, pending } = await registerLiveWebhook(new Api(token), token);
+  console.log(`Webhook registered: ${url} (${pending} updates waiting)`);
+} catch (error) {
+  // Only the message: a network error can carry the request URL, token included.
+  const message = error instanceof Error ? error.message : "Unknown error";
+  console.error(
+    `Webhook not registered: ${token ? message.replaceAll(token, "<token>") : message}`
+  );
+  process.exitCode = 1;
 }
-
-setWebhook().catch((error) => {
-  console.error("Failed to set webhook:", error);
-});

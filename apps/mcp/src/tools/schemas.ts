@@ -5,7 +5,7 @@ export const chatId = z
   .int()
   .optional()
   .describe(
-    "The group's numeric chat ID, from banana_list_chats. Leave out only if the API key belongs to a single group."
+    "The group's numeric chat ID, from banana_list_chats. Leave out only if banana_list_chats says that this connection covers one group."
   );
 
 export const userId = (description: string) =>

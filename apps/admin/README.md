@@ -59,4 +59,13 @@ Required Vercel environment variables:
 | `TELEGRAM_BOT_TOKEN`         | Bot token used to verify Login Widget signatures  |
 | `VITE_TELEGRAM_BOT_USERNAME` | Bot username for the Login Widget (no `@`)        |
 
+A bot can be switched in BotFather to Telegram's new login (OpenID Connect).
+The old widget then stops working for it, so set these three together:
+
+| Var                            | Purpose                                                             |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `ADMIN_PUBLIC_URL`             | This app's address. Allow it plus `/api/auth/callback` in BotFather |
+| `TELEGRAM_LOGIN_CLIENT_ID`     | From BotFather > your bot > Login Widget                            |
+| `TELEGRAM_LOGIN_CLIENT_SECRET` | From the same screen                                                |
+
 `ADMIN_DEV_BYPASS` must **not** be set (or be `0`) in prod.

@@ -85,8 +85,19 @@ botEventsFeature.on("my_chat_member", async (ctx, next) => {
       parse_mode: "MarkdownV2",
     });
 
+    // After the welcome, because listing a group takes a few seconds. Without
+    // it people still join by opening the app.
+    let added = 0;
+    try {
+      ({ added } = await ctx.trpc.chat.addAllTelegramMembers({
+        chatId: chat.id,
+      }));
+    } catch (err) {
+      ctx.log.warn({ err }, "bot_events.chat.members.failed");
+    }
+
     ctx.log.info(
-      { duration_ms: Date.now() - runStart, outcome: "ok" },
+      { duration_ms: Date.now() - runStart, outcome: "ok", added },
       "bot_events.chat.add.end"
     );
   } catch (err) {
@@ -121,6 +132,33 @@ botEventsFeature.on("message:new_chat_title", async (ctx) => {
     );
   }
 });
+
+// People who join, leave or are kicked later. Telegram sends these to bots that
+// are not admins too. Silent in the group.
+botEventsFeature.on(
+  ["message:new_chat_members", "message:left_chat_member"],
+  async (ctx) => {
+    const users = ctx.message.new_chat_members ?? [];
+    const left = ctx.message.left_chat_member;
+    for (const user of left ? [...users, left] : users) {
+      if (user.is_bot) continue;
+      try {
+        const outcome = await ctx.trpc.chat.syncTelegramMember({
+          chatId: ctx.chat.id,
+          person: {
+            id: user.id,
+            firstName: user.first_name,
+            lastName: user.last_name ?? null,
+            username: user.username ?? null,
+          },
+        });
+        ctx.log.info({ outcome }, "bot_events.chat.member.end");
+      } catch (err) {
+        ctx.log.warn({ err }, "bot_events.chat.member.failed");
+      }
+    }
+  }
+);
 
 async function runMigration(
   ctx: BotContext,

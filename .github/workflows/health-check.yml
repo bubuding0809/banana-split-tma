@@ -1,0 +1,42 @@
+name: Health check
+
+# Is the live bot connected to Telegram, and do the app and the API answer?
+# A lost bot connection is restored. The run then still fails, so that GitHub
+# emails whoever last changed the schedule below.
+#
+# GitHub may run this late, and stops it after 60 days without repo activity.
+# The logs are public: print nothing private.
+on:
+  schedule:
+    - cron: "4-59/10 * * * *" # not on the hour, when GitHub is busiest
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: Fail on purpose, to see that the alert arrives
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-check
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Holds the live bot token, so no packages are installed in this job.
+      - name: Check, and reconnect the bot if needed
+        run: node --experimental-strip-types apps/bot/scripts/health-check.ts
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_BOT }}
+          TEST_ALERT: ${{ inputs.test_alert }}

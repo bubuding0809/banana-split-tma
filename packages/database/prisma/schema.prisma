@@ -71,6 +71,7 @@ model User {
   ExpenseSnapshot       ExpenseSnapshot[]
   createdApiKeys        ChatApiKey[]
   userApiKeys           UserApiKey[]
+  connectedApps         ConnectedApp[]
   createdChatCategories ChatCategory[]
   sentNudges            Nudge[]           @relation("NudgeSender")
   receivedNudges        Nudge[]           @relation("NudgeReceiver")
@@ -258,6 +259,24 @@ model UserApiKey {
   @@index([userId])
 }
 
+/// An app, such as Claude, that acts for a user after they logged in with
+/// Telegram. Its tokens are not stored: they are encrypted and name this row.
+model ConnectedApp {
+  id          String    @id @default(uuid())
+  userId      BigInt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  /// 0 until the app has collected its first tokens. Goes up with each renewal,
+  /// and only the newest refresh token works.
+  generation  Int       @default(0)
+  refreshedAt DateTime?
+  lastUsedAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+
+  @@index([userId])
+}
+
 enum BroadcastMediaKind {
   PHOTO
   VIDEO
@@ -414,4 +433,16 @@ enum RecurringStatus {
   ACTIVE
   CANCELED
   ENDED
+}
+
+// The bot's own sign-in to Telegram, used to list group members. One row per
+// bot. Telegram cancels a sign-in that is used from two places at once, so
+// whoever uses it holds the lock.
+model TelegramSignIn {
+  botId       BigInt    @id
+  session     String? // Encrypted with a key made from the bot token
+  signedInAt  DateTime? // Last attempt, also when it failed
+  waitUntil   DateTime? // Telegram asked us to stop until then
+  lockedBy    String?
+  lockedUntil DateTime?
 }

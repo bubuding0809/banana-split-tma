@@ -30,6 +30,18 @@ export const inputSchema = z.object({
   recurrence: recurrenceSchema,
 });
 
+/**
+ * Splits in the form the template's JSON column can hold. JSON has no BigInt,
+ * so user IDs are kept as text. The recurring tick turns them back.
+ */
+export const toStoredSplits = (
+  splits: { userId: bigint; amount: number }[] | undefined
+) =>
+  splits?.map(({ userId, amount }) => ({
+    userId: userId.toString(),
+    amount,
+  }));
+
 const FIRE_HOUR = 9;
 const FIRE_MIN = 0;
 
@@ -94,9 +106,7 @@ export default protectedProcedure
         currency: input.expense.currency ?? "SGD",
         splitMode: input.expense.splitMode,
         participantIds: input.expense.participantIds,
-        customSplits: input.expense.customSplits
-          ? JSON.parse(JSON.stringify(input.expense.customSplits))
-          : null,
+        customSplits: toStoredSplits(input.expense.customSplits),
         categoryId: input.expense.categoryId ?? null,
         frequency: input.recurrence.frequency,
         interval: input.recurrence.interval,
