@@ -22,6 +22,7 @@ import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { useMoment } from "../Moments/useMoment";
 import { balanceTone } from "./BalanceAmount";
 import type { CurrencyMap } from "./ChatBalanceCell";
 import CopyPhoneButton from "./CopyPhoneButton";
@@ -141,6 +142,7 @@ export function CounterpartyBalanceSheet({
   onAfterMutate,
 }: Props) {
   const { show } = useSnackbar();
+  const showMoment = useMoment("square", open);
   const tUser = useSignal(initData.user);
   const callerId = Number(tUser?.id ?? 0);
   const [moveTarget, setMoveTarget] = useState<MoveParams | null>(null);
@@ -159,7 +161,13 @@ export function CounterpartyBalanceSheet({
   const settle = trpc.expenseShare.settleAllWithUser.useMutation({
     onSuccess: () => {
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      show({ title: `Settled all with ${firstName}` });
+      showMoment({
+        name: "square",
+        note: [
+          `You and ${firstName}`,
+          formatCurrencyWithCode(total, baseCurrency),
+        ],
+      });
       onAfterMutate();
       onOpenChange(false);
     },

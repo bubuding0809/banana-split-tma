@@ -24,6 +24,7 @@ import { assetUrls } from "@/assets/urls";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { formatCurrencyWithCode, isSignificantAmount } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { useMoment } from "../Moments/useMoment";
 import { balanceTone } from "./BalanceAmount";
 import CopyPhoneButton from "./CopyPhoneButton";
 import { DifferentAmountCell } from "./DifferentAmountCell";
@@ -40,6 +41,8 @@ interface SettleDebtDrawerProps {
   member: Member;
   /** Negative when you owe `member`, positive when they owe you. */
   balance: { currency: string; amount: number };
+  /** Other currencies stay open between you two. */
+  hasMore?: boolean;
 }
 
 /** Settles one currency with one person. */
@@ -49,8 +52,10 @@ const SettleDebtDrawer = ({
   chatId,
   member,
   balance,
+  hasMore = false,
 }: SettleDebtDrawerProps) => {
   const { show } = useSnackbar();
+  const showMoment = useMoment("square", open);
   const trpcUtils = trpc.useUtils();
   const tUserData = useSignal(initData.user);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -86,7 +91,13 @@ const SettleDebtDrawer = ({
     onSuccess: () => {
       invalidateBalances();
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      show({ title: `Settled with ${member.firstName}` });
+      showMoment({
+        name: !hasMore ? "square" : youOwe ? "paid" : "received",
+        note: [
+          `You and ${member.firstName}`,
+          formatCurrencyWithCode(amount, currency),
+        ],
+      });
       onOpenChange(false);
     },
     onError: (error) => {

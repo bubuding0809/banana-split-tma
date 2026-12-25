@@ -13,8 +13,10 @@ import {
 import StepForm from "@/components/form/StepForm";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
+import { formatCurrencyWithCode } from "@/utils/financial";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
+import { useMoment } from "../Moments/useMoment";
 import {
   isValidAmount,
   isValidDescription,
@@ -54,6 +56,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
   const search = routeApi.useSearch();
   const { prevTab, currentFormStep: step } = search;
   const { show } = useSnackbar();
+  const showMoment = useMoment("paid");
   // How often the user tried to go on from the first step.
   const [tries, setTries] = useState(0);
 
@@ -129,6 +132,15 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
       utils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
       utils.settlement.invalidate();
       hapticFeedback.notificationOccurred.ifAvailable("success");
+      showMoment({
+        name: value.direction,
+        note: [
+          value.direction === "paid"
+            ? `You paid ${counterparty.firstName}`
+            : `${counterparty.firstName} paid you`,
+          formatCurrencyWithCode(Number(value.amount), value.currency),
+        ],
+      });
       leaveTo("transaction");
     },
   });

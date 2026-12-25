@@ -23,6 +23,7 @@ import MemberAvatar from "@/components/ui/MemberAvatar";
 import { useLastValue } from "@/hooks/useLastValue";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { useMoment } from "../Moments/useMoment";
 import BalanceAmount from "./BalanceAmount";
 import type { CurrencyMap, MemberWithBalances } from "./ChatBalanceCell";
 import CopyPhoneButton from "./CopyPhoneButton";
@@ -49,6 +50,7 @@ const MultiCurrencyBalanceModal = ({
 }: MultiCurrencyBalanceModalProps) => {
   const [openedCurrency, setOpenedCurrency] = useState<string | null>(null);
   const { show } = useSnackbar();
+  const showMoment = useMoment("square", modalOpen);
   const trpcUtils = trpc.useUtils();
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
@@ -137,7 +139,17 @@ const MultiCurrencyBalanceModal = ({
       trpcUtils.currency.getCurrentRate.invalidate();
       trpcUtils.currency.getMultipleRates.invalidate();
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      show({ title: `Settled all with ${member.firstName}` });
+      showMoment({
+        name: "square",
+        note: [
+          `You and ${member.firstName}`,
+          ...member.balances
+            .slice(0, 3)
+            .map(({ amount, currency }) =>
+              formatCurrencyWithCode(Math.abs(amount), currency)
+            ),
+        ],
+      });
       onOpenChange(false);
     },
     onError: (error) => {
@@ -263,6 +275,7 @@ const MultiCurrencyBalanceModal = ({
             chatId={chatId}
             member={member}
             balance={shownBalance}
+            hasMore={member.balances.length > 1}
           />
         )}
       </DrawerBody>

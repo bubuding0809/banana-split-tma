@@ -268,6 +268,42 @@
   }
 }
 
+/* A new line on Banana's piece of paper. */
+@keyframes wr-says {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+/* A moment in the app: paper flies out from behind Banana. */
+.wr-zap {
+  animation: wr-in 0.18s ease-out backwards;
+  transition: opacity 0.2s ease-out;
+}
+.wr-zap[data-leaving] {
+  opacity: 0;
+}
+.wr-bit {
+  opacity: 0;
+  animation: wr-bit 1.9s 0.15s cubic-bezier(0.15, 0.8, 0.4, 1);
+}
+@keyframes wr-bit {
+  from {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + var(--u) * 45))
+      rotate(calc(var(--r) * 2));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wr *,
   .wr {

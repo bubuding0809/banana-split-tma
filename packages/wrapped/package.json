@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./Banana": "./src/Banana.tsx",
-    "./EntryArt": "./src/EntryArt.tsx"
+    "./BananaSays": "./src/BananaSays.tsx",
+    "./EntryArt": "./src/EntryArt.tsx",
+    "./Zap": "./src/Zap.tsx"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

@@ -18,6 +18,7 @@ export const PAGE_IDS = [
   "slider",
   "input",
   "amount-input",
+  "number-pad",
   "emoji-grid",
   "date-input",
   "select",

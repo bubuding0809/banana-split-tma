@@ -129,6 +129,25 @@ describe("expense form", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("");
   });
 
+  it("fills the amount from the number pad, and hides it for words", async () => {
+    showAdd();
+    expect(screen.getByText("What was this for?")).toBeDefined();
+    for (const key of ["1", "2", "Decimal point", "5", "0", "9", "Delete"])
+      fireEvent.click(screen.getByRole("button", { name: key }));
+    // The third decimal does nothing, so Delete takes the 0.
+    expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe(
+      "12.5"
+    );
+    fireEvent.focus(screen.getByLabelText("Description"));
+    expect(screen.queryByRole("group", { name: "Number pad" })).toBeNull();
+    type("Description", "Ramen");
+    expect(screen.getByText("Got it! Who paid?")).toBeDefined();
+    fireEvent.blur(screen.getByLabelText("Description"));
+    expect(screen.queryByRole("group", { name: "Number pad" })).toBeNull();
+    fireEvent.focus(screen.getByLabelText("Amount"));
+    expect(screen.getByRole("group", { name: "Number pad" })).toBeDefined();
+  });
+
   it("says what is missing before it goes on", async () => {
     showAdd();
     await tap(mainButton);

@@ -6,9 +6,10 @@ import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
+import { useMoment } from "../Moments/useMoment";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
-import { presetToTemplate } from "./recurrencePresets";
+import { formatRecurrenceSummary, presetToTemplate } from "./recurrencePresets";
 import { toExpenseInput } from "./toExpenseInput";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/add-expense");
@@ -20,6 +21,7 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const { prevTab, currentFormStep, membersExpanded } = routeApi.useSearch();
   const leave = useLeaveToChat(chatId);
   const { show } = useSnackbar();
+  const showMoment = useMoment();
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   trpc.chat.getMembers.usePrefetchQuery({ chatId });
@@ -75,6 +77,18 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         return;
       }
       finishDraft();
+      const { recurrence } = value;
+      if (recurrence.preset !== "NONE")
+        showMoment({
+          name: "scheduled",
+          note: [
+            value.description.trim(),
+            formatRecurrenceSummary({
+              ...presetToTemplate({ ...recurrence, endDate: undefined }),
+              endDate: null,
+            }),
+          ],
+        });
       leave({ selectedTab: "transaction", selectedCurrency: value.currency });
     },
   });
