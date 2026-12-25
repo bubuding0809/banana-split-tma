@@ -24,14 +24,15 @@ import LoadingScreen from "@/components/telegram/LoadingScreen";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
 import { getChatPhotoUrl } from "@/utils/chatPhoto";
-import GroupActionButtons from "../Payment/GroupActionButtons";
-import SnapshotsLink from "../Snapshot/SnapshotsLink";
+import BalanceSummary from "./BalanceSummary";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
+import ChatActions from "./ChatActions";
 import ChatBalanceTab from "./ChatBalanceTab";
 import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
 } from "./ChatTransactionTab";
+import { useGroupBalances } from "./useGroupBalances";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId");
 
@@ -119,6 +120,11 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   const chatId = tStartParams?.chat_id ?? 0;
 
   const chatPhotoSrc = getChatPhotoUrl(chatId);
+  const { summary } = useGroupBalances(
+    chatId,
+    chatData.baseCurrency,
+    isSimplified
+  );
 
   // * Effects =====================================================================================
   useEffect(() => {
@@ -307,29 +313,11 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
               onClick={handleSettingsClick}
             />
           </div>
-          <SnapshotsLink chatId={chatId} />
-          <Cell render={<label />}>
-            <CellMedia>
-              <IconTile color="blue">
-                <WandSparkles />
-              </IconTile>
-            </CellMedia>
-            <CellContent>
-              <CellTitle>Simplify debts</CellTitle>
-              <CellCaption>Combine debts to simplify payments</CellCaption>
-            </CellContent>
-            <CellAction>
-              <Switch
-                aria-label="Simplify debts"
-                checked={isSimplified}
-                onCheckedChange={handleSimplificationToggle}
-              />
-            </CellAction>
-          </Cell>
+          <BalanceSummary {...summary} currency={chatData.baseCurrency} />
         </SectionContent>
       </Section>
 
-      <GroupActionButtons chatId={chatId} selectedTab={selectedTab} />
+      <ChatActions chatId={chatId} selectedTab={selectedTab} canPay />
 
       <section
         className="flex h-screen flex-col"
@@ -350,7 +338,33 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
         {/* Render selected tab */}
         <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
           {selectedTab === "balance" && (
-            <ChatBalanceTab chatId={chatId} isSimplified={isSimplified} />
+            <ChatBalanceTab
+              chatId={chatId}
+              baseCurrency={chatData.baseCurrency}
+              isSimplified={isSimplified}
+              options={
+                <Cell render={<label />}>
+                  <CellMedia>
+                    <IconTile color="blue">
+                      <WandSparkles />
+                    </IconTile>
+                  </CellMedia>
+                  <CellContent>
+                    <CellTitle>Simplify debts</CellTitle>
+                    <CellCaption>
+                      Combine debts to simplify payments
+                    </CellCaption>
+                  </CellContent>
+                  <CellAction>
+                    <Switch
+                      aria-label="Simplify debts"
+                      checked={isSimplified}
+                      onCheckedChange={handleSimplificationToggle}
+                    />
+                  </CellAction>
+                </Cell>
+              }
+            />
           )}
           {selectedTab === "transaction" && (
             <ChatTransactionTab

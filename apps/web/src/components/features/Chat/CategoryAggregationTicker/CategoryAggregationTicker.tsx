@@ -128,7 +128,7 @@ const CategoryAggregationTicker = ({
   const total = formatCurrencyWithCode(baseTotal, baseCurrency);
   const tone = cn(
     "font-semibold tabular-nums",
-    empty ? "text-muted-foreground" : "text-destructive",
+    empty && "text-muted-foreground",
     !empty && !ratesReady && "opacity-50"
   );
 

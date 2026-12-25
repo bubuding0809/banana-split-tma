@@ -1,7 +1,11 @@
 import type { RouterOutputs } from "@dko/trpc";
+import { CellCaption } from "@repo/ui/components/cell";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import { cn } from "@repo/ui/lib/utils";
 import MemberAvatar from "@/components/ui/MemberAvatar";
+import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import BalanceAmount from "./BalanceAmount";
+import { balanceTone } from "./BalanceAmount";
 import { BalanceRow } from "./ChatPageParts";
 
 export interface CurrencyBalance {
@@ -18,39 +22,14 @@ export type MemberWithBalances = NonNullable<
   RouterOutputs["chat"]["getChat"]
 >["members"][0] & { balances: CurrencyBalance[] };
 
-interface BalanceEntryProps {
-  balance: CurrencyBalance;
-  baseCurrency: string;
-  currencyMap: CurrencyMap;
-}
-
-const BalanceEntry = ({
-  balance: { amount, currency },
-  baseCurrency,
-  currencyMap,
-}: BalanceEntryProps) => {
-  const { data: rateData, status } = trpc.currency.getCurrentRate.useQuery(
-    { baseCurrency, targetCurrency: currency },
-    { enabled: currency !== baseCurrency }
-  );
-  return (
-    <BalanceAmount
-      amount={amount}
-      currency={currency}
-      baseCurrency={baseCurrency}
-      flag={currencyMap.get(currency)?.flagEmoji ?? "🌍"}
-      converted={rateData && amount / rateData.rate}
-      converting={status === "pending"}
-    />
-  );
-};
-
 interface ChatBalanceCellProps {
   chatId: number;
   member: MemberWithBalances;
   balanceType: "debtor" | "creditor";
   baseCurrency: string;
-  currencyMap: CurrencyMap;
+  /** All of it in the base currency. */
+  converted?: number;
+  converting: boolean;
   onClick: () => void;
 }
 
@@ -59,7 +38,8 @@ const ChatBalanceCell = ({
   member,
   balanceType,
   baseCurrency,
-  currencyMap,
+  converted,
+  converting,
   onClick,
 }: ChatBalanceCellProps) => {
   const { data: memberInfo } = trpc.telegram.getChatMember.useQuery({
@@ -69,22 +49,32 @@ const ChatBalanceCell = ({
   // Telegram does not always know the member. The saved name always exists.
   const name = memberInfo?.user.first_name ?? member.firstName;
 
+  const isForeign = member.balances.some(
+    ({ currency }) => currency !== baseCurrency
+  );
+
   return (
     <BalanceRow
       avatar={<MemberAvatar userId={member.id} />}
-      label={balanceType === "debtor" ? `${name} owes you` : `You owe ${name}`}
+      name={name}
+      direction={balanceType === "debtor" ? "owed" : "owe"}
       onClick={onClick}
     >
-      <span className="grid gap-0.5">
-        {member.balances.map((balance) => (
-          <BalanceEntry
-            key={balance.currency}
-            balance={balance}
-            baseCurrency={baseCurrency}
-            currencyMap={currencyMap}
-          />
+      {member.balances.map(({ currency, amount }) => (
+        <span key={currency} className={cn("font-medium", balanceTone(amount))}>
+          {formatCurrencyWithCode(amount, currency)}
+        </span>
+      ))}
+      {isForeign &&
+        (converting ? (
+          <Skeleton className="my-0.5 h-3.5 w-20" />
+        ) : (
+          converted !== undefined && (
+            <CellCaption>
+              ≈ {formatCurrencyWithCode(converted, baseCurrency)}
+            </CellCaption>
+          )
         ))}
-      </span>
     </BalanceRow>
   );
 };

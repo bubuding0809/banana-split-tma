@@ -1,5 +1,5 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { ArrowLeftRight, ChevronDown } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Cell,
@@ -9,11 +9,10 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { ChipButton } from "@repo/ui/components/chip-group";
 import { DrawerBody } from "@repo/ui/components/drawer";
+import { IconTile } from "@repo/ui/components/icon-tile";
 import { Quote } from "@repo/ui/components/quote";
 import { Section, SectionContent } from "@repo/ui/components/section";
-import { Separator } from "@repo/ui/components/separator";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Spinner } from "@repo/ui/components/spinner";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
@@ -55,7 +54,7 @@ export default function ConvertCurrenciesCell({ chatId }: Props) {
       });
       trpcUtils.expense.getAllExpensesByChat.invalidate({ chatId });
       trpcUtils.settlement.getAllSettlementsByChat.invalidate({ chatId });
-      // The Debts/Collectables sections in ChatBalanceTab read from
+      // The balances in useGroupBalances read from
       // these three queries — without invalidation, the balances stay
       // pinned to the pre-conversion currency until a manual refresh.
       trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ userId, chatId });
@@ -138,31 +137,34 @@ export default function ConvertCurrenciesCell({ chatId }: Props) {
   return (
     <>
       {foreignCurrencies.length > 0 && (
-        // Sticks above the balances, like the filters of the transactions.
-        <div className="bg-background sticky top-0 z-10 mb-3">
-          <div className="px-4 pb-3 pt-[5px]">
-            <ChipButton
-              variant="card"
-              className="w-full"
+        <Cell
+          render={
+            <button
+              type="button"
               aria-haspopup="dialog"
               onClick={() => {
                 hapticFeedback.impactOccurred("light");
                 setOpen(true);
               }}
-            >
-              <ArrowLeftRight aria-hidden />
-              Convert currencies
-              <span className="text-body ml-auto">
-                {foreignCurrencies
-                  .slice(0, 4)
-                  .map(({ currency }) => currency.flagEmoji)
-                  .join(" ")}
-              </span>
-              <ChevronDown aria-hidden />
-            </ChipButton>
-          </div>
-          <Separator />
-        </div>
+            />
+          }
+        >
+          <CellMedia>
+            <IconTile color="cyan">
+              <ArrowLeftRight />
+            </IconTile>
+          </CellMedia>
+          <CellContent>
+            <CellTitle>Convert currencies</CellTitle>
+          </CellContent>
+          <CellAction>
+            {foreignCurrencies
+              .slice(0, 4)
+              .map(({ currency }) => currency.flagEmoji)
+              .join(" ")}
+          </CellAction>
+          <CellChevron />
+        </Cell>
       )}
 
       <TelegramDrawer

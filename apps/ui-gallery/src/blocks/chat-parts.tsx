@@ -24,7 +24,7 @@ import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import { Section, SectionContent } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { cn } from "@repo/ui/lib/utils";
-import { type Balance, BASE, flag, orBase } from "./chat-store";
+import { type Balance, BASE, orBase } from "./chat-store";
 import { category, fmt, person } from "./data";
 
 export const firstName = (id: string) => person(id).name.split(" ")[0] ?? "";
@@ -87,13 +87,10 @@ export const Sticker = ({ mood, large }: { mood: string; large?: boolean }) => (
 
 export const Money = ({
   balance: { amount, currency },
-  withFlag,
 }: {
   balance: Balance;
-  withFlag?: boolean;
 }) => (
   <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-    {withFlag && <span>{flag(currency)}</span>}
     <span className={cn("font-medium", toneClass(amount))}>
       {fmt(amount, currency)}
     </span>
