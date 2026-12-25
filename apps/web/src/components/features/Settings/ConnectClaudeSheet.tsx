@@ -130,10 +130,10 @@ export default function ConnectClaudeSheet({
             </Cell>
           </SectionContent>
           <SectionFooter>
-            On a computer, open claude.ai, then Customize, then Connectors. Tap
-            Add, then Add custom connector, and paste the link. Free plans allow
-            one custom connector. On a Team or Enterprise plan, the owner has to
-            add it.
+            In Claude on your phone or computer, open Customize, then
+            Connectors. Tap Add, then Add custom connector, and paste the link.
+            Free plans allow one custom connector. On a Team or Enterprise plan,
+            the owner has to add it.
           </SectionFooter>
         </Section>
       </DrawerBody>
