@@ -28,6 +28,7 @@ import {
 } from "@repo/ui/components/section";
 import type { AppRouter } from "@dko/trpc";
 import type { inferRouterOutputs } from "@trpc/server";
+import AppLogo from "@/components/features/Settings/AppLogo";
 import { type MockupStep, MockupSheet, TapDot } from "./FeatureMockup";
 
 export type Feature =
@@ -294,13 +295,21 @@ export const FEATURE_STEPS: Record<Feature, MockupStep[]> = {
       ),
     },
     {
-      caption: "Tap Connect Claude",
+      caption: "Tap Connect",
       screen: (
         <Screen title="Connected apps">
           <Section>
-            <SectionHeader>Add an app</SectionHeader>
             <SectionContent>
-              <Row icon={<Link2 />} color="orange" label="Connect Claude" tap />
+              <Cell>
+                <CellMedia variant="avatar">
+                  <AppLogo name="Claude" />
+                </CellMedia>
+                <CellTitle className="flex-1 font-semibold">Claude</CellTitle>
+                <span className={buttonVariants({ size: "sm" })}>
+                  Connect
+                  <TapDot />
+                </span>
+              </Cell>
             </SectionContent>
           </Section>
         </Screen>
