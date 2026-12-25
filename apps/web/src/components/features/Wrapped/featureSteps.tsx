@@ -371,13 +371,13 @@ export const FEATURE_STEPS: Record<Feature, MockupStep[]> = {
       screen: (
         <Screen title="New category">
           <span className="bg-card animate-mockup-pop mx-auto mb-5 grid size-[88px] place-items-center rounded-[28px] text-[50px]">
-            🏄
+            🎤
           </span>
           <Section>
             <SectionHeader>Name</SectionHeader>
             <SectionContent>
               <Cell>
-                <CellTitle className="animate-mockup-type">Surfing</CellTitle>
+                <CellTitle className="animate-mockup-type">Karaoke</CellTitle>
               </Cell>
             </SectionContent>
           </Section>
