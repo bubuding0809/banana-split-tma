@@ -29,14 +29,6 @@
   height: calc(100% + 1px);
 }
 
-/* What moves on the small phones of Wrapped. */
-@theme {
-  --animate-mockup-tap: mockup-tap 1.6s 0.4s ease-out both;
-  --animate-mockup-ring: mockup-ring 0.5s 1.2s ease-out both;
-  --animate-mockup-pop: mockup-pop 0.35s 1.3s var(--ease-ios) backwards;
-  --animate-mockup-type: mockup-type 0.8s 0.5s steps(7) backwards;
-}
-
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;
@@ -51,55 +43,6 @@
 
   .animate-badge-shake {
     animation: badge-shake 0.25s cubic-bezier(0.42, 0, 0.58, 1);
-  }
-}
-
-@keyframes mockup-tap {
-  0% {
-    opacity: 0;
-    transform: translate(40px, 60px);
-  }
-  40% {
-    opacity: 1;
-    transform: none;
-  }
-  55% {
-    transform: scale(0.82);
-  }
-  70% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: none;
-  }
-}
-
-@keyframes mockup-ring {
-  0% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
-
-@keyframes mockup-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-
-@keyframes mockup-type {
-  from {
-    clip-path: inset(0 100% 0 0);
   }
 }
 

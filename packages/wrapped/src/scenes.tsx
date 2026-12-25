@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
+import FeatureFilm from "./FeatureFilm";
 import Banana, { type BananaName } from "./Banana";
 import { at, CountUp, Cta, fitted, Floor, u } from "./parts";
 import type { Wrapped } from "./types";
@@ -33,8 +34,6 @@ export interface WrappedActions {
 export interface SceneProps {
   data: Wrapped;
   actions: WrappedActions;
-  /** The way to a feature, played after its picture. */
-  demos?: Partial<Record<SceneId, ReactNode>>;
   /** Open balances as they are now, as `Note`s. */
   notes: ReactNode;
   isSquare: boolean;
@@ -688,13 +687,18 @@ const justYou: Draw = ({ data, actions }) => {
 /** Time to look at the picture before the demo takes its place. */
 const DEMO_AFTER_MS = 5500;
 /** A picture that says why, and after that a demo of how. */
-const Idea = ({ children, demo }: { children: ReactNode; demo: ReactNode }) => {
+const Idea = ({
+  children,
+  feature,
+}: {
+  children: ReactNode;
+  feature: NewFeature;
+}) => {
   const [showsDemo, setShowsDemo] = useState(false);
   useEffect(() => {
-    if (!demo) return;
     const timer = setTimeout(() => setShowsDemo(true), DEMO_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [demo]);
+  }, []);
 
   return (
     <>
@@ -704,12 +708,9 @@ const Idea = ({ children, demo }: { children: ReactNode; demo: ReactNode }) => {
       {showsDemo && (
         <div
           className="wr-in"
-          style={at(
-            { l: 8, r: 8, t: 6, b: 48, delay: 0.3 },
-            { display: "flex", flexDirection: "column" }
-          )}
+          style={at({ l: 5, r: 5, t: 22, h: 100, delay: 0.3 })}
         >
-          {demo}
+          <FeatureFilm feature={feature} />
         </div>
       )}
     </>
@@ -718,7 +719,7 @@ const Idea = ({ children, demo }: { children: ReactNode; demo: ReactNode }) => {
 
 const SLICES = ["#ffe135", "#ffc61a", "#ff9f1a", "#ff6b4a", "#8b5a2b"];
 
-const spending: Draw = ({ data, actions, demos }) => {
+const spending: Draw = ({ data, actions }) => {
   const line = sure(wrappedTexts(data).spending);
   const rest = 100 - data.spending.reduce((sum, s) => sum + s.percent, 0);
   const slices = [
@@ -731,7 +732,7 @@ const spending: Draw = ({ data, actions, demos }) => {
     says: `${line} ${slices.map((s) => `${s.title}: ${s.percent}%`).join(", ")}.`,
     art: (
       <>
-        <Idea demo={demos?.spending}>
+        <Idea feature="spending">
           <Banana name="questioning" style={at({ l: 17, t: 2, w: 66 })} />
           <div
             className="wr-up"
@@ -833,7 +834,7 @@ const spending: Draw = ({ data, actions, demos }) => {
 
 const BILLS = ["Rent", "Netflix", "Gym"];
 
-const recurring: Draw = ({ data, actions, demos }) => {
+const recurring: Draw = ({ data, actions }) => {
   const line = wrappedTexts(data).recurring;
   return {
     page: "#c9a7ff",
@@ -841,7 +842,7 @@ const recurring: Draw = ({ data, actions, demos }) => {
     says: `Same bill every month? ${line}`,
     art: (
       <>
-        <Idea demo={demos?.recurring}>
+        <Idea feature="recurring">
           <Banana name="laughing" style={at({ l: 8, t: 6, w: 84 })} />
           {BILLS.map((bill, i) => (
             <Fragment key={bill}>
@@ -1074,7 +1075,7 @@ const Answer = ({ data, actions, link, peeled }: SceneProps) => {
     <>
       <div
         className="wr-reveal"
-        style={at({ l: 0, r: 0, t: 10, h: 133.4, size: 6 }, { color: INK })}
+        style={at({ l: 0, r: 0, t: 6, h: 150, size: 6 }, { color: INK })}
       >
         {picture && (
           <img

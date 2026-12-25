@@ -32,14 +32,6 @@ export const waitParts = (hours: number): [value: number, unit: string] => {
   return [days < 10 ? Number(days.toFixed(1)) : Math.round(days), "days"];
 };
 
-const monthName = (month: number) =>
-  new Date(2000, month - 1, 1).toLocaleDateString("en", { month: "long" });
-const hourName = (hour: number) =>
-  `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
-/** The first of the busiest months, 1 to 12. */
-const busiestMonth = (months: number[]) =>
-  months.indexOf(Math.max(...months)) + 1;
-
 /** Further down it is not much to brag about. */
 const TITLE_RANK = 25;
 
@@ -112,20 +104,16 @@ const period = ({ year, asOf }: Wrapped) => {
 };
 
 export const answerCard = (data: Wrapped): Card => {
-  const { when, groups, top, logged, habits } = data;
+  const { groups, top, logged, habits } = data;
   const [title, quote] = personaOf(data);
   const [category] = habits.categories;
   const rows: Rows = [];
   if (logged.count) rows.push(["Bills typed in", `×${number(logged.count)}`]);
   if (category) rows.push([`${category.title}, again`, `×${category.count}`]);
-  if (when)
-    rows.push([`Logging at ${hourName(when.hour)}`, `×${when.hourCount}`]);
-  if (groups)
-    rows.push([groups === 1 ? "Group" : "Groups juggled", `×${groups}`]);
   if (top.logged !== null && top.logged <= TITLE_RANK)
     rows.push(["Total", `Top ${top.logged}%`]);
-  else if (when)
-    rows.push(["Wildest month", monthName(busiestMonth(when.months))]);
+  else if (groups)
+    rows.push([groups === 1 ? "Group" : "Groups juggled", `×${groups}`]);
   return {
     color: "#ff8a1f",
     banana: "confetti",

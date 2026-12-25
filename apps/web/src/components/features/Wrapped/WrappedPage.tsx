@@ -8,7 +8,9 @@ import {
   useSignal,
   viewport,
 } from "@telegram-apps/sdk-react";
+import type { inferRouterOutputs } from "@trpc/server";
 import { useEffect, useState } from "react";
+import type { AppRouter } from "@dko/trpc";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import {
   type NewFeature,
@@ -25,9 +27,7 @@ import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
 import { SNAPSHOT_TITLES } from "../Snapshot/SnapshotParts";
 import { useConnectClaude } from "../Settings/useConnectClaude";
-import FeatureMockup from "./FeatureMockup";
 import FeatureSheet from "./FeatureSheet";
-import { type Feature, FEATURE_STEPS } from "./featureSteps";
 import SquareNotes from "./SquareNotes";
 
 /** Telegram then draws the clock and its own buttons in a color that suits. */
@@ -45,10 +45,8 @@ const link = (import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK ?? "")
   .replace("https://", "")
   .replace(/\?.*$/, "");
 
-const DEMOS = {
-  spending: <FeatureMockup steps={FEATURE_STEPS.spending} />,
-  recurring: <FeatureMockup steps={FEATURE_STEPS.recurring} />,
-};
+type Feature =
+  inferRouterOutputs<AppRouter>["wrapped"]["getNews"]["ideas"][number];
 const NO_IDEAS: Feature[] = [];
 
 const Story = ({ data }: { data: Wrapped }) => {
@@ -117,7 +115,6 @@ const Story = ({ data }: { data: Wrapped }) => {
       <WrappedDeck
         data={data}
         ideas={news?.ideas ?? NO_IDEAS}
-        demos={DEMOS}
         link={link}
         isSquare={balances.data?.counterparties.length === 0}
         notes={

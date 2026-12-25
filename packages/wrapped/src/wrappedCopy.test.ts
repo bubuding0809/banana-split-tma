@@ -136,8 +136,6 @@ describe("cards to share", () => {
     expect(answerCard(full).rows).toEqual([
       ["Bills typed in", "×1,200"],
       ["Food, again", "×555"],
-      ["Logging at 9 PM", "×200"],
-      ["Groups juggled", "×4"],
       ["Total", "Top 3%"],
     ]);
     expect(answerCard(full).footer).toBe("Banana Splitz, 1 Jan to 25 Dec 2026");
