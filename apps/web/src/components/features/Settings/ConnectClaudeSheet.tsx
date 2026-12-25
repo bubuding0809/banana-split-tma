@@ -1,10 +1,22 @@
 import { hapticFeedback, openLink } from "@telegram-apps/sdk-react";
-import { Copy, Plus } from "lucide-react";
+import { ArrowRight, Copy } from "lucide-react";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
+import {
+  Cell,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
 import { CodeBlock } from "@repo/ui/components/code-block";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { Quote } from "@repo/ui/components/quote";
+import {
+  Section,
+  SectionContent,
+  SectionFooter,
+  SectionHeader,
+} from "@repo/ui/components/section";
 import {
   Timeline,
   TimelineDescription,
@@ -14,7 +26,10 @@ import {
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { StepMockup, StepMockupNote } from "./StepMockup";
 
-const CLAUDE_CONNECTORS_URL = "https://claude.ai/customize/connectors";
+/** Opens Claude's "Add custom connector" with everything filled in. */
+const addToClaudeUrl = (connectUrl: string) =>
+  "https://claude.ai/customize/connectors?modal=add-custom-connector" +
+  `&connectorName=Banana%20Splitz&connectorUrl=${encodeURIComponent(connectUrl)}`;
 
 const EXAMPLES = [
   "Log $12 for lunch, just for me",
@@ -51,27 +66,20 @@ export default function ConnectClaudeSheet({
         </Quote>
         <Timeline className="pb-3">
           <TimelineItem>
-            <TimelineTitle>Copy your link</TimelineTitle>
-            <CodeBlock className="bg-card rounded-tile mt-2">
-              {connectUrl}
-            </CodeBlock>
-          </TimelineItem>
-          <TimelineItem>
-            <TimelineTitle>Open Connectors on claude.ai</TimelineTitle>
-            <TimelineDescription>
-              It&apos;s under Customize. Use a browser or the desktop app. Once
-              it&apos;s connected, the phone app has it too.
-            </TimelineDescription>
-          </TimelineItem>
-          <TimelineItem>
-            <TimelineTitle>Add Banana</TimelineTitle>
-            <TimelineDescription>
+            <TimelineTitle>
               Tap{" "}
               <Badge size="label" className="align-text-bottom">
-                <Plus aria-hidden className="size-[11px]" strokeWidth={3} />
-                Add
-              </Badge>
-              , then Add custom connector. Paste the link.
+                Add to Claude
+                <ArrowRight
+                  aria-hidden
+                  className="size-[11px]"
+                  strokeWidth={3}
+                />
+              </Badge>{" "}
+              below, and confirm
+            </TimelineTitle>
+            <TimelineDescription>
+              Claude opens with Banana filled in already.
             </TimelineDescription>
             <StepMockup className="grid gap-1.5">
               <span className="font-semibold">Add custom connector</span>
@@ -105,25 +113,39 @@ export default function ConnectClaudeSheet({
             </StepMockup>
           </TimelineItem>
         </Timeline>
-        <p className="text-footnote text-muted-foreground mx-6 mt-3">
-          Claude acts as you in all your groups. You can disconnect it here any
-          time. On a Team or Enterprise plan, the owner has to add it first.
-          More AI apps soon.
-        </p>
+        <Section className="mt-6">
+          <SectionHeader>Didn&apos;t work?</SectionHeader>
+          <SectionContent>
+            <CodeBlock>{connectUrl}</CodeBlock>
+            <Cell
+              tone="primary"
+              render={<button type="button" onClick={onCopy} />}
+            >
+              <CellMedia>
+                <Copy strokeWidth={1.8} />
+              </CellMedia>
+              <CellContent>
+                <CellTitle>Copy link</CellTitle>
+              </CellContent>
+            </Cell>
+          </SectionContent>
+          <SectionFooter>
+            On a computer, open claude.ai, then Customize, then Connectors. Tap
+            Add, then Add custom connector, and paste the link. Free plans allow
+            one custom connector. On a Team or Enterprise plan, the owner has to
+            add it.
+          </SectionFooter>
+        </Section>
       </DrawerBody>
       <DrawerFooter>
-        <Button onClick={onCopy}>
-          <Copy className="size-5" strokeWidth={2} />
-          Copy link
-        </Button>
         <Button
-          variant="secondary"
           onClick={() => {
             hapticFeedback.impactOccurred("light");
-            openLink(CLAUDE_CONNECTORS_URL);
+            openLink(addToClaudeUrl(connectUrl));
           }}
         >
-          Open claude.ai
+          Add to Claude
+          <ArrowRight className="size-5" strokeWidth={2.5} />
         </Button>
       </DrawerFooter>
     </TelegramDrawer>

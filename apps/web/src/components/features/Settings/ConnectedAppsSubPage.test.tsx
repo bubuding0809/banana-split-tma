@@ -117,9 +117,9 @@ it("copies the link and opens Claude from the guide", async () => {
     expect(show).toHaveBeenCalledWith({ title: "Link copied", timeout: 3000 })
   );
   expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
-  fireEvent.click(screen.getByText("Open claude.ai"));
+  fireEvent.click(screen.getByRole("button", { name: "Add to Claude" }));
   expect(openLink).toHaveBeenCalledWith(
-    "https://claude.ai/customize/connectors"
+    "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Banana%20Splitz&connectorUrl=https%3A%2F%2Fbanana.test%2Fmcp"
   );
   vi.unstubAllGlobals();
 });
