@@ -138,11 +138,12 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
     data.people.length > 0 && "person",
     data.habits.categories.length > 0 && "category",
     "grew-up",
+    "answer",
+    "square",
+    // From here on, buttons leave the story.
     "just-you",
     idea,
     ideas.includes("claude") && "claude",
-    "answer",
-    "square",
     "next-group",
     "own-year",
   ];
@@ -151,14 +152,15 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
 
 /** What Banana learned this year, oldest first. To write again each December. */
 export const NEW_THIS_YEAR = [
-  ["Mar", "Your own page"],
-  ["Apr", "Categories"],
-  ["Apr", "Bills that repeat"],
-  ["Apr", "Trip charts"],
-  ["May", "One total per friend"],
-  ["Jun", "Move a debt"],
-  ["Dec", "Connect Claude"],
+  { month: "Mar", id: "my-page", name: "Track your own spending" },
+  { month: "Apr", id: "categories", name: "Expenses that sort themselves" },
+  { month: "Apr", id: "recurring", name: "Log rent once, not monthly" },
+  { month: "Apr", id: "spending", name: "See where trip money went" },
+  { month: "May", id: "friends", name: "One total for each friend" },
+  { month: "Jun", id: "move-debt", name: "Move a debt to another group" },
+  { month: "Dec", id: "claude", name: "Log by chatting with Claude" },
 ] as const;
+export type NewFeature = (typeof NEW_THIS_YEAR)[number]["id"];
 
 type Debt = NonNullable<Wrapped["topDebtor"]>;
 const debtLine = ({ left, amount }: Debt, currency: string) => {

@@ -74,11 +74,11 @@ describe("storyOf", () => {
       "person",
       "category",
       "grew-up",
+      "answer",
+      "square",
       "just-you",
       "spending",
       "claude",
-      "answer",
-      "square",
       "next-group",
       "own-year",
     ]);
@@ -88,9 +88,9 @@ describe("storyOf", () => {
     expect(storyOf(bare, [])).toEqual([
       "cover",
       "grew-up",
-      "just-you",
       "answer",
       "square",
+      "just-you",
       "next-group",
       "own-year",
     ]);
