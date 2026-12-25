@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TmaRouteImport } from './routes/_tma'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TmaWrappedRouteImport } from './routes/_tma/wrapped'
 import { Route as TmaHomeRouteImport } from './routes/_tma/home'
 import { Route as TmaChatRouteImport } from './routes/_tma/chat'
 import { Route as TmaChatIndexRouteImport } from './routes/_tma/chat.index'
@@ -48,6 +49,11 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const TmaWrappedRoute = TmaWrappedRouteImport.update({
+  id: '/wrapped',
+  path: '/wrapped',
+  getParentRoute: () => TmaRoute,
 } as any)
 const TmaHomeRoute = TmaHomeRouteImport.update({
   id: '/home',
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chat': typeof TmaChatRouteWithChildren
   '/home': typeof TmaHomeRoute
+  '/wrapped': typeof TmaWrappedRoute
   '/chat/$chatId': typeof TmaChatChatIdRoute
   '/chat/': typeof TmaChatIndexRoute
   '/chat/$chatId/add-expense': typeof TmaChatChatIdAddExpenseRoute
@@ -245,6 +252,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/home': typeof TmaHomeRoute
+  '/wrapped': typeof TmaWrappedRoute
   '/chat/$chatId': typeof TmaChatChatIdRoute
   '/chat': typeof TmaChatIndexRoute
   '/chat/$chatId/add-expense': typeof TmaChatChatIdAddExpenseRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/_tma': typeof TmaRouteWithChildren
   '/_tma/chat': typeof TmaChatRouteWithChildren
   '/_tma/home': typeof TmaHomeRoute
+  '/_tma/wrapped': typeof TmaWrappedRoute
   '/_tma/chat/$chatId': typeof TmaChatChatIdRoute
   '/_tma/chat/': typeof TmaChatIndexRoute
   '/_tma/chat/$chatId_/add-expense': typeof TmaChatChatIdAddExpenseRoute
@@ -309,6 +318,7 @@ export interface FileRouteTypes {
     | '/'
     | '/chat'
     | '/home'
+    | '/wrapped'
     | '/chat/$chatId'
     | '/chat/'
     | '/chat/$chatId/add-expense'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/home'
+    | '/wrapped'
     | '/chat/$chatId'
     | '/chat'
     | '/chat/$chatId/add-expense'
@@ -369,6 +380,7 @@ export interface FileRouteTypes {
     | '/_tma'
     | '/_tma/chat'
     | '/_tma/home'
+    | '/_tma/wrapped'
     | '/_tma/chat/$chatId'
     | '/_tma/chat/'
     | '/_tma/chat/$chatId_/add-expense'
@@ -417,6 +429,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_tma/wrapped': {
+      id: '/_tma/wrapped'
+      path: '/wrapped'
+      fullPath: '/wrapped'
+      preLoaderRoute: typeof TmaWrappedRouteImport
+      parentRoute: typeof TmaRoute
     }
     '/_tma/home': {
       id: '/_tma/home'
@@ -713,11 +732,13 @@ const TmaChatRouteWithChildren =
 interface TmaRouteChildren {
   TmaChatRoute: typeof TmaChatRouteWithChildren
   TmaHomeRoute: typeof TmaHomeRoute
+  TmaWrappedRoute: typeof TmaWrappedRoute
 }
 
 const TmaRouteChildren: TmaRouteChildren = {
   TmaChatRoute: TmaChatRouteWithChildren,
   TmaHomeRoute: TmaHomeRoute,
+  TmaWrappedRoute: TmaWrappedRoute,
 }
 
 const TmaRouteWithChildren = TmaRoute._addFileChildren(TmaRouteChildren)

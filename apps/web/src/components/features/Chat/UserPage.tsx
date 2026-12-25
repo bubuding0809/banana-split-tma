@@ -8,6 +8,7 @@ import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
 import AddExpenseButton from "../Expense/AddExpenseButton";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
+import WrappedLink from "../Wrapped/WrappedLink";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
 import ChatTransactionTab, {
@@ -213,6 +214,7 @@ const UserPage = () => {
             />
           </div>
           <SnapshotsLink chatId={userId} />
+          <WrappedLink />
         </SectionContent>
       </Section>
 
