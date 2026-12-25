@@ -12,6 +12,7 @@ import {
   userRouter,
   adminRouter,
   debtTransferRouter,
+  wrappedRouter,
 } from "./routers/index.js";
 import { categoryRouter } from "./routers/category/index.js";
 import { connectedAppRouter } from "./routers/connectedApp/index.js";
@@ -33,6 +34,7 @@ export const appRouter = createTRPCRouter({
   currency: currencyRouter,
   snapshot: snapshotRouter,
   debtTransfer: debtTransferRouter,
+  wrapped: wrappedRouter,
 });
 
 export type AppRouter = typeof appRouter;

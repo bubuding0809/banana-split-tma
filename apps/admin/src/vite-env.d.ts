@@ -2,7 +2,6 @@
 
 interface ImportMetaEnv {
   readonly VITE_TRPC_URL: string;
-  readonly VITE_API_KEY: string;
 }
 
 interface ImportMeta {

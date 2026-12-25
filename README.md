@@ -122,7 +122,6 @@ tailscale status
 
 # Create apps/web/.env.local with:
 # VITE_TRPC_URL=https://YOUR-MACHINE.tail12345.ts.net/api/trpc
-# VITE_API_KEY=your_api_key_here
 ```
 
 **Daily usage:**

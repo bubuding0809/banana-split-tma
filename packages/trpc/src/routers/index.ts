@@ -11,3 +11,4 @@ export { snapshotRouter } from "./snapshot/index.js";
 export { apiKeyRouter } from "./apiKey/index.js";
 export { adminRouter } from "./admin/index.js";
 export { debtTransferRouter } from "./debtTransfer/index.js";
+export { wrappedRouter } from "./wrapped/index.js";

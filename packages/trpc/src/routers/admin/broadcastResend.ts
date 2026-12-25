@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure } from "../../trpc.js";
-import { createBroadcast } from "../../services/broadcast.js";
+import { createBroadcast, savedButton } from "../../services/broadcast.js";
 
 export default adminProcedure
   .input(
@@ -60,6 +60,7 @@ export default adminProcedure
       message: input.text ?? source.text,
       targetUserIds,
       media,
+      button: savedButton(source),
       createdByTelegramId: null,
       parentBroadcastId: source.id,
     });
