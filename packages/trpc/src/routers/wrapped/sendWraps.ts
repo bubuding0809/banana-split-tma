@@ -2,74 +2,60 @@ import {
   createBroadcast,
   type BroadcastContext,
 } from "../../services/broadcast.js";
+import { messageStates, whoStartedBot, wrappedLink } from "./messages.js";
 import { wrappedYear } from "./season.js";
 
-/** One request has to finish in time. Call again for the rest. */
-const BATCH = 100;
+/** One request has to finish in time. */
+export const MAX_SEND = 50;
 
 const messageFor = (year: number) =>
-  `🍌 Your ${year} Wrapped is ready.\n\nWhat you logged, who you covered and when you spend. Only you can see it.`;
-
-/** Opens the mini app, which knows this start parameter. */
-export const wrappedLink = (botUsername: string, year: number) =>
-  `https://t.me/${botUsername}?startapp=wrapped${year}`;
+  `🍌 Your ${year} Wrapped is ready.\n\nWhat you logged, who you covered and when you spend, one card at a time.`;
 
 /**
- * Tells people their Wrapped is ready. Goes to `userIds`, also when they got it
- * before, or to "everyone" who has one and was not tried yet. Failed ones are
- * sent again from the broadcast page, as with any broadcast.
+ * Releases people's Wrapped, which also puts the banner in their app, and has
+ * the bot tell them. Who got the message before is skipped unless `again`, so a
+ * second click or a lost answer does not message anybody twice.
  */
 export async function sendWraps(
   ctx: BroadcastContext,
-  to: number[] | "everyone",
-  { dryRun, now = new Date() }: { dryRun: boolean; now?: Date }
+  userIds: bigint[],
+  { again, now = new Date() }: { again: boolean; now?: Date }
 ) {
   const year = wrappedYear(now);
-  const { username } = await ctx.teleBot.getMe();
-  const url = wrappedLink(username, year);
-
   const wraps = await ctx.db.yearWrap.findMany({
-    where: {
-      year,
-      ...(to !== "everyone" && { userId: { in: to.map(BigInt) } }),
-    },
+    where: { year, userId: { in: userIds } },
     select: { userId: true },
   });
   const ids = wraps.map((wrap) => wrap.userId);
-  const [started, tried] = await Promise.all([
-    // The bot makes this chat on /start. It cannot write to anybody else.
-    ctx.db.chat.findMany({
-      where: { id: { in: ids }, type: "private" },
-      select: { id: true },
-    }),
-    to === "everyone"
-      ? ctx.db.broadcastDelivery.findMany({
-          where: { userId: { in: ids }, broadcast: { buttonUrl: url } },
-          select: { userId: true },
-        })
-      : [],
+  const [{ username }, started, messages] = await Promise.all([
+    ctx.teleBot.getMe(),
+    whoStartedBot(ctx.db, ids),
+    messageStates(ctx.db, ids, year),
   ]);
-  const done = new Set(tried.map((delivery) => delivery.userId));
-  const waiting = started.map((chat) => chat.id).filter((id) => !done.has(id));
-  const batch = waiting.slice(0, BATCH);
-  const counts = {
-    withWrap: ids.length,
-    cannotReceive: ids.length - started.length,
-    alreadyTried: done.size,
-  };
-  if (dryRun || batch.length === 0)
-    return { ...counts, sent: 0, failed: 0, remaining: waiting.length };
-
-  const { successCount, failCount } = await createBroadcast(ctx, {
-    message: messageFor(year),
-    targetUserIds: batch.map(Number),
-    button: { text: `Open my ${year}`, url },
-    createdByTelegramId: null,
+  // Before the message, or its button would open an empty page.
+  await ctx.db.yearWrap.updateMany({
+    where: { year, userId: { in: ids }, releasedAt: null },
+    data: { releasedAt: now },
   });
+
+  const reachable = ids.filter((id) => started.has(id));
+  const targets = reachable.filter(
+    (id) => again || messages.get(id) !== "sent"
+  );
+  const { successCount, failCount } = targets.length
+    ? await createBroadcast(ctx, {
+        message: messageFor(year),
+        targetUserIds: targets.map(Number),
+        button: { text: `Open my ${year}`, url: wrappedLink(username, year) },
+        createdByTelegramId: null,
+      })
+    : { successCount: 0, failCount: 0 };
   return {
-    ...counts,
+    released: ids.length,
     sent: successCount,
     failed: failCount,
-    remaining: waiting.length - batch.length,
+    /** Only have the banner. */
+    cannotMessage: ids.length - reachable.length,
+    skipped: reachable.length - targets.length,
   };
 }

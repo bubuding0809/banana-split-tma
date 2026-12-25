@@ -60,7 +60,7 @@ export const statsSchema = z.object({
     recurring: z.number(),
     categories: z.array(category),
   }),
-  /** From the private chat with the bot, which nobody else can see. */
+  /** From the private chat with the bot, not split with anybody. */
   personal: flow.extend({ category: category.nullable() }).nullable(),
   settled: z
     .object({ received: flow, sent: flow, nudges: z.number() })

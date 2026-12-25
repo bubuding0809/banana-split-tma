@@ -14,14 +14,13 @@ const defaultDeps: GenerateDeps = {
 };
 
 /**
- * Writes `YearWrap` rows, for everybody or only for `userIds`. Percentiles are
- * among everybody in both cases. Can be run again: it replaces what is there.
+ * Writes everybody's `YearWrap` row. Nobody sees theirs until it is released.
+ * Can be run again: that replaces the numbers, and released ones stay released.
  */
 export async function generateWraps(
   db: Db,
-  userIds?: number[],
   deps: GenerateDeps = defaultDeps
-): Promise<{ year: number; written: number; computed: number }> {
+): Promise<{ year: number; written: number }> {
   const now = deps.now();
   const year = wrappedYear(now);
 
@@ -119,20 +118,22 @@ export async function generateWraps(
     nudges: nudges.map((n) => ({ ...n, senderId: Number(n.senderId) })),
   });
 
-  const only = userIds && new Set(userIds);
-  const rows = [...wraps]
-    .filter(([id]) => !only || only.has(id))
-    .map(([id, stats]) => ({
-      userId: BigInt(id),
-      year,
-      stats,
-      generatedAt: now,
-    }));
-  await db.$transaction([
-    db.yearWrap.deleteMany({
-      where: { year, ...(userIds && { userId: { in: userIds.map(BigInt) } }) },
-    }),
-    db.yearWrap.createMany({ data: rows }),
-  ]);
-  return { year, written: rows.length, computed: wraps.size };
+  await db.$transaction(async (tx) => {
+    const released = await tx.yearWrap.findMany({
+      where: { year, releasedAt: { not: null } },
+      select: { userId: true, releasedAt: true },
+    });
+    const releasedAt = new Map(released.map((r) => [r.userId, r.releasedAt]));
+    await tx.yearWrap.deleteMany({ where: { year } });
+    await tx.yearWrap.createMany({
+      data: [...wraps].map(([id, stats]) => ({
+        userId: BigInt(id),
+        year,
+        stats,
+        generatedAt: now,
+        releasedAt: releasedAt.get(BigInt(id)) ?? null,
+      })),
+    });
+  });
+  return { year, written: wraps.size };
 }
