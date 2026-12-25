@@ -97,11 +97,7 @@ const AmountFormStep = withForm({
         <CategorySection
           chatId={chatId}
           categoryId={values.categoryId}
-          autoPicked={values.autoPicked}
-          suggesting={values.suggestPending}
           onPick={(categoryId) => {
-            form.setFieldValue("userTouchedCategory", true);
-            form.setFieldValue("autoPicked", false);
             form.setFieldValue("categoryId", categoryId);
           }}
           pickerOpen={categoryPickerOpen}

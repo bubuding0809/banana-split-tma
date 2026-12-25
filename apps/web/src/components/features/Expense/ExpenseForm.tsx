@@ -10,7 +10,6 @@ import { consumePickerReopen } from "./categoryPickerReopen";
 import PayeeFormStep from "./PayeeFormStep";
 import SplitModeFormStep from "./SplitModeFormStep";
 import { splitProblem } from "./splitProblem";
-import { useCategoryAutoSuggest } from "./useCategoryAutoSuggest";
 
 const STEPS = ["Amount", "Paid by", "Split Mode"];
 const AMOUNT_FIELDS = [
@@ -66,24 +65,6 @@ const ExpenseForm = withForm({
       consumePickerReopen(chatId)
     );
     const submitText = isEditMode ? "Update 🚀" : "Save 🚀";
-
-    // Lives here, because a step unmounts when the user moves on.
-    useCategoryAutoSuggest({
-      chatId,
-      description: values.description,
-      // Never replace the category of a saved expense.
-      enabled: !isEditMode && !values.userTouchedCategory && !values.categoryId,
-      onPendingChange: (pending) =>
-        form.setFieldValue("suggestPending", pending),
-      onMatch: (categoryId) => {
-        form.setFieldValue("categoryId", categoryId);
-        form.setFieldValue("autoPicked", true);
-      },
-      onChange: () => {
-        if (step !== 0) onStepChange(0);
-        setPickingCategory(true);
-      },
-    });
 
     const problems = problemsOf(values);
     const errors: AmountStepErrors = {};

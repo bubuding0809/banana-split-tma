@@ -60,10 +60,7 @@ How to use me?
   ERROR_INVALID_EXPENSE_FORMAT: `❌ *I didn't quite get that*
 
 If you're trying to record an expense, please use this format:
-\`15 USD Lunch\`
-
-To talk to my AI agent or ask questions, use:
-\`/ask <your message>\``,
+\`15 USD Lunch\``,
 
   START_MESSAGE_EXISTING: `Welcome back to Banana Splitz, {first_name}\\! 🌟 We're thrilled to see you again, here is how to use me\\.
 {usage_guide}`,
@@ -123,7 +120,7 @@ or
     "🔵 *{user_mention}* • [🧾𝔹𝕣𝕖𝕒𝕜𝕕𝕠𝕨𝕟🧾]({deep_link_url})\\n> Owes Bubu $10\\n> Owes Shawnn $20\\n",
 
   EXPENSE_CREATED:
-    "🧾 Expense Recorded\n\n> 📝 • {description}\n{category_line}> 📅 • {date_label}\n\nTotal: {currency} {amount}",
+    "🧾 Expense Recorded\n\n> 📝 • {description}\n> 📅 • {date_label}\n\nTotal: {currency} {amount}",
   EXPENSE_PARSE_HINT:
     "💡 To log a personal expense, send a message like:\n" +
     "  `12.50 Lunch`\n" +

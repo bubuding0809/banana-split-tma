@@ -3,7 +3,6 @@ import {
   BellIcon,
   BellOffIcon,
   BellRingIcon,
-  BotIcon,
   CalendarIcon,
   CircleXIcon,
   ClockIcon,
@@ -12,7 +11,6 @@ import {
   KeyIcon,
   PhoneIcon,
   PlusIcon,
-  SparklesIcon,
   TagIcon,
   UserIcon,
   UsersIcon,
@@ -162,13 +160,6 @@ export const Hub = ({ params }: ScreenProps) => {
                 onClick={go("settings-members")}
               />
               {chatRows}
-              <LinkRow
-                color="indigo"
-                icon={<BotIcon />}
-                title="AI assistant"
-                value={settings.agent ? "On" : "Off"}
-                onClick={go("settings-bot")}
-              />
             </SectionContent>
           </Section>
           <Section>
@@ -417,28 +408,6 @@ export const Reminders = () => {
         </Section>
       )}
     </>
-  );
-};
-
-export const Bot = () => {
-  const { agent } = useSettings();
-  return (
-    <Section>
-      <SectionHeader>AI assistant</SectionHeader>
-      <SectionContent>
-        <SwitchRow
-          color="indigo"
-          icon={<SparklesIcon fill="currentColor" />}
-          title="AI assistant"
-          checked={agent}
-          onCheckedChange={(on) => updateSettings({ agent: on })}
-        />
-      </SectionContent>
-      <SectionFooter>
-        Experimental. When on, the bot answers @mentions, replies, /ask and /do
-        in this group. When off, it stays silent.
-      </SectionFooter>
-    </Section>
   );
 };
 

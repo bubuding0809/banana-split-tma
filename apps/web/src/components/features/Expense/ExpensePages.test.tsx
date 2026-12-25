@@ -83,7 +83,6 @@ describe("expense form", () => {
         },
       ],
     });
-    trpcMock.onMutation("category.suggest", { status: "rate_limited" });
   });
   afterEach(() => {
     cleanup();
@@ -285,36 +284,27 @@ describe("expense form", () => {
     });
   });
 
-  it("picks a category from the description, which can be changed", async () => {
-    const suggest = trpcMock.onMutation("category.suggest", {
-      status: "match",
-      categoryId: "base:food",
-    });
+  it("keeps the category empty until one is picked, and saves it", async () => {
+    const create = trpcMock.onMutation("expense.createExpense");
     showAdd();
-    await fillAmount();
-    // Still arrives after the user has moved on.
-    expect(await screen.findByText("Auto-picked 🍜 Food")).toBeDefined();
-    expect(suggest).toHaveBeenCalledWith({
-      chatId: CHAT,
-      description: "Ramen",
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    type("Description", "Ramen");
+    fireEvent.click(screen.getByRole("button", { name: /Pick a category/ }));
     const drawer = await screen.findByRole("dialog");
-    expect(router.search.currentFormStep).toBe(0);
     expect(mainButton.isVisible()).toBe(false);
-    fireEvent.click(within(drawer).getByRole("button", { name: /Other/ }));
+    fireEvent.click(within(drawer).getByRole("button", { name: /Food/ }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Other/ })).toBeDefined()
+      expect(screen.getByRole("button", { name: /Food/ })).toBeDefined()
     );
-
-    // Clearing it is a choice too, so it stays empty.
-    fireEvent.click(screen.getByRole("button", { name: "Clear category" }));
-    type("Description", "Ramen again");
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(suggest).toHaveBeenCalledOnce();
+    await waitFor(() => expect(mainButton.isVisible()).toBe(true));
+    await goToSplit();
+    await tap(mainButton);
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: "base:food" })
+    );
   });
 
-  it("updates a saved expense without suggesting or repeating", async () => {
+  it("updates a saved expense without repeating", async () => {
     trpcMock.queries["expense.getExpenseDetails"] = {
       id: "ramen",
       amount: 30,
@@ -331,7 +321,6 @@ describe("expense form", () => {
       ],
     };
     const update = trpcMock.onMutation("expense.updateExpense");
-    const suggest = trpcMock.onMutation("category.suggest");
     showEdit();
     expect(screen.queryByText("Repeat")).toBeNull();
     type("Description", "Ramen dinner");
@@ -360,7 +349,6 @@ describe("expense form", () => {
         ],
       })
     );
-    expect(suggest).not.toHaveBeenCalled();
     expect(sessionStorage.length).toBe(0);
   });
 

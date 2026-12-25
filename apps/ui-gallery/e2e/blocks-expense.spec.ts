@@ -8,7 +8,7 @@ const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name });
 const next = (page: Page) => button(page, "Next »").click();
 
-/** Fills the first step. "Zzz" matches no category, so nothing is picked. */
+/** Fills the first step. */
 const fillDetails = async (page: Page, amount: string, text = "Zz") => {
   await page.getByRole("textbox", { name: "Amount" }).fill(amount);
   await page.getByRole("textbox", { name: "Description" }).fill(text);
@@ -110,16 +110,14 @@ test("the longest amount is fully visible on a small phone", async ({
   expect(hidden).toBeLessThanOrEqual(0);
 });
 
-test("a category is suggested, changed and cleared", async ({ page }) => {
+test("a category is picked, changed and cleared", async ({ page }) => {
   await go(page, "add-expense");
   await fillDetails(page, "12", "Ramen supper");
-  await expect(page.getByText("Cooking up a category…")).toBeVisible();
-  await expect(page.getByText("Auto-picked 🍜 Food").first()).toBeVisible();
-  // From a later step, "Change" returns to the first one with the picker open.
-  await page.getByRole("textbox", { name: "Amount" }).press("Enter");
-  await expect(page.getByText("Who paid?")).toBeVisible();
-  await button(page, "Change").click();
   const drawer = page.getByRole("dialog", { name: "Pick a category" });
+  await button(page, "Pick a category").click();
+  await drawer.getByRole("button", { name: "Food" }).click();
+  await expect(drawer).toHaveCount(0);
+  await button(page, "Food").click();
   await expect(drawer).toHaveCount(1);
   await expect(drawer.getByRole("button", { name: "Food" })).toHaveAttribute(
     "aria-pressed",

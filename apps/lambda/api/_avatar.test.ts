@@ -6,7 +6,6 @@ const { validateMock, parseMock, getUserProfilePhotosMock, getFileMock } =
   vi.hoisted(() => {
     process.env.TELEGRAM_BOT_TOKEN = "test-bot-token";
     process.env.API_KEY = "test-api-key";
-    process.env.INTERNAL_AGENT_KEY = "test-internal-agent-key";
     process.env.RECURRING_EXPENSE_WEBHOOK_SECRET = "x".repeat(64);
     process.env.CRON_SECRET = "c".repeat(64);
     process.env.AWS_GROUP_REMINDER_LAMBDA_ARN =

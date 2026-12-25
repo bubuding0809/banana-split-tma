@@ -5,9 +5,7 @@ import { escapeMarkdownV2 } from "../utils/markdown.js";
 import { ChatUtils } from "../utils/chat.js";
 import { env } from "../env.js";
 import { Decimal } from "decimal.js";
-import { classifyCategory, resolveCategory } from "@repo/categories";
 import { encodeV1DeepLink, formatDateLabel } from "@dko/trpc";
-import type { LanguageModel } from "ai";
 
 interface LeanExpense {
   id: number;
@@ -529,53 +527,6 @@ expensesFeature.on("message:text", async (ctx, next) => {
 
     const expenseDate = parsed.date || new Date();
 
-    // Try to auto-assign a category. Null on LLM failure is acceptable — expense
-    // still creates, just without a category.
-    let categoryId: string | null = null;
-    let chatRows: {
-      id: string;
-      title: string;
-      emoji: string;
-      chatId: bigint;
-    }[] = [];
-    const classifyStart = Date.now();
-    ctx.log.info({}, "expense.create.ai_classify.start");
-    try {
-      const chatCategories = await ctx.trpc.category.listByChat({
-        chatId: ctx.from.id,
-      });
-      chatRows = chatCategories.items
-        .filter((c) => c.kind === "custom")
-        .map((c) => ({
-          id: c.id.replace(/^chat:/, ""),
-          emoji: c.emoji,
-          title: c.title,
-          chatId: BigInt(ctx.from.id),
-        }));
-      // Lazy: keeps mastra out of the cold-start module graph.
-      const { getAgentModel } = await import("@repo/agent");
-      const suggestion = await classifyCategory({
-        description: parsed.description,
-        chatCategories: chatRows,
-        model: getAgentModel() as unknown as LanguageModel,
-        logger: ctx.log,
-      });
-      categoryId = suggestion.kind === "match" ? suggestion.categoryId : null;
-      ctx.log.info(
-        {
-          duration_ms: Date.now() - classifyStart,
-          outcome: suggestion.kind,
-          category_id: categoryId,
-        },
-        "expense.create.ai_classify.end"
-      );
-    } catch (err) {
-      ctx.log.warn(
-        { err, duration_ms: Date.now() - classifyStart, outcome: "fallback" },
-        "expense.create.ai_classify.end"
-      );
-    }
-
     const expense = await ctx.trpc.expense.createExpense({
       chatId: ctx.from.id,
       creatorId: ctx.from.id,
@@ -587,7 +538,6 @@ expensesFeature.on("message:text", async (ctx, next) => {
       participantIds: [ctx.from.id],
       sendNotification: false,
       currency: parsed.currency,
-      categoryId: categoryId ?? undefined,
     });
 
     const currency = expense.currency;
@@ -596,13 +546,7 @@ expensesFeature.on("message:text", async (ctx, next) => {
     const formattedAmount = escapeMarkdownV2(parsed.amount.toFixed(2));
 
     // Style mirrors the group notification (see formatExpenseMessage)
-    // minus the shares block. Category is optional — if classification
-    // failed we skip that row.
-    let categoryLine = "";
-    const resolved = resolveCategory(categoryId, chatRows);
-    if (resolved) {
-      categoryLine = `> 🏷 • ${resolved.emoji} ${escapeMarkdownV2(resolved.title)}\n`;
-    }
+    // minus the shares block.
     const dateLabel = escapeMarkdownV2(formatDateLabel(expenseDate));
 
     const confirmation = BotMessages.EXPENSE_CREATED.replace(
@@ -611,7 +555,6 @@ expensesFeature.on("message:text", async (ctx, next) => {
     )
       .replace("{currency}", escapedCurrency)
       .replace("{amount}", formattedAmount)
-      .replace("{category_line}", categoryLine)
       .replace("{date_label}", dateLabel);
 
     // Personal expenses live on chatId === userId. The deep link opens
@@ -662,7 +605,6 @@ expensesFeature.on("message:text", async (ctx, next) => {
         duration_ms: Date.now() - runStart,
         outcome: "ok",
         expense_id: expense.id,
-        category_id: categoryId,
       },
       "expense.create.end"
     );

@@ -32,7 +32,6 @@
     "vitest": "^3.2.0"
   },
   "dependencies": {
-    "@ai-sdk/google": "^2.0.11",
     "@aws-sdk/client-eventbridge": "^3.873.0",
     "@aws-sdk/client-scheduler": "^3.873.0",
     "@dko/database": "workspace:*",
@@ -42,7 +41,6 @@
     "@telegram-apps/init-data-node": "^2.0.10",
     "@trpc/server": "^11.0.0",
     "@vercel/functions": "^2.2.12",
-    "ai": "^5.0.30",
     "date-fns": "^4.1.0",
     "decimal.js": "^10.5.0",
     "grammy": "^1.46.0",

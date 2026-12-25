@@ -184,98 +184,16 @@ export const protectedProcedure = t.procedure.use(
     const { headers } = req;
     const apiKey = headers["x-api-key"];
     const authorization = headers["authorization"];
-    const agentKey = headers["x-agent-key"];
-    const agentUserId = headers["x-agent-user-id"];
-    const agentChatId = headers["x-agent-chat-id"];
 
     let user: TelegramUser | null = null;
-    let authType:
-      | "superadmin"
-      | "chat-api-key"
-      | "user-api-key"
-      | "telegram"
-      | "agent" = "superadmin";
+    let authType: "superadmin" | "chat-api-key" | "user-api-key" | "telegram" =
+      "superadmin";
     let chatId: bigint | null = null;
 
     // The same rights as the user's own API key.
     if (ctx.connectedUser) {
       authType = "user-api-key";
       user = ctx.connectedUser;
-    }
-    // Check for internal agent authentication
-    else if (agentKey && process.env.INTERNAL_AGENT_KEY) {
-      const validAgentKey = process.env.INTERNAL_AGENT_KEY;
-      // Hash both to prevent timing attacks and length mismatch crashes
-      const expectedHash = crypto
-        .createHash("sha256")
-        .update(validAgentKey)
-        .digest();
-      const providedHash = crypto
-        .createHash("sha256")
-        .update(agentKey as string)
-        .digest();
-
-      if (crypto.timingSafeEqual(expectedHash, providedHash)) {
-        if (!agentUserId || !agentChatId) {
-          trpcLogger.warn(
-            {
-              request_id: getRequestId(),
-              reason: "agent_missing_context",
-              procedure: path,
-            },
-            "auth.agent.failed"
-          );
-          throw new TRPCError({
-            code: "UNAUTHORIZED",
-            message: "Agent request missing user or chat context",
-          });
-        }
-
-        let parsedChatId: bigint;
-        let parsedUserId: number;
-
-        try {
-          parsedChatId = BigInt(agentChatId as string);
-          parsedUserId = Number(agentUserId);
-          if (isNaN(parsedUserId)) {
-            throw new Error("Invalid user ID format");
-          }
-        } catch (e) {
-          trpcLogger.warn(
-            {
-              err: e,
-              request_id: getRequestId(),
-              reason: "agent_invalid_id_format",
-              procedure: path,
-            },
-            "auth.agent.failed"
-          );
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Invalid agent user or chat ID format",
-          });
-        }
-
-        authType = "agent";
-        chatId = parsedChatId;
-        user = {
-          id: parsedUserId,
-          first_name: "Agent Impersonator",
-        } as TelegramUser;
-      } else {
-        trpcLogger.warn(
-          {
-            request_id: getRequestId(),
-            reason: "agent_key_mismatch",
-            procedure: path,
-          },
-          "auth.agent.failed"
-        );
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: "Invalid agent key",
-        });
-      }
     }
     // Check for API key authentication
     else if (apiKey) {

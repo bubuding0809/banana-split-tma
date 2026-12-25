@@ -135,12 +135,7 @@ describe("viewerId", () => {
 
   it("takes only a user Telegram signed for", () => {
     expect(viewerId(session("telegram"))).toBe(7);
-    for (const authType of [
-      "superadmin",
-      "agent",
-      "user-api-key",
-      "chat-api-key",
-    ])
+    for (const authType of ["superadmin", "user-api-key", "chat-api-key"])
       expect(() => viewerId(session(authType))).toThrow("Telegram");
     expect(() => viewerId(session("telegram", null))).toThrow("Telegram");
   });
