@@ -15,7 +15,6 @@ import {
 const { findChats, findUser } = vi.hoisted(() => {
   process.env.TELEGRAM_BOT_TOKEN = "123:made-up-token";
   process.env.API_KEY = "made-up-admin-key";
-  process.env.INTERNAL_AGENT_KEY = "made-up-agent-key";
   return { findChats: vi.fn(), findUser: vi.fn() };
 });
 vi.mock("@dko/database", async (original) => ({
@@ -514,12 +513,7 @@ describe("codes and tokens", () => {
       id: db.rows[0]!.id,
       clientHash: "x",
     });
-    for (const token of [
-      process.env.API_KEY!,
-      process.env.INTERNAL_AGENT_KEY!,
-      refreshToken,
-      foreign,
-    ]) {
+    for (const token of [process.env.API_KEY!, refreshToken, foreign]) {
       expect((await mcp(token, "tools/list")).status).toBe(401);
     }
   });

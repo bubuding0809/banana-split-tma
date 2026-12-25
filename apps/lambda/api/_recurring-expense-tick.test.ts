@@ -12,7 +12,6 @@ const { SECRET, createExpenseHandlerMock, findUniqueMock } = vi.hoisted(() => {
     "arn:aws:lambda:ap-southeast-1:000000000000:function:GroupReminderLambda";
   process.env.TELEGRAM_BOT_TOKEN ??= "test-bot-token";
   process.env.API_KEY ??= "test-api-key";
-  process.env.INTERNAL_AGENT_KEY ??= "test-internal-agent-key";
   return {
     SECRET: process.env.RECURRING_EXPENSE_WEBHOOK_SECRET!,
     createExpenseHandlerMock: vi.fn(),

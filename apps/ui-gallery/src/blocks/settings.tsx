@@ -4,7 +4,6 @@ import { Developer, TokenName } from "./settings-developer";
 import { Organize } from "./settings-organize";
 import {
   Account,
-  Bot,
   CurrencyPage,
   Hub,
   Members,
@@ -72,12 +71,6 @@ export const area: Area = {
       title: "Recurring reminder",
       source: source("RecurringReminderSubPage"),
       Component: Reminders,
-    },
-    {
-      id: "settings-bot",
-      title: "AI assistant",
-      source: source("BotSettingsSubPage"),
-      Component: Bot,
     },
     {
       id: "settings-account",

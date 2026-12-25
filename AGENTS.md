@@ -470,7 +470,6 @@ Each app validates its required env at boot (mostly via `@t3-oss/env-core`, see 
 **Cross-app variable consistency rules** — these have to match across apps to authenticate:
 
 - `API_KEY` on `apps/bot` **must equal** `API_KEY` on `apps/lambda` (bot calls lambda's tRPC with `x-api-key`). It is the master key: never put it in a `VITE_` variable, because those end up in the page for anyone to read. The web app signs in with Telegram only.
-- `INTERNAL_AGENT_KEY` on `apps/bot` **must equal** `INTERNAL_AGENT_KEY` on `apps/lambda`.
 - `TELEGRAM_BOT_TOKEN` on `apps/bot` and `apps/lambda` both point at the **same** bot — use `@BananaSplitzStgBot` (the staging bot) for local dev, not the prod bot.
 - `MINI_APP_DEEPLINK` in `apps/bot` is the Telegram deep link (`https://t.me/<BotUsername>?startapp`), **not** your tunnel URL. The tunnel URL goes into `VITE_TRPC_URL` in `apps/web/.env.local` (pointing at your `:8081` backend funnel).
 

@@ -35,7 +35,6 @@ interface State {
   baseCurrency: string;
   categories: SettingsCategory[];
   customOrder: boolean;
-  agent: boolean;
   alerts: Alerts;
   reminder: { enabled: boolean; day: string; time: string; zone: string };
   phone: string | null;
@@ -69,7 +68,6 @@ let state: State = {
     custom("pets", "🐶", "Pets", true),
   ],
   customOrder: true,
-  agent: true,
   alerts: { expense: true, update: false, settlement: true, transfer: true },
   reminder: {
     enabled: true,

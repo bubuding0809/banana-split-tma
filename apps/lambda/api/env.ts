@@ -29,17 +29,6 @@ export const env = createEnv({
     API_KEY: z
       .string()
       .min(1, "API_KEY is required for API key authentication"),
-    INTERNAL_AGENT_KEY: z
-      .string()
-      .min(
-        1,
-        "INTERNAL_AGENT_KEY is required for internal agent communication"
-      ),
-    // Optional — powers category.suggest. Missing key degrades gracefully to
-    // categoryId: null; classifyCategory logs the underlying error via the
-    // injected logger. We also warn at boot so the miss is visible.
-    GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
-    AGENT_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
     // Shared secret used to verify the HMAC signature on
     // /api/internal/recurring-expense-tick webhook calls from the
     // RecurringExpenseLambda. Must match the Lambda's env var of the
@@ -60,9 +49,3 @@ export const env = createEnv({
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,
 });
-
-if (!env.GOOGLE_GENERATIVE_AI_API_KEY) {
-  console.warn(
-    "⚠️  GOOGLE_GENERATIVE_AI_API_KEY is not set — category.suggest will return null for every call. Add it to apps/lambda/env/.env.development to enable auto-assign."
-  );
-}

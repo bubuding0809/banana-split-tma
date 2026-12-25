@@ -36,12 +36,6 @@ test("the hub shows changes made on sub pages", async ({ page }) => {
   ).toBeChecked();
   await back(page);
   await expect(button(page, /^Event alerts/)).toContainText("4 on");
-
-  await button(page, /^AI assistant/).click();
-  // The whole row is the label.
-  await page.locator("label", { hasText: "AI assistant" }).click();
-  await back(page);
-  await expect(button(page, /^AI assistant/)).toContainText("Off");
 });
 
 test("the private chat shows no group settings", async ({ page }) => {

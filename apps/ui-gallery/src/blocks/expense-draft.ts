@@ -1,4 +1,4 @@
-import { category, expense, ME, MEMBERS } from "./data";
+import { expense, ME, MEMBERS } from "./data";
 import {
   allocate,
   BASE_CURRENCY,
@@ -26,9 +26,6 @@ export interface Draft {
   recurrence: Recurrence;
   recurrenceTouched: boolean;
   categoryId: string | null;
-  categoryTouched: boolean;
-  autoPicked: boolean;
-  suggesting: boolean;
   payee: string;
   membersExpanded: boolean;
   splitMode: SplitMode;
@@ -54,9 +51,6 @@ const blank = (): Draft => ({
   recurrence: NO_REPEAT,
   recurrenceTouched: false,
   categoryId: null,
-  categoryTouched: false,
-  autoPicked: false,
-  suggesting: false,
   payee: ME.id,
   membersExpanded: false,
   splitMode: "EQUAL",
@@ -101,7 +95,6 @@ const fromExpense = (id: unknown): Draft => {
     participants: ids,
     splits: splitMode === "EQUAL" ? {} : splits,
     categoryId: saved.cat,
-    categoryTouched: true,
   };
 };
 
@@ -173,45 +166,4 @@ export const splitProblem = (draft: Draft) => {
   if (diff === 0) return null;
   const total = fmtMinor(toMinor(draft.amount, draft.currency), draft.currency);
   return `Amounts must add up to ${total}`;
-};
-
-/* Stands in for the category.suggest API. */
-const KEYWORDS: [string, RegExp][] = [
-  ["coffee", /coffee|latte|cafe|matcha/i],
-  [
-    "food",
-    /lunch|dinner|supper|breakfast|brunch|ramen|sushi|biryani|pizza|food|snack/i,
-  ],
-  ["transport", /taxi|cab|bus|train|flight|metro|grab|uber|fuel|parking/i],
-  ["stay", /hotel|hostel|airbnb|room/i],
-  ["groceries", /grocer|supermarket|market|milk/i],
-  ["fun", /ticket|movie|museum|concert|karaoke|game/i],
-  ["home", /rent|electric|water|internet|clean/i],
-];
-const timers = new WeakMap<DraftStore, ReturnType<typeof setTimeout>>();
-
-/** Picks a category from the description, unless the user already did. */
-export const suggestCategory = (
-  store: DraftStore,
-  onDone: (picked: { emoji: string; title: string } | null) => void
-) => {
-  clearTimeout(timers.get(store));
-  const { categoryTouched, categoryId, description } = store.get();
-  if (categoryTouched || categoryId || description.trim().length < 3) {
-    store.set({ suggesting: false });
-    return;
-  }
-  const answer = () => {
-    store.set({ suggesting: false });
-    const now = store.get();
-    if (now.categoryTouched) return;
-    const hit = KEYWORDS.find(([, words]) => words.test(now.description))?.[0];
-    if (hit) store.set({ categoryId: hit, autoPicked: true });
-    if (now.step >= 0) onDone(hit ? category(hit) : null);
-  };
-  const ask = () => {
-    store.set({ suggesting: true });
-    timers.set(store, setTimeout(answer, 800));
-  };
-  timers.set(store, setTimeout(ask, 300));
 };

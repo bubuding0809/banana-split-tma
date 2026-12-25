@@ -11,7 +11,6 @@ const existingChat = {
   threadId: null,
   baseCurrency: "SGD",
   debtSimplificationEnabled: false,
-  agentEnabled: false,
   notifyOnExpense: true,
   notifyOnExpenseUpdate: true,
   notifyOnSettlement: true,
@@ -36,19 +35,8 @@ const makeDb = () => {
   return { db, calls };
 };
 
-describe("updateChatHandler agentEnabled", () => {
-  it("updates agentEnabled when provided", async () => {
-    const { db, calls } = makeDb();
-    const result = await updateChatHandler(
-      { chatId: 42n, agentEnabled: true } as any,
-      db,
-      stubLog
-    );
-    expect(calls.data).toEqual({ agentEnabled: true });
-    expect((result as any).agentEnabled).toBe(true);
-  });
-
-  it("leaves agentEnabled out of the update when omitted", async () => {
+describe("updateChatHandler", () => {
+  it("updates only what was sent", async () => {
     const { db, calls } = makeDb();
     await updateChatHandler(
       { chatId: 42n, title: "renamed" } as any,

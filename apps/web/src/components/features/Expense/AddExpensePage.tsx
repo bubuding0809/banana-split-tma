@@ -13,9 +13,6 @@ import { toExpenseInput } from "./toExpenseInput";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/add-expense");
 
-/** A little longer than the server gives the suggestion. */
-const SUGGESTION_WAIT_MS = 3500;
-
 const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
@@ -39,8 +36,7 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const form = useAppForm({
     ...formOpts,
     defaultValues: draft
-      ? // A suggestion that was running then has no answer now.
-        { ...draft, suggestPending: false }
+      ? draft
       : {
           ...formOpts.defaultValues,
           payee: String(userId),
@@ -48,14 +44,8 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         },
     onSubmit: async ({ value }) => {
       try {
-        // Someone fast can get here before the category suggestion does.
-        const deadline = Date.now() + SUGGESTION_WAIT_MS;
-        while (form.getFieldValue("suggestPending") && Date.now() < deadline)
-          await new Promise((resolve) => setTimeout(resolve, 50));
-
         const expense = {
           ...toExpenseInput(value, { chatId, userId }),
-          categoryId: form.getFieldValue("categoryId"),
           threadId: chat?.threadId ? Number(chat.threadId) : undefined,
         };
         const { recurrence } = value;

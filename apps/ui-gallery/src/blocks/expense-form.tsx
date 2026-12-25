@@ -1,15 +1,8 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  PlusIcon,
-  SparklesIcon,
-} from "lucide-react";
-import { Badge } from "@repo/ui/components/badge";
+import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
-  CellAction,
   CellChevron,
   CellContent,
   CellMedia,
@@ -18,11 +11,9 @@ import {
 import {
   Section,
   SectionContent,
-  SectionFooter,
   SectionHeader,
 } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import { Spinner } from "@repo/ui/components/spinner";
 import { category, ME, PEOPLE } from "./data";
 import {
   detailsProblems,
@@ -30,7 +21,6 @@ import {
   draftFor,
   type DraftStore,
   splitProblem,
-  suggestCategory,
 } from "./expense-draft";
 import {
   AmountSection,
@@ -51,8 +41,7 @@ const STEPS = ["Amount", "Paid by", "Split Mode"];
 const AmountStep = ({ store, edit }: { store: DraftStore; edit: boolean }) => {
   const draft = useStore(store);
   const { set } = store;
-  const { open, push, back } = useNav();
-  const snackbar = useSnackbar();
+  const { open, push } = useNav();
   const problems = detailsProblems(draft, edit);
   const tried = draft.triedDetails > 0;
   const picked = draft.categoryId ? category(draft.categoryId) : null;
@@ -64,8 +53,7 @@ const AmountStep = ({ store, edit }: { store: DraftStore; edit: boolean }) => {
     };
     open("category-picker", {
       selected: draft.categoryId,
-      onPick: (id: string) =>
-        set({ categoryId: id, categoryTouched: true, autoPicked: false }),
+      onPick: (id: string) => set({ categoryId: id }),
       onCreate: leaveFor("settings-category-new"),
       onOrganize: leaveFor("settings-organize"),
     });
@@ -76,24 +64,6 @@ const AmountStep = ({ store, edit }: { store: DraftStore; edit: boolean }) => {
     set({ reopenPicker: false });
     openPicker();
   });
-
-  const suggest = () =>
-    suggestCategory(store, (hit) =>
-      snackbar.show({
-        title: hit
-          ? `Auto-picked ${hit.emoji} ${hit.title}`
-          : "Couldn't auto-pick a category",
-        action: {
-          label: hit ? "Change" : "Pick",
-          onClick: () => {
-            const { step } = store.get();
-            if (step < 0) return;
-            for (let i = 0; i < step; i++) back();
-            set({ reopenPicker: true });
-          },
-        },
-      })
-    );
 
   const changeAmount = (next: { amount: string; currency: string }) => {
     set({ ...next, badNumber: false });
@@ -138,10 +108,7 @@ const AmountStep = ({ store, edit }: { store: DraftStore; edit: boolean }) => {
             ? draft.triedDetails
             : 0
         }
-        onChange={(value) => {
-          set(value);
-          if ("description" in value && !edit) suggest();
-        }}
+        onChange={set}
       >
         {!edit && (
           <RepeatCells
@@ -160,16 +127,7 @@ const AmountStep = ({ store, edit }: { store: DraftStore; edit: boolean }) => {
             tone={picked ? undefined : "primary"}
             onClick={openPicker}
             clearLabel="Clear category"
-            onClear={
-              picked
-                ? () =>
-                    set({
-                      categoryId: null,
-                      categoryTouched: true,
-                      autoPicked: false,
-                    })
-                : undefined
-            }
+            onClear={picked ? () => set({ categoryId: null }) : undefined}
           >
             {picked ? (
               <EmojiMedia>{picked.emoji}</EmojiMedia>
@@ -181,35 +139,9 @@ const AmountStep = ({ store, edit }: { store: DraftStore; edit: boolean }) => {
             <CellContent>
               <CellTitle>{picked?.title ?? "Pick a category"}</CellTitle>
             </CellContent>
-            {draft.suggesting && (
-              <CellAction>
-                <Spinner
-                  className="size-5"
-                  aria-label="Suggesting a category"
-                />
-              </CellAction>
-            )}
-            {picked && draft.autoPicked && (
-              <CellAction>
-                <Badge variant="purple" size="label">
-                  <SparklesIcon className="size-[13px]" />
-                  Auto
-                </Badge>
-              </CellAction>
-            )}
             {!picked && <CellChevron />}
           </ClearableCell>
         </SectionContent>
-        {draft.suggesting ? (
-          <SectionFooter>Cooking up a category…</SectionFooter>
-        ) : (
-          picked &&
-          draft.autoPicked && (
-            <SectionFooter>
-              Auto-picked from description. Tap to change.
-            </SectionFooter>
-          )
-        )}
       </Section>
     </>
   );

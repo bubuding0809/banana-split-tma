@@ -21,12 +21,7 @@ export const deleteExpenseHandler = async (
   db: Db,
   teleBot: Api,
   session: {
-    authType:
-      | "superadmin"
-      | "chat-api-key"
-      | "user-api-key"
-      | "telegram"
-      | "agent";
+    authType: "superadmin" | "chat-api-key" | "user-api-key" | "telegram";
     chatId: bigint | null;
   },
   log: Logger = trpcLogger

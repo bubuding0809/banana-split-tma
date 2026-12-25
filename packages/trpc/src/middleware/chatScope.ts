@@ -2,12 +2,7 @@ import { Db } from "../trpc.js";
 import { TRPCError } from "@trpc/server";
 
 export interface SessionWithScope {
-  authType:
-    | "superadmin"
-    | "chat-api-key"
-    | "user-api-key"
-    | "telegram"
-    | "agent";
+  authType: "superadmin" | "chat-api-key" | "user-api-key" | "telegram";
   chatId: bigint | null;
   user?: { id: bigint | number; [key: string]: any } | null;
 }

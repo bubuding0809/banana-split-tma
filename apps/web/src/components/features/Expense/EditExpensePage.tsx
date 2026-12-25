@@ -44,8 +44,6 @@ const toFormValues = (expense: Expense): typeof formOpts.defaultValues => {
           amount: String(share.amount),
         })),
     categoryId: expense.categoryId ?? null,
-    // The saved category is the user's choice.
-    userTouchedCategory: true,
   };
 };
 

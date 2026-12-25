@@ -36,9 +36,6 @@ function build(
     splitMode: "EQUAL" as const,
     participants: ["u1"],
     categoryId: null,
-    autoPicked: false,
-    userTouchedCategory: false,
-    suggestPending: false,
     customSplits: [],
     recurrence:
       preset === "NONE"

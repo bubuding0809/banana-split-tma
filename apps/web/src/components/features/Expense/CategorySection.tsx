@@ -1,8 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, Sparkles } from "lucide-react";
-import { Badge } from "@repo/ui/components/badge";
+import { Plus } from "lucide-react";
 import {
-  CellAction,
   CellChevron,
   CellContent,
   CellMedia,
@@ -11,10 +9,8 @@ import {
 import {
   Section,
   SectionContent,
-  SectionFooter,
   SectionHeader,
 } from "@repo/ui/components/section";
-import { Spinner } from "@repo/ui/components/spinner";
 import {
   CATEGORY_TITLES,
   CategoryPickerSheet,
@@ -26,9 +22,6 @@ import { markPickerForReopen } from "./categoryPickerReopen";
 interface CategorySectionProps {
   chatId: number;
   categoryId: string | null;
-  /** The category came from the description, not from the user. */
-  autoPicked: boolean;
-  suggesting: boolean;
   onPick: (categoryId: string | null) => void;
   pickerOpen: boolean;
   onPickerOpenChange: (open: boolean) => void;
@@ -37,8 +30,6 @@ interface CategorySectionProps {
 const CategorySection = ({
   chatId,
   categoryId,
-  autoPicked,
-  suggesting,
   onPick,
   pickerOpen,
   onPickerOpenChange,
@@ -46,7 +37,6 @@ const CategorySection = ({
   const navigate = useNavigate();
   const { visible, resolve } = useChatCategories(chatId);
   const picked = resolve(categoryId);
-  const isAuto = Boolean(picked) && autoPicked && !suggesting;
 
   const leaveTo = (
     to:
@@ -82,28 +72,9 @@ const CategorySection = ({
           <CellContent>
             <CellTitle>{picked?.title ?? "Pick a category"}</CellTitle>
           </CellContent>
-          {suggesting && (
-            <CellAction>
-              <Spinner className="size-5" aria-label="Suggesting a category" />
-            </CellAction>
-          )}
-          {isAuto && (
-            <CellAction>
-              <Badge variant="purple" size="label">
-                <Sparkles className="size-[13px]" />
-                Auto
-              </Badge>
-            </CellAction>
-          )}
           {!picked && <CellChevron />}
         </ClearableCell>
       </SectionContent>
-      {suggesting && <SectionFooter>Cooking up a category…</SectionFooter>}
-      {isAuto && (
-        <SectionFooter>
-          Auto-picked from description. Tap to change.
-        </SectionFooter>
-      )}
       <CategoryPickerSheet
         open={pickerOpen}
         onOpenChange={onPickerOpenChange}

@@ -9,7 +9,6 @@ import {
 
 import {
   Bell,
-  Bot,
   Clock,
   DollarSign,
   Key,
@@ -44,7 +43,6 @@ type SubKey =
   | "categories"
   | "notifications"
   | "reminders"
-  | "bot"
   | "account"
   | "apps"
   | "developer";
@@ -56,7 +54,6 @@ const SUB_PATHS: Record<
   | "/chat/$chatId/settings/categories"
   | "/chat/$chatId/settings/notifications"
   | "/chat/$chatId/settings/reminders"
-  | "/chat/$chatId/settings/bot"
   | "/chat/$chatId/settings/account"
   | "/chat/$chatId/settings/apps"
   | "/chat/$chatId/settings/developer"
@@ -66,7 +63,6 @@ const SUB_PATHS: Record<
   categories: "/chat/$chatId/settings/categories",
   notifications: "/chat/$chatId/settings/notifications",
   reminders: "/chat/$chatId/settings/reminders",
-  bot: "/chat/$chatId/settings/bot",
   account: "/chat/$chatId/settings/account",
   apps: "/chat/$chatId/settings/apps",
   developer: "/chat/$chatId/settings/developer",
@@ -204,14 +200,6 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
               label="Categories"
               value={categoryPreview}
               onClick={() => goto("categories")}
-            />
-            <RowLink
-              color="indigo"
-              icon={<Bot />}
-              label="AI assistant"
-              value={chat?.agentEnabled ? "On" : "Off"}
-              loading={chatPending}
-              onClick={() => goto("bot")}
             />
           </SectionContent>
         </Section>
