@@ -44,6 +44,12 @@ interface Row {
   revokedAt: Date | null;
 }
 
+/** Where the page that people see after Telegram leads. */
+const linkOf = (page: request.Response) =>
+  new URL(
+    /id="go" href="([^"]+)"/.exec(page.text)![1]!.replaceAll("&amp;", "&")
+  );
+
 /** Just enough of the database for this router. */
 const fakeDb = (users: bigint[]) => {
   const rows: Row[] = [];
@@ -128,6 +134,7 @@ const setup = (identity: Identity = {}) => {
       .sign(identity.key ?? keys.privateKey);
     return Response.json({ id_token: idToken });
   });
+  const onConnected = vi.fn(async (_userId: bigint, _appName: string) => {});
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const app = express();
   app.use(
@@ -143,6 +150,7 @@ const setup = (identity: Identity = {}) => {
         fetch: telegram as unknown as typeof fetch,
       }),
       env: { TELEGRAM_BOT_TOKEN: TOKEN },
+      onConnected,
       log,
     })
   );
@@ -190,7 +198,7 @@ const setup = (identity: Identity = {}) => {
   const getCode = async () => {
     const { clientId, cookie, state } = await reachTelegram();
     const back = await comeBack(cookie, { state, code: "telegram-code" });
-    const url = new URL(back.headers.location!);
+    const url = linkOf(back);
     return { clientId, url, code: url.searchParams.get("code")! };
   };
   const collect = (clientId: string, code: string, extra = {}) =>
@@ -229,6 +237,7 @@ const setup = (identity: Identity = {}) => {
     app,
     db,
     log,
+    onConnected,
     telegram,
     register,
     authorize,
@@ -341,7 +350,10 @@ describe("logging in", () => {
     );
 
     const back = await comeBack(cookie, { state, code: "telegram-code" });
-    const url = new URL(back.headers.location!);
+    expect(back.headers["content-security-policy"]).toMatch(
+      /script-src 'nonce-[^']+'; /
+    );
+    const url = linkOf(back);
     expect(url.origin + url.pathname).toBe(CLAUDE);
     expect(url.searchParams.get("state")).toBe("from-claude");
     expect(db.rows).toMatchObject([{ userId: 42n, name: "Claude" }]);
@@ -364,6 +376,32 @@ describe("logging in", () => {
     later(11 * MINUTE);
     expect((await comeBack(cookie, { state, code: "c" })).status).toBe(400);
     expect(telegram).not.toHaveBeenCalled();
+  });
+
+  it("goes straight back to a program on a computer", async () => {
+    const { reachTelegram, comeBack } = setup();
+    const { cookie, state } = await reachTelegram("http://localhost:3118/cb");
+    const back = await comeBack(cookie, { state, code: "telegram-code" });
+    expect(back.status).toBe(302);
+    expect(back.headers.location).toMatch(
+      /^http:\/\/localhost:3118\/cb\?code=/
+    );
+  });
+
+  it("tells the person once Claude is connected, not before", async () => {
+    const { getCode, collect, onConnected } = setup();
+    const { clientId, code } = await getCode();
+    expect(onConnected).not.toHaveBeenCalled();
+    expect((await collect(clientId, code)).status).toBe(200);
+    expect(onConnected).toHaveBeenCalledExactlyOnceWith(42n, "Claude");
+  });
+
+  it("connects even when that message fails", async () => {
+    const { getCode, collect, onConnected, log } = setup();
+    onConnected.mockRejectedValue(new Error("blocked by the user"));
+    const { clientId, code } = await getCode();
+    expect((await collect(clientId, code)).status).toBe(200);
+    expect(log.warn).toHaveBeenCalled();
   });
 
   it("tells Claude when the person says no", async () => {

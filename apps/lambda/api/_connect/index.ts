@@ -4,9 +4,10 @@ import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middlew
 import type { prisma } from "@dko/database";
 import { getRequestId, type Logger } from "@repo/logger";
 import { createMcpHandler } from "./mcp.js";
-import { messagePage } from "./page.js";
+import { messagePage, returnPage } from "./page.js";
 import {
   createConnectProvider,
+  isClaudeCallback,
   PENDING_COOKIE,
   pendingCookie,
   pendingSchema,
@@ -26,6 +27,8 @@ interface ConnectOptions {
   login: TelegramLogin;
   /** Passed on to the API. */
   env: Readonly<Record<string, string | undefined>>;
+  /** Tells people about a new connection. May fail. */
+  onConnected?: (userId: bigint, appName: string) => Promise<void>;
   log: Pick<Logger, "info" | "warn" | "error">;
 }
 
@@ -45,6 +48,7 @@ export const createConnectRouter = ({
   publicUrl,
   login,
   env,
+  onConnected,
   log,
 }: ConnectOptions): Router => {
   const issuerUrl = new URL(publicUrl);
@@ -54,6 +58,7 @@ export const createConnectRouter = ({
     db,
     sealer,
     resourceUrl,
+    onConnected,
     log,
   });
   const pendingFrom = (cookies: string | undefined): PendingLogin | null => {
@@ -115,6 +120,10 @@ export const createConnectRouter = ({
       }
       if (pending.appState !== undefined) {
         url.searchParams.set("state", pending.appState);
+      }
+      // Claude on a phone is another app. A program on a computer is not.
+      if ("code" in result && isClaudeCallback(pending.redirectUri)) {
+        return returnPage(res, pending.name, url.href);
       }
       res.redirect(302, url.href);
     };

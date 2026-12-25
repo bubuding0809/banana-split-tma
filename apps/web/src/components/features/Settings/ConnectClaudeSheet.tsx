@@ -15,6 +15,9 @@ interface ConnectClaudeSheetProps {
   onOpenChange: (open: boolean) => void;
   connectUrl: string;
   onCopy: () => void;
+  /** Claude was opened, and has not connected yet. */
+  waiting: boolean;
+  onStart: () => void;
 }
 
 /** Adds Banana to Claude, which happens outside Telegram. */
@@ -23,6 +26,8 @@ export default function ConnectClaudeSheet({
   onOpenChange,
   connectUrl,
   onCopy,
+  waiting,
+  onStart,
 }: ConnectClaudeSheetProps) {
   return (
     <TelegramDrawer
@@ -43,12 +48,19 @@ export default function ConnectClaudeSheet({
             <AppLogo name="Claude" className="rounded-tile size-[76px]" />
           </div>
           <p className="text-body mt-5 text-balance">
-            Tell Claude “$12 for lunch”, and it&apos;s in Banana.
+            {waiting
+              ? "Waiting for Claude. Finish there, then come back."
+              : "Tell Claude “$12 for lunch”, and it's in Banana."}
           </p>
         </div>
       </DrawerBody>
       <DrawerFooter>
-        <Button onClick={() => openLink(addToClaudeUrl(connectUrl))}>
+        <Button
+          onClick={() => {
+            onStart();
+            openLink(addToClaudeUrl(connectUrl));
+          }}
+        >
           Add to Claude
         </Button>
         <Button variant="ghost" onClick={onCopy}>
