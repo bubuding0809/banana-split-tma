@@ -3,11 +3,14 @@ import { format } from "date-fns";
 import {
   BarChart3,
   Calendar,
+  DollarSign,
+  Equal,
   CalendarArrowUp,
   CalendarOff,
   Check,
   ChevronUp,
   Pencil,
+  Pizza,
   Plus,
   Repeat,
   Send,
@@ -35,6 +38,12 @@ import {
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import { IconTile } from "@repo/ui/components/icon-tile";
+import {
+  OptionCard,
+  OptionCardDescription,
+  OptionCardGroup,
+  OptionCardTitle,
+} from "@repo/ui/components/option-card";
 import {
   PageHeader,
   PageHeaderAmount,
@@ -80,6 +89,8 @@ interface Step {
   tap?: string;
   /** The `data-at` that the camera goes to, instead of what is tapped. */
   look?: string;
+  /** Until then the finger stays away and the camera does not move to it. */
+  fromMs?: number;
   zoom?: number;
   /** Shows the whole phone. */
   far?: boolean;
@@ -157,6 +168,13 @@ const Fold = ({ open, children }: { open: boolean; children: ReactNode }) => (
   >
     <div>{children}</div>
   </div>
+);
+
+/** The part of a `data-at` that the finger lands on. */
+const Aim = ({ children }: { children: ReactNode }) => (
+  <span data-aim className="inline-block">
+    {children}
+  </span>
 );
 
 const Person = ({ name }: { name: string }) => (
@@ -243,26 +261,70 @@ const monthOf = (entry: Entry) => format(dateOf(entry.on), "MMMM yyyy");
 
 // * Your own page ===============================================================
 
+const KOPI: Entry = {
+  emoji: "🍜",
+  what: "Kopi and toast",
+  amount: 5.2,
+  on: [18, 12],
+};
 const MINE: Entry[] = [
-  { emoji: "🍜", what: "Kopi and toast", amount: 5.2, on: [18, 12] },
   { emoji: "🚕", what: "Bus 36", amount: 1.8, on: [18, 12] },
   { emoji: "🛍️", what: "Haircut", amount: 28, on: [14, 12] },
 ];
+const MINE_TOTAL = 29.8;
 
-const personal: Film = {
-  banana: "hugging",
-  steps: [
-    { ms: 1300, far: true },
-    { ms: 1100, tap: "tab" },
-    { ms: 1900, look: "rows" },
-    { ms: 2400, look: "total", zoom: 1.05 },
-  ],
-  Screen: ({ step }) => {
-    const mine = step >= 2;
-    return (
+/** Types it, one letter after the other. */
+const useTyped = (text: string, typing: boolean, afterMs: number) => {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!typing) return;
+    let timer = setTimeout(function next() {
+      setCount((typed) => typed + 1);
+      timer = setTimeout(next, 65);
+    }, afterMs);
+    return () => {
+      clearTimeout(timer);
+      setCount(0);
+    };
+  }, [typing, afterMs]);
+  return text.slice(0, count);
+};
+
+/** Telegram's own button, under the app. */
+const TelegramButton = ({
+  at,
+  save = false,
+  children,
+}: {
+  at: string;
+  save?: boolean;
+  children: ReactNode;
+}) => (
+  <div className="bg-background absolute inset-x-0 bottom-0 p-4 pb-6">
+    <div
+      data-at={at}
+      className={cn(
+        "text-body h-[50px] rounded-full text-center font-semibold leading-[50px] text-white",
+        save ? "bg-[#00a86b]" : "bg-primary"
+      )}
+    >
+      {children}
+    </div>
+  </div>
+);
+
+const PersonalScreen = ({ step }: { step: number }) => {
+  const mine = step >= 2;
+  const adding = step === 3 || step === 4;
+  const added = step >= 5;
+  const amount = useTyped("5.20", step === 3, 500);
+  const what = useTyped(KOPI.what, step === 3, 850);
+  const total = useCount(added ? MINE_TOTAL + KOPI.amount : MINE_TOTAL);
+  return (
+    <>
       <Page shown title="🙂 You">
         <div className="mx-4 mb-4 grid">
-          <Button tabIndex={-1}>
+          <Button data-at="add" tabIndex={-1}>
             <Plus className="size-[22px]" strokeWidth={2.4} />
             Add expense
           </Button>
@@ -285,10 +347,15 @@ const personal: Film = {
         {mine ? (
           <div data-at="rows">
             <SectionHeader variant="title" className="mx-4 pt-2">
-              {monthOf(MINE[0]!)}
+              {monthOf(KOPI)}
             </SectionHeader>
             <Section>
               <SectionContent className="film-pop">
+                <Fold open={added}>
+                  <div className={added ? "film-pop" : undefined}>
+                    <EntryRow entry={KOPI} flash={step === 5} />
+                  </div>
+                </Fold>
                 {MINE.map((entry, index) => (
                   <div
                     key={entry.what}
@@ -297,8 +364,8 @@ const personal: Film = {
                   >
                     <EntryRow
                       entry={entry}
-                      separator={index > 0}
-                      sameDay={index === 1}
+                      separator={index > 0 || added}
+                      sameDay={index === 0 && added}
                     />
                   </div>
                 ))}
@@ -310,7 +377,6 @@ const personal: Film = {
         )}
         {mine && (
           <div
-            data-at="total"
             className="film-rise glass-popover rounded-card text-body absolute inset-x-4 bottom-5 flex h-12 items-center gap-3 px-[18px]"
             style={{ animationDelay: "0.35s" }}
           >
@@ -319,13 +385,85 @@ const personal: Film = {
             <span className="text-footnote text-muted-foreground flex-1 font-medium">
               All
             </span>
-            <span className="text-destructive font-semibold">{sgd(35)}</span>
+            <span className="text-destructive font-semibold">{sgd(total)}</span>
             <ChevronUp className="text-muted-foreground -ml-1.5 size-[18px]" />
           </div>
         )}
       </Page>
-    );
-  },
+      <AddExpense
+        shown={adding}
+        on={KOPI.on}
+        scrolled={0}
+        amount={step === 4 ? "5.20" : amount}
+        what={step === 4 ? KOPI.what : what}
+        repeat="NONE"
+      />
+      {/* Who paid comes in between. It is always you here, so it is left out. */}
+      <Page shown={step === 4} title="+ Add expense">
+        <ExpenseSteps current={2} />
+        <Section>
+          <SectionHeader>Split by?</SectionHeader>
+          <OptionCardGroup value="EQUAL">
+            <OptionCard value="EQUAL" tabIndex={-1}>
+              <Equal />
+              <OptionCardTitle>Equal</OptionCardTitle>
+              <OptionCardDescription>Split equally</OptionCardDescription>
+            </OptionCard>
+            <OptionCard value="SHARES" tabIndex={-1}>
+              <Pizza />
+              <OptionCardTitle>Shares</OptionCardTitle>
+              <OptionCardDescription>Split by shares</OptionCardDescription>
+            </OptionCard>
+            <OptionCard value="EXACT" tabIndex={-1}>
+              <DollarSign />
+              <OptionCardTitle>Exact</OptionCardTitle>
+              <OptionCardDescription>Split precisely</OptionCardDescription>
+            </OptionCard>
+          </OptionCardGroup>
+        </Section>
+        <Section>
+          <SectionHeader>Who is involved?</SectionHeader>
+          <SectionContent>
+            <Cell>
+              <CellMedia variant="avatar">
+                <Person name="You" />
+              </CellMedia>
+              <CellContent>
+                <CellTitle>You</CellTitle>
+                <CellCaption>{sgd(KOPI.amount)}</CellCaption>
+              </CellContent>
+              <CellAction>
+                <Checkbox checked tabIndex={-1} />
+              </CellAction>
+            </Cell>
+          </SectionContent>
+        </Section>
+      </Page>
+      <div className="film-page" style={{ translate: adding ? "0" : "105%" }}>
+        {step === 4 ? (
+          <TelegramButton at="save" save>
+            Save 🚀
+          </TelegramButton>
+        ) : (
+          <TelegramButton at="next">Next »</TelegramButton>
+        )}
+      </div>
+    </>
+  );
+};
+
+const personal: Film = {
+  banana: "hugging",
+  steps: [
+    { ms: 1100, far: true },
+    { ms: 1100, tap: "tab" },
+    { ms: 1500, tap: "add" },
+    { ms: 2900, tap: "next", zoom: 1, fromMs: 1700 },
+    { ms: 1500, tap: "save", zoom: 1 },
+    { ms: 1600, look: "rows" },
+    { ms: 1800, look: "rows", zoom: 1 },
+  ],
+  Screen: PersonalScreen,
 };
 
 /** The "People" tab, with one friend who owes you, or nobody. */
@@ -343,7 +481,11 @@ const People = ({ owed }: { owed: number }) => {
           ? [
               <div key="friend" data-at="friend">
                 <BalanceRow
-                  avatar={<Person name="Alex Carter" />}
+                  avatar={
+                    <Aim>
+                      <Person name="Alex Carter" />
+                    </Aim>
+                  }
                   label="Alex owes you"
                   onClick={none}
                 >
@@ -376,7 +518,9 @@ const DebtRow = ({ group, at, amount }: Debt) => {
     <div data-at={at} className="bg-card">
       <Cell>
         <CellContent>
-          <CellTitle>{group}</CellTitle>
+          <CellTitle>
+            <Aim>{group}</Aim>
+          </CellTitle>
         </CellContent>
         <CellAside>
           <span>
@@ -495,7 +639,9 @@ const GroupRow = ({
       <Person name={name} />
     </CellMedia>
     <CellContent>
-      <CellTitle className="font-semibold">{name}</CellTitle>
+      <CellTitle className="font-semibold">
+        <Aim>{name}</Aim>
+      </CellTitle>
       <CellCaption>{members} members</CellCaption>
     </CellContent>
     <CellChevron />
@@ -602,6 +748,8 @@ const moveDebt: Film = {
 // * Adding an expense ===========================================================
 
 interface AddExpenseProps {
+  shown?: boolean;
+  on?: Entry["on"];
   /** How far it is scrolled up. */
   scrolled: number;
   amount: string;
@@ -610,21 +758,31 @@ interface AddExpenseProps {
   category?: { emoji: string; title: string };
 }
 
+const ExpenseSteps = ({ current }: { current: number }) => (
+  <Steps
+    className="mx-6 mb-6"
+    steps={["Amount", "Paid by", "Split Mode"]}
+    current={current}
+  />
+);
+
 /** The first step of the form. */
 const AddExpense = ({
+  shown = true,
+  on = [1, 10],
   scrolled,
   amount,
   what,
   repeat,
   category,
 }: AddExpenseProps) => (
-  <Page shown title="+ Add expense">
-    <div className="film-scroll" style={{ translate: `0 ${-scrolled}px` }}>
-      <Steps
-        className="mx-6 mb-6"
-        steps={["Amount", "Paid by", "Split Mode"]}
-        current={0}
-      />
+  <Page shown={shown} title="+ Add expense">
+    <div
+      className="film-scroll"
+      data-scrolled={scrolled}
+      style={{ translate: `0 ${-scrolled}px` }}
+    >
+      <ExpenseSteps current={0} />
       <Section>
         <SectionHeader>Amount</SectionHeader>
         <SectionContent>
@@ -668,7 +826,7 @@ const AddExpense = ({
             <CellContent>
               <CellTitle>Transaction Date</CellTitle>
             </CellContent>
-            <CellAction>{formatExpenseDate(dateOf([1, 10]))}</CellAction>
+            <CellAction>{formatExpenseDate(dateOf(on))}</CellAction>
           </Cell>
           <Cell data-at="repeat">
             <CellMedia>
@@ -677,7 +835,9 @@ const AddExpense = ({
               </IconTile>
             </CellMedia>
             <CellContent>
-              <CellTitle>Repeat</CellTitle>
+              <CellTitle>
+                <Aim>Repeat</Aim>
+              </CellTitle>
             </CellContent>
             <CellAction>
               <span
@@ -722,7 +882,9 @@ const AddExpense = ({
             )}
             <span data-at="category-emoji" className="absolute left-[29px]" />
             <CellContent>
-              <CellTitle>{category?.title ?? "Pick a category"}</CellTitle>
+              <CellTitle>
+                <Aim>{category?.title ?? "Pick a category"}</Aim>
+              </CellTitle>
             </CellContent>
             {category ? (
               <span className="bg-muted text-muted-foreground grid size-6 place-items-center rounded-full">
@@ -838,7 +1000,9 @@ const recurring: Film = {
             {PRESETS.map((preset) => (
               <Cell key={preset} data-at={preset.toLowerCase()}>
                 <CellContent>
-                  <CellTitle>{PRESET_LABEL[preset]}</CellTitle>
+                  <CellTitle>
+                    <Aim>{PRESET_LABEL[preset]}</Aim>
+                  </CellTitle>
                 </CellContent>
                 {preset === "NONE" && (
                   <Check
@@ -1000,7 +1164,9 @@ const spending: Film = {
             <SectionContent>
               <Cell tone="primary" data-at="all">
                 <CellMedia>
-                  <Checkbox checked={picked} tabIndex={-1} />
+                  <Aim>
+                    <Checkbox checked={picked} tabIndex={-1} />
+                  </Aim>
                 </CellMedia>
                 <CellContent>
                   <CellTitle>Select all expenses</CellTitle>

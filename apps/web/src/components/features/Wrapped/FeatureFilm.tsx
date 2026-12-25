@@ -17,16 +17,21 @@ interface Point {
   y: number;
 }
 
-/** Where it is on the phone, whatever is moving or zoomed right now. */
+/**
+ * Where it is on the phone once everything stands still. A wide row says with
+ * `data-aim` which part of it to point at.
+ */
 const middleOf = (phone: HTMLElement, name: string): Point | null => {
-  const element = phone.querySelector<HTMLElement>(`[data-at="${name}"]`);
+  const named = phone.querySelector<HTMLElement>(`[data-at="${name}"]`);
+  const element = named?.querySelector<HTMLElement>("[data-aim]") ?? named;
   if (!element) return null;
   let x = element.offsetWidth / 2;
   let y = element.offsetHeight / 2;
   let node: HTMLElement | null = element;
   while (node && node !== phone) {
     x += node.offsetLeft;
-    y += node.offsetTop;
+    // Offsets leave out how far the page is scrolled.
+    y += node.offsetTop - Number(node.dataset.scrolled ?? 0);
     node = node.offsetParent as HTMLElement | null;
   }
   return { x, y };
@@ -85,12 +90,26 @@ const FeatureFilm = ({ feature }: { feature: NewFeature }) => {
     const spotOf = (name?: string) =>
       name && phone.current ? middleOf(phone.current, name) : null;
     const spot = spotOf(now.look ?? now.tap);
-    setCamera(spot && !now.far ? closeTo(spot, now.zoom ?? 1.12) : FAR);
-    setFinger(spotOf(now.tap));
+    const close = spot && closeTo(spot, now.zoom ?? 1.12);
+    const goThere = () => {
+      if (close) setCamera(close);
+      setFinger(spotOf(now.tap));
+    };
     setPressed(false);
+    if (now.far) setCamera(FAR);
+    // First what happens at the top of the screen, then what to tap.
+    if (now.fromMs) {
+      setFinger(null);
+      if (close) setCamera(closeTo({ x: 0, y: 0 }, close.zoom));
+    } else if (!now.far) goThere();
+    else setFinger(null);
+    const later = now.fromMs && setTimeout(goThere, now.fromMs);
     const from = spotOf(now.fly?.from);
     const to = spotOf(now.fly?.to);
     setFlight(from && to ? { from, to } : null);
+    return () => {
+      if (later) clearTimeout(later);
+    };
   }, [step, steps]);
 
   useEffect(() => {

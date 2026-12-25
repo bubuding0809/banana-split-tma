@@ -183,7 +183,7 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
 export const NEW_THIS_YEAR = [
   { month: "Mar", id: "my-page", name: "Personal spending" },
   { month: "Apr", id: "categories", name: "Categories" },
-  { month: "Apr", id: "recurring", name: "Rent on repeat" },
+  { month: "Apr", id: "recurring", name: "Recurring expenses" },
   { month: "Apr", id: "spending", name: "Snapshots" },
   { month: "May", id: "friends", name: "Total per friend" },
   { month: "Jun", id: "move-debt", name: "Move a debt" },

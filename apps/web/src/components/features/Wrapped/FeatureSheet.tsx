@@ -7,7 +7,7 @@ import FeatureFilm from "./FeatureFilm";
 /** What it does, and where it is, in the words of the real screens. */
 const FEATURES: Record<NewFeature, { about: string; where?: string }> = {
   "my-page": {
-    about: "For what you don't split. Only you can see it.",
+    about: "Add what you don't split. Only you can see it.",
     where: "Your own page › Personal",
   },
   categories: {
