@@ -410,6 +410,9 @@ importers:
       "@trpc/client":
         specifier: 11.0.0
         version: 11.0.0(@trpc/server@11.16.0(typescript@5.8.2))(typescript@5.8.2)
+      decimal.js:
+        specifier: ^10.5.0
+        version: 10.6.0
       dotenv:
         specifier: ^17.3.1
         version: 17.3.1
@@ -423,6 +426,12 @@ importers:
         specifier: ^3.25.76
         version: 3.25.76
     devDependencies:
+      "@banananasplitz/cli":
+        specifier: workspace:*
+        version: link:../cli
+      "@repo/eslint-config":
+        specifier: workspace:*
+        version: link:../../packages/eslint-config
       "@repo/typescript-config":
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -432,12 +441,18 @@ importers:
       "@types/node":
         specifier: ^20.11.17
         version: 20.19.37
+      eslint:
+        specifier: ^9.21.0
+        version: 9.39.4(jiti@2.6.1)
       tsx:
         specifier: ^4.7.1
         version: 4.21.0
       typescript:
         specifier: 5.8.2
         version: 5.8.2
+      vitest:
+        specifier: ^4.1.5
+        version: 4.1.5(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.37)(happy-dom@20.8.9)(jsdom@29.0.2(@noble/hashes@1.8.0))(vite@6.4.1(@types/node@20.19.37)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))
 
   apps/raycast:
     dependencies:

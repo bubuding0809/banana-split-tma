@@ -12,15 +12,15 @@ import {
   vi,
 } from "vitest";
 
-const { findChats } = vi.hoisted(() => {
+const { findChats, findUser } = vi.hoisted(() => {
   process.env.TELEGRAM_BOT_TOKEN = "123:made-up-token";
   process.env.API_KEY = "made-up-admin-key";
   process.env.INTERNAL_AGENT_KEY = "made-up-agent-key";
-  return { findChats: vi.fn() };
+  return { findChats: vi.fn(), findUser: vi.fn() };
 });
 vi.mock("@dko/database", async (original) => ({
   ...(await original<object>()),
-  prisma: { chat: { findMany: findChats } },
+  prisma: { chat: { findMany: findChats }, user: { findUnique: findUser } },
 }));
 
 const { createConnectRouter, CALLBACK_PATH } = await import("./index.js");
@@ -245,6 +245,13 @@ const setup = (identity: Identity = {}) => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   findChats.mockReset().mockResolvedValue([]);
+  findUser.mockReset().mockResolvedValue({
+    id: 42n,
+    firstName: "Alice",
+    lastName: null,
+    username: null,
+    baseCurrency: "SGD",
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -485,13 +492,14 @@ describe("using Banana Splitz", () => {
     const { connect, mcp } = setup();
     const { access } = await connect();
     const list = await mcp(access, "tools/list");
-    expect(list.body.result.tools.length).toBeGreaterThan(10);
+    expect(list.body.result.tools.length).toBe(39);
 
     const call = await mcp(access, "tools/call", {
       name: "banana_list_chats",
       arguments: {},
     });
     expect(call.body.result.isError).toBeFalsy();
+    expect(call.body.result.content[0].text).toContain("You are Alice");
     expect(
       JSON.stringify(findChats.mock.calls[0], (_, v) =>
         typeof v === "bigint" ? String(v) : v
