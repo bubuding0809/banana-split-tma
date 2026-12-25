@@ -27,6 +27,7 @@ import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
 import { SNAPSHOT_TITLES } from "../Snapshot/SnapshotParts";
 import { useConnectClaude } from "../Settings/useConnectClaude";
+import FeatureFilm from "./FeatureFilm";
 import FeatureSheet from "./FeatureSheet";
 import SquareNotes from "./SquareNotes";
 
@@ -170,6 +171,7 @@ const Story = ({ data }: { data: Wrapped }) => {
               });
           },
           share: (picture) => void share(picture),
+          renderDemo: (demo) => <FeatureFilm feature={demo} />,
         }}
         onColor={paintTelegram}
         onStep={() => hapticFeedback.selectionChanged.ifAvailable()}

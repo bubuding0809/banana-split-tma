@@ -1,7 +1,8 @@
 import { DrawerBody } from "@repo/ui/components/drawer";
-import { FeatureFilm, NEW_THIS_YEAR, type NewFeature } from "@repo/wrapped";
+import { NEW_THIS_YEAR, type NewFeature } from "@repo/wrapped";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { useLastValue } from "@/hooks/useLastValue";
+import FeatureFilm from "./FeatureFilm";
 
 /** What it does, and where it is, in the words of the real screens. */
 const FEATURES: Record<NewFeature, { about: string; where?: string }> = {
@@ -50,7 +51,7 @@ const FeatureSheet = ({ feature, onClose }: FeatureSheetProps) => {
       title={NEW_THIS_YEAR.find(({ id }) => id === shown)?.name}
     >
       <DrawerBody>
-        <div className="rounded-card aspect-6/5 mx-4 max-h-[52vh] overflow-hidden bg-[#14a39a] p-3">
+        <div className="rounded-card aspect-9/10 mx-4 max-h-[56vh] overflow-hidden bg-[#14a39a]">
           <FeatureFilm key={shown} feature={shown} />
         </div>
         <div className="grid gap-1 px-6 py-5 text-center">

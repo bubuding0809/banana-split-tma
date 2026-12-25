@@ -1,5 +1,4 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
-import FeatureFilm from "./FeatureFilm";
 import Banana, { type BananaName } from "./Banana";
 import { at, CountUp, Cta, fitted, Floor, u } from "./parts";
 import type { Wrapped } from "./types";
@@ -31,6 +30,8 @@ export interface WrappedActions {
   showFeature?: (feature: NewFeature) => void;
   tryIdea?: (idea: "spending" | "recurring" | "claude") => void;
   share?: (picture: File) => void;
+  /** Shows how a feature works. Without it, its slide stays a picture. */
+  renderDemo?: (feature: NewFeature) => ReactNode;
 }
 
 export interface SceneProps {
@@ -691,16 +692,17 @@ const DEMO_AFTER_MS = 5500;
 /** A picture that says why, and after that a demo of how. */
 const Idea = ({
   children,
-  feature,
+  demo,
 }: {
   children: ReactNode;
-  feature: NewFeature;
+  demo?: ReactNode;
 }) => {
-  const [showsDemo, setShowsDemo] = useState(false);
+  const [isLater, setIsLater] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setShowsDemo(true), DEMO_AFTER_MS);
+    const timer = setTimeout(() => setIsLater(true), DEMO_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);
+  const showsDemo = isLater && Boolean(demo);
 
   return (
     <>
@@ -712,7 +714,7 @@ const Idea = ({
           className="wr-in"
           style={at({ l: 5, r: 5, t: 22, h: 100, delay: 0.3 })}
         >
-          <FeatureFilm feature={feature} />
+          {demo}
         </div>
       )}
     </>
@@ -734,7 +736,7 @@ const spending: Draw = ({ data, actions }) => {
     says: `${line} ${slices.map((s) => `${s.title}: ${s.percent}%`).join(", ")}.`,
     art: (
       <>
-        <Idea feature="spending">
+        <Idea demo={actions.renderDemo?.("spending")}>
           <Banana name="questioning" style={at({ l: 17, t: 2, w: 66 })} />
           <div
             className="wr-up"
@@ -844,7 +846,7 @@ const recurring: Draw = ({ data, actions }) => {
     says: `Same bill every month? ${line}`,
     art: (
       <>
-        <Idea feature="recurring">
+        <Idea demo={actions.renderDemo?.("recurring")}>
           <Banana name="laughing" style={at({ l: 8, t: 6, w: 84 })} />
           {BILLS.map((bill, i) => (
             <Fragment key={bill}>
