@@ -79,8 +79,8 @@ const NewExpenseStep = withForm({
       <div className={typingWords ? undefined : "pb-60"}>
         <BananaSays
           {...bananaFor(description, amount)}
-          // On a short phone the number pad needs the room.
-          className="mx-4 mb-1 justify-center [@media(max-height:700px)]:hidden"
+          // On a very short phone the number pad needs the room.
+          className="mx-4 mb-1 justify-center [@media(max-height:639px)]:hidden"
         />
         <Section>
           <SectionContent>
