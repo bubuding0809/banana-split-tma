@@ -613,7 +613,7 @@ const grewUp: Draw = ({ data, actions }) => {
           w: 92,
           h: 15.5,
           b: 9 + i * 15.5,
-          size: 6.2,
+          size: 8.4,
           delay: 0.4 + i * 0.28,
         })}
       >

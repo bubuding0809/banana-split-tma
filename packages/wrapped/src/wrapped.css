@@ -146,18 +146,19 @@
 /* A line on the door frame, for one thing Banana learned. */
 .wr-mark {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   border-bottom: calc(var(--u) * 0.8) solid #d7263d;
-  padding: 0 calc(var(--u) * 3) var(--u) calc(var(--u) * 4);
+  padding: 0 calc(var(--u) * 3) 0 calc(var(--u) * 6);
   line-height: 1;
   text-align: left;
   white-space: nowrap;
 }
 .wr-month {
-  display: block;
+  display: inline-block;
+  width: calc(var(--u) * 13);
   color: #d7263d;
-  font-size: calc(var(--u) * 4.6);
+  font-size: calc(var(--u) * 5.6);
 }
 .wr-mark svg {
   flex: none;

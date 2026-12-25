@@ -191,13 +191,13 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
 
 /** What Banana learned this year, oldest first. To write again each December. */
 export const NEW_THIS_YEAR = [
-  { month: "Mar", id: "my-page", name: "Track your own spending" },
-  { month: "Apr", id: "categories", name: "Expenses that sort themselves" },
-  { month: "Apr", id: "recurring", name: "Log rent once, not monthly" },
-  { month: "Apr", id: "spending", name: "See where trip money went" },
-  { month: "May", id: "friends", name: "One total for each friend" },
-  { month: "Jun", id: "move-debt", name: "Move a debt to another group" },
-  { month: "Dec", id: "claude", name: "Log by chatting with Claude" },
+  { month: "Mar", id: "my-page", name: "Personal spending" },
+  { month: "Apr", id: "categories", name: "Auto categories" },
+  { month: "Apr", id: "recurring", name: "Rent on repeat" },
+  { month: "Apr", id: "spending", name: "Trip charts" },
+  { month: "May", id: "friends", name: "Total per friend" },
+  { month: "Jun", id: "move-debt", name: "Move a debt" },
+  { month: "Dec", id: "claude", name: "Chat with Claude" },
 ] as const;
 export type NewFeature = (typeof NEW_THIS_YEAR)[number]["id"];
 
