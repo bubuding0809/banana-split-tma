@@ -28,6 +28,7 @@ const FeatureSlide = ({ data, feature, chatId }: FeatureSlideProps) => {
     claude: linkOptions({
       to: "/chat/$chatId/settings/apps",
       params: { chatId: String(userId) },
+      search: { guide: "claude" },
     }),
   };
 

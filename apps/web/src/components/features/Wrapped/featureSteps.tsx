@@ -1,6 +1,5 @@
 import {
   Calendar,
-  Copy,
   DollarSign,
   Link2,
   Plus,
@@ -415,21 +414,13 @@ export const FEATURE_STEPS: Record<Feature, MockupStep[]> = {
       ),
     },
     {
-      caption: "Copy the link into Claude",
+      caption: "Tap Connect Claude",
       screen: (
         <Screen title="Connected apps">
           <Section>
-            <SectionHeader>Connect Claude</SectionHeader>
+            <SectionHeader>Add an app</SectionHeader>
             <SectionContent>
-              <Cell tone="primary">
-                <CellMedia>
-                  <Copy strokeWidth={1.8} />
-                </CellMedia>
-                <CellContent>
-                  <CellTitle>Copy link</CellTitle>
-                </CellContent>
-                <TapDot />
-              </Cell>
+              <Row icon={<Link2 />} color="orange" label="Connect Claude" tap />
             </SectionContent>
           </Section>
         </Screen>

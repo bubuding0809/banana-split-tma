@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { Copy, Link2 } from "lucide-react";
+import { Link2 } from "lucide-react";
 import {
   Cell,
   CellCaption,
@@ -11,7 +11,6 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { CodeBlock } from "@repo/ui/components/code-block";
 import { IconTile } from "@repo/ui/components/icon-tile";
 import {
   Section,
@@ -25,13 +24,19 @@ import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
+import ConnectClaudeSheet from "./ConnectClaudeSheet";
 
 interface ConnectedAppsSubPageProps {
   chatId: number;
+  /** The "Connect Claude" guide. Held in the route, so a link can open it. */
+  guideOpen: boolean;
+  onGuideOpenChange: (open: boolean) => void;
 }
 
 export default function ConnectedAppsSubPage({
   chatId,
+  guideOpen,
+  onGuideOpenChange,
 }: ConnectedAppsSubPageProps) {
   const navigate = useNavigate();
   const { show: showSnackbar } = useSnackbar();
@@ -64,6 +69,11 @@ export default function ConnectedAppsSubPage({
       showSnackbar({ title: "Couldn't disconnect it. Please try again." });
     }
     await trpcUtils.connectedApp.list.invalidate();
+  };
+
+  const handleGuideChange = (open: boolean) => {
+    if (open) hapticFeedback.impactOccurred("light");
+    onGuideOpenChange(open);
   };
 
   const handleCopy = async (url: string) => {
@@ -137,28 +147,32 @@ export default function ConnectedAppsSubPage({
 
       {connectUrl && (
         <Section>
-          <SectionHeader>Connect Claude</SectionHeader>
+          <SectionHeader>Add an app</SectionHeader>
           <SectionContent>
-            <CodeBlock>{connectUrl}</CodeBlock>
             <Cell
-              tone="primary"
               render={
-                <button type="button" onClick={() => handleCopy(connectUrl)} />
+                <button type="button" onClick={() => handleGuideChange(true)} />
               }
             >
-              <CellMedia>
-                <Copy strokeWidth={1.8} />
-              </CellMedia>
+              <AppMedia />
               <CellContent>
-                <CellTitle>Copy link</CellTitle>
+                <CellTitle>Connect Claude</CellTitle>
+                <CellCaption>Log and look up expenses by chat</CellCaption>
               </CellContent>
+              <CellChevron />
             </Cell>
           </SectionContent>
-          <SectionFooter>
-            In Claude, open Settings, then Connectors. Add a custom connector,
-            paste this link and log in with Telegram.
-          </SectionFooter>
+          <SectionFooter>More AI apps soon.</SectionFooter>
         </Section>
+      )}
+
+      {connectUrl && (
+        <ConnectClaudeSheet
+          open={guideOpen}
+          onOpenChange={handleGuideChange}
+          connectUrl={connectUrl}
+          onCopy={() => handleCopy(connectUrl)}
+        />
       )}
 
       <ConfirmDialog

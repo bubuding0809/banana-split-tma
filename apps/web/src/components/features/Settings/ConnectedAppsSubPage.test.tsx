@@ -11,10 +11,12 @@ import { trpcMock } from "@/test/trpcMock";
 import ConnectedAppsSubPage from "./ConnectedAppsSubPage";
 
 const show = vi.hoisted(() => vi.fn());
+const openLink = vi.hoisted(() => vi.fn());
 
 vi.mock("@/utils/trpc", async () => await import("@/test/trpcMock"));
 vi.mock("@telegram-apps/sdk-react", () => ({
   hapticFeedback: { notificationOccurred: vi.fn(), impactOccurred: vi.fn() },
+  openLink,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@repo/ui/components/snackbar", () => ({
@@ -26,6 +28,14 @@ vi.mock("@/components/telegram/ConfirmDialog", () => ({
 }));
 vi.mock("@/components/telegram/TelegramScreen", () => ({
   default: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("@/components/telegram/TelegramDrawer", () => ({
+  default: (props: { open: boolean; children: ReactNode }) =>
+    props.open && props.children,
+}));
+vi.mock("@repo/ui/components/drawer", () => ({
+  DrawerBody: ({ children }: { children: ReactNode }) => children,
+  DrawerFooter: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/hooks/useBackButton", () => ({ useBackButton: vi.fn() }));
 
@@ -42,9 +52,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const showApps = (apps: object[], connectUrl: string | null = null) => {
+const onGuideOpenChange = vi.fn();
+
+const showApps = (
+  apps: object[],
+  connectUrl: string | null = null,
+  guideOpen = false
+) => {
   trpcMock.queries["connectedApp.list"] = { apps, connectUrl };
-  render(<ConnectedAppsSubPage chatId={42} />);
+  render(
+    <ConnectedAppsSubPage
+      chatId={42}
+      guideOpen={guideOpen}
+      onGuideOpenChange={onGuideOpenChange}
+    />
+  );
 };
 
 it("disconnects an app after asking", async () => {
@@ -75,11 +97,29 @@ it("says so when disconnecting fails", async () => {
   );
 });
 
-it("shows the link for Claude only when connecting is possible", () => {
-  showApps([]);
+it("offers the Claude guide only when connecting is possible", () => {
+  showApps([], null, true);
   expect(screen.getByText("No apps connected")).toBeTruthy();
+  expect(screen.queryByText("Connect Claude")).toBeNull();
   expect(screen.queryByText("Copy link")).toBeNull();
   cleanup();
   showApps([], "https://banana.test/mcp");
-  expect(screen.getByText("https://banana.test/mcp")).toBeTruthy();
+  fireEvent.click(screen.getByText("Connect Claude"));
+  expect(onGuideOpenChange).toHaveBeenCalledWith(true);
+});
+
+it("copies the link and opens Claude from the guide", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  showApps([], "https://banana.test/mcp", true);
+  fireEvent.click(screen.getByText("Copy link"));
+  await waitFor(() =>
+    expect(show).toHaveBeenCalledWith({ title: "Link copied", timeout: 3000 })
+  );
+  expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
+  fireEvent.click(screen.getByText("Open claude.ai"));
+  expect(openLink).toHaveBeenCalledWith(
+    "https://claude.ai/customize/connectors"
+  );
+  vi.unstubAllGlobals();
 });
