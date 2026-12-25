@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { formatDistanceToNow } from "date-fns";
@@ -26,6 +26,13 @@ import { trpc } from "@/utils/trpc";
 import AppLogo from "./AppLogo";
 import ConnectClaudeSheet from "./ConnectClaudeSheet";
 
+const WAITING_POLL_MS = 3000;
+
+const lastUsed = (at: Date) =>
+  Date.now() - at.getTime() < 60_000
+    ? "Just now"
+    : formatDistanceToNow(at, { addSuffix: true });
+
 interface ConnectedAppsSubPageProps {
   chatId: number;
   /** The "Connect Claude" guide. Held in the route, so a link can open it. */
@@ -41,7 +48,12 @@ export default function ConnectedAppsSubPage({
   const navigate = useNavigate();
   const { show: showSnackbar } = useSnackbar();
   const trpcUtils = trpc.useUtils();
-  const { data, isPending, isError } = trpc.connectedApp.list.useQuery();
+  const [waiting, setWaiting] = useState(false);
+  const { data, isPending, isError } = trpc.connectedApp.list.useQuery(
+    undefined,
+    // Claude connects in another app, some time after people come back here.
+    { refetchInterval: waiting && WAITING_POLL_MS }
+  );
   const disconnect = trpc.connectedApp.disconnect.useMutation();
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(
     null
@@ -93,8 +105,16 @@ export default function ConnectedAppsSubPage({
 
   const apps = data?.apps ?? [];
   const connectUrl = data?.connectUrl;
-  const offersClaude =
-    !!connectUrl && !apps.some((app) => app.name.startsWith("Claude"));
+  const hasClaude = apps.some((app) => app.name.startsWith("Claude"));
+  const offersClaude = !!connectUrl && !hasClaude;
+
+  useEffect(() => {
+    if (!waiting || !hasClaude) return;
+    setWaiting(false);
+    onGuideOpenChange(false);
+    hapticFeedback.notificationOccurred("success");
+    showSnackbar({ title: "Claude is connected" });
+  }, [waiting, hasClaude, onGuideOpenChange, showSnackbar]);
 
   return (
     <TelegramScreen>
@@ -135,9 +155,7 @@ export default function ConnectedAppsSubPage({
                     aria-hidden
                     className="bg-success size-2 flex-none rounded-full"
                   />
-                  <span className="truncate">
-                    {formatDistanceToNow(app.lastUsedAt, { addSuffix: true })}
-                  </span>
+                  <span className="truncate">{lastUsed(app.lastUsedAt)}</span>
                 </CellCaption>
               </CellContent>
               <CellAction>
@@ -196,7 +214,12 @@ export default function ConnectedAppsSubPage({
           open={guideOpen}
           onOpenChange={handleGuideChange}
           connectUrl={connectUrl}
-          onCopy={() => handleCopy(connectUrl)}
+          onCopy={() => {
+            setWaiting(true);
+            void handleCopy(connectUrl);
+          }}
+          waiting={waiting}
+          onStart={() => setWaiting(true)}
         />
       )}
 

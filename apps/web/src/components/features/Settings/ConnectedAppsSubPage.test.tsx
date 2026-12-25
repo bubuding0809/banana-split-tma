@@ -136,3 +136,23 @@ it("opens Claude with everything filled in", () => {
     "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Banana%20Splitz&connectorUrl=https%3A%2F%2Fbanana.test%2Fmcp"
   );
 });
+
+it("notices when Claude has connected", () => {
+  const URL = "https://banana.test/mcp";
+  const page = () => (
+    <ConnectedAppsSubPage
+      chatId={42}
+      guideOpen
+      onGuideOpenChange={onGuideOpenChange}
+    />
+  );
+  onGuideOpenChange.mockClear();
+  trpcMock.queries["connectedApp.list"] = { apps: [], connectUrl: URL };
+  const { rerender } = render(page());
+  fireEvent.click(screen.getByRole("button", { name: "Add to Claude" }));
+  expect(screen.getByText(/Waiting for Claude/)).toBeTruthy();
+  trpcMock.queries["connectedApp.list"] = { apps: [APP], connectUrl: URL };
+  rerender(page());
+  expect(show).toHaveBeenCalledWith({ title: "Claude is connected" });
+  expect(onGuideOpenChange).toHaveBeenCalledWith(false);
+});

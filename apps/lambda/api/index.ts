@@ -34,6 +34,7 @@ import avatarRouter from "./avatar.js";
 import chatPhotoRouter from "./chat-photo.js";
 import { createHealthRouter } from "./_health.js";
 import { CALLBACK_PATH, createConnectRouter } from "./_connect/index.js";
+import { createConnectedMessage } from "./_connect/notify.js";
 import { createTelegramLogin } from "@dko/trpc/telegramLogin";
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -270,6 +271,7 @@ if (publicUrl && clientId && clientSecret) {
         clientSecret,
         redirectUri: new URL(CALLBACK_PATH, publicUrl).href,
       }),
+      onConnected: createConnectedMessage(createTelegramClient()),
       env,
       log,
     })

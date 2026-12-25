@@ -31,13 +31,15 @@ const CLAUDE_CALLBACKS = new Set([
   "https://claude.com/api/mcp/auth_callback",
 ]);
 
+export const isClaudeCallback = (uri: string) => CLAUDE_CALLBACKS.has(uri);
+
 /**
  * Where a login may end: at Claude, or at a program on the user's own computer
  * (Claude Code). Anybody can register an app, so without this list somebody
  * could register "Claude" with an address of their own.
  */
 const isAllowedCallback = (uri: string) => {
-  if (CLAUDE_CALLBACKS.has(uri)) return true;
+  if (isClaudeCallback(uri)) return true;
   if (!URL.canParse(uri)) return false;
   const { protocol, hostname, username, password } = new URL(uri);
   return (
@@ -97,6 +99,7 @@ interface ProviderOptions {
   db: Pick<typeof prisma, "connectedApp">;
   sealer: Sealer;
   resourceUrl: URL;
+  onConnected?: (userId: bigint, appName: string) => Promise<void>;
   log: Pick<Logger, "info" | "warn">;
 }
 
@@ -104,6 +107,7 @@ export const createConnectProvider = ({
   db,
   sealer,
   resourceUrl,
+  onConnected,
   log,
 }: ProviderOptions) => {
   const assertResource = (resource?: URL) => {
@@ -155,6 +159,17 @@ export const createConnectProvider = ({
     log.warn({ connection_id: id, reason }, "connect.token.reused");
   };
 
+  /** Never holds up or stops the connection itself. */
+  const tellPerson = async (id: string) => {
+    if (!onConnected) return;
+    try {
+      const row = await db.connectedApp.findUnique({ where: { id } });
+      if (row) await onConnected(row.userId, row.name);
+    } catch (err) {
+      log.warn({ err, connection_id: id }, "connect.message.failed");
+    }
+  };
+
   const provider: OAuthServerProvider = {
     clientsStore: {
       registerClient(client) {
@@ -193,7 +208,7 @@ export const createConnectProvider = ({
 
     async authorize(client, params, res: Response) {
       assertResource(params.resource);
-      const isClaude = CLAUDE_CALLBACKS.has(params.redirectUri);
+      const isClaude = isClaudeCallback(params.redirectUri);
       const pending: PendingLogin = {
         clientHash: sha256(client.client_id),
         // A program on a computer can call itself anything, so say where it is.
@@ -243,6 +258,7 @@ export const createConnectProvider = ({
         throw new InvalidGrantError("This code was already used");
       }
       log.info({ connection_id: data.id }, "connect.app.connected");
+      await tellPerson(data.id);
       return tokensFor(data.id, data.clientHash, 1);
     },
 

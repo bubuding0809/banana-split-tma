@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { Response } from "express";
 
 const escapeHtml = (text: string) =>
@@ -18,26 +19,33 @@ main{width:100%;max-width:400px;padding:32px 24px 24px;border-radius:24px;backgr
 .logo{font-size:56px;line-height:1}
 h1{margin:16px 0 8px;font-size:24px;line-height:1.2}
 p{margin:0;color:var(--muted)}
+strong{color:var(--text)}
 ul{margin:24px 0;padding:0 0 0 20px;text-align:left}
 li+li{margin-top:8px}
 .button{display:block;width:100%;margin-top:24px;padding:14px;border:0;border-radius:14px;background:var(--button);color:#fff;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 .small{margin-top:16px;font-size:14px}`;
 
-const send = (res: Response, status: number, title: string, body: string) => {
+const send = (
+  res: Response,
+  status: number,
+  title: string,
+  body: string,
+  script?: string
+) => {
+  const nonce = randomBytes(16).toString("base64");
   res
     .status(status)
     .set({
       "Cache-Control": "no-store",
       // The form leads to Telegram, and browsers check where it ends up.
-      "Content-Security-Policy":
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://oauth.telegram.org; frame-ancestors 'none'; base-uri 'none'",
+      "Content-Security-Policy": `default-src 'none'; ${script ? `script-src 'nonce-${nonce}'; ` : ""}style-src 'unsafe-inline'; form-action 'self' https://oauth.telegram.org; frame-ancestors 'none'; base-uri 'none'`,
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
     })
     .type("html")
     .send(
-      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${STYLE}</style></head><body><main><div class="logo">🍌</div>${body}</main></body></html>`
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${STYLE}</style></head><body><main><div class="logo">🍌</div>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}</body></html>`
     );
 };
 
@@ -54,10 +62,32 @@ export const consentPage = (res: Response, appName: string) => {
 <li>Add and delete expenses and payments, and change group settings</li>
 <li>Send the same Telegram updates to your groups as the app does</li>
 </ul>
+<p>Telegram will ask you to allow it. <strong>Then come back to ${appName === "Claude" ? "Claude" : "this page"} to finish.</strong></p>
 <form method="post" action="/connect/telegram"><button class="button">Log in with Telegram</button></form>
 <p class="small">Only continue if you started this yourself. You can disconnect at any time in Banana Splitz, under Settings.</p>`
   );
 };
+
+/**
+ * On to the app, once the person sees this page. People allow the login inside
+ * Telegram, so this page can load while they are still there, and a phone does
+ * not open an app for a page in the background. The button is for when the
+ * page does not go on by itself. Going twice in a row would use the code twice,
+ * which ends the connection.
+ */
+export const returnPage = (res: Response, appName: string, url: string) =>
+  send(
+    res,
+    200,
+    "One more step",
+    `<h1>One more step</h1><p>Go back to ${escapeHtml(appName)} to finish.</p>
+<a class="button" id="go" href="${escapeHtml(url)}">Back to ${escapeHtml(appName)}</a>`,
+    `const link=document.getElementById("go");let last=0;
+const go=()=>{if(Date.now()-last<5000)return;last=Date.now();location.replace(link.href)};
+link.addEventListener("click",(event)=>{event.preventDefault();go()});
+const whenSeen=()=>{if(document.visibilityState!=="visible")return;document.removeEventListener("visibilitychange",whenSeen);go()};
+document.addEventListener("visibilitychange",whenSeen);whenSeen();`
+  );
 
 export const messagePage = (
   res: Response,
