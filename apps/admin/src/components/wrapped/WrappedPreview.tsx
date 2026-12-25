@@ -51,7 +51,7 @@ const Receipt = ({ data }: { data: Wrapped }) => {
 
 /** Without their balances and button, which only work for the person. */
 const actions = (data: Wrapped) => {
-  const { square, news, nextGroup } = actionTexts(data);
+  const { square, nextGroup } = actionTexts(data);
   return [
     {
       id: "square",
@@ -70,13 +70,13 @@ const actions = (data: Wrapped) => {
       tone: "cream" as const,
       content: (
         <ActionSlide
-          label={news.label}
-          headline={news.headline}
-          line={news.line}
+          label="New in Banana"
+          headline="What they haven't tried."
+          line="Up to three screens in the app, one for each new feature they haven't used yet."
         >
           <p className="mt-5 rounded-2xl border border-current p-4 text-sm opacity-75">
-            In the app there are up to three things here that they haven&apos;t
-            used yet, each with a button to try it.
+            Each shows where to find it, and has a button to try it: expenses
+            that repeat, moving a debt, own categories, connecting Claude.
           </p>
         </ActionSlide>
       ),

@@ -302,34 +302,31 @@ export const actionTexts = ({
     headline: "All square. Clean start.",
     line: "You owe nobody, and nobody owes you.",
   } satisfies ActionText,
-  /** Of 2026. To write again each December. */
-  news: {
-    label: "New in Banana",
-    headline: "Banana got a new look.",
-    line: "Every screen was redone this December.",
-    /** Above the ideas, if there are any. */
-    ideasLine: "New this year, and not tried yet:",
-    ideas: {
-      recurring: {
-        emoji: "🔁",
-        title: "Expenses that repeat",
-        line: "Rent, Netflix. Log it once, and it logs itself.",
-      },
-      move: {
-        emoji: "📦",
-        title: "Move a debt",
-        line: "Tap a person, then a group, to put it in another group.",
-      },
-      category: {
-        emoji: "🏷️",
-        title: "Your own categories",
-        line: "With your own name and emoji.",
-      },
-      claude: {
-        emoji: "💬",
-        title: "Ask Claude",
-        line: "Connect Claude to log and look up expenses.",
-      },
+  /** A screen each, of 2026. To write again each December. */
+  features: {
+    recurring: {
+      label: "New in Banana",
+      headline: "Same bill every month?",
+      line: "Log it once. It logs itself after that.",
+      cta: "Set one up",
+    },
+    move: {
+      label: "New in Banana",
+      headline: "Move a debt.",
+      line: "Put it in another group, and settle there.",
+      cta: "Move a debt",
+    },
+    category: {
+      label: "New in Banana",
+      headline: "Make your own categories.",
+      line: "For what Food and Transport don't cover.",
+      cta: "Make one",
+    },
+    claude: {
+      label: "New in Banana",
+      headline: "Ask Claude.",
+      line: "Connect it to log and look up expenses by chat.",
+      cta: "Connect Claude",
     },
   },
   nextGroup: {

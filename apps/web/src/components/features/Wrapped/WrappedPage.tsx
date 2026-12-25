@@ -15,8 +15,8 @@ import MessageScreen from "@/components/telegram/MessageScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
+import FeatureSlide from "./FeatureSlide";
 import NextGroupSlide from "./NextGroupSlide";
-import NewsSlide from "./NewsSlide";
 import ReceiptSlide from "./ReceiptSlide";
 import SquareSlide from "./SquareSlide";
 
@@ -35,8 +35,10 @@ const Story = ({ data }: { data: Wrapped }) => {
   const isFullscreen = useSignal(viewport.isFullscreen);
   const themeColor = useSignal(themeParams.secondaryBackgroundColor);
 
-  // So it is there by the time they reach that screen.
-  trpc.wrapped.getNews.usePrefetchQuery();
+  // Here by the time they are through the facts. Without it, no such screens.
+  const { data: news } = trpc.wrapped.getNews.useQuery(undefined, {
+    staleTime: Infinity,
+  });
 
   // Only on the way out. Between slides it would flash.
   useEffect(
@@ -53,7 +55,17 @@ const Story = ({ data }: { data: Wrapped }) => {
         data={data}
         actions={[
           { id: "square", tone: "green", content: <SquareSlide data={data} /> },
-          { id: "news", tone: "cream", content: <NewsSlide data={data} /> },
+          ...(news?.ideas ?? []).map((feature) => ({
+            id: feature,
+            tone: "cream" as const,
+            content: (
+              <FeatureSlide
+                data={data}
+                feature={feature}
+                chatId={news?.chatId ?? 0}
+              />
+            ),
+          })),
           {
             id: "next-group",
             tone: "banana",
