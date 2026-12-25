@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 type Props = {
   open: boolean;
   count: number;
-  currentKind: "PHOTO" | "VIDEO" | null;
+  currentKind: "PHOTO" | "VIDEO" | "ANIMATION" | null;
   initialText: string;
   isSubmitting: boolean;
   onConfirm: (args: { text: string }) => void;

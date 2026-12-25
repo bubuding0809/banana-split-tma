@@ -138,7 +138,7 @@ export function BroadcastHistoryPage() {
                     <td className="px-2 py-2">
                       {b.mediaKind === "PHOTO" ? (
                         <ImageIcon className="h-3.5 w-3.5" />
-                      ) : b.mediaKind === "VIDEO" ? (
+                      ) : b.mediaKind ? (
                         <Paperclip className="h-3.5 w-3.5" />
                       ) : null}
                     </td>

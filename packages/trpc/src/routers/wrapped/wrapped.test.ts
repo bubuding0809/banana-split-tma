@@ -1,11 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionWithScope } from "../../middleware/chatScope.js";
 import type { BroadcastContext } from "../../services/broadcast.js";
 import type { Db } from "../../trpc.js";
 import { getWrapped } from "./getMyWrapped.js";
 import { getStatusHandler } from "./getStatus.js";
 import { listWraps } from "./listWraps.js";
-import { isWrappedSeason, monthStarts, wrappedYear } from "./season.js";
+import {
+  greeting,
+  isWrappedSeason,
+  monthStarts,
+  wrappedYear,
+} from "./season.js";
 import { sendWraps } from "./sendWraps.js";
 import { viewerId } from "./session.js";
 import type { WrapStats } from "./stats.js";
@@ -170,6 +175,7 @@ describe("sending", () => {
       {
         db: asDb(),
         teleBot: { getMe: async () => ({ username: "some_bot" }) },
+        log: { error: vi.fn() },
       } as unknown as BroadcastContext,
       userIds,
       { again, now: NOW }
@@ -190,6 +196,15 @@ describe("sending", () => {
       { userId: 4n, status: "FAILED" },
     ]);
     createBroadcast.mockResolvedValue({ successCount: 2, failCount: 0 });
+    vi.stubEnv("PUBLIC_API_URL", "https://api.test");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("clip"))
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it("releases first, then messages who does not have it yet", async () => {
@@ -212,6 +227,23 @@ describe("sending", () => {
       where: { year: 2026, userId: { in: [1n, 2n, 3n, 4n] }, releasedAt: null },
       data: { releasedAt: NOW },
     });
+  });
+
+  it("greets with a moving picture that is the same for everybody", async () => {
+    await send([2n]);
+    expect(String(vi.mocked(fetch).mock.calls[0]![0])).toBe(
+      "https://api.test/wrapped-2026.mp4"
+    );
+    const { media, message } = createBroadcast.mock.calls[0]![1];
+    expect(media).toMatchObject({ kind: "animation" });
+    expect(message).toContain("Merry Christmas and a happy 2027!");
+    expect(greeting(new Date("2027-01-02"), 2026)).toBe("🎉 **Happy 2027!**");
+  });
+
+  it("still sends the message without its picture", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response("", { status: 404 }));
+    expect(await send([2n])).toMatchObject({ sent: 2 });
+    expect(createBroadcast.mock.calls[0]![1].media).toBeUndefined();
   });
 
   it("messages somebody twice only when asked", async () => {

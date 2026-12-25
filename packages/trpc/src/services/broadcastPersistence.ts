@@ -49,7 +49,7 @@ export async function createBroadcastRows(
   args: {
     createdByTelegramId: bigint | null;
     text: string;
-    mediaKind: "PHOTO" | "VIDEO" | null;
+    mediaKind: "PHOTO" | "VIDEO" | "ANIMATION" | null;
     mediaFileId: string | null;
     mediaFileName: string | null;
     parentBroadcastId: string | null;

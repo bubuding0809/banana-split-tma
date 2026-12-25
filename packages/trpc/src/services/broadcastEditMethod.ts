@@ -1,4 +1,4 @@
-export type CurrentKind = "PHOTO" | "VIDEO" | null;
+export type CurrentKind = "PHOTO" | "VIDEO" | "ANIMATION" | null;
 
 export type EditMethodInput = {
   currentKind: CurrentKind;

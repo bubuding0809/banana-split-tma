@@ -14,10 +14,17 @@ import {
 const RATE_LIMIT_DELAY_MS = 100;
 
 export type BroadcastMedia = {
-  kind: "photo" | "video";
+  /** An animation is a silent video that plays by itself, over and over. */
+  kind: "photo" | "video" | "animation";
   buffer: Buffer;
   filename: string;
 };
+
+const MEDIA_KINDS = {
+  photo: "PHOTO",
+  video: "VIDEO",
+  animation: "ANIMATION",
+} as const;
 
 export type BroadcastRecipient = {
   userId: number;
@@ -80,12 +87,7 @@ export async function createBroadcast(
     {
       createdByTelegramId: opts.createdByTelegramId,
       text: opts.message,
-      mediaKind:
-        opts.media?.kind === "photo"
-          ? "PHOTO"
-          : opts.media?.kind === "video"
-            ? "VIDEO"
-            : null,
+      mediaKind: opts.media ? MEDIA_KINDS[opts.media.kind] : null,
       mediaFileId: null,
       mediaFileName: opts.media?.filename ?? null,
       parentBroadcastId: opts.parentBroadcastId ?? null,
@@ -134,10 +136,14 @@ export async function createBroadcast(
             }
           }
         } else {
-          const sent = await ctx.teleBot.sendVideo(userId, source, extra);
+          const sent =
+            opts.media.kind === "animation"
+              ? await ctx.teleBot.sendAnimation(userId, source, extra)
+              : await ctx.teleBot.sendVideo(userId, source, extra);
           sentMessageId = sent.message_id;
           if (!cachedFileId) {
-            cachedFileId = sent.video.file_id;
+            cachedFileId = ("animation" in sent ? sent.animation : sent.video)
+              .file_id;
             if (cachedFileId) {
               await ctx.db.broadcast.update({
                 where: { id: broadcastId },

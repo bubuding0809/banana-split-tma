@@ -1,6 +1,7 @@
 import {
   createBroadcast,
   type BroadcastContext,
+  type BroadcastMedia,
 } from "../../services/broadcast.js";
 import {
   appLink,
@@ -8,13 +9,39 @@ import {
   whoStartedBot,
   wrappedParam,
 } from "./messages.js";
-import { wrappedYear } from "./season.js";
+import { greeting, wrappedYear } from "./season.js";
 
 /** One request has to finish in time. */
 export const MAX_SEND = 50;
 
-const messageFor = (year: number) =>
-  `🍌 Your ${year} Wrapped is ready.\n\nWhat you logged, who you covered and when you spend, one card at a time.`;
+const messageFor = (now: Date, year: number) =>
+  `${greeting(now, year)}\n\nA little something from Banana: your ${year}, all wrapped up.`;
+
+/**
+ * The moving picture on the message. The same for everybody, so there is nothing
+ * of anybody in it. It lies in `apps/lambda/public`, one for each year.
+ */
+async function clipFor(
+  ctx: BroadcastContext,
+  year: number
+): Promise<BroadcastMedia | undefined> {
+  const filename = `wrapped-${year}.mp4`;
+  try {
+    const response = await fetch(
+      new URL(filename, process.env.PUBLIC_API_URL),
+      {
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!response.ok) throw new Error(`No clip: ${response.status}`);
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return { kind: "animation", buffer, filename };
+  } catch (err) {
+    // The message matters more than its picture.
+    ctx.log.error({ err }, "wrapped.clip.failed");
+    return undefined;
+  }
+}
 
 /**
  * Releases people's Wrapped, which also puts the banner in their app, and has
@@ -49,10 +76,11 @@ export async function sendWraps(
   );
   const { successCount, failCount } = targets.length
     ? await createBroadcast(ctx, {
-        message: messageFor(year),
+        message: messageFor(now, year),
+        media: await clipFor(ctx, year),
         targetUserIds: targets.map(Number),
         button: {
-          text: `Open my ${year}`,
+          text: `🎁 Open my ${year}`,
           url: appLink(username, wrappedParam(year)),
         },
         createdByTelegramId: null,
