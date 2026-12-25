@@ -26,7 +26,10 @@ import {
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { StepMockup, StepMockupNote } from "./StepMockup";
 
-/** Opens Claude's "Add custom connector" with everything filled in. */
+/**
+ * Opens Claude's "Add custom connector" with everything filled in. On phones
+ * it can stop at the list of connectors, so the link is copied first.
+ */
 const addToClaudeUrl = (connectUrl: string) =>
   "https://claude.ai/customize/connectors?modal=add-custom-connector" +
   `&connectorName=Banana%20Splitz&connectorUrl=${encodeURIComponent(connectUrl)}`;
@@ -41,7 +44,8 @@ interface ConnectClaudeSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   connectUrl: string;
-  onCopy: () => void;
+  /** Never rejects: it tells the user itself when copying fails. */
+  onCopy: () => Promise<void>;
 }
 
 /** How to add Banana to Claude, which happens outside Telegram. */
@@ -76,10 +80,11 @@ export default function ConnectClaudeSheet({
                   strokeWidth={3}
                 />
               </Badge>{" "}
-              below, and confirm
+              below
             </TimelineTitle>
             <TimelineDescription>
-              Claude opens with Banana filled in already.
+              Tap + Add, then Add custom connector, and paste. We&apos;ve copied
+              the link for you.
             </TimelineDescription>
             <StepMockup className="grid gap-1.5">
               <span className="font-semibold">Add custom connector</span>
@@ -139,8 +144,8 @@ export default function ConnectClaudeSheet({
       </DrawerBody>
       <DrawerFooter>
         <Button
-          onClick={() => {
-            hapticFeedback.impactOccurred("light");
+          onClick={async () => {
+            await onCopy();
             openLink(addToClaudeUrl(connectUrl));
           }}
         >

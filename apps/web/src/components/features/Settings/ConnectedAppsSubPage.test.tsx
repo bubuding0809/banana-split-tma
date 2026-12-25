@@ -47,6 +47,7 @@ const APP = {
 };
 
 beforeEach(() => {
+  openLink.mockClear();
   trpcMock.reset();
   show.mockClear();
 });
@@ -108,7 +109,7 @@ it("offers the Claude guide only when connecting is possible", () => {
   expect(onGuideOpenChange).toHaveBeenCalledWith(true);
 });
 
-it("copies the link and opens Claude from the guide", async () => {
+it("copies the link from the guide", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });
   showApps([], "https://banana.test/mcp", true);
@@ -117,9 +118,32 @@ it("copies the link and opens Claude from the guide", async () => {
     expect(show).toHaveBeenCalledWith({ title: "Link copied", timeout: 3000 })
   );
   expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
+  expect(openLink).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ["once the link is copied", true],
+  ["even if copying fails", false],
+])("opens Claude %s", async (_, copies) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let finish = () => {};
+  const writeText = vi.fn(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        finish = copies ? resolve : () => reject(new Error("blocked"));
+      })
+  );
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  showApps([], "https://banana.test/mcp", true);
   fireEvent.click(screen.getByRole("button", { name: "Add to Claude" }));
-  expect(openLink).toHaveBeenCalledWith(
-    "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Banana%20Splitz&connectorUrl=https%3A%2F%2Fbanana.test%2Fmcp"
+  expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
+  expect(openLink).not.toHaveBeenCalled();
+  finish();
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledWith(
+      "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Banana%20Splitz&connectorUrl=https%3A%2F%2Fbanana.test%2Fmcp"
+    )
   );
   vi.unstubAllGlobals();
 });
