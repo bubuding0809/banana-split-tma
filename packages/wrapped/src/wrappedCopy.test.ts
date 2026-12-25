@@ -122,12 +122,23 @@ describe("wrappedTexts", () => {
     expect(line(500)).toBe("The most anyone owed you. $500 to go.");
   });
 
+  it("tells what they split, not what they logged for themselves", () => {
+    expect(wrappedTexts(full).split).toEqual({
+      headline: "You split $88,900 with friends.",
+      rows: [
+        ["Your share", "$34,200"],
+        ["You paid", "$54,500"],
+      ],
+    });
+    expect(wrappedTexts(bare).split).toBeNull();
+  });
+
   it("shows examples only to who has nothing personal", () => {
-    expect(wrappedTexts(full).justYouRows).toEqual([
+    expect(wrappedTexts(full).justYou.rows).toEqual([
       ["Expenses", "60"],
       ["Spent", "$700"],
     ]);
-    expect(wrappedTexts(bare).justYouRows).toHaveLength(3);
+    expect(wrappedTexts(bare).justYou.rows).toHaveLength(3);
   });
 });
 
