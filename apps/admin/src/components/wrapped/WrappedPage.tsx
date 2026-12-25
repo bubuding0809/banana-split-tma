@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { trpcReact } from "@/utils/trpc";
 import { ConfirmSendDialog } from "./ConfirmSendDialog";
+import { ReminderDialog } from "./ReminderDialog";
 import { isWaiting, personName, statusLabel, type Person } from "./status";
 import { useSendWraps } from "./useSendWraps";
 import { WrappedPreview } from "./WrappedPreview";
@@ -24,6 +25,7 @@ export function WrappedPage() {
   const [selected, setSelected] = useState<ReadonlySet<bigint>>(new Set());
   const [openId, setOpenId] = useState<bigint>();
   const [confirming, setConfirming] = useState<Person[]>([]);
+  const [reminding, setReminding] = useState(false);
 
   const people = data?.people ?? [];
   const term = search.trim().toLowerCase();
@@ -80,6 +82,14 @@ export function WrappedPage() {
             aria-label="Search name"
             className="h-8 w-48"
           />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setReminding(true)}
+          >
+            New Year reminder…
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -178,6 +188,7 @@ export function WrappedPage() {
         onSend={(person) => setConfirming([person])}
         onClose={() => setOpenId(undefined)}
       />
+      {reminding && <ReminderDialog onClose={() => setReminding(false)} />}
       <ConfirmSendDialog
         people={confirming}
         again={again}

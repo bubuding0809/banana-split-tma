@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { type Wrapped, useReceipt, WrappedDeck } from "@repo/wrapped";
+import {
+  ActionSlide,
+  actionTexts,
+  type Wrapped,
+  useReceipt,
+  WrappedDeck,
+} from "@repo/wrapped";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -43,6 +49,36 @@ const Receipt = ({ data }: { data: Wrapped }) => {
   );
 };
 
+/** Without their balances and button, which only work for the person. */
+const actions = (data: Wrapped) => {
+  const { square, nextGroup } = actionTexts(data);
+  return [
+    {
+      id: "square",
+      tone: "green" as const,
+      content: (
+        <ActionSlide {...square}>
+          <p className="mt-5 rounded-2xl border border-current p-4 text-sm opacity-75">
+            In the app their balances of that moment are here. Once everything
+            is settled it says: All square. Clean start.
+          </p>
+        </ActionSlide>
+      ),
+    },
+    {
+      id: "next-group",
+      tone: "banana" as const,
+      content: (
+        <ActionSlide {...nextGroup}>
+          <p className="mt-6 rounded-full bg-[#1c1606] p-3 text-center font-semibold text-[#ffe135]">
+            Add Banana to a group
+          </p>
+        </ActionSlide>
+      ),
+    },
+  ];
+};
+
 type Props = {
   person: Person | undefined;
   year: number;
@@ -80,6 +116,7 @@ export function WrappedPreview({
                 <WrappedDeck
                   key={person.userId.toString()}
                   data={data.wrapped}
+                  actions={actions(data.wrapped)}
                   receipt={<Receipt data={data.wrapped} />}
                   className="relative aspect-[9/17] max-h-full max-w-full overflow-hidden rounded-3xl py-4"
                 />

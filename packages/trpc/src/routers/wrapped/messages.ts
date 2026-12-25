@@ -1,26 +1,29 @@
 import type { Db } from "../../trpc.js";
 
-/** Opens the mini app, which knows this start parameter. */
-const START_PARAM = "startapp=wrapped";
+/** Start parameters of the mini app, which knows them. */
+export const wrappedParam = (year: number) => `wrapped${year}`;
+/** The reminder to start `year` square. Opens the balances. */
+export const squareParam = (year: number) => `square${year}`;
 
-export const wrappedLink = (botUsername: string, year: number) =>
-  `https://t.me/${botUsername}?${START_PARAM}${year}`;
+const query = (param: string) => `?startapp=${param}`;
+export const appLink = (botUsername: string, param: string) =>
+  `https://t.me/${botUsername}${query(param)}`;
 
 export type MessageState = "none" | "sent" | "failed";
 
 /**
- * Whether people got the message about this year's Wrapped. One that was cut
- * off halfway counts as sent, because it may have arrived.
+ * Whether people got the message whose button has this start parameter. One
+ * that was cut off halfway counts as sent, because it may have arrived.
  */
 export async function messageStates(
   db: Db,
   userIds: bigint[],
-  year: number
+  param: string
 ): Promise<Map<bigint, MessageState>> {
   const deliveries = await db.broadcastDelivery.findMany({
     where: {
       userId: { in: userIds },
-      broadcast: { buttonUrl: { endsWith: `${START_PARAM}${year}` } },
+      broadcast: { buttonUrl: { endsWith: query(param) } },
       status: { not: "RETRACTED" },
     },
     select: { userId: true, status: true },

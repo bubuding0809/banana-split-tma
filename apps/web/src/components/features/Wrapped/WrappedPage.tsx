@@ -8,13 +8,16 @@ import {
 } from "@telegram-apps/sdk-react";
 import { useEffect } from "react";
 import { type Wrapped, WrappedDeck } from "@repo/wrapped";
+import { TelegramScreen } from "@repo/ui/telegram";
 import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import MessageScreen from "@/components/telegram/MessageScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
+import NextGroupSlide from "./NextGroupSlide";
 import ReceiptSlide from "./ReceiptSlide";
+import SquareSlide from "./SquareSlide";
 
 /** Telegram then draws the clock and its own buttons in a color that suits. */
 const paintTelegram = (color: `#${string}`) => {
@@ -40,9 +43,18 @@ const Story = ({ data }: { data: Wrapped }) => {
   );
 
   return (
-    <main>
+    // For the colors of the balances and of the drawers they open.
+    <TelegramScreen>
       <WrappedDeck
         data={data}
+        actions={[
+          { id: "square", tone: "green", content: <SquareSlide data={data} /> },
+          {
+            id: "next-group",
+            tone: "banana",
+            content: <NextGroupSlide data={data} />,
+          },
+        ]}
         receipt={<ReceiptSlide data={data} />}
         onColor={paintTelegram}
         onStep={() => hapticFeedback.selectionChanged.ifAvailable()}
@@ -51,7 +63,7 @@ const Story = ({ data }: { data: Wrapped }) => {
           isFullscreen ? "pt-26" : "pt-4"
         )}
       />
-    </main>
+    </TelegramScreen>
   );
 };
 

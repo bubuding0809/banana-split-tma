@@ -15,6 +15,11 @@ export function isWrappedSeason(now: Date): boolean {
   return month === 12 || month === 1;
 }
 
+/** "New year" only makes sense in January. */
+export function isReminderSeason(now: Date): boolean {
+  return ymdInTimezone(now, DEFAULT_TIMEZONE).month === 1;
+}
+
 /** Starts of the 12 months of `year`, and of the January after it. */
 export function monthStarts(year: number, timezone: string): Date[] {
   return Array.from({ length: 13 }, (_, i) =>

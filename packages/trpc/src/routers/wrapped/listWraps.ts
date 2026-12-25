@@ -1,5 +1,5 @@
 import type { Db } from "../../trpc.js";
-import { messageStates, whoStartedBot } from "./messages.js";
+import { messageStates, whoStartedBot, wrappedParam } from "./messages.js";
 import { wrappedYear } from "./season.js";
 import { statsSchema } from "./stats.js";
 
@@ -18,7 +18,7 @@ export async function listWraps(db: Db, now: Date = new Date()) {
   });
   const ids = rows.map((row) => row.userId);
   const [messages, started] = await Promise.all([
-    messageStates(db, ids, year),
+    messageStates(db, ids, wrappedParam(year)),
     whoStartedBot(db, ids),
   ]);
   const people = rows.map(({ stats, user, ...row }) => ({

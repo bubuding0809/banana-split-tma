@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import type { Wrapped } from "./types";
 import { type Bar, type Slide, type Tone, wrappedSlides } from "./wrappedCopy";
@@ -95,8 +95,40 @@ const FactSlide = ({ slide }: { slide: Slide }) => (
   </div>
 );
 
+/** Text with something to do under it, unlike the facts. */
+export const ActionSlide = ({
+  label,
+  headline,
+  line,
+  children,
+}: {
+  label: string;
+  headline: string;
+  line: string;
+  children?: ReactNode;
+}) => (
+  <div className="starting:translate-y-3 starting:opacity-0 flex min-h-0 flex-1 flex-col justify-center transition duration-500 ease-out motion-reduce:transition-none">
+    <p className="text-[15px] font-semibold leading-5 opacity-75">{label}</p>
+    <p className="mt-1 text-balance text-[min(34px,9cqw)] font-extrabold leading-[1.1]">
+      {headline}
+    </p>
+    <p className="mt-3 text-pretty text-[17px] leading-[22px] opacity-90">
+      {line}
+    </p>
+    {children}
+  </div>
+);
+
+export interface Action {
+  id: string;
+  tone: Tone;
+  content: ReactNode;
+}
+
 interface WrappedDeckProps {
   data: Wrapped;
+  /** Screens with something to do, between the facts and the receipt. */
+  actions: Action[];
   /** The last screen. */
   receipt: ReactNode;
   className?: string;
@@ -111,6 +143,7 @@ interface WrappedDeckProps {
  */
 const WrappedDeck = ({
   data,
+  actions,
   receipt,
   className,
   onColor,
@@ -119,9 +152,11 @@ const WrappedDeck = ({
   const slides = useMemo(() => wrappedSlides(data), [data]);
   const [index, setIndex] = useState(0);
 
-  const steps = slides.length + 1;
+  const steps = slides.length + actions.length + 1;
   const slide = slides.at(index);
-  const tone = TONES[slide?.tone ?? "ink"];
+  // Not .at(), which counts from the end below zero.
+  const action = actions[index - slides.length];
+  const tone = TONES[(slide ?? action)?.tone ?? "ink"];
 
   const go = (to: number) => {
     if (to < 0 || to >= steps) return;
@@ -138,7 +173,9 @@ const WrappedDeck = ({
         tone.className,
         className
       )}
-      onKeyDown={({ key }) => {
+      onKeyDown={({ key, target, currentTarget }) => {
+        // Keys pressed in a drawer that an action opened also end up here.
+        if (!currentTarget.contains(target as Node)) return;
         if (key === "ArrowRight") go(index + 1);
         if (key === "ArrowLeft") go(index - 1);
       }}
@@ -155,8 +192,8 @@ const WrappedDeck = ({
         ))}
       </div>
 
-      {/* Tap left or right, like a story. On the receipt only the left edge
-          goes back, because the rest is for the picture and its buttons. */}
+      {/* Tap left or right, like a story. After the facts only the edges do
+          that, because the rest is for the buttons on the screen. */}
       <button
         type="button"
         aria-label="Previous"
@@ -167,12 +204,15 @@ const WrappedDeck = ({
           slide ? "w-1/3" : "w-6"
         )}
       />
-      {slide && (
+      {index < steps - 1 && (
         <button
           type="button"
           aria-label="Next"
           onClick={() => go(index + 1)}
-          className="absolute inset-y-0 right-0 w-2/3 outline-none"
+          className={clsx(
+            "absolute inset-y-0 right-0 outline-none",
+            slide ? "w-2/3" : "w-6"
+          )}
         />
       )}
 
@@ -180,8 +220,23 @@ const WrappedDeck = ({
         aria-live="polite"
         className="@container flex min-h-0 flex-1 flex-col"
       >
-        {slide ? <FactSlide key={slide.id} slide={slide} /> : receipt}
+        {slide ? (
+          <FactSlide key={slide.id} slide={slide} />
+        ) : action ? (
+          <Fragment key={action.id}>{action.content}</Fragment>
+        ) : (
+          receipt
+        )}
       </div>
+      {action && (
+        <button
+          type="button"
+          onClick={() => go(index + 1)}
+          className="mt-4 min-h-11 text-[17px] font-semibold opacity-80 active:opacity-50"
+        >
+          Continue
+        </button>
+      )}
       {index === 0 && (
         <p className="pointer-events-none text-center text-[15px] leading-5 opacity-70">
           Tap to continue

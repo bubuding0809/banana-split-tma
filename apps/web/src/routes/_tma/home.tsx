@@ -18,6 +18,12 @@ function TmaIndexRoute() {
   if (/^wrapped\d*$/.test(startParam ?? ""))
     return <Navigate to="/wrapped" search={{ title: "" }} />;
 
+  // The button under the bot's New Year reminder
+  if (/^square\d*$/.test(startParam ?? ""))
+    return (
+      <Navigate to="/chat" search={{ title: "", selectedTab: "groups" }} />
+    );
+
   // Only redirect to the /chat/$chatId route if it is a group chat and currently on /_tma/chat
   if (chatType !== "p") {
     return (
