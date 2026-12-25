@@ -78,6 +78,7 @@ model User {
   createdTransfers      DebtTransfer[]    @relation("TransferCreator")
   debtorTransfers       DebtTransfer[]    @relation("TransferDebtor")
   creditorTransfers     DebtTransfer[]    @relation("TransferCreditor")
+  yearWraps             YearWrap[]
 }
 
 /// One row per cross-group nudge sent. Used as the durable backing
@@ -92,6 +93,18 @@ model Nudge {
   sentAt     DateTime @default(now())
 
   @@index([senderId, receiverId, sentAt])
+}
+
+/// A person's year in numbers, for Banana Wrapped. Written by a batch and only
+/// shown to that person. Holds ids of friends and groups, never their names.
+model YearWrap {
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      BigInt
+  year        Int
+  stats       Json // See statsSchema in packages/trpc/src/routers/wrapped
+  generatedAt DateTime
+
+  @@id([userId, year])
 }
 
 enum SplitMode {
@@ -305,6 +318,9 @@ model Broadcast {
   mediaKind     BroadcastMediaKind?
   mediaFileId   String?
   mediaFileName String?
+  /// A button under the message that opens a link. Both or neither.
+  buttonText    String?
+  buttonUrl     String?
 
   status BroadcastStatus @default(SENDING)
 

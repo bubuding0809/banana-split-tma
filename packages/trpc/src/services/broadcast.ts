@@ -36,10 +36,26 @@ export type BroadcastResult = {
   failures: BroadcastFailure[];
 };
 
+/** A button under the message that opens a link. */
+export type BroadcastButton = { text: string; url: string };
+
+export const buttonMarkup = (button: BroadcastButton | null | undefined) =>
+  button ? { reply_markup: { inline_keyboard: [[{ ...button }]] } } : undefined;
+
+/** The button a saved broadcast was sent with. */
+export const savedButton = (broadcast: {
+  buttonText: string | null;
+  buttonUrl: string | null;
+}): BroadcastButton | undefined =>
+  broadcast.buttonText && broadcast.buttonUrl
+    ? { text: broadcast.buttonText, url: broadcast.buttonUrl }
+    : undefined;
+
 export type CreateBroadcastOptions = {
   message: string;
   targetUserIds?: number[];
   media?: BroadcastMedia;
+  button?: BroadcastButton;
   createdByTelegramId: bigint | null;
   parentBroadcastId?: string;
 };
@@ -73,6 +89,7 @@ export async function createBroadcast(
       mediaFileId: null,
       mediaFileName: opts.media?.filename ?? null,
       parentBroadcastId: opts.parentBroadcastId ?? null,
+      button: opts.button ?? null,
       recipients,
     }
   );
@@ -98,9 +115,10 @@ export async function createBroadcast(
       if (opts.media) {
         const source =
           cachedFileId ?? new InputFile(opts.media.buffer, opts.media.filename);
-        const extra = caption
-          ? { caption, parse_mode: "MarkdownV2" as const }
-          : undefined;
+        const extra = {
+          ...(caption && { caption, parse_mode: "MarkdownV2" as const }),
+          ...buttonMarkup(opts.button),
+        };
 
         if (opts.media.kind === "photo") {
           const sent = await ctx.teleBot.sendPhoto(userId, source, extra);
@@ -131,6 +149,7 @@ export async function createBroadcast(
       } else if (caption) {
         const sent = await ctx.teleBot.sendMessage(userId, caption, {
           parse_mode: "MarkdownV2",
+          ...buttonMarkup(opts.button),
         });
         sentMessageId = sent.message_id;
       } else {

@@ -3,7 +3,12 @@ import type { Logger } from "@repo/logger";
 import type { Db } from "../trpc.js";
 import telegramifyMarkdown from "telegramify-markdown";
 import { selectEditMethod, type CurrentKind } from "./broadcastEditMethod.js";
-import { createBroadcast } from "./broadcast.js";
+import {
+  buttonMarkup,
+  createBroadcast,
+  savedButton,
+  type BroadcastButton,
+} from "./broadcast.js";
 
 export type DeliveryActionResult = {
   deliveryId: string;
@@ -68,6 +73,8 @@ export type EditInput = {
   text?: string;
   media?: { kind: "photo" | "video"; buffer: Buffer; filename: string };
   removeMedia?: boolean;
+  /** An edit without it would take the button off the message. */
+  button?: BroadcastButton;
 };
 
 export async function editDelivery(
@@ -126,20 +133,27 @@ export async function editDelivery(
     if (decision.method === "editMessageText") {
       await ctx.teleBot.editMessageText(chatId, msgId, caption ?? "", {
         parse_mode: "MarkdownV2",
+        ...buttonMarkup(input.button),
       });
     } else if (decision.method === "editMessageCaption") {
       await ctx.teleBot.editMessageCaption(chatId, msgId, {
         caption,
         parse_mode: "MarkdownV2",
+        ...buttonMarkup(input.button),
       });
     } else {
       const m = input.media!;
-      const sent = await ctx.teleBot.editMessageMedia(chatId, msgId, {
-        type: m.kind,
-        media: new InputFile(m.buffer, m.filename),
-        caption,
-        parse_mode: "MarkdownV2",
-      });
+      const sent = await ctx.teleBot.editMessageMedia(
+        chatId,
+        msgId,
+        {
+          type: m.kind,
+          media: new InputFile(m.buffer, m.filename),
+          caption,
+          parse_mode: "MarkdownV2",
+        },
+        buttonMarkup(input.button)
+      );
       if (typeof sent !== "boolean") {
         if (m.kind === "photo" && sent.photo) {
           editedMediaFileId =
@@ -196,6 +210,7 @@ export async function resumeSend(
     message: b.text,
     targetUserIds,
     media: undefined,
+    button: savedButton(b),
     createdByTelegramId: b.createdByTelegramId,
     parentBroadcastId: b.id,
   });
