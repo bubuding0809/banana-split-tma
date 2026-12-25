@@ -51,7 +51,7 @@ const Receipt = ({ data }: { data: Wrapped }) => {
 
 /** Without their balances and button, which only work for the person. */
 const actions = (data: Wrapped) => {
-  const { square, nextGroup } = actionTexts(data);
+  const { square, news, nextGroup } = actionTexts(data);
   return [
     {
       id: "square",
@@ -61,6 +61,22 @@ const actions = (data: Wrapped) => {
           <p className="mt-5 rounded-2xl border border-current p-4 text-sm opacity-75">
             In the app their balances of that moment are here. Once everything
             is settled it says: All square. Clean start.
+          </p>
+        </ActionSlide>
+      ),
+    },
+    {
+      id: "news",
+      tone: "cream" as const,
+      content: (
+        <ActionSlide
+          label={news.label}
+          headline={news.headline}
+          line={news.line}
+        >
+          <p className="mt-5 rounded-2xl border border-current p-4 text-sm opacity-75">
+            In the app there are up to three things here that they haven&apos;t
+            used yet, each with a button to try it.
           </p>
         </ActionSlide>
       ),

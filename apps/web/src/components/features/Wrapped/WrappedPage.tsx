@@ -16,6 +16,7 @@ import { useBackButton } from "@/hooks/useBackButton";
 import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
 import NextGroupSlide from "./NextGroupSlide";
+import NewsSlide from "./NewsSlide";
 import ReceiptSlide from "./ReceiptSlide";
 import SquareSlide from "./SquareSlide";
 
@@ -34,6 +35,9 @@ const Story = ({ data }: { data: Wrapped }) => {
   const isFullscreen = useSignal(viewport.isFullscreen);
   const themeColor = useSignal(themeParams.secondaryBackgroundColor);
 
+  // So it is there by the time they reach that screen.
+  trpc.wrapped.getNews.usePrefetchQuery();
+
   // Only on the way out. Between slides it would flash.
   useEffect(
     () => () => {
@@ -49,6 +53,7 @@ const Story = ({ data }: { data: Wrapped }) => {
         data={data}
         actions={[
           { id: "square", tone: "green", content: <SquareSlide data={data} /> },
+          { id: "news", tone: "cream", content: <NewsSlide data={data} /> },
           {
             id: "next-group",
             tone: "banana",

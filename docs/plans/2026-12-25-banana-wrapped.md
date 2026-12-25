@@ -15,9 +15,10 @@ page in December and January.
    edited and retracted on the broadcast page.
 3. `wrapped.getMyWrapped` reads the row of the person Telegram signed for.
    Until it is released there is no banner and no story.
-4. After the facts come two screens with something to do: the balances of the
-   personal page as they are at that moment, and a button to add the bot to a
-   group. Neither is saved in the row or on the receipt.
+4. After the facts come screens with something to do: the balances of the
+   personal page as they are at that moment, up to three new features the person
+   has not used yet (`getNews.ts`, to write again each December), and a button to
+   add the bot to a group. None of it is saved in the row or on the receipt.
 5. The receipt is drawn on the phone. The picture is never uploaded.
 
 ## Running it

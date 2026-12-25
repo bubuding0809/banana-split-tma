@@ -302,6 +302,36 @@ export const actionTexts = ({
     headline: "All square. Clean start.",
     line: "You owe nobody, and nobody owes you.",
   } satisfies ActionText,
+  /** Of 2026. To write again each December. */
+  news: {
+    label: "New in Banana",
+    headline: "Banana got a new look.",
+    line: "Every screen was redone this December.",
+    /** Above the ideas, if there are any. */
+    ideasLine: "New this year, and not tried yet:",
+    ideas: {
+      recurring: {
+        emoji: "🔁",
+        title: "Expenses that repeat",
+        line: "Rent, Netflix. Log it once, and it logs itself.",
+      },
+      move: {
+        emoji: "📦",
+        title: "Move a debt",
+        line: "Tap a person, then a group, to put it in another group.",
+      },
+      category: {
+        emoji: "🏷️",
+        title: "Your own categories",
+        line: "With your own name and emoji.",
+      },
+      claude: {
+        emoji: "💬",
+        title: "Ask Claude",
+        line: "Connect Claude to log and look up expenses.",
+      },
+    },
+  },
   nextGroup: {
     label: "What's next",
     headline: "Bring Banana to your next group.",
