@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import {
+  Aperture,
   BarChart3,
   Calendar,
   DollarSign,
@@ -14,6 +15,7 @@ import {
   Plus,
   Repeat,
   Send,
+  WandSparkles,
   X,
 } from "lucide-react";
 import type { NewFeature } from "@repo/wrapped";
@@ -57,12 +59,14 @@ import {
 } from "@repo/ui/components/section";
 import { Separator } from "@repo/ui/components/separator";
 import { Steps } from "@repo/ui/components/steps";
+import { Switch } from "@repo/ui/components/switch";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { Tile, TileGrid, TileMedia, TileTitle } from "@repo/ui/components/tile";
 import { cn } from "@repo/ui/lib/utils";
 import {
   BalanceRow,
   BalanceSection,
+  ProfileRow,
   ViewTabs,
 } from "@/components/features/Chat/ChatPageParts";
 import BalanceAmount from "@/components/features/Chat/BalanceAmount";
@@ -77,7 +81,10 @@ import {
   type RecurrencePreset,
 } from "@/components/features/Expense/recurrencePresets";
 import AppLogo from "@/components/features/Settings/AppLogo";
-import { SnapshotExpenseCell } from "@/components/features/Snapshot/SnapshotParts";
+import {
+  EmptySection,
+  SnapshotExpenseCell,
+} from "@/components/features/Snapshot/SnapshotParts";
 import CurrencyFlag from "@/components/ui/CurrencyFlag";
 import { formatExpenseDate, formatExpenseDateCompact } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
@@ -1138,25 +1145,109 @@ const Charts = () => {
 const spending: Film = {
   banana: "questioning",
   steps: [
+    { ms: 1100, far: true },
+    { ms: 1100, tap: "snapshots" },
+    { ms: 1300, tap: "add-snapshot" },
+    { ms: 1300, tap: "all" },
+    { ms: 1400, tap: "create", zoom: 1 },
+    { ms: 1300, tap: "trip" },
+    { ms: 1400, tap: "charts" },
     { ms: 1200, far: true },
-    { ms: 1200, tap: "all" },
-    { ms: 1300, look: "picks" },
-    { ms: 1700, tap: "charts" },
-    { ms: 1300, far: true },
-    { ms: 2600, look: "chart", zoom: 1.1 },
+    { ms: 2400, look: "chart", zoom: 1.1 },
   ],
   Screen: ({ step }) => {
-    const picked = step >= 2;
+    const picked = step >= 4;
+    const charted = step >= 7;
     return (
       <>
-        <Page shown title="📸 Create snapshot">
+        <Page shown title="👥 Group">
+          <Section>
+            <SectionContent>
+              <ProfileRow
+                name="Bali trip"
+                description="3 members"
+                onClick={none}
+              />
+              <Cell data-at="snapshots">
+                <CellMedia>
+                  <IconTile color="red">
+                    <Aperture />
+                  </IconTile>
+                </CellMedia>
+                <CellContent>
+                  <CellTitle>
+                    <Aim>Snapshots</Aim>
+                  </CellTitle>
+                  <CellCaption>See what you have spent</CellCaption>
+                </CellContent>
+                <CellAction>0</CellAction>
+                <CellChevron />
+              </Cell>
+              <Cell>
+                <CellMedia>
+                  <IconTile color="blue">
+                    <WandSparkles />
+                  </IconTile>
+                </CellMedia>
+                <CellContent>
+                  <CellTitle>Simplify debts</CellTitle>
+                  <CellCaption>Combine debts to simplify payments</CellCaption>
+                </CellContent>
+                <CellAction>
+                  <Switch checked tabIndex={-1} />
+                </CellAction>
+              </Cell>
+            </SectionContent>
+          </Section>
+          <GroupTabs />
+          <Section>
+            <SectionContent>
+              {TRIP.slice(0, 3).map((entry, index) => (
+                <EntryRow
+                  key={entry.what}
+                  entry={entry}
+                  separator={index > 0}
+                  sameDay={index === 2}
+                />
+              ))}
+            </SectionContent>
+          </Section>
+        </Page>
+        <Page shown={step >= 2} title="📸 Snapshots">
+          {step < 5 ? (
+            <EmptySection
+              media="📸"
+              description="Create snapshots of your expenses to see how much you spent"
+            >
+              <Button data-at="add-snapshot" tabIndex={-1}>
+                <Plus className="size-5" />
+                Add snapshot
+              </Button>
+            </EmptySection>
+          ) : (
+            <Section>
+              <SectionContent>
+                <Cell tone="primary">
+                  <CellMedia>
+                    <Plus />
+                  </CellMedia>
+                  <CellContent>
+                    <CellTitle>Add snapshot</CellTitle>
+                  </CellContent>
+                </Cell>
+                <TripCell at="trip" />
+              </SectionContent>
+            </Section>
+          )}
+        </Page>
+        <Page shown={step === 3 || step === 4} title="📸 Create snapshot">
           <Section>
             <SectionHeader>Give your snapshot a title</SectionHeader>
             <SectionContent>
               <Cell>Bali trip</Cell>
             </SectionContent>
           </Section>
-          <Section data-at="picks">
+          <Section>
             <SectionHeader>
               Include expenses
               {picked && <span>{TRIP.length} selected</span>}
@@ -1211,23 +1302,11 @@ const spending: Film = {
               ))}
             </SectionContent>
           </Section>
+          <TelegramButton at="create" save>
+            Create snapshot
+          </TelegramButton>
         </Page>
-        <Page shown={step >= 3} title="📸 Snapshots">
-          <Section>
-            <SectionContent>
-              <Cell tone="primary">
-                <CellMedia>
-                  <Plus />
-                </CellMedia>
-                <CellContent>
-                  <CellTitle>Add snapshot</CellTitle>
-                </CellContent>
-              </Cell>
-              <TripCell />
-            </SectionContent>
-          </Section>
-        </Page>
-        <Sheet open={step === 3} title="Snapshot">
+        <Sheet open={step === 6} title="Snapshot">
           <Section className="mb-3">
             <SectionContent>
               <TripCell />
@@ -1265,18 +1344,20 @@ const spending: Film = {
             </SectionContent>
           </Section>
         </Sheet>
-        <Page shown={step >= 4} title="📸 Snapshot">
-          {step >= 4 && <Charts />}
+        <Page shown={charted} title="📸 Snapshot">
+          {charted && <Charts />}
         </Page>
       </>
     );
   },
 };
 
-const TripCell = () => (
-  <Cell>
+const TripCell = ({ at }: { at?: string }) => (
+  <Cell data-at={at}>
     <CellContent>
-      <CellTitle className="font-semibold">Bali trip</CellTitle>
+      <CellTitle className="font-semibold">
+        <Aim>Bali trip</Aim>
+      </CellTitle>
       <CellCaption>{TRIP_DATES}</CellCaption>
     </CellContent>
     <CellAside>

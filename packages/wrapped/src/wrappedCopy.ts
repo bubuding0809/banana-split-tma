@@ -186,8 +186,8 @@ export const NEW_THIS_YEAR = [
   { month: "Apr", id: "recurring", name: "Recurring expenses" },
   { month: "Apr", id: "spending", name: "Snapshots" },
   { month: "May", id: "friends", name: "Total per friend" },
-  { month: "Jun", id: "move-debt", name: "Move a debt" },
-  { month: "Dec", id: "claude", name: "Chat with Claude" },
+  { month: "Jun", id: "move-debt", name: "Debt transfers" },
+  { month: "Dec", id: "claude", name: "Connect to Claude" },
 ] as const;
 export type NewFeature = (typeof NEW_THIS_YEAR)[number]["id"];
 
