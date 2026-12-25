@@ -24,7 +24,7 @@ export async function generateWraps(
   const now = deps.now();
   const year = wrappedYear(now);
 
-  const [rates, users, chats, expenses, settlements, transfers, nudges] =
+  const [rates, users, chats, expenses, settlements, transfers] =
     await Promise.all([
       deps.fetchRates(),
       db.user.findMany({ select: { id: true, baseCurrency: true } }),
@@ -34,6 +34,7 @@ export async function generateWraps(
           title: true,
           type: true,
           timezone: true,
+          debtSimplificationEnabled: true,
           chatCategories: { select: { id: true, emoji: true, title: true } },
         },
       }),
@@ -75,7 +76,6 @@ export async function generateWraps(
           targetCurrency: true,
         },
       }),
-      db.nudge.findMany({ select: { senderId: true, sentAt: true } }),
     ]);
 
   const wraps = computeWraps({
@@ -87,6 +87,7 @@ export async function generateWraps(
       id: Number(c.id),
       title: c.title,
       isPrivate: c.type === "private",
+      simplify: c.debtSimplificationEnabled,
       timezone: c.timezone,
       categories: c.chatCategories,
     })),
@@ -115,7 +116,6 @@ export async function generateWraps(
       sourceAmount: toDecimal(t.sourceAmount),
       targetAmount: toDecimal(t.targetAmount),
     })),
-    nudges: nudges.map((n) => ({ ...n, senderId: Number(n.senderId) })),
   });
 
   await db.$transaction(async (tx) => {

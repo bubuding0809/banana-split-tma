@@ -3,10 +3,11 @@ import { resolveCategory, type ChatCategoryRow } from "@repo/categories";
 import { convertNativeToBase } from "../../utils/currencyConversion.js";
 import { legFor, type TransferLegSource } from "../../utils/transferLegs.js";
 import {
-  followBalances,
-  type GroupBalances,
+  followPeaks,
+  followWaits,
+  type GroupLedger,
   type LedgerEvent,
-} from "./balances.js";
+} from "./debts.js";
 import { DEFAULT_TIMEZONE, monthOf, monthStarts } from "./season.js";
 import type { WrapStats } from "./stats.js";
 
@@ -15,7 +16,6 @@ const MIN_EXPENSES = 5;
 /** In a smaller pool "top 3%" would point at a person. */
 export const MIN_POOL = 50;
 const LIST = 5;
-const HOUR_MS = 60 * 60 * 1000;
 /** Everything is added up in this, then shown in the user's own currency. */
 const UNIT = "USD";
 
@@ -36,6 +36,8 @@ export interface WrapData {
     id: number;
     title: string;
     isPrivate: boolean;
+    /** `debtSimplificationEnabled` */
+    simplify: boolean;
     timezone: string | null;
     categories: ChatCategoryRow[];
   }[];
@@ -65,7 +67,6 @@ export interface WrapData {
     debtorId: number;
     creditorId: number;
   })[];
-  nudges: { senderId: number; sentAt: Date }[];
 }
 
 type Chat = WrapData["chats"][number];
@@ -75,7 +76,6 @@ interface Expense extends Omit<WrapData["expenses"][number], "shares"> {
   month: number | null;
   lastYearMonth: number | null;
   isSplit: boolean;
-  isForeign: boolean;
   shares: Map<number, Decimal>;
   total: Decimal;
 }
@@ -159,9 +159,7 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
   // * Sort everything by who and where ==========================================
   const involved = new Map<number, Expense[]>();
   const loggedBy = new Map<number, Expense[]>();
-  const inChat = new Map<number, Expense[]>();
   const events = new Map<number, LedgerEvent[]>();
-  const userCurrency = new Map(data.users.map((u) => [u.id, u.baseCurrency]));
 
   for (const row of data.expenses) {
     const chat = chats.get(row.chatId);
@@ -180,7 +178,6 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
       lastYearMonth: monthIn(year - 1, chat, row.date),
       isSplit:
         !chat.isPrivate && [...shares.keys()].some((id) => id !== row.payerId),
-      isForeign: row.currency !== userCurrency.get(row.payerId),
     };
     pushTo(loggedBy, row.creatorId, expense);
     if (expense.isSplit)
@@ -188,59 +185,60 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
         kind: "expense",
         // When it was typed in: nobody can pay back what they do not see.
         at: row.createdAt,
+        currency: row.currency,
         payerId: row.payerId,
-        shares: [...shares].map(([userId, amount]) => ({ userId, amount })),
+        shares: row.shares,
       });
     if (expense.month === null) continue;
-    pushTo(inChat, chat.id, expense);
     for (const id of new Set([...shares.keys(), row.payerId]))
       pushTo(involved, id, expense);
   }
 
-  const received = new Map<number, Decimal[]>();
-  const sent = new Map<number, Decimal[]>();
   for (const row of data.settlements) {
     const chat = chats.get(row.chatId);
-    const rate = toUnit(row.currency);
-    if (!chat || !rate) continue;
-    const amount = row.amount.times(rate);
+    if (!chat || !toUnit(row.currency)) continue;
     pushTo(events, chat.id, {
       kind: "payment",
       at: row.createdAt,
+      currency: row.currency,
       senderId: row.senderId,
       receiverId: row.receiverId,
-      amount,
-      isPayment: true,
+      amount: row.amount,
     });
-    if (row.date > now || monthIn(year, chat, row.date) === null) continue;
-    pushTo(received, row.receiverId, amount);
-    pushTo(sent, row.senderId, amount);
   }
-  for (const row of data.transfers)
+  for (const [index, row] of data.transfers.entries())
     for (const chatId of [Number(row.sourceChatId), Number(row.targetChatId)]) {
       const leg = legFor(row, chatId);
-      const rate = leg && toUnit(leg.currency);
-      if (!chats.has(chatId) || !leg || !rate) continue;
+      if (!chats.has(chatId) || !leg || !toUnit(leg.currency)) continue;
       // The debt leaves the source group and arrives in the target group.
       const leaves = Number(row.sourceChatId) === chatId;
       pushTo(events, chatId, {
         kind: "payment",
         at: row.createdAt,
+        currency: leg.currency,
         senderId: leaves ? row.debtorId : row.creditorId,
         receiverId: leaves ? row.creditorId : row.debtorId,
-        amount: leg.amount.times(rate),
-        isPayment: false,
+        amount: leg.amount,
+        moved: { id: String(index), leaves },
       });
     }
-  const balances = new Map<number, GroupBalances>(
-    [...events].map(([chatId, list]) => [chatId, followBalances(list)])
-  );
-  const nudges = new Map(
-    tally(data.nudges, (nudge) => {
-      const starts = monthStarts(year, DEFAULT_TIMEZONE);
-      return monthOf(nudge.sentAt, starts) === null ? null : nudge.senderId;
-    })
-  );
+  const ledgers: GroupLedger[] = [...events].map(([chatId, list]) => ({
+    simplify: chats.get(chatId)!.simplify,
+    events: list,
+  }));
+  const debtOptions = {
+    from: monthStarts(year, DEFAULT_TIMEZONE)[0]!,
+    // In January the year is over, and what happens now is for the next one.
+    to: new Date(
+      Math.min(
+        now.getTime(),
+        monthStarts(year + 1, DEFAULT_TIMEZONE)[0]!.getTime() - 1
+      )
+    ),
+    rateOf: (currency: string) => toUnit(currency)!,
+  };
+  const peaks = followPeaks(ledgers, debtOptions);
+  const waits = followWaits(ledgers, debtOptions);
 
   // * One person at a time ======================================================
   const wraps = new Map<number, WrapStats>();
@@ -254,24 +252,11 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
     if (rate === null) continue;
     const money = (amount: Decimal) =>
       amount.times(rate).toDecimalPlaces(2).toNumber();
-    const flow = (amounts: Decimal[] = []) => ({
-      count: amounts.length,
-      amount: money(sum(amounts)),
-    });
-    const shareOf = (e: Expense, who = id) => e.shares.get(who) ?? ZERO;
+    const shareOf = (e: Expense) => e.shares.get(id) ?? ZERO;
 
     const split = mine.filter((e) => e.isSplit);
     const personal = mine.filter((e) => e.chat.isPrivate);
     const myChats = new Set(split.map((e) => e.chatId));
-
-    // Fronting: only bills one of the two paid and the other had a part in
-    const given = new Map<number, Decimal>();
-    const got = new Map<number, Decimal>();
-    for (const e of split)
-      if (e.payerId === id) {
-        for (const [who, amount] of e.shares)
-          if (who !== id) given.set(who, (given.get(who) ?? ZERO).plus(amount));
-      } else got.set(e.payerId, (got.get(e.payerId) ?? ZERO).plus(shareOf(e)));
 
     const hours = tally(
       loggedNow,
@@ -297,45 +282,29 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
       return counts.map(([key, count]) => ({ ...seen.get(key)!, count }));
     };
 
-    // A trip is a group that mostly spent abroad or on travel.
-    const trips = [...myChats].flatMap((chatId) => {
-      const all = inChat.get(chatId)!.filter((e) => e.isSplit);
-      const own = split.filter((e) => e.chatId === chatId);
-      const abroad = all.filter((e) => e.isForeign).length * 2 > all.length;
-      const travel =
-        all.filter((e) => e.categoryId === "base:travel").length * 5 >=
-        all.length;
-      if (own.length < MIN_EXPENSES || !(abroad || travel)) return [];
-      const total = money(sum(own.map((e) => e.total)));
-      return { chatId, expenses: own.length, total };
-    });
+    const debts = (who: "debtorId" | "creditorId") =>
+      peaks
+        .filter((p) => p[who === "debtorId" ? "creditorId" : "debtorId"] === id)
+        .sort((a, b) => b.amount.cmp(a.amount))
+        .slice(0, LIST)
+        .map((p) => ({
+          userId: p[who],
+          amount: money(p.amount),
+          on: p.on.toISOString(),
+          left: money(p.now),
+        }));
+    const speeds = (who: "senderId" | "receiverId") =>
+      waits
+        .filter((w) => w[who === "senderId" ? "receiverId" : "senderId"] === id)
+        .sort((a, b) => a.hours - b.hours)
+        .map((w) => ({
+          userId: w[who],
+          hours: w.hours,
+          payments: w.payments,
+        }));
 
-    const openTabs: WrapStats["openTabs"] = [];
-    const waits = new Map<number, number[]>();
-    for (const [chatId, group] of balances) {
-      const tab = group.owed.get(id);
-      const days = tab
-        ? Math.floor((now.getTime() - tab.since.getTime()) / (24 * HOUR_MS))
-        : 0;
-      if (tab && days >= 7)
-        openTabs.push({ chatId, days, amount: money(tab.amount) });
-      for (const c of group.cleared)
-        if (
-          c.userId !== id &&
-          c.owedTo.includes(id) &&
-          monthIn(year, chats.get(chatId)!, c.to) !== null
-        )
-          pushTo(
-            waits,
-            c.userId,
-            (c.to.getTime() - c.from.getTime()) / HOUR_MS
-          );
-    }
-
-    const wasPaid = received.get(id);
-    const hasPaid = sent.get(id);
     wraps.set(id, {
-      version: 1,
+      version: 2,
       baseCurrency,
       asOf: now.toISOString(),
       logged: {
@@ -354,14 +323,10 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
             share: money(sum(split.map((e) => shareOf(e)))),
           }
         : null,
-      covered: [...given]
-        .sort((a, b) => b[1].cmp(a[1]))
-        .slice(0, LIST)
-        .map(([userId, amount]) => ({
-          userId,
-          given: money(amount),
-          received: money(got.get(userId) ?? ZERO),
-        })),
+      owedToMe: debts("debtorId"),
+      owedByMe: debts("creditorId"),
+      paidMe: speeds("senderId"),
+      paidByMe: speeds("receiverId"),
       people: tally(
         split.flatMap((e) => [...new Set([...e.shares.keys(), e.payerId])]),
         (who) => (who === id ? null : who)
@@ -377,39 +342,18 @@ export function computeWraps(data: WrapData): Map<number, WrapStats> {
               months,
             }
           : null,
-      trips: trips.sort((a, b) => b.expenses - a.expenses).slice(0, LIST),
       habits: {
         transit: mine.filter((e) => TRANSIT.test(e.description)).length,
         coffee: mine.filter((e) => COFFEE.test(e.description)).length,
-        recurring: mine.filter((e) => e.isRecurring).length,
-        categories: categoriesOf(mine).slice(0, 3),
+        categories: categoriesOf(mine).slice(0, 2),
       },
       personal:
         personal.length >= MIN_EXPENSES
           ? {
-              ...flow(personal.map((e) => shareOf(e))),
-              category: categoriesOf(personal)[0] ?? null,
+              count: personal.length,
+              amount: money(sum(personal.map((e) => shareOf(e)))),
             }
           : null,
-      settled:
-        wasPaid || hasPaid
-          ? {
-              received: flow(wasPaid),
-              sent: flow(hasPaid),
-              nudges: nudges.get(id) ?? 0,
-            }
-          : null,
-      openTabs: openTabs.sort((a, b) => b.days - a.days).slice(0, LIST),
-      // Once may be luck.
-      fastest: [...waits]
-        .filter(([, list]) => list.length >= 2)
-        .map(([userId, list]) => ({
-          userId,
-          hours: Math.round(list.reduce((a, b) => a + b, 0) / list.length),
-          tabs: list.length,
-        }))
-        .sort((a, b) => a.hours - b.hours)
-        .slice(0, LIST),
     });
   }
 

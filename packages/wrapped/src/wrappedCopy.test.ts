@@ -20,7 +20,21 @@ const full: Wrapped = {
   groups: 4,
   top: { logged: 3, expenses: 8, groups: 70 },
   shared: { total: 88_900, paid: 54_500, share: 34_200 },
-  covered: { name: "Alex", given: 17_700, received: 769 },
+  topDebtor: {
+    name: "Alex",
+    amount: 17_700,
+    on: "2026-08-14T15:59:59.999Z",
+    left: 0,
+  },
+  topCreditor: {
+    name: "Jo",
+    amount: 769,
+    on: "2026-12-24T15:59:59.999Z",
+    left: 769,
+  },
+  quickest: { name: "Sam", hours: 60, payments: 4 },
+  slowest: { name: "Max", hours: 500, payments: 1 },
+  quickestByMe: { name: "Jo", hours: 0, payments: 3 },
   people: [
     { name: "Sam", expenses: 300 },
     { name: "Alex", expenses: 150 },
@@ -31,24 +45,15 @@ const full: Wrapped = {
     weekday: 5,
     months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 90, 11, 12],
   },
-  trip: { name: "Tokyo", expenses: 80, total: 5000 },
   habits: {
     transit: 88,
     coffee: 0,
-    recurring: 12,
     categories: [
       { emoji: "🍜", title: "Food", count: 555 },
       { emoji: "🚕", title: "Transport", count: 258 },
     ],
   },
-  personal: { count: 60, amount: 700, category: null },
-  settled: {
-    received: { count: 97, amount: 24_000 },
-    sent: { count: 31, amount: 8400 },
-    nudges: 16,
-  },
-  openTab: { name: "Flat", days: 125, amount: 3176 },
-  fastest: { name: "Sam", hours: 60, tabs: 4 },
+  personal: { count: 60, amount: 700 },
 };
 const bare: Wrapped = {
   ...full,
@@ -56,14 +61,14 @@ const bare: Wrapped = {
   groups: 0,
   top: { logged: null, expenses: null, groups: null },
   shared: null,
-  covered: null,
+  topDebtor: null,
+  topCreditor: null,
+  quickest: null,
+  slowest: null,
+  quickestByMe: null,
   people: [],
-  trip: null,
-  habits: { transit: 0, coffee: 0, recurring: 0, categories: [] },
+  habits: { transit: 0, coffee: 0, categories: [] },
   personal: null,
-  settled: null,
-  openTab: null,
-  fastest: null,
 };
 const slide = (data: Wrapped, id: string) =>
   wrappedSlides(data).find((s) => s.id === id);
@@ -72,47 +77,51 @@ describe("wrappedSlides", () => {
   it("tells the whole story in order", () => {
     expect(wrappedSlides(full).map((s) => s.id)).toEqual([
       "cover",
-      "rank",
       "shared",
-      "banker",
-      "open-tab",
-      "fastest",
+      "debtor",
+      "quickest",
+      "slowest",
+      "creditor",
+      "quickest-by-me",
       "person",
-      "when",
-      "trip",
       "habits",
-      "personal",
-      "settled",
     ]);
   });
 
   it("leaves out what is not there", () => {
-    expect(wrappedSlides(bare).map((s) => s.id)).toEqual(["cover", "when"]);
+    expect(wrappedSlides(bare).map((s) => s.id)).toEqual(["cover"]);
     for (const { headline, line } of wrappedSlides(bare))
       expect(`${headline} ${line}`).not.toMatch(/undefined|null|NaN|Infinity/);
   });
 
   it("compares only the months both years have", () => {
     expect(slide(full, "cover")?.line).toBe(
-      "July to December had 600, 3× as many as the same months last year."
+      "July to December had 600, 3× as many as the same months last year. Top 3% of loggers on Banana."
     );
   });
 
-  it("says who fronted whom, and the ratio", () => {
-    expect(slide(full, "banker")?.line).toBe(
-      "Alex covered $769 of yours. That's 23 to 1."
+  it("says what is left of a debt", () => {
+    expect(slide(full, "debtor")?.line).toBe(
+      "That was on 14 August. All paid back since. Still friends."
     );
-    const never = { ...full, covered: { ...full.covered!, received: 0 } };
-    expect(slide(never, "banker")?.line).toContain("yet to return");
+    expect(slide(full, "creditor")?.line).toContain("never higher");
+    expect(slide(full, "creditor")?.headline).toBe("is what you owe Jo.");
+    const partly = { ...full, topDebtor: { ...full.topDebtor!, left: 500 } };
+    expect(slide(partly, "debtor")?.line).toBe(
+      "That was on 14 August. $500 to go."
+    );
+  });
+
+  it("does not call one payment an average", () => {
+    expect(slide(full, "slowest")?.line).toBe(
+      "Patience is also a kind of interest."
+    );
+    expect(slide(full, "quickest")?.line).toContain("over 4 payments");
   });
 
   it("does not brag about being in the top 70%", () => {
-    expect(slide(full, "rank")?.bars?.map((b) => b.label)).toEqual([
-      "Logged",
-      "Expenses in",
-    ]);
     const low = { ...full, top: { ...full.top, logged: 51 } };
-    expect(slide(low, "rank")).toBeUndefined();
+    expect(slide(low, "cover")?.line).not.toContain("Top");
     expect(receiptRank(low)).toBeNull();
   });
 });
@@ -120,7 +129,7 @@ describe("wrappedSlides", () => {
 describe("receiptRows", () => {
   it("names no people or groups, and no debts", () => {
     const text = JSON.stringify(receiptRows(full, true));
-    expect(text).not.toMatch(/Alex|Sam|Flat|Tokyo|3,176|17,700|125|24,000/);
+    expect(text).not.toMatch(/Alex|Sam|Jo|Max|17,700|769/);
     expect(receiptRank(full)).toBe("TOP 3%");
   });
   it("hides amounts until asked", () => {

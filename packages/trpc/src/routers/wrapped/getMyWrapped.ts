@@ -7,25 +7,33 @@ import { statsSchema } from "./stats.js";
 const shape = statsSchema.shape;
 const name = { name: z.string() };
 
+const speed = shape.paidMe.element.omit({ userId: true }).extend(name);
+const debt = shape.owedToMe.element.omit({ userId: true }).extend(name);
+
 const wrappedSchema = statsSchema
-  .omit({ version: true, trips: true, openTabs: true, fastest: true })
+  .omit({
+    version: true,
+    owedToMe: true,
+    owedByMe: true,
+    paidMe: true,
+    paidByMe: true,
+  })
   .extend({
     year: z.number(),
-    covered: shape.covered.element
-      .omit({ userId: true })
-      .extend(name)
-      .nullable(),
     people: z.array(shape.people.element.omit({ userId: true }).extend(name)),
-    trip: shape.trips.element.omit({ chatId: true }).extend(name).nullable(),
-    openTab: shape.openTabs.element
-      .omit({ chatId: true })
-      .extend(name)
-      .nullable(),
-    fastest: shape.fastest.element
-      .omit({ userId: true })
-      .extend(name)
-      .nullable(),
+    /** Who owed the owner the most, and whom the owner owed the most. */
+    topDebtor: debt.nullable(),
+    topCreditor: debt.nullable(),
+    /** Who paid the owner back, and who got paid back by the owner. */
+    quickest: speed.nullable(),
+    slowest: speed.nullable(),
+    quickestByMe: speed.nullable(),
   });
+
+/** Once may be luck. */
+const isHabit = ({ payments }: { payments: number }) => payments >= 2;
+/** Nobody is slow within three days. */
+const SLOW_HOURS = 72;
 
 export const wrappedOutputSchema = z.object({
   year: z.number(),
@@ -53,49 +61,55 @@ export async function getWrapped(
   });
   const parsed = statsSchema.safeParse(row?.stats);
   if (!parsed.success) return { year, wrapped: null };
-  const { version: _, trips, openTabs, ...stats } = parsed.data;
+  const {
+    version: _,
+    owedToMe,
+    owedByMe,
+    paidMe,
+    paidByMe,
+    ...stats
+  } = parsed.data;
 
-  // Checked now, not when it was written: somebody may have left since.
-  const isMine = {
-    type: { not: "private" as const },
-    members: { some: { id: userId } },
-  };
-  const userIds = [...stats.covered, ...stats.people, ...stats.fastest].map(
-    (entry) => BigInt(entry.userId)
-  );
-  const chatIds = [...trips, ...openTabs].map((entry) => BigInt(entry.chatId));
-  const [users, chats] = await Promise.all([
-    db.user.findMany({
-      where: { id: { in: userIds }, chats: { some: isMine } },
-      select: { id: true, firstName: true },
-    }),
-    db.chat.findMany({
-      where: { id: { in: chatIds }, ...isMine },
-      select: { id: true, title: true },
-    }),
-  ]);
-  const people = new Map(users.map((u) => [Number(u.id), u.firstName]));
-  const titles = new Map(chats.map((c) => [Number(c.id), c.title]));
-  const named = <T>(
-    list: T[],
-    names: Map<number, string>,
-    idOf: (entry: T) => number
-  ) =>
+  const ids = [stats.people, owedToMe, owedByMe, paidMe, paidByMe]
+    .flat()
+    .map((entry) => BigInt(entry.userId));
+  const users = await db.user.findMany({
+    where: {
+      id: { in: [...new Set(ids)] },
+      // Checked now, not when it was written: somebody may have left since.
+      chats: {
+        some: {
+          type: { not: "private" },
+          members: { some: { id: userId } },
+        },
+      },
+    },
+    select: { id: true, firstName: true },
+  });
+  const names = new Map(users.map((u) => [Number(u.id), u.firstName]));
+  const named = <T extends { userId: number }>(list: T[]) =>
     list.flatMap((entry) => {
-      const found = names.get(idOf(entry));
+      const found = names.get(entry.userId);
       return found === undefined ? [] : { ...entry, name: found };
     });
 
+  const payers = named(paidMe);
+  const quickest = payers.find(isHabit) ?? null;
+  const last = payers.at(-1);
   return {
     year,
     wrapped: {
       ...stats,
       year,
-      covered: named(stats.covered, people, (e) => e.userId)[0] ?? null,
-      people: named(stats.people, people, (e) => e.userId).slice(0, 5),
-      fastest: named(stats.fastest, people, (e) => e.userId)[0] ?? null,
-      trip: named(trips, titles, (e) => e.chatId)[0] ?? null,
-      openTab: named(openTabs, titles, (e) => e.chatId)[0] ?? null,
+      people: named(stats.people).slice(0, 5),
+      topDebtor: named(owedToMe)[0] ?? null,
+      topCreditor: named(owedByMe)[0] ?? null,
+      quickest,
+      slowest:
+        last && last.userId !== quickest?.userId && last.hours >= SLOW_HOURS
+          ? last
+          : null,
+      quickestByMe: named(paidByMe).find(isHabit) ?? null,
     },
   };
 }

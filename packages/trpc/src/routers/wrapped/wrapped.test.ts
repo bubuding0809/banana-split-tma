@@ -15,7 +15,7 @@ vi.mock("../../services/broadcast.js", () => ({ createBroadcast }));
 
 const NOW = new Date("2026-12-26T04:00:00Z");
 const stats: WrapStats = {
-  version: 1,
+  version: 2,
   baseCurrency: "SGD",
   asOf: NOW.toISOString(),
   logged: { count: 9, lastYear: null },
@@ -23,21 +23,25 @@ const stats: WrapStats = {
   groups: 1,
   top: { logged: null, expenses: null, groups: null },
   shared: null,
-  covered: [
-    { userId: 2, given: 50, received: 0 },
-    { userId: 3, given: 40, received: 5 },
+  owedToMe: [
+    { userId: 2, amount: 50, on: NOW.toISOString(), left: 0 },
+    { userId: 3, amount: 40, on: NOW.toISOString(), left: 5 },
   ],
+  owedByMe: [{ userId: 2, amount: 9, on: NOW.toISOString(), left: 9 }],
+  paidMe: [
+    { userId: 4, hours: 1, payments: 1 },
+    { userId: 2, hours: 3, payments: 2 },
+    { userId: 3, hours: 5, payments: 2 },
+    { userId: 4, hours: 80, payments: 1 },
+  ],
+  paidByMe: [],
   people: [
     { userId: 2, expenses: 5 },
     { userId: 3, expenses: 4 },
   ],
   when: null,
-  trips: [{ chatId: -9, expenses: 5, total: 50 }],
-  habits: { transit: 0, coffee: 0, recurring: 0, categories: [] },
+  habits: { transit: 0, coffee: 0, categories: [] },
   personal: null,
-  settled: null,
-  openTabs: [{ chatId: -8, days: 40, amount: 12 }],
-  fastest: [{ userId: 2, hours: 3, tabs: 2 }],
 };
 
 const mockDb = () => ({
@@ -61,8 +65,10 @@ beforeEach(() => {
 describe("getMyWrapped", () => {
   it("reads the caller's row and names only who they share a group with", async () => {
     db.yearWrap.findUnique.mockResolvedValue({ stats });
-    db.user.findMany.mockResolvedValue([{ id: 3n, firstName: "Alex" }]);
-    db.chat.findMany.mockResolvedValue([{ id: -8n, title: "Flat" }]);
+    db.user.findMany.mockResolvedValue([
+      { id: 3n, firstName: "Alex" },
+      { id: 4n, firstName: "Sam" },
+    ]);
 
     const { wrapped } = await getWrapped(1, asDb(), {
       preview: false,
@@ -73,21 +79,19 @@ describe("getMyWrapped", () => {
       userId_year: { userId: 1n, year: 2026 },
       releasedAt: { not: null },
     });
-    const shared = {
-      type: { not: "private" },
-      members: { some: { id: 1n } },
-    };
     expect(db.user.findMany.mock.calls[0]![0].where.chats).toEqual({
-      some: shared,
+      some: { type: { not: "private" }, members: { some: { id: 1n } } },
     });
-    expect(db.chat.findMany.mock.calls[0]![0].where).toMatchObject(shared);
     expect(wrapped).toMatchObject({
-      covered: { name: "Alex", given: 40 },
       people: [{ name: "Alex", expenses: 4 }],
-      fastest: null,
-      trip: null,
-      openTab: { name: "Flat", days: 40 },
+      topDebtor: { name: "Alex", amount: 40, left: 5 },
+      topCreditor: null,
+      // Sam was quicker, but only once.
+      quickest: { name: "Alex", hours: 5 },
+      slowest: { name: "Sam", hours: 80 },
+      quickestByMe: null,
     });
+    expect(JSON.stringify(wrapped)).not.toContain('userId":2');
   });
 
   it("shows one that is not released only as a preview", async () => {
@@ -103,7 +107,7 @@ describe("getMyWrapped", () => {
     expect(
       (await getWrapped(1, asDb(), { preview: false, now: NOW })).wrapped
     ).toBeNull();
-    db.yearWrap.findUnique.mockResolvedValueOnce({ stats: { version: 0 } });
+    db.yearWrap.findUnique.mockResolvedValueOnce({ stats: { version: 1 } });
     expect(
       (await getWrapped(1, asDb(), { preview: false, now: NOW })).wrapped
     ).toBeNull();

@@ -50,19 +50,21 @@ stopping halfway is safe: send again and it carries on.
   log themselves and are counted apart.
 - **Last year** is compared over the same months only. The data starts on 28
   June 2025, so a plain "3× last year" would mostly measure that.
-- **Covered** is the friend's part of bills the person paid. That is not debt.
-- **Debts** follow each person's balance with the whole group over time. With
-  simplified debts people pay whoever the app says, so a payment from A to B
-  says nothing about what A owed B. The long wait therefore names a group, and
-  "fastest to pay back" is the time from owing the group until a payment
-  cleared it, for people who paid while the group owed the viewer.
-- **Peak hour** uses when an expense was typed in. Its date is mostly midnight.
-- **Trips** are groups with mostly foreign currency, or a fifth on travel.
+- **Owed the most** is the highest amount one person owed another at the end of
+  any day this year, as the app showed it then: simplified in groups that
+  simplify debts, and netted over groups and currencies. Debts within a day are
+  left out, because simplifying shuffles names while a dinner is typed in.
+- **Quickest and slowest** put each payment towards the oldest money its sender
+  still owed, and average the wait by amount. So a busy group that never gets to
+  zero does not make everybody slow. With simplified debts that is what the
+  sender owed the group, and the payment counts for whoever got it. A debt moved
+  to another group keeps its age. Being quickest takes two payments, and slowest
+  at least three days. Somebody who never paid is not in it.
 - **Currencies** use today's rates, because older ones are not kept.
 
 ## Where it is
 
-- `packages/trpc/src/routers/wrapped`: `computeWraps.ts` and `balances.ts` hold
+- `packages/trpc/src/routers/wrapped`: `computeWraps.ts` and `debts.ts` hold
   the calculations and need no database.
 - `packages/wrapped`: the deck, for the app and the admin site. `wrappedCopy.ts`
   has every sentence, `receiptImage.ts` draws the receipt.
