@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Response } from "express";
+import type { AppIdentity } from "./app.js";
 
 const escapeHtml = (text: string) =>
   text.replace(
@@ -23,6 +24,9 @@ strong{color:var(--text)}
 ul{margin:24px 0;padding:0 0 0 20px;text-align:left}
 li+li{margin-top:8px}
 .button{display:block;width:100%;margin-top:24px;padding:14px;border:0;border-radius:14px;background:var(--button);color:#fff;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.site{margin:16px 0;padding:12px 16px;border-radius:14px;background:var(--bg)}
+.site strong{display:block;font-size:20px}
+h1,strong,.button{overflow-wrap:anywhere}
 .small{margin-top:16px;font-size:14px}`;
 
 const send = (
@@ -49,22 +53,26 @@ const send = (
     );
 };
 
-export const consentPage = (res: Response, appName: string) => {
+export const consentPage = (
+  res: Response,
+  { name: appName, website }: AppIdentity
+) => {
   const name = escapeHtml(appName);
+  const site = website && escapeHtml(website);
   send(
     res,
     200,
     "Connect to Banana Splitz",
     `<h1>Connect ${name} to Banana Splitz?</h1>
-<p>It will act as you, in all your groups.</p>
+${site ? `<p class="site">This app is on<strong>${site}</strong></p>\n` : ""}<p>It will act as you, in all your groups.</p>
 <ul>
 <li>See your groups, expenses and balances</li>
 <li>Add and delete expenses and payments, and change group settings</li>
 <li>Send the same Telegram updates to your groups as the app does</li>
 </ul>
-<p>Telegram will ask you to allow it. <strong>Then come back to ${appName === "Claude" ? "Claude" : "this page"} to finish.</strong></p>
+<p>Telegram will ask you to allow it. <strong>Then come back to ${site || appName === "Claude" ? name : "this page"} to finish.</strong></p>
 <form method="post" action="/connect/telegram"><button class="button">Log in with Telegram</button></form>
-<p class="small">Only continue if you started this yourself. You can disconnect at any time in Banana Splitz, under Settings.</p>`
+<p class="small">Only continue if you started this yourself${site ? ` and trust ${site}` : ""}. You can disconnect at any time in Banana Splitz, under Settings.</p>`
   );
 };
 

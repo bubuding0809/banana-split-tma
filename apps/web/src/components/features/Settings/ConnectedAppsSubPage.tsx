@@ -31,6 +31,12 @@ const lastUsed = (at: Date) =>
     ? "Just now"
     : formatDistanceToNow(at, { addSuffix: true });
 
+/** The server puts where an app is behind its name: "Muse (meta.ai)". */
+const splitName = (fullName: string) => {
+  const [, name = fullName, place] = /^(.+) \((.+)\)$/.exec(fullName) ?? [];
+  return { name, place };
+};
+
 interface ConnectedAppsSubPageProps {
   chatId: number;
   /** The "Connect Claude" guide. Held in the route, so a link can open it. */
@@ -46,7 +52,7 @@ export default function ConnectedAppsSubPage({
   const navigate = useNavigate();
   const { show: showSnackbar } = useSnackbar();
   const trpcUtils = trpc.useUtils();
-  const { data, isPending, isError, connectUrl, hasClaude, sheet } =
+  const { data, isPending, isError, connectUrl, hasClaude, sheet, copyLink } =
     useConnectClaude(guideOpen, onGuideOpenChange);
   const disconnect = trpc.connectedApp.disconnect.useMutation();
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(
@@ -77,7 +83,10 @@ export default function ConnectedAppsSubPage({
     await trpcUtils.connectedApp.list.invalidate();
   };
 
-  const apps = data?.apps ?? [];
+  const apps = (data?.apps ?? []).map((app) => ({
+    ...app,
+    ...splitName(app.name),
+  }));
   const offersClaude = !!connectUrl && !hasClaude;
 
   return (
@@ -121,6 +130,9 @@ export default function ConnectedAppsSubPage({
                   />
                   <span className="truncate">{lastUsed(app.lastUsedAt)}</span>
                 </CellCaption>
+                {app.place && (
+                  <CellCaption className="break-all">{app.place}</CellCaption>
+                )}
               </CellContent>
               <CellAction>
                 <Button
@@ -161,7 +173,32 @@ export default function ConnectedAppsSubPage({
               </CellAction>
             </Cell>
           )}
-          {!isPending && apps.length === 0 && !offersClaude && (
+          {connectUrl && (
+            <Cell>
+              <CellMedia variant="avatar">
+                <AppLogo name="" />
+              </CellMedia>
+              <CellContent>
+                <CellTitle className="font-semibold">Another AI app</CellTitle>
+                <CellCaption>Paste our link there</CellCaption>
+              </CellContent>
+              <CellAction>
+                <Button
+                  size="sm"
+                  variant="glass"
+                  onClick={() =>
+                    void copyLink(
+                      connectUrl,
+                      "Add it as a custom connector in your AI app."
+                    )
+                  }
+                >
+                  Copy link
+                </Button>
+              </CellAction>
+            </Cell>
+          )}
+          {!isPending && apps.length === 0 && !connectUrl && (
             <Cell>
               <CellTitle className="text-muted-foreground">
                 {isError ? "Couldn't load your apps" : "No apps connected"}
@@ -170,9 +207,8 @@ export default function ConnectedAppsSubPage({
           )}
         </SectionContent>
         <SectionFooter>
-          {apps.length > 0
-            ? "Connected apps can act as you in all your groups."
-            : connectUrl && "More AI apps soon."}
+          {(apps.length > 0 || connectUrl) &&
+            "Connected apps can act as you in all your groups."}
         </SectionFooter>
       </Section>
 

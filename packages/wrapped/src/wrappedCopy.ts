@@ -255,7 +255,7 @@ export const wrappedTexts = (data: Wrapped) => {
       spent &&
       `Where did ${year} go? ${spent.percent}% went to ${spent.title}.`,
     recurring: "Set it once. They log themselves.",
-    claude: "Bring your own Claude. Banana has no AI that reads your expenses.",
+    claude: "Bring your own AI. Banana has no AI that reads your expenses.",
     answer: "So, who are you when the bill comes?",
     square: {
       headline: `Start ${year + 1} square.`,

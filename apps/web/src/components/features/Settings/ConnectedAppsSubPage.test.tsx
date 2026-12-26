@@ -180,3 +180,24 @@ it("sends people back to Claude after the Telegram login", () => {
     "https://claude.ai/settings/connectors"
   );
 });
+
+it("shows where another app is, and copies the link for more", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  showApps(
+    [APP, { ...APP, id: "a2", name: "Muse (meta.test)" }],
+    "https://banana.test/mcp"
+  );
+  expect(screen.getByText("Muse")).toBeTruthy();
+  expect(screen.getByText("meta.test")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Disconnect Muse" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  await waitFor(() =>
+    expect(show).toHaveBeenCalledWith({
+      title: "Link copied",
+      description: "Add it as a custom connector in your AI app.",
+    })
+  );
+  expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
+  vi.unstubAllGlobals();
+});

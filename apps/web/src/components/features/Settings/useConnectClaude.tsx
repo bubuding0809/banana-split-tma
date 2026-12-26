@@ -43,14 +43,13 @@ export const useConnectClaude = (
     showSnackbar({ title: "Claude is connected" });
   }, [waiting, hasClaude, onOpenChange, showSnackbar]);
 
-  const handleCopy = async (url: string) => {
-    setWaiting(true);
+  const copyLink = async (url: string, description: string) => {
     try {
       await navigator.clipboard.writeText(url);
       hapticFeedback.impactOccurred("light");
       showSnackbar({
         title: "Link copied",
-        description: "In Claude, add it as a custom connector.",
+        description,
       });
     } catch (err) {
       console.error("Failed to copy to clipboard:", err);
@@ -64,12 +63,23 @@ export const useConnectClaude = (
       open={open}
       onOpenChange={onOpenChange}
       connectUrl={connectUrl}
-      onCopy={() => void handleCopy(connectUrl)}
+      onCopy={() => {
+        setWaiting(true);
+        void copyLink(connectUrl, "In Claude, add it as a custom connector.");
+      }}
       waiting={waiting}
       finishing={finishing}
       onStart={() => setWaiting(true)}
     />
   );
 
-  return { data, isPending, isError, connectUrl, hasClaude, sheet };
+  return {
+    data,
+    isPending,
+    isError,
+    connectUrl,
+    hasClaude,
+    sheet,
+    copyLink,
+  };
 };
