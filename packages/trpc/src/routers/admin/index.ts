@@ -7,6 +7,7 @@ import broadcastRetract from "./broadcastRetract.js";
 import broadcastEdit from "./broadcastEdit.js";
 import broadcastResend from "./broadcastResend.js";
 import broadcastResumeSend from "./broadcastResumeSend.js";
+import wrapCounts from "./wrapCounts.js";
 import wrapGenerate from "./wrapGenerate.js";
 import wrapGet from "./wrapGet.js";
 import wrapList from "./wrapList.js";
@@ -23,6 +24,7 @@ export const adminRouter = createTRPCRouter({
   broadcastEdit,
   broadcastResend,
   broadcastResumeSend,
+  wrapCounts,
   wrapGenerate,
   wrapGet,
   wrapList,

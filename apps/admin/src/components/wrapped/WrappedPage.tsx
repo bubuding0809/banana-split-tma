@@ -9,6 +9,7 @@ import { trpcReact } from "@/utils/trpc";
 import { ConfirmSendDialog } from "./ConfirmSendDialog";
 import { ReminderDialog } from "./ReminderDialog";
 import { isWaiting, personName, statusLabel, type Person } from "./status";
+import { WrappedCounts } from "./WrappedCounts";
 import { useSendWraps } from "./useSendWraps";
 import { WrappedPreview } from "./WrappedPreview";
 
@@ -119,6 +120,9 @@ export function WrappedPage() {
           <div className="hidden md:block">{sendButton}</div>
         </div>
       </header>
+      <WrappedCounts
+        released={people.filter(({ releasedAt }) => releasedAt).length}
+      />
 
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {isLoading || error || shown.length === 0 ? (

@@ -9,12 +9,13 @@ import {
   viewport,
 } from "@telegram-apps/sdk-react";
 import type { inferRouterOutputs } from "@trpc/server";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AppRouter } from "@dko/trpc";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import {
   type NewFeature,
   Note,
+  storyOf,
   type Wrapped,
   WrappedDeck,
 } from "@repo/wrapped";
@@ -31,6 +32,7 @@ import FeatureFilm from "./FeatureFilm";
 import FeatureSheet from "./FeatureSheet";
 import SquareNotes from "./SquareNotes";
 import { saveOpened } from "./opened";
+import { useWrappedCounts } from "./useWrappedCounts";
 
 /** Telegram then draws the clock and its own buttons in a color that suits. */
 const paintTelegram = (color: `#${string}`) => {
@@ -62,9 +64,18 @@ const Story = ({ data }: { data: Wrapped }) => {
   const userId = useSignal(initData.user)?.id ?? 0;
 
   // Here by the time they are through the facts. Without it, no such screens.
-  const { data: news } = trpc.wrapped.getNews.useQuery(undefined, {
-    staleTime: Infinity,
-  });
+  const { data: news, isPending: newsPending } = trpc.wrapped.getNews.useQuery(
+    undefined,
+    {
+      staleTime: Infinity,
+    }
+  );
+  const ideas = news?.ideas ?? NO_IDEAS;
+  const story = useMemo(
+    () => (newsPending ? undefined : storyOf(data, ideas)),
+    [newsPending, data, ideas]
+  );
+  const { onScene, onShare } = useWrappedCounts(data.year, story);
   // As they are now, not of the year.
   const { data: me } = trpc.user.getUser.useQuery(
     { userId },
@@ -112,6 +123,7 @@ const Story = ({ data }: { data: Wrapped }) => {
 
   const share = async (picture: File) => {
     tap();
+    onShare();
     try {
       await navigator.share({ files: [picture] });
     } catch (error) {
@@ -126,7 +138,7 @@ const Story = ({ data }: { data: Wrapped }) => {
     <TelegramScreen>
       <WrappedDeck
         data={data}
-        ideas={news?.ideas ?? NO_IDEAS}
+        ideas={ideas}
         link={link}
         isSquare={balances.data?.counterparties.length === 0}
         notes={
@@ -179,6 +191,7 @@ const Story = ({ data }: { data: Wrapped }) => {
           renderDemo: (demo) => <FeatureFilm feature={demo} />,
         }}
         onColor={paintTelegram}
+        onScene={onScene}
         onStep={() => hapticFeedback.selectionChanged.ifAvailable()}
         className={cn(
           "fixed inset-0 z-30 pb-[env(safe-area-inset-bottom)]",
