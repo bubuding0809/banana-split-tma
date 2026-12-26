@@ -65,9 +65,9 @@ const FeatureSheet = ({
       <DrawerBody>
         <div
           className={cn(
-            "rounded-card aspect-9/10 mx-4 overflow-hidden bg-[#14a39a]",
+            "rounded-card mx-4 overflow-hidden bg-[#14a39a]",
             // The words have to stay in sight above the button.
-            canConnect ? "max-h-[42vh]" : "max-h-[56vh]"
+            canConnect ? "h-[42vh]" : "aspect-9/10 max-h-[56vh]"
           )}
         >
           <FeatureFilm key={shown} feature={shown} />
