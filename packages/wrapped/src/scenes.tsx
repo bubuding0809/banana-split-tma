@@ -951,7 +951,7 @@ const claude: Draw = ({ data, actions }) => {
     says: `${line} It works with Claude and the command line now, and with more AI apps soon.`,
     art: (
       <>
-        <>
+        <Idea demo={actions.renderDemo?.("claude")}>
           <Banana name="loving-it" style={at({ l: -8, t: 4, w: 66 })} />
           <Bubble mine t={24} delay={0.4}>
             <div
@@ -1011,7 +1011,7 @@ const claude: Draw = ({ data, actions }) => {
               </span>
             ))}
           </div>
-        </>
+        </Idea>
         <div
           className="wr-line wr-in"
           style={at({ b: 26, delay: 0.3 }, { color: PAPER })}

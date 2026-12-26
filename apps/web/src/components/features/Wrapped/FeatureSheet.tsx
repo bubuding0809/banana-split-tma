@@ -1,7 +1,10 @@
-import { DrawerBody } from "@repo/ui/components/drawer";
+import { Button } from "@repo/ui/components/button";
+import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { NEW_THIS_YEAR, type NewFeature } from "@repo/wrapped";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { useLastValue } from "@/hooks/useLastValue";
+import { cn } from "@/utils/cn";
+import { CLAUDE_PITCH } from "../Settings/ConnectClaudeSheet";
 import FeatureFilm from "./FeatureFilm";
 
 /** What it does, and where it is, in the words of the real screens. */
@@ -30,20 +33,29 @@ const FEATURES: Record<NewFeature, { about: string; where?: string }> = {
     about: "Owe each other in two groups? Put it all in one.",
     where: "Your own page › Pick a friend › Pick a group",
   },
-  // For who already has it. Others get the drawer that connects it.
-  claude: { about: "Tell Claude what you spent, and it's in Banana." },
+  claude: {
+    about: CLAUDE_PITCH,
+    where: "Your own page › Settings › Connected apps",
+  },
 };
 
 interface FeatureSheetProps {
   feature: NewFeature | null;
   onClose: () => void;
+  /** Only for who has not connected it. */
+  onConnectClaude?: () => void;
 }
 
 /** What a feature does and where it is, without leaving the story. */
-const FeatureSheet = ({ feature, onClose }: FeatureSheetProps) => {
+const FeatureSheet = ({
+  feature,
+  onClose,
+  onConnectClaude,
+}: FeatureSheetProps) => {
   // Keeps showing it while the drawer goes away.
   const shown = useLastValue(feature) ?? "my-page";
   const { about, where } = FEATURES[shown];
+  const canConnect = shown === "claude" && onConnectClaude;
   return (
     <TelegramDrawer
       open={feature !== null}
@@ -51,7 +63,13 @@ const FeatureSheet = ({ feature, onClose }: FeatureSheetProps) => {
       title={NEW_THIS_YEAR.find(({ id }) => id === shown)?.name}
     >
       <DrawerBody>
-        <div className="rounded-card aspect-9/10 mx-4 max-h-[56vh] overflow-hidden bg-[#14a39a]">
+        <div
+          className={cn(
+            "rounded-card aspect-9/10 mx-4 overflow-hidden bg-[#14a39a]",
+            // The words have to stay in sight above the button.
+            canConnect ? "max-h-[42vh]" : "max-h-[56vh]"
+          )}
+        >
           <FeatureFilm key={shown} feature={shown} />
         </div>
         <div className="grid gap-1 px-6 py-5 text-center">
@@ -61,6 +79,11 @@ const FeatureSheet = ({ feature, onClose }: FeatureSheetProps) => {
           )}
         </div>
       </DrawerBody>
+      {canConnect && (
+        <DrawerFooter>
+          <Button onClick={onConnectClaude}>Connect Claude</Button>
+        </DrawerFooter>
+      )}
     </TelegramDrawer>
   );
 };

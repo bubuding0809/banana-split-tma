@@ -87,9 +87,13 @@ const Story = ({ data }: { data: Wrapped }) => {
   const claude = useConnectClaude(connecting, setConnecting);
   const showFeature = (picked: NewFeature) => {
     tap();
-    if (picked === "claude" && claude.sheet && !claude.hasClaude)
-      setConnecting(true);
-    else setFeature(picked);
+    setFeature(picked);
+  };
+  const canConnect = Boolean(claude.sheet) && !claude.hasClaude;
+  const connectClaude = () => {
+    tap();
+    setFeature(null);
+    setConnecting(true);
   };
 
   const tap = () => hapticFeedback.impactOccurred.ifAvailable("light");
@@ -160,7 +164,8 @@ const Story = ({ data }: { data: Wrapped }) => {
           },
           showFeature,
           tryIdea: (idea) => {
-            if (idea === "claude") return showFeature(idea);
+            if (idea === "claude")
+              return canConnect ? connectClaude() : showFeature(idea);
             tap();
             if (idea === "recurring") addExpense(chatId);
             else
@@ -180,7 +185,11 @@ const Story = ({ data }: { data: Wrapped }) => {
           isFullscreen ? "pt-26" : "pt-4"
         )}
       />
-      <FeatureSheet feature={feature} onClose={() => setFeature(null)} />
+      <FeatureSheet
+        feature={feature}
+        onClose={() => setFeature(null)}
+        onConnectClaude={canConnect ? connectClaude : undefined}
+      />
       {claude.sheet}
     </TelegramScreen>
   );
