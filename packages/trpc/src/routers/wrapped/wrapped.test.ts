@@ -5,12 +5,7 @@ import type { Db } from "../../trpc.js";
 import { getWrapped } from "./getMyWrapped.js";
 import { getStatusHandler } from "./getStatus.js";
 import { listWraps } from "./listWraps.js";
-import {
-  greeting,
-  isWrappedSeason,
-  monthStarts,
-  wrappedYear,
-} from "./season.js";
+import { isWrappedSeason, monthStarts, wrappedYear } from "./season.js";
 import { sendWraps } from "./sendWraps.js";
 import { viewerId } from "./session.js";
 import type { WrapStats } from "./stats.js";
@@ -231,8 +226,7 @@ describe("sending", () => {
     );
     const { media, message } = createBroadcast.mock.calls[0]![1];
     expect(media).toMatchObject({ kind: "animation" });
-    expect(message).toContain("Merry Christmas and a happy 2027!");
-    expect(greeting(new Date("2027-01-02"), 2026)).toBe("🎉 **Happy 2027!**");
+    expect(message).toContain("Bye 2026, hello 2027!");
   });
 
   it("still sends the message without its picture", async () => {
