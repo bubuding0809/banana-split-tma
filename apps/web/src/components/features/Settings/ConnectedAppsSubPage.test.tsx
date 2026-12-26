@@ -205,8 +205,8 @@ it("shows where another app is, and copies the link for more", async () => {
 });
 
 it.each([
-  ["ChatGPT", "link", "https://chatgpt.com/plugins"],
-  ["Muse", "message", "https://muse.ai"],
+  ["ChatGPT", "link", "https://chatgpt.com/plugins?no_universal_links=1"],
+  ["Muse", "message", "https://muse.ai/chat"],
   ["Grok", "link", "https://grok.com/connectors"],
 ])("copies what %s needs, then opens it", async (name, copies, url) => {
   const writeText = vi.fn().mockResolvedValue(undefined);

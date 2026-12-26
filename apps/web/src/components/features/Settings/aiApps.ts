@@ -11,7 +11,10 @@ export interface AppGuide {
   copies: "link" | "message";
   /** What people paste into the app. */
   text: (connectUrl: string) => string;
-  /** Where they paste it. */
+  /**
+   * Where they paste it. On a phone, the app opens in place of the website only
+   * for the paths in the site's /.well-known/apple-app-site-association.
+   */
   url: string;
 }
 
@@ -33,7 +36,8 @@ export const APP_GUIDES: AppGuide[] = [
     note: "Needs ChatGPT Business, Enterprise or Edu, in a browser. Your admin may have to add it.",
     copies: "link",
     text: (connectUrl) => connectUrl,
-    url: "https://chatgpt.com/plugins",
+    // The phone app takes this page too, but only the website can add a server.
+    url: "https://chatgpt.com/plugins?no_universal_links=1",
   },
   {
     name: "Muse",
@@ -43,7 +47,8 @@ export const APP_GUIDES: AppGuide[] = [
     copies: "message",
     text: (connectUrl) =>
       `Create a custom connector named Banana Splitz for this remote MCP server: ${connectUrl}\n\nUse Streamable HTTP with OAuth. Start the sign-in so I can allow it, then list its tools.`,
-    url: "https://muse.ai",
+    // The app does not take the home page, only pages like this one.
+    url: "https://muse.ai/chat",
   },
   {
     name: "Grok",
