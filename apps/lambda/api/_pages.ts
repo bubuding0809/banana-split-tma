@@ -49,13 +49,13 @@ const PRIVACY = `<h1>Privacy policy</h1>
 <li>Amazon Web Services runs reminders and repeating expenses on time.</li>
 <li>Axiom stores our logs.</li>
 </ul>
-<p>The app also loads some pictures from GitHub and xelene.me, which can see your IP address when it does. These companies may handle data outside your country.</p>
+<p>The app also loads some pictures from Supabase, GitHub and xelene.me, which can see your IP address when it does. These companies may handle data outside your country.</p>
 <p>Other members of a group can see what is recorded in that group.</p>
 
 <h2>If you connect Claude</h2>
 <p>Claude, made by Anthropic, can then act as you in all your Banana Splitz groups. When you ask it something, it can fetch your groups, members' names and usernames, expenses, payments and balances, and it can add, change or delete records. It only reaches groups you belong to. We receive the requests Claude makes, but not your conversation with it.</p>
 <p>What we send to Claude is handled under <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a>.</p>
-<p>You can disconnect Claude at any time in Banana Splitz, under Settings, then Connected apps. Its access stops right away. A connection that has not been used for 90 days also stops working. Disconnecting does not delete what Claude has already received.</p>
+<p>You can disconnect Claude at any time in Banana Splitz, under Settings, then Connected apps. Its access stops right away. A connection that has not been used for 90 days also stops working. We keep a record that it was connected. Disconnecting does not delete what Claude has already received.</p>
 
 <h2>How long we keep it, and deletion</h2>
 <p>We keep your account and your groups' records until you ask us to delete them. Removing the bot from a group does not delete that group's records.</p>
@@ -97,7 +97,7 @@ const claudePage = (
 <li>A Banana Splitz page opens. Log in with Telegram there and allow it.</li>
 <li>Go back to Claude to finish. The Banana Splitz bot sends you a message once Claude is connected.</li>
 </ol>
-<p>You can also start in Claude: open Settings, then Connectors, add a custom connector and paste this link: <code>${connectUrl}</code></p>
+<p>You can also start in Claude: open <a href="https://claude.ai/customize/connectors">Connectors</a>, press Add, then Add custom connector, and paste this link: <code>${connectUrl}</code></p>
 
 <h2>Things to ask</h2>
 <ul>
