@@ -63,7 +63,8 @@ export function WrappedPreview({
                 The balances here are examples.
               </SheetDescription>
             </SheetHeader>
-            <div className="flex min-h-0 flex-1 justify-center px-4">
+            {/* Safari gives the deck no width when it only has a shape. */}
+            <div className="mx-4 flex min-h-0 flex-1 items-center justify-center [container-type:size]">
               {data?.wrapped ? (
                 <WrappedDeck
                   key={person.userId.toString()}
@@ -73,10 +74,10 @@ export function WrappedPreview({
                   notes={EXAMPLE_NOTES}
                   isSquare={false}
                   link="t.me/BananaSplitzBot"
-                  className="relative aspect-[9/17] max-h-full max-w-full overflow-hidden rounded-3xl py-4"
+                  className="relative aspect-[9/17] w-[min(100cqw,calc(100cqh*9/17))] shrink-0 overflow-hidden rounded-3xl py-4"
                 />
               ) : (
-                <p className="text-muted-foreground self-center text-sm">
+                <p className="text-muted-foreground text-sm">
                   {error?.message ?? (data ? "Nothing to show." : "Loading…")}
                 </p>
               )}
