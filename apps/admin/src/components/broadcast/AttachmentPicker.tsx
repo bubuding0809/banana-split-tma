@@ -115,7 +115,7 @@ export function AttachmentPicker({
             onClick={onRemove}
             disabled={disabled}
             aria-label="Remove attachment"
-            className="h-7 w-7 shrink-0"
+            className="size-7 shrink-0"
           >
             <X className="h-4 w-4" />
           </Button>

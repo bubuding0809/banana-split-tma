@@ -80,7 +80,7 @@ export function AudiencePopover({
         <button
           onClick={() => onTargetModeChange("all")}
           className={cn(
-            "flex items-center justify-center gap-2 rounded px-3 py-1.5 text-xs font-medium transition-colors",
+            "flex items-center justify-center gap-2 rounded px-3 py-1.5 text-xs font-medium transition-colors max-md:h-11",
             targetMode === "all"
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"
@@ -91,7 +91,7 @@ export function AudiencePopover({
         <button
           onClick={() => onTargetModeChange("specific")}
           className={cn(
-            "flex items-center justify-center gap-2 rounded px-3 py-1.5 text-xs font-medium transition-colors",
+            "flex items-center justify-center gap-2 rounded px-3 py-1.5 text-xs font-medium transition-colors max-md:h-11",
             targetMode === "specific"
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"

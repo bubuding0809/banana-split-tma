@@ -49,15 +49,18 @@ export function WrappedPreview({
 
   return (
     <Sheet open={!!person} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="sm:max-w-md">
+      <SheetContent className="w-full gap-3 sm:max-w-md">
         {person && (
           <>
             <SheetHeader className="pb-0">
               <SheetTitle>{personName(person)}</SheetTitle>
               <SheetDescription>
-                {statusLabel(person)}. This is their whole {year}, private
-                screens included. Features they already use are left out in the
-                app, and the balances here are examples.
+                {statusLabel(person)}. Private screens included.{" "}
+                <span className="max-md:hidden">
+                  This is their whole {year}. Features they already use are left
+                  out in the app.{" "}
+                </span>
+                The balances here are examples.
               </SheetDescription>
             </SheetHeader>
             <div className="flex min-h-0 flex-1 justify-center px-4">
