@@ -191,35 +191,32 @@ export const NEW_THIS_YEAR = [
 ] as const;
 export type NewFeature = (typeof NEW_THIS_YEAR)[number]["id"];
 
-/**
- * One bill for the whole year, and who paid which part of it. The part between
- * what they paid and what was theirs is the story, so it is a part of its own.
- */
+/** Who paid for whom. What all the bills came to says nothing about a person. */
 const splitOf = (
   { total, paid, share }: NonNullable<Wrapped["shared"]>,
   currency: string
 ) => {
   const gap = Math.abs(paid - share);
-  const isEven = gap < Math.max(1, total * 0.01);
-  const fronted = paid > share;
-  const own = isEven ? share : Math.min(paid, share);
-  const between = isEven ? 0 : gap;
-  return {
-    line: `You split ${formatWhole(total, currency)} with friends. ${formatWhole(share, currency)} was yours.`,
-    before: isEven
-      ? "You and your friends"
-      : fronted
-        ? "You fronted"
-        : "Friends covered",
-    /** Without it, they are even. */
-    amount: isEven ? null : gap,
-    after: isEven ? "kept it even." : fronted ? "for them." : "for you.",
-    parts: [
-      { name: isEven || fronted ? "Yours" : "You", amount: own },
-      { name: fronted ? "Fronted" : "Covered", amount: between },
-      { name: "Friends", amount: Math.max(0, total - own - between) },
-    ].filter((part) => part.amount > 0),
-  };
+  if (gap < Math.max(1, total * 0.01))
+    return {
+      before: "You and your friends",
+      amount: null,
+      after: "kept it even.",
+      line: "You paid about as much as you spent.",
+    };
+  return paid > share
+    ? {
+        before: "You fronted",
+        amount: gap,
+        after: "for friends this year.",
+        line: `On top of your own ${formatWhole(share, currency)}.`,
+      }
+    : {
+        before: "Friends covered",
+        amount: gap,
+        after: "for you this year.",
+        line: "Next one's on you.",
+      };
 };
 
 type Debt = NonNullable<Wrapped["topDebtor"]>;

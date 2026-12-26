@@ -124,27 +124,20 @@ describe("wrappedTexts", () => {
 
 describe("the split of the year", () => {
   const told = (shared: Wrapped["shared"]) => {
-    const split = wrappedTexts({ ...full, shared }).split!;
-    return [
-      split.before,
-      split.amount,
-      split.after,
-      split.parts.map((p) => p.amount),
-    ];
+    const { before, amount, after } = wrappedTexts({ ...full, shared }).split!;
+    return [before, amount, after];
   };
 
-  it("tells who paid for whom, with parts that add up to the bill", () => {
+  it("tells who paid for whom", () => {
     expect(told({ total: 100, paid: 70, share: 30 })).toEqual([
       "You fronted",
       40,
-      "for them.",
-      [30, 40, 30],
+      "for friends this year.",
     ]);
     expect(told({ total: 100, paid: 10, share: 30 })).toEqual([
       "Friends covered",
       20,
-      "for you.",
-      [10, 20, 70],
+      "for you this year.",
     ]);
   });
 
@@ -153,7 +146,6 @@ describe("the split of the year", () => {
       "You and your friends",
       null,
       "kept it even.",
-      [500, 500],
     ]);
   });
 });
