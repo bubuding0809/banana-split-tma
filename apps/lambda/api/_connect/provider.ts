@@ -10,9 +10,10 @@ import type { OAuthServerProvider } from "@modelcontextprotocol/sdk/server/auth/
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { prisma } from "@dko/database";
-import { CLAUDE_NAME, CONNECT_CODE_MS, CONNECTION_IDLE_DAYS } from "@dko/trpc";
+import { CONNECT_CODE_MS, CONNECTION_IDLE_DAYS } from "@dko/trpc";
 import type { Logger } from "@repo/logger";
 import { z } from "zod";
+import { identify, isAllowedCallback } from "./app.js";
 import { consentPage } from "./page.js";
 import type { Sealer } from "./seal.js";
 
@@ -25,29 +26,7 @@ const RETRY_MS = 2 * MINUTE;
 /** How exact "last used" is. Saves a write on every request. */
 const LAST_USED_STEP_MS = 10 * MINUTE;
 
-const CLAUDE_CALLBACKS = new Set([
-  "https://claude.ai/api/mcp/auth_callback",
-  "https://claude.com/api/mcp/auth_callback",
-]);
-
-export const isClaudeCallback = (uri: string) => CLAUDE_CALLBACKS.has(uri);
-
-/**
- * Where a login may end: at Claude, or at a program on the user's own computer
- * (Claude Code). Anybody can register an app, so without this list somebody
- * could register "Claude" with an address of their own.
- */
-const isAllowedCallback = (uri: string) => {
-  if (isClaudeCallback(uri)) return true;
-  if (!URL.canParse(uri)) return false;
-  const { protocol, hostname, username, password } = new URL(uri);
-  return (
-    protocol === "http:" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(hostname) &&
-    !username &&
-    !password
-  );
-};
+const MAX_CALLBACKS = 10;
 
 const clientSchema = z.object({
   name: z.string(),
@@ -172,19 +151,21 @@ export const createConnectProvider = ({
   const provider: OAuthServerProvider = {
     clientsStore: {
       registerClient(client) {
-        const uris = client.redirect_uris;
-        if (
-          uris.length === 0 ||
-          uris.length > 5 ||
-          !uris.every(isAllowedCallback)
-        )
-          throw new InvalidClientMetadataError(
-            "Only Claude can connect to Banana Splitz for now"
+        // Some apps send all they have. They may use the ones we send back.
+        const uris = client.redirect_uris.filter(isAllowedCallback);
+        if (uris.length === 0 || uris.length > MAX_CALLBACKS) {
+          log.warn(
+            { redirect_uris: client.redirect_uris.slice(0, MAX_CALLBACKS) },
+            "connect.app.refused"
           );
-        const name = client.client_name?.trim().slice(0, 60) || "Claude";
+          throw new InvalidClientMetadataError(
+            "Needs a redirect URI that starts with https:// or http://localhost"
+          );
+        }
+        const name = client.client_name?.slice(0, 100) ?? "";
         return {
           redirect_uris: uris,
-          client_name: name,
+          client_name: name || undefined,
           client_id: sealer.seal("client", { name, redirectUris: uris }),
           client_id_issued_at: Math.floor(Date.now() / 1000),
           // Protected by PKCE. There is no secret to keep.
@@ -207,13 +188,10 @@ export const createConnectProvider = ({
 
     async authorize(client, params, res: Response) {
       assertResource(params.resource);
-      const isClaude = isClaudeCallback(params.redirectUri);
+      const app = identify(client.client_name, params.redirectUri);
       const pending: PendingLogin = {
         clientHash: sha256(client.client_id),
-        // A program on a computer can call itself anything, so say where it is.
-        name: isClaude
-          ? CLAUDE_NAME
-          : `${client.client_name ?? "An app"} (on your computer)`,
+        name: app.fullName,
         redirectUri: params.redirectUri,
         codeChallenge: params.codeChallenge,
         appState: params.state,
@@ -225,7 +203,7 @@ export const createConnectProvider = ({
         sealer.seal("pending", pending, Date.now() + PENDING_MS),
         { ...pendingCookie, maxAge: PENDING_MS }
       );
-      consentPage(res, pending.name);
+      consentPage(res, app);
     },
 
     async challengeForAuthorizationCode(client, code) {

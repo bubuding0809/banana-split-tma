@@ -12,10 +12,14 @@ const WAITING_POLL_MS = 3000;
  */
 export const useConnectClaude = (
   open: boolean,
-  onOpenChange: (open: boolean) => void
+  onOpenChange: (open: boolean) => void,
+  /** Says to switch accounts, for people who add one more. */
+  another = false
 ) => {
   const { show: showSnackbar } = useSnackbar();
-  const [waiting, setWaiting] = useState(false);
+  /** The apps from before Claude was opened. Null while not waiting for it. */
+  const [before, setBefore] = useState<string[] | null>(null);
+  const waiting = before !== null;
   const { data, isPending, isError } = trpc.connectedApp.list.useQuery(
     undefined,
     // Claude connects in another app, some time after people come back here.
@@ -23,39 +27,41 @@ export const useConnectClaude = (
   );
 
   const connectUrl = data?.connectUrl;
-  const hasClaude = !!data?.apps.some((app) => app.name.startsWith("Claude"));
-  const finishing = !hasClaude && !!data?.finishing;
+  const claudes = data?.apps.filter((app) => app.name.startsWith("Claude"));
+  const hasClaude = !!claudes?.length;
+  const connected =
+    !!before && !!claudes?.some(({ id }) => !before.includes(id));
+  const finishing = !!data?.finishing;
+  const startWaiting = () => setBefore((data?.apps ?? []).map(({ id }) => id));
 
   // People come back here from the Telegram login, and still have to go on.
   useEffect(() => {
     if (!finishing) return;
-    setWaiting(true);
+    startWaiting();
     onOpenChange(true);
     hapticFeedback.notificationOccurred("warning");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time
   }, [finishing]);
 
   useEffect(() => {
-    if (!waiting || !hasClaude) return;
-    setWaiting(false);
+    if (!connected) return;
+    setBefore(null);
     onOpenChange(false);
     hapticFeedback.notificationOccurred("success");
     showSnackbar({ title: "Claude is connected" });
-  }, [waiting, hasClaude, onOpenChange, showSnackbar]);
+  }, [connected, onOpenChange, showSnackbar]);
 
-  const handleCopy = async (url: string) => {
-    setWaiting(true);
+  const copy = async (text: string, title: string, description: string) => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
       hapticFeedback.impactOccurred("light");
-      showSnackbar({
-        title: "Link copied",
-        description: "In Claude, add it as a custom connector.",
-      });
+      showSnackbar({ title, description });
+      return true;
     } catch (err) {
       console.error("Failed to copy to clipboard:", err);
       hapticFeedback.notificationOccurred("error");
       showSnackbar({ title: "Couldn't copy it. Please try again." });
+      return false;
     }
   };
 
@@ -64,12 +70,28 @@ export const useConnectClaude = (
       open={open}
       onOpenChange={onOpenChange}
       connectUrl={connectUrl}
-      onCopy={() => void handleCopy(connectUrl)}
+      onCopy={() => {
+        startWaiting();
+        void copy(
+          connectUrl,
+          "Link copied",
+          "In Claude, add it as a custom connector."
+        );
+      }}
       waiting={waiting}
       finishing={finishing}
-      onStart={() => setWaiting(true)}
+      onStart={startWaiting}
+      another={another}
     />
   );
 
-  return { data, isPending, isError, connectUrl, hasClaude, sheet };
+  return {
+    data,
+    isPending,
+    isError,
+    connectUrl,
+    hasClaude,
+    sheet,
+    copy,
+  };
 };

@@ -930,7 +930,7 @@ const claude: Draw = ({ data, actions }) => {
   return {
     page: "#2f6bff",
     banana: "loving-it",
-    says: `${line} It works with Claude and the command line now, and with more AI apps soon.`,
+    says: `${line} It works with Claude, the command line and other AI apps.`,
     art: (
       <>
         <Idea demo={actions.renderDemo?.("claude")}>
@@ -979,13 +979,12 @@ const claude: Draw = ({ data, actions }) => {
               }
             )}
           >
-            {["Claude", "Command line", "More AI apps, soon"].map((app, i) => (
+            {["Claude", "Command line", "Other AI apps"].map((app) => (
               <span
                 key={app}
                 style={{
                   borderRadius: 99,
-                  border: `${u(0.5)} ${i === 2 ? "dashed" : "solid #0d2f99"}`,
-                  background: i === 2 ? undefined : "#0d2f99",
+                  background: "#0d2f99",
                   padding: `${u(1.6)} ${u(2.8)}`,
                 }}
               >
