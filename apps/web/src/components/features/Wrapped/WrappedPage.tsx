@@ -30,6 +30,7 @@ import { useConnectClaude } from "../Settings/useConnectClaude";
 import FeatureFilm from "./FeatureFilm";
 import FeatureSheet from "./FeatureSheet";
 import SquareNotes from "./SquareNotes";
+import { saveOpened } from "./opened";
 
 /** Telegram then draws the clock and its own buttons in a color that suits. */
 const paintTelegram = (color: `#${string}`) => {
@@ -73,6 +74,9 @@ const Story = ({ data }: { data: Wrapped }) => {
     { baseCurrency: me?.baseCurrency },
     { enabled: !!me }
   );
+
+  // Here and not on the card, because the bot's message opens it too.
+  useEffect(() => saveOpened(data.year), [data.year]);
 
   // Only on the way out. Between slides it would flash.
   useEffect(

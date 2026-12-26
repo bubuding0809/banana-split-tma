@@ -1,25 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { prefersCalm } from "@repo/wrapped/Banana";
 import EntryArt from "@repo/wrapped/EntryArt";
 import { trpc } from "@/utils/trpc";
+import { burst } from "./confetti";
+import { lastOpened } from "./opened";
 
-/** The year whose story was opened on this phone. */
-const OPENED_KEY = "wrapped-opened";
-const lastOpened = () => {
-  try {
-    return Number(localStorage.getItem(OPENED_KEY));
-  } catch {
-    return 0;
-  }
-};
-const saveOpened = (year: number) => {
-  try {
-    localStorage.setItem(OPENED_KEY, String(year));
-  } catch {
-    // Then it stays big.
-  }
-};
+/** One burst each time the app opens, or it gets annoying. */
+let hasBurst = false;
 
 /**
  * Only there in December and January, for people who have one. Once opened it
@@ -30,18 +19,33 @@ const WrappedLink = () => {
   const { data } = trpc.wrapped.getStatus.useQuery(undefined, {
     staleTime: Infinity,
   });
+  const isNew = !!data?.available && opened !== data.year;
+
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!isNew || hasBurst || prefersCalm()) return;
+    let stop = () => {};
+    // When the page has settled and people are looking at it.
+    const timer = setTimeout(() => {
+      if (!ref.current) return;
+      hasBurst = true;
+      stop = burst(ref.current);
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [isNew]);
+
   if (!data?.available) return null;
   const { year } = data;
-  const isNew = opened !== year;
 
   return (
     <Link
+      ref={ref}
       to="/wrapped"
       search={{ title: "" }}
-      onClick={() => {
-        saveOpened(year);
-        hapticFeedback.impactOccurred.ifAvailable("light");
-      }}
+      onClick={() => hapticFeedback.impactOccurred.ifAvailable("light")}
       className="rounded-card mx-4 mb-6 block overflow-hidden bg-[#ff5a3c] text-[#fffdf3] active:opacity-80"
     >
       {isNew && <EntryArt year={year} />}

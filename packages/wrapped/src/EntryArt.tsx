@@ -1,11 +1,11 @@
 import "@fontsource/bagel-fat-one/latin-400.css";
 import Banana from "./Banana";
 
-const BULBS = ["#ffe135", "#fffdf3", "#7ee0a5", "#ffb3d1"];
+const FLAGS = ["#ffe135", "#fffdf3", "#7ee0a5", "#ffb3d1"];
 const COUNT = 12;
-/** How far the wire hangs down at `x`, out of 100. */
-const wire = (x: number) => 3 + 5 * Math.abs(Math.sin((x / 100) * Math.PI * 3));
-const WIRE = Array.from({ length: 51 }, (_, i) => `${i * 2} ${wire(i * 2)}`);
+/** How far the string hangs down at `x`, out of 100. */
+const hang = (x: number) => 3 + 5 * Math.abs(Math.sin((x / 100) * Math.PI * 3));
+const STRING = Array.from({ length: 51 }, (_, i) => `${i * 2} ${hang(i * 2)}`);
 
 /** The cover of the story, small: Banana in front of the year. */
 const EntryArt = ({ year }: { year: number }) => (
@@ -22,7 +22,7 @@ const EntryArt = ({ year }: { year: number }) => (
     />
     <svg viewBox="0 0 100 43" className="absolute inset-0">
       <path
-        d={`M${WIRE.join("L")}`}
+        d={`M${STRING.join("L")}`}
         fill="none"
         stroke="#1c1606"
         strokeWidth="0.6"
@@ -30,16 +30,13 @@ const EntryArt = ({ year }: { year: number }) => (
       {Array.from({ length: COUNT }, (_, i) => {
         const x = ((i + 0.5) * 100) / COUNT;
         return (
-          <circle
+          <path
             key={i}
-            cx={x}
-            cy={wire(x) + 1.8}
-            r="1.5"
-            fill={BULBS[i % BULBS.length]}
+            d={`M${x - 2.4} ${hang(x - 2.4)}L${x} ${hang(x) + 5.5}L${x + 2.4} ${hang(x + 2.4)}Z`}
+            fill={FLAGS[i % FLAGS.length]}
             stroke="#1c1606"
             strokeWidth="0.5"
-            className="motion-safe:animate-pulse"
-            style={{ animationDelay: `${(i % 4) * -0.5}s` }}
+            strokeLinejoin="round"
           />
         );
       })}

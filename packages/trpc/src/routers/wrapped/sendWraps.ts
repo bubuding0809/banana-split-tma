@@ -9,13 +9,14 @@ import {
   whoStartedBot,
   wrappedParam,
 } from "./messages.js";
-import { greeting, wrappedYear } from "./season.js";
+import { wrappedYear } from "./season.js";
 
 /** One request has to finish in time. */
 export const MAX_SEND = 50;
 
-const messageFor = (now: Date, year: number) =>
-  `${greeting(now, year)}\n\nA little something from Banana: your ${year}, all wrapped up.`;
+/** Fits from the last days of the year into January. */
+const messageFor = (year: number) =>
+  `🎉 **Bye ${year}, hello ${year + 1}!**\n\nA little something from Banana: your ${year}, all wrapped up.`;
 
 /**
  * The moving picture on the message. The same for everybody, so there is nothing
@@ -76,7 +77,7 @@ export async function sendWraps(
   );
   const { successCount, failCount } = targets.length
     ? await createBroadcast(ctx, {
-        message: messageFor(now, year),
+        message: messageFor(year),
         media: await clipFor(ctx, year),
         targetUserIds: targets.map(Number),
         button: {
