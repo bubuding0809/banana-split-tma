@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { trpcReact } from "@/utils/trpc";
 import { ConfirmSendDialog } from "./ConfirmSendDialog";
 import { ReminderDialog } from "./ReminderDialog";
@@ -61,9 +63,22 @@ export function WrappedPage() {
     setSelected(new Set());
   };
 
+  const sendButton = (
+    <Button
+      size="sm"
+      className="w-full"
+      disabled={busy || chosen.length === 0}
+      onClick={() => setConfirming(chosen)}
+    >
+      {progress
+        ? `Sending ${progress.done}/${progress.total}…`
+        : `Send to ${chosen.length} selected`}
+    </Button>
+  );
+
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-4 border-b px-6 py-4">
+      <header className="flex flex-col gap-3 border-b px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6 md:py-4">
         <div>
           <h1 className="text-xl font-semibold">
             Banana Wrapped {data?.year ?? ""}
@@ -74,17 +89,19 @@ export function WrappedPage() {
             Open a name to see their deck.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
           <Input
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name…"
             aria-label="Search name"
-            className="h-8 w-48"
+            className="order-last col-span-2 md:order-none md:h-8 md:w-48"
           />
           <Button
             size="sm"
             variant="outline"
+            className="max-md:px-1"
             disabled={busy}
             onClick={() => setReminding(true)}
           >
@@ -93,24 +110,17 @@ export function WrappedPage() {
           <Button
             size="sm"
             variant="outline"
+            className="max-md:order-first max-md:px-1"
             disabled={busy}
             onClick={() => generate.mutate()}
           >
             {generate.isPending ? "Working…" : "Work out numbers"}
           </Button>
-          <Button
-            size="sm"
-            disabled={busy || chosen.length === 0}
-            onClick={() => setConfirming(chosen)}
-          >
-            {progress
-              ? `Sending ${progress.done}/${progress.total}…`
-              : `Send to ${chosen.length} selected`}
-          </Button>
+          <div className="hidden md:block">{sendButton}</div>
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-auto">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {isLoading || error || shown.length === 0 ? (
           <p className="text-muted-foreground p-6 text-sm">
             {isLoading
@@ -121,31 +131,32 @@ export function WrappedPage() {
                   : 'Nothing yet. Start with "Work out numbers": it tells nobody.'))}
           </p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-muted sticky top-0 text-left">
-              <tr>
-                <th className="w-12 py-2 pl-6">
-                  <Checkbox
-                    aria-label="Select everybody not sent"
-                    checked={allChosen}
-                    disabled={busy || waiting.length === 0}
-                    onCheckedChange={(on) => select(waiting, on === true)}
-                  />
-                </th>
-                <th className="px-2 py-2 font-medium">Name</th>
-                <th className="w-28 px-2 py-2 text-right font-medium">
-                  Expenses
-                </th>
-                <th className="w-64 px-6 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="bg-muted sticky top-0 z-10 flex items-center text-sm font-medium">
+              <label className="flex flex-1 items-center gap-3 py-3 pl-4 md:gap-4 md:py-2 md:pl-6">
+                <Checkbox
+                  aria-label="Select everybody not sent"
+                  checked={allChosen}
+                  disabled={busy || waiting.length === 0}
+                  onCheckedChange={(on) => select(waiting, on === true)}
+                />
+                <span className="md:hidden">
+                  Everybody not sent ({waiting.length})
+                </span>
+                <span className="hidden md:inline">Name</span>
+              </label>
+              <span className="hidden w-28 px-2 text-right md:block">
+                Expenses
+              </span>
+              <span className="hidden w-64 px-6 md:block">Status</span>
+            </div>
+            <ul className="text-sm">
               {shown.map((person) => (
-                <tr
+                <li
                   key={person.userId.toString()}
-                  className="hover:bg-muted/50 border-b"
+                  className="hover:bg-muted/50 flex items-center border-b"
                 >
-                  <td className="py-2 pl-6">
+                  <span className="flex w-9 shrink-0 pl-4 md:w-10 md:pl-6">
                     {isWaiting(person) && (
                       <Checkbox
                         aria-label={`Select ${personName(person)}`}
@@ -154,32 +165,49 @@ export function WrappedPage() {
                         onCheckedChange={(on) => select([person], on === true)}
                       />
                     )}
-                  </td>
-                  <td className="px-2 py-2">
-                    <button
-                      type="button"
-                      onClick={() => setOpenId(person.userId)}
-                      className="font-medium underline-offset-4 hover:underline"
-                    >
-                      {personName(person)}
-                    </button>
-                    {person.username && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        @{person.username}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(person.userId)}
+                    className="group flex min-w-0 flex-1 items-center gap-2 py-2.5 pl-3 pr-3 text-left md:py-2 md:pr-0"
+                  >
+                    <span className="min-w-0 flex-1 md:flex md:gap-1">
+                      <span className="block truncate font-medium underline-offset-4 group-hover:underline">
+                        {personName(person)}
                       </span>
-                    )}
-                  </td>
-                  <td className="px-2 py-2 text-right tabular-nums">
-                    {person.expenses}
-                  </td>
-                  <td className="px-6 py-2">{statusLabel(person)}</td>
-                </tr>
+                      <span className="text-muted-foreground block truncate">
+                        <span className="md:hidden">
+                          {person.expenses} expenses
+                          {person.username && " · "}
+                        </span>
+                        {person.username && `@${person.username}`}
+                      </span>
+                    </span>
+                    <span className="hidden w-28 px-2 text-right tabular-nums md:block">
+                      {person.expenses}
+                    </span>
+                    <span
+                      className={cn(
+                        "max-w-28 shrink-0 text-right md:w-64 md:max-w-none md:px-6 md:text-left",
+                        person.message === "failed" && "text-destructive"
+                      )}
+                    >
+                      {statusLabel(person)}
+                    </span>
+                    <ChevronRight className="text-muted-foreground size-4 shrink-0 md:hidden" />
+                  </button>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </>
         )}
       </main>
+
+      {(chosen.length > 0 || progress) && (
+        <div className="bg-background grid border-t px-4 py-3 md:hidden">
+          {sendButton}
+        </div>
+      )}
 
       <WrappedPreview
         person={people.find(({ userId }) => userId === openId)}

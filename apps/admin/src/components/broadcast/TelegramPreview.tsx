@@ -28,7 +28,7 @@ export function TelegramPreview({ value, attachment }: Props) {
   const hasContent = Boolean(trimmed) || Boolean(attachment);
 
   return (
-    <div className="flex h-full flex-col gap-2 rounded-lg bg-stone-900 p-4">
+    <div className="flex min-h-48 shrink-0 flex-col gap-2 rounded-lg bg-stone-900 p-4 lg:h-full lg:min-h-0">
       <div className="text-[10px] uppercase tracking-wider text-stone-400">
         Telegram preview
       </div>
