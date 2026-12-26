@@ -22,7 +22,9 @@ import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
+import { APP_GUIDES, knownApp, splitName } from "./aiApps";
 import AppLogo from "./AppLogo";
+import ConnectAppSheet from "./ConnectAppSheet";
 import SittingBanana from "./SittingBanana";
 import { useConnectClaude } from "./useConnectClaude";
 
@@ -30,12 +32,6 @@ const lastUsed = (at: Date) =>
   Date.now() - at.getTime() < 60_000
     ? "Just now"
     : formatDistanceToNow(at, { addSuffix: true });
-
-/** The server puts where an app is behind its name: "Muse (meta.ai)". */
-const splitName = (fullName: string) => {
-  const [, name = fullName, place] = /^(.+) \((.+)\)$/.exec(fullName) ?? [];
-  return { name, place };
-};
 
 interface ConnectedAppsSubPageProps {
   chatId: number;
@@ -52,13 +48,16 @@ export default function ConnectedAppsSubPage({
   const navigate = useNavigate();
   const { show: showSnackbar } = useSnackbar();
   const trpcUtils = trpc.useUtils();
-  const { data, isPending, isError, connectUrl, hasClaude, sheet, copyLink } =
+  const { data, isPending, isError, connectUrl, hasClaude, sheet, copy } =
     useConnectClaude(guideOpen, onGuideOpenChange);
   const disconnect = trpc.connectedApp.disconnect.useMutation();
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(
     null
   );
   const [asking, setAsking] = useState(false);
+  // Kept while the drawer closes, so that it does not go blank.
+  const [guide, setGuide] = useState(APP_GUIDES[0]);
+  const [appGuideOpen, setAppGuideOpen] = useState(false);
 
   useBackButton(() => {
     hapticFeedback.notificationOccurred("success");
@@ -83,11 +82,33 @@ export default function ConnectedAppsSubPage({
     await trpcUtils.connectedApp.list.invalidate();
   };
 
-  const apps = (data?.apps ?? []).map((app) => ({
-    ...app,
-    ...splitName(app.name),
-  }));
-  const offersClaude = !!connectUrl && !hasClaude;
+  const apps = (data?.apps ?? []).map((app) => {
+    const { name, place } = splitName(app.name);
+    return { ...app, name, place, known: knownApp(name, place) };
+  });
+  const offers = connectUrl
+    ? [
+        ...(hasClaude
+          ? []
+          : [
+              {
+                name: "Claude" as const,
+                caption: "Not connected",
+                onConnect: () => onGuideOpenChange(true),
+              },
+            ]),
+        ...APP_GUIDES.filter(
+          ({ name }) => !apps.some((app) => app.known === name)
+        ).map((app) => ({
+          name: app.name,
+          caption: app.caption,
+          onConnect: () => {
+            setGuide(app);
+            setAppGuideOpen(true);
+          },
+        })),
+      ]
+    : [];
 
   return (
     <TelegramScreen>
@@ -119,7 +140,7 @@ export default function ConnectedAppsSubPage({
           {apps.map((app) => (
             <Cell key={app.id}>
               <CellMedia variant="avatar">
-                <AppLogo name={app.name} />
+                <AppLogo app={app.known} />
               </CellMedia>
               <CellContent>
                 <CellTitle className="font-semibold">{app.name}</CellTitle>
@@ -150,36 +171,36 @@ export default function ConnectedAppsSubPage({
               </CellAction>
             </Cell>
           ))}
-          {offersClaude && (
-            <Cell>
+          {offers.map(({ name, caption, onConnect }) => (
+            <Cell key={name}>
               <CellMedia variant="avatar">
-                <AppLogo name="Claude" />
+                <AppLogo app={name} />
               </CellMedia>
               <CellContent>
-                <CellTitle className="font-semibold">Claude</CellTitle>
-                <CellCaption>Not connected</CellCaption>
+                <CellTitle className="font-semibold">{name}</CellTitle>
+                <CellCaption>{caption}</CellCaption>
               </CellContent>
               <CellAction>
                 <Button
                   size="sm"
-                  aria-label="Connect Claude"
+                  aria-label={`Connect ${name}`}
                   onClick={() => {
                     hapticFeedback.impactOccurred("light");
-                    onGuideOpenChange(true);
+                    onConnect();
                   }}
                 >
                   Connect
                 </Button>
               </CellAction>
             </Cell>
-          )}
+          ))}
           {connectUrl && (
             <Cell>
               <CellMedia variant="avatar">
-                <AppLogo name="" />
+                <AppLogo app={null} />
               </CellMedia>
               <CellContent>
-                <CellTitle className="font-semibold">Another AI app</CellTitle>
+                <CellTitle className="font-semibold">Other apps</CellTitle>
                 <CellCaption>Paste our link there</CellCaption>
               </CellContent>
               <CellAction>
@@ -187,8 +208,9 @@ export default function ConnectedAppsSubPage({
                   size="sm"
                   variant="glass"
                   onClick={() =>
-                    void copyLink(
+                    void copy(
                       connectUrl,
+                      "Link copied",
                       "Add it as a custom connector in your AI app."
                     )
                   }
@@ -213,6 +235,16 @@ export default function ConnectedAppsSubPage({
       </Section>
 
       {sheet}
+      {connectUrl && guide && (
+        <ConnectAppSheet
+          key={guide.name}
+          guide={guide}
+          open={appGuideOpen}
+          onOpenChange={setAppGuideOpen}
+          connectUrl={connectUrl}
+          onCopy={copy}
+        />
+      )}
 
       <ConfirmDialog
         open={asking}

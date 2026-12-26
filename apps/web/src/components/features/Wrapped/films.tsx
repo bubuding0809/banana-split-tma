@@ -82,7 +82,7 @@ import {
 } from "@/components/features/Expense/recurrencePresets";
 import AppLogo from "@/components/features/Settings/AppLogo";
 import {
-  BananaToClaude,
+  BananaToApp,
   CLAUDE_PITCH,
 } from "@/components/features/Settings/ConnectClaudeSheet";
 import {
@@ -1401,7 +1401,7 @@ const claude: Film = {
             <SectionContent data-at="app">
               <Cell>
                 <CellMedia variant="avatar">
-                  <AppLogo name="Claude" />
+                  <AppLogo app="Claude" />
                 </CellMedia>
                 <CellContent>
                   <CellTitle className="font-semibold">Claude</CellTitle>
@@ -1434,7 +1434,7 @@ const claude: Film = {
         </Page>
         <Sheet open={step === 2} title="Connect Claude">
           <div className="flex flex-col items-center px-8 pb-6 pt-4 text-center">
-            <BananaToClaude />
+            <BananaToApp app="Claude" />
             <p className="text-body mt-5 text-balance">{CLAUDE_PITCH}</p>
           </div>
           <div className="grid gap-2 px-4">
@@ -1450,7 +1450,7 @@ const claude: Film = {
         <Page shown={step === 3 || step === 4} title="Your Claude">
           <div className="bg-card rounded-card mx-4 mt-2 grid gap-3 p-5">
             <div className="flex items-center gap-3">
-              <AppLogo name="Claude" className="size-9" />
+              <AppLogo app="Claude" className="size-9" />
               <p className="text-body font-semibold">Add custom connector</p>
             </div>
             <p className="bg-muted text-body rounded-[12px] px-4 py-3">
@@ -1505,7 +1505,7 @@ const claude: Film = {
             )}
             {step >= 7 && (
               <div className="film-pop flex items-start gap-3">
-                <AppLogo name="Claude" className="size-9" />
+                <AppLogo app="Claude" className="size-9" />
                 <p className="text-body max-w-[260px] pt-1.5">
                   Added to Banana. Alex owes you $12.
                 </p>

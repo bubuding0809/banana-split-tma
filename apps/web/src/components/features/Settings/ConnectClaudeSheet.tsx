@@ -7,6 +7,7 @@ import { Button } from "@repo/ui/components/button";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import banana from "@/assets/banana-sparkly.webp";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import type { KnownApp } from "./aiApps";
 import AppLogo from "./AppLogo";
 
 /** Opens Claude's "Add custom connector" with everything filled in. */
@@ -34,13 +35,13 @@ interface ConnectClaudeSheetProps {
 }
 
 /** The two that get connected. */
-export const BananaToClaude = () => (
+export const BananaToApp = ({ app }: { app: KnownApp }) => (
   <div aria-hidden className="flex items-center">
     <span className="rounded-tile flex size-[76px] items-end justify-center overflow-hidden bg-[#ffe9a0]">
       <img src={banana} alt="" className="-mb-1 h-[66px]" />
     </span>
     <span className="border-muted-foreground/50 w-9 border-t-2 border-dashed" />
-    <AppLogo name="Claude" className="rounded-tile size-[76px]" />
+    <AppLogo app={app} className="rounded-tile size-[76px]" />
   </div>
 );
 
@@ -70,7 +71,7 @@ export default function ConnectClaudeSheet({
     >
       <DrawerBody>
         <div className="flex flex-col items-center px-8 pb-6 pt-4 text-center">
-          <BananaToClaude />
+          <BananaToApp app="Claude" />
           <p className="text-body mt-5 text-balance">
             {finishing
               ? `Almost done. Go back to Claude to finish${isIPhone ? ", or tap ◀\uFE0E Claude at the top left" : ""}.`

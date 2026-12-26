@@ -185,12 +185,14 @@ it("shows where another app is, and copies the link for more", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });
   showApps(
-    [APP, { ...APP, id: "a2", name: "Muse (meta.test)" }],
+    [APP, { ...APP, id: "a2", name: "Helper (helper.test)" }],
     "https://banana.test/mcp"
   );
-  expect(screen.getByText("Muse")).toBeTruthy();
-  expect(screen.getByText("meta.test")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Disconnect Muse" })).toBeTruthy();
+  expect(screen.getByText("Helper")).toBeTruthy();
+  expect(screen.getByText("helper.test")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Disconnect Helper" })
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
   await waitFor(() =>
     expect(show).toHaveBeenCalledWith({
@@ -199,5 +201,75 @@ it("shows where another app is, and copies the link for more", async () => {
     })
   );
   expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp");
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ["ChatGPT", "link", "https://chatgpt.com/plugins"],
+  ["Muse", "message", "https://muse.ai"],
+  ["Grok", "link", "https://grok.com/connectors"],
+])("copies what %s needs, then opens it", async (name, copies, url) => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  showApps([], "https://banana.test/mcp");
+  fireEvent.click(screen.getByRole("button", { name: `Connect ${name}` }));
+  fireEvent.click(screen.getByText(`Copy ${copies} and open ${name}`));
+  await waitFor(() => expect(openLink).toHaveBeenCalledWith(url));
+  expect(writeText.mock.calls[0]?.[0]).toContain("https://banana.test/mcp");
+  vi.unstubAllGlobals();
+});
+
+it("does not open the app when copying failed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const writeText = vi.fn().mockRejectedValue(new Error("not allowed"));
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  showApps([], "https://banana.test/mcp");
+  fireEvent.click(screen.getByRole("button", { name: "Connect Grok" }));
+  fireEvent.click(screen.getByText("Copy link and open Grok"));
+  await waitFor(() =>
+    expect(show).toHaveBeenCalledWith({
+      title: "Couldn't copy it. Please try again.",
+    })
+  );
+  expect(openLink).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
+it("stops offering an app only when the real one is connected", () => {
+  showApps(
+    [
+      { ...APP, id: "a2", name: "Grok (grok.com)" },
+      { ...APP, id: "a3", name: "ChatGPT (chatgpt.com.evil.test)" },
+    ],
+    "https://banana.test/mcp"
+  );
+  expect(screen.queryByRole("button", { name: "Connect Grok" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Connect ChatGPT" })).toBeTruthy();
+});
+
+it("notices when another app has connected", async () => {
+  const connectUrl = "https://banana.test/mcp";
+  vi.stubGlobal("navigator", {
+    clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+  });
+  const page = () => (
+    <ConnectedAppsSubPage
+      chatId={42}
+      guideOpen={false}
+      onGuideOpenChange={onGuideOpenChange}
+    />
+  );
+  trpcMock.queries["connectedApp.list"] = { apps: [APP], connectUrl };
+  const { rerender } = render(page());
+  fireEvent.click(screen.getByRole("button", { name: "Connect Grok" }));
+  fireEvent.click(screen.getByText("Copy link and open Grok"));
+  await waitFor(() => expect(openLink).toHaveBeenCalled());
+  const grok = { ...APP, id: "a2", name: "Grok (grok.com)" };
+  trpcMock.queries["connectedApp.list"] = { apps: [grok, APP], connectUrl };
+  rerender(page());
+  await waitFor(() =>
+    expect(show).toHaveBeenCalledWith({ title: "Grok is connected" })
+  );
+  expect(screen.queryByText("Copy link and open Grok")).toBeNull();
   vi.unstubAllGlobals();
 });
