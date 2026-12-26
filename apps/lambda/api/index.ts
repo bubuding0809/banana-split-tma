@@ -254,7 +254,7 @@ router.use("/panel", async (_req, res) => {
 
 app.use("/api", router);
 
-// Connecting Claude. Off until its settings are there.
+// Connecting AI apps. Off until its settings are there.
 const {
   PUBLIC_API_URL: publicUrl,
   TELEGRAM_LOGIN_CLIENT_ID: clientId,
