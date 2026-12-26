@@ -69,6 +69,7 @@ describe("storyOf", () => {
   it("tells the whole story in order", () => {
     expect(storyOf(full, [...ALL])).toEqual([
       "cover",
+      "split",
       "debtor",
       "speed",
       "person",
@@ -118,6 +119,42 @@ describe("wrappedTexts", () => {
     expect(line(0)).toBe("The most anyone owed you. Paid back since.");
     expect(line(17_700)).toBe("The most anyone owed you. Still does.");
     expect(line(500)).toBe("The most anyone owed you. $500 to go.");
+  });
+});
+
+describe("the split of the year", () => {
+  const told = (shared: Wrapped["shared"]) => {
+    const split = wrappedTexts({ ...full, shared }).split!;
+    return [
+      split.before,
+      split.amount,
+      split.after,
+      split.parts.map((p) => p.amount),
+    ];
+  };
+
+  it("tells who paid for whom, with parts that add up to the bill", () => {
+    expect(told({ total: 100, paid: 70, share: 30 })).toEqual([
+      "You fronted",
+      40,
+      "for them.",
+      [30, 40, 30],
+    ]);
+    expect(told({ total: 100, paid: 10, share: 30 })).toEqual([
+      "Friends covered",
+      20,
+      "for you.",
+      [10, 20, 70],
+    ]);
+  });
+
+  it("does not make a story of small change", () => {
+    expect(told({ total: 1000, paid: 505, share: 500 })).toEqual([
+      "You and your friends",
+      null,
+      "kept it even.",
+      [500, 500],
+    ]);
   });
 });
 

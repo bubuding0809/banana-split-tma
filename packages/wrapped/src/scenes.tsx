@@ -440,6 +440,115 @@ const Tally = ({ total }: { total: number }) => (
   </svg>
 );
 
+const PART_COLORS: Record<string, string> = {
+  Yours: "#ffe135",
+  You: "#ffe135",
+  Fronted: "#ff5a3c",
+  Covered: "#ff5a3c",
+  Friends: "#d9d2bd",
+};
+
+const split: Draw = ({ data }) => {
+  const { line, before, amount, after, parts } = sure(wrappedTexts(data).split);
+  const money = (value: number) => formatWhole(value, data.baseCurrency);
+  return {
+    page: "#6cc4ff",
+    banana: "cash",
+    says: `${line} ${[before, amount && money(amount), after].filter(Boolean).join(" ")}`,
+    art: (
+      <>
+        <div className="wr-line wr-in" style={at({ t: 13 })}>
+          {line}
+        </div>
+        <div
+          className="wr-up"
+          style={at(
+            { l: 7, r: 7, t: 45, turn: -2, delay: 0.3 },
+            {
+              background: PAPER,
+              boxShadow: `0 ${u(2)} 0 #1463b8`,
+              padding: `${u(5)} ${u(5)} ${u(3)}`,
+            }
+          )}
+        >
+          <div
+            className="wr-unroll"
+            style={{ ...at({ h: 17, delay: 0.7 }), display: "flex", gap: u(1) }}
+          >
+            {parts.map(({ name, amount: size }) => (
+              <div
+                key={name}
+                style={{
+                  flex: `${size} 0 ${u(1.5)}`,
+                  background: PART_COLORS[name],
+                }}
+              />
+            ))}
+          </div>
+          <div
+            className="wr-hand"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: u(6.2),
+              lineHeight: 1,
+              marginTop: u(4),
+            }}
+          >
+            {parts.map(({ name }) => (
+              <span
+                key={name}
+                style={{ display: "flex", alignItems: "center", gap: u(1.6) }}
+              >
+                <span
+                  style={{
+                    width: u(4),
+                    height: u(4),
+                    borderRadius: "50%",
+                    background: PART_COLORS[name],
+                  }}
+                />
+                {name}
+              </span>
+            ))}
+          </div>
+        </div>
+        <Banana name="cash" style={at({ l: 22, b: 2, w: 74, delay: 0.2 })} />
+        <Floor h={16} color="#1463b8" />
+        <div style={at({ l: 7, r: 7, t: 89 })}>
+          <div
+            className="wr-line wr-in"
+            style={{ ...at({ delay: 1.3 }), position: "static" }}
+          >
+            {before}
+          </div>
+          <div
+            className="wr-fat wr-stamp"
+            style={{
+              ...at({
+                size: fitted(amount ? money(amount) : after, 24, 86),
+                delay: 1.5,
+              }),
+              position: "static",
+              margin: `${u(1.5)} 0`,
+            }}
+          >
+            {amount ? <CountUp value={amount} format={money} /> : after}
+          </div>
+          {amount && (
+            <div
+              className="wr-line wr-in"
+              style={{ ...at({ delay: 1.9 }), position: "static" }}
+            >
+              {after}
+            </div>
+          )}
+        </div>
+      </>
+    ),
+  };
+};
+
 const person: Draw = ({ data }) => {
   const { headline, line } = sure(wrappedTexts(data).person);
   const total = sure(data.people[0]).expenses;
@@ -1334,6 +1443,7 @@ const thanks: Draw = ({ data, actions }) => {
 
 export const SCENES: Record<SceneId, Draw> = {
   cover,
+  split,
   debtor,
   speed,
   person,
