@@ -75,8 +75,10 @@ export function WrappedCounts({ released }: { released: number }) {
   const [open, setOpen] = useState(false);
   const { data } = trpcReact.admin.wrapCounts.useQuery();
   if (!data || !released) return null;
-  const { since, fromMessage, fromCard, shared, slides } = data;
-  const opened = fromMessage + fromCard;
+  const { since, fromMessage, fromCard, fromBefore, shared, slides } = data;
+  const opened = fromMessage + fromCard + fromBefore;
+  // Of the earlier ones we do not know if they shared.
+  const watched = slides.find(({ id }) => id === "cover")?.seen ?? 0;
 
   return (
     <>
@@ -109,7 +111,14 @@ export function WrappedCounts({ released }: { released: number }) {
               <Bar name="Opened" count={opened} total={released} />
               <Bar name="From the message" count={fromMessage} total={opened} />
               <Bar name="From the You page" count={fromCard} total={opened} />
-              <Bar name="Tapped Share" count={shared} total={opened} />
+              {fromBefore > 0 && (
+                <Bar
+                  name="Before counting began"
+                  count={fromBefore}
+                  total={opened}
+                />
+              )}
+              <Bar name="Tapped Share" count={shared} total={watched} />
             </ul>
             <h3 className="mb-1 mt-7 font-semibold">Reached each slide</h3>
             <p className="text-muted-foreground mb-4">

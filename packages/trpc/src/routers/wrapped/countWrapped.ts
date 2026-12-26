@@ -26,6 +26,8 @@ type Slide = (typeof SLIDES)[number];
 export type WrappedEvent =
   | "open:message"
   | "open:card"
+  // Opened before we began to count, so we do not know from where.
+  | "open:before"
   | "share"
   // Not everybody has every slide, so it also counts who has one.
   | `${"has" | "seen" | "share"}:${Slide}`;
@@ -33,6 +35,7 @@ export type WrappedEvent =
 const EVENTS = new Set<unknown>([
   "open:message",
   "open:card",
+  "open:before",
   "share",
   ...SLIDES.flatMap((id) => [`has:${id}`, `seen:${id}`, `share:${id}`]),
 ]);
@@ -76,6 +79,7 @@ export async function getWrapCounts(db: Db, now: Date = new Date()) {
       : null,
     fromMessage: of("open:message"),
     fromCard: of("open:card"),
+    fromBefore: of("open:before"),
     shared: of("share"),
     slides: SLIDES.map((id) => ({
       id,
