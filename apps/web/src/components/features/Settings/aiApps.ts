@@ -82,3 +82,41 @@ export const splitName = (fullName: string) => {
   const [, name = fullName, place] = /^(.+) \((.+)\)$/.exec(fullName) ?? [];
   return { name, place };
 };
+
+export interface AppConnection {
+  id: string;
+  createdAt: Date;
+  lastUsedAt: Date;
+}
+
+/** One app with all its connections, the newest first. */
+export interface ConnectedAppGroup {
+  /** What the server calls it: the name with the place. */
+  key: string;
+  name: string;
+  place?: string;
+  known: KnownApp | null;
+  connections: AppConnection[];
+}
+
+export const groupApps = (
+  apps: (AppConnection & { name: string })[]
+): ConnectedAppGroup[] => {
+  const groups = new Map<string, ConnectedAppGroup>();
+  for (const { name: key, ...connection } of apps) {
+    const group = groups.get(key);
+    if (group) {
+      group.connections.push(connection);
+      continue;
+    }
+    const { name, place } = splitName(key);
+    groups.set(key, {
+      key,
+      name,
+      place,
+      known: knownApp(name, place),
+      connections: [connection],
+    });
+  }
+  return [...groups.values()];
+};

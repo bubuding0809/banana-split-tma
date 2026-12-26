@@ -32,6 +32,8 @@ interface ConnectClaudeSheetProps {
   /** Telegram said yes. Claude only has to come to the front. */
   finishing: boolean;
   onStart: () => void;
+  /** Claude is connected already, and this adds one more. */
+  another: boolean;
 }
 
 /** The two that get connected. */
@@ -54,6 +56,7 @@ export default function ConnectClaudeSheet({
   waiting,
   finishing,
   onStart,
+  another,
 }: ConnectClaudeSheetProps) {
   const isIPhone = useLaunchParams().platform === "ios";
   const addToClaude = () => {
@@ -77,7 +80,9 @@ export default function ConnectClaudeSheet({
               ? `Almost done. Go back to Claude to finish${isIPhone ? ", or tap ◀\uFE0E Claude at the top left" : ""}.`
               : waiting
                 ? "Waiting for Claude…"
-                : CLAUDE_PITCH}
+                : another
+                  ? "Switch to your other Claude account first, then add it here."
+                  : CLAUDE_PITCH}
           </p>
         </div>
       </DrawerBody>

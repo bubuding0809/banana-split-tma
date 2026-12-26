@@ -273,3 +273,63 @@ it("notices when another app has connected", async () => {
   expect(screen.queryByText("Copy link and open Grok")).toBeNull();
   vi.unstubAllGlobals();
 });
+
+const TWO = [
+  { ...APP, id: "a2", createdAt: new Date(2026, 11, 20) },
+  { ...APP, createdAt: new Date(2026, 11, 3) },
+];
+
+it("puts two connections of one app in one row, and disconnects the right one", async () => {
+  const disconnect = trpcMock.onMutation("connectedApp.disconnect");
+  showApps(TWO, "https://banana.test/mcp");
+  expect(screen.getAllByText("Claude")).toHaveLength(1);
+  expect(screen.queryByText("Disconnect")).toBeNull();
+  fireEvent.click(screen.getByText("2 connected"));
+  expect(screen.getByText("Added 20 Dec 2026")).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Disconnect Claude, Added 3 Dec 2026" })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(disconnect).toHaveBeenCalledWith({ id: "a1" }));
+  expect(screen.getByText("Added 20 Dec 2026")).toBeTruthy();
+});
+
+it("adds another Claude, and waits for the new one", () => {
+  const connectUrl = "https://banana.test/mcp";
+  const page = () => (
+    <ConnectedAppsSubPage
+      chatId={42}
+      guideOpen
+      onGuideOpenChange={onGuideOpenChange}
+    />
+  );
+  onGuideOpenChange.mockClear();
+  trpcMock.queries["connectedApp.list"] = { apps: [APP], connectUrl };
+  const { rerender } = render(page());
+  fireEvent.click(screen.getByRole("button", { name: "Manage Claude" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add another" }));
+  expect(onGuideOpenChange).toHaveBeenLastCalledWith(true);
+  expect(screen.getByText(/Switch to your other Claude account/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Add to Claude" }));
+  expect(screen.getByText("Waiting for Claude…")).toBeTruthy();
+  expect(show).not.toHaveBeenCalled();
+  trpcMock.queries["connectedApp.list"] = { apps: TWO, connectUrl };
+  rerender(page());
+  expect(show).toHaveBeenCalledWith({ title: "Claude is connected" });
+  expect(onGuideOpenChange).toHaveBeenLastCalledWith(false);
+});
+
+it("copies the link to add another of an app we do not know", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  showApps(
+    [{ ...APP, name: "Helper (helper.test)" }],
+    "https://banana.test/mcp"
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Manage Helper" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add another" }));
+  await waitFor(() =>
+    expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp")
+  );
+  vi.unstubAllGlobals();
+});

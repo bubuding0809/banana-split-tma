@@ -20,6 +20,8 @@ interface ConnectAppSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   connectUrl: string;
+  /** It is connected already, and this adds one more. */
+  another: boolean;
   /** Says whether it worked. */
   onCopy: (
     text: string,
@@ -34,6 +36,7 @@ export default function ConnectAppSheet({
   open,
   onOpenChange,
   connectUrl,
+  another,
   onCopy,
 }: ConnectAppSheetProps) {
   const { show: showSnackbar } = useSnackbar();
@@ -80,6 +83,13 @@ export default function ConnectAppSheet({
           <BananaToApp app={guide.name} />
         </div>
         <Timeline>
+          {another && (
+            <TimelineItem>
+              <TimelineTitle>
+                Switch to your other {guide.name} account
+              </TimelineTitle>
+            </TimelineItem>
+          )}
           {guide.steps.map((step) => (
             <TimelineItem key={step}>
               <TimelineTitle>{step}</TimelineTitle>
