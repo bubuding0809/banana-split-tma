@@ -144,10 +144,6 @@ const Story = ({ data }: { data: Wrapped }) => {
           )
         }
         actions={{
-          openMyPage: () => {
-            tap();
-            void navigate({ to: "/chat", search: { selectedTab: "personal" } });
-          },
           logFirst: () => {
             tap();
             addExpense(userId);

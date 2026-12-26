@@ -141,7 +141,6 @@ export type SceneId =
   | "person"
   | "category"
   | "grew-up"
-  | "just-you"
   | Idea
   | "answer"
   | "square"
@@ -169,7 +168,6 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
     "answer",
     "square",
     // From here on, buttons leave the story.
-    "just-you",
     idea,
     ideas.includes("claude") && "claude",
     "next-group",
@@ -202,8 +200,7 @@ const debtLine = ({ left, amount }: Debt, currency: string) => {
 
 /** Every sentence of the story. */
 export const wrappedTexts = (data: Wrapped) => {
-  const { year, baseCurrency, topDebtor, shared, personal } = data;
-  const money = (amount: number) => formatWhole(amount, baseCurrency);
+  const { year, baseCurrency, topDebtor } = data;
   const [closest] = data.people;
   const [category] = data.habits.categories;
   const [spent] = data.spending;
@@ -223,27 +220,6 @@ export const wrappedTexts = (data: Wrapped) => {
     },
     category: category && `${category.title} again? You really like that.`,
     grewUp: "Banana grew up this year",
-    split: shared && {
-      headline: `You split ${money(shared.total)} with friends.`,
-      rows: [
-        ["Your share", money(shared.share)],
-        ["You paid", money(shared.paid)],
-      ] as Rows,
-    },
-    /** Instead, for who has not split anything. */
-    justYou: {
-      headline: "Banana is for just you too.",
-      rows: (personal
-        ? [
-            ["Expenses", number(personal.count)],
-            ["Spent", money(personal.amount)],
-          ]
-        : [
-            ["Lunch", "$6"],
-            ["Grab home", "$14"],
-            ["Haircut", "$28"],
-          ]) as Rows,
-    },
     spending:
       spent &&
       `Where did ${year} go? ${spent.percent}% went to ${spent.title}.`,

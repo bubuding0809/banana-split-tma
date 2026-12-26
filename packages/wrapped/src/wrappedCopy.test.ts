@@ -76,7 +76,6 @@ describe("storyOf", () => {
       "grew-up",
       "answer",
       "square",
-      "just-you",
       "spending",
       "claude",
       "next-group",
@@ -91,7 +90,6 @@ describe("storyOf", () => {
       "grew-up",
       "answer",
       "square",
-      "just-you",
       "next-group",
       "own-year",
       "thanks",
@@ -120,25 +118,6 @@ describe("wrappedTexts", () => {
     expect(line(0)).toBe("The most anyone owed you. Paid back since.");
     expect(line(17_700)).toBe("The most anyone owed you. Still does.");
     expect(line(500)).toBe("The most anyone owed you. $500 to go.");
-  });
-
-  it("tells what they split, not what they logged for themselves", () => {
-    expect(wrappedTexts(full).split).toEqual({
-      headline: "You split $88,900 with friends.",
-      rows: [
-        ["Your share", "$34,200"],
-        ["You paid", "$54,500"],
-      ],
-    });
-    expect(wrappedTexts(bare).split).toBeNull();
-  });
-
-  it("shows examples only to who has nothing personal", () => {
-    expect(wrappedTexts(full).justYou.rows).toEqual([
-      ["Expenses", "60"],
-      ["Spent", "$700"],
-    ]);
-    expect(wrappedTexts(bare).justYou.rows).toHaveLength(3);
   });
 });
 

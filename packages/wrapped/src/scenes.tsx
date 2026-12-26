@@ -21,7 +21,6 @@ const RED = "#d7263d";
 
 /** What only the app can do. The admin page leaves these out. */
 export interface WrappedActions {
-  openMyPage?: () => void;
   addToGroup?: () => void;
   logFirst?: () => void;
   /** Where people can write to who makes this. */
@@ -628,69 +627,6 @@ const grewUp: Draw = ({ data, actions }) => {
         </svg>
       </button>
     )),
-  };
-};
-
-const justYou: Draw = ({ data, actions }) => {
-  const { split, justYou: alone } = wrappedTexts(data);
-  const { headline, rows } = split ?? alone;
-  const banana = split ? "cash" : "sinking-in-bath";
-  return {
-    page: "#6cc4ff",
-    banana,
-    says: split
-      ? `${headline} ${rows.map((row) => row.join(" ")).join(". ")}.`
-      : `${headline} Your own page is for what you don't split.`,
-    art: (
-      <>
-        <Banana
-          name={banana}
-          style={at(split ? { l: 5, t: 6, w: 90 } : { l: 14, t: 9, w: 72 })}
-        />
-        <Floor h={108} color="#1463b8" />
-        <div
-          className="wr-line wr-in"
-          style={at({ t: 89, delay: 0.2 }, { color: PAPER })}
-        >
-          {headline}
-        </div>
-        <div
-          className="wr-hand wr-up"
-          style={at(
-            {
-              l: 9,
-              r: 9,
-              t: rows.length > 2 ? 115 : 121,
-              size: 8,
-              turn: -2,
-              delay: 0.4,
-            },
-            {
-              background: `repeating-linear-gradient(transparent 0 ${u(11.5)}, #bcd6ea ${u(11.5)} ${u(12)}) ${PAPER}`,
-              boxShadow: `0 ${u(2)} 0 #0b3f78`,
-              lineHeight: u(12),
-              padding: `0 ${u(6)}`,
-            }
-          )}
-        >
-          {!split && <span style={{ color: RED }}>Just me</span>}
-          {rows.map(([label, value], i) => (
-            <div
-              key={label}
-              className="wr-in"
-              style={at(
-                { delay: 0.7 + i * 0.3 },
-                { display: "flex", justifyContent: "space-between" }
-              )}
-            >
-              <span>{label}</span>
-              <span>{value}</span>
-            </div>
-          ))}
-        </div>
-      </>
-    ),
-    controls: <Cta onClick={actions.openMyPage}>Open my page</Cta>,
   };
 };
 
@@ -1403,7 +1339,6 @@ export const SCENES: Record<SceneId, Draw> = {
   person,
   category,
   "grew-up": grewUp,
-  "just-you": justYou,
   spending,
   recurring,
   claude,
