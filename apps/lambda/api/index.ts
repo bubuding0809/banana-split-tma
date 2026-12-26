@@ -35,6 +35,7 @@ import chatPhotoRouter from "./chat-photo.js";
 import { createHealthRouter } from "./_health.js";
 import { CALLBACK_PATH, createConnectRouter } from "./_connect/index.js";
 import { createConnectedMessage } from "./_connect/notify.js";
+import { createPagesRouter } from "./_pages.js";
 import { createTelegramLogin } from "@dko/trpc/telegramLogin";
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -260,6 +261,7 @@ const {
   TELEGRAM_LOGIN_CLIENT_ID: clientId,
   TELEGRAM_LOGIN_CLIENT_SECRET: clientSecret,
 } = env;
+if (publicUrl) app.use(createPagesRouter(publicUrl));
 if (publicUrl && clientId && clientSecret) {
   app.use(
     createConnectRouter({
