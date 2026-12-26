@@ -5,7 +5,7 @@ import "./wrapped.css";
 import { useEffect, useMemo, useState } from "react";
 import { preloadBanana } from "./Banana";
 import { SCENES, type SceneProps } from "./scenes";
-import { storyOf } from "./wrappedCopy";
+import { type SceneId, storyOf } from "./wrappedCopy";
 
 interface WrappedDeckProps extends Omit<SceneProps, "peeled"> {
   /** Features this person has not used yet. */
@@ -14,6 +14,8 @@ interface WrappedDeckProps extends Omit<SceneProps, "peeled"> {
   /** Gets the color of the screen that is showing. */
   onColor?: (color: `#${string}`) => void;
   onStep?: () => void;
+  /** Gets each screen when it shows. */
+  onScene?: (id: SceneId) => void;
 }
 
 /**
@@ -25,6 +27,7 @@ const WrappedDeck = ({
   className,
   onColor,
   onStep,
+  onScene,
   ...props
 }: WrappedDeckProps) => {
   const { data } = props;
@@ -50,6 +53,7 @@ const WrappedDeck = ({
     setPeeled(true);
   };
 
+  useEffect(() => onScene?.(id), [onScene, id]);
   useEffect(() => onColor?.(scene.page), [onColor, scene.page]);
 
   // From the texts only, so it does not matter that the rest is not there yet.
