@@ -69,6 +69,7 @@ describe("storyOf", () => {
   it("tells the whole story in order", () => {
     expect(storyOf(full, [...ALL])).toEqual([
       "cover",
+      "split",
       "debtor",
       "speed",
       "person",
@@ -76,7 +77,6 @@ describe("storyOf", () => {
       "grew-up",
       "answer",
       "square",
-      "just-you",
       "spending",
       "claude",
       "next-group",
@@ -91,7 +91,6 @@ describe("storyOf", () => {
       "grew-up",
       "answer",
       "square",
-      "just-you",
       "next-group",
       "own-year",
       "thanks",
@@ -121,24 +120,41 @@ describe("wrappedTexts", () => {
     expect(line(17_700)).toBe("The most anyone owed you. Still does.");
     expect(line(500)).toBe("The most anyone owed you. $500 to go.");
   });
+});
 
-  it("tells what they split, not what they logged for themselves", () => {
-    expect(wrappedTexts(full).split).toEqual({
-      headline: "You split $88,900 with friends.",
-      rows: [
-        ["Your share", "$34,200"],
-        ["You paid", "$54,500"],
-      ],
-    });
-    expect(wrappedTexts(bare).split).toBeNull();
+describe("the split of the year", () => {
+  const told = (shared: Wrapped["shared"]) => {
+    const split = wrappedTexts({ ...full, shared }).split!;
+    return [
+      split.before,
+      split.amount,
+      split.after,
+      split.parts.map((p) => p.amount),
+    ];
+  };
+
+  it("tells who paid for whom, with parts that add up to the bill", () => {
+    expect(told({ total: 100, paid: 70, share: 30 })).toEqual([
+      "You fronted",
+      40,
+      "for them.",
+      [30, 40, 30],
+    ]);
+    expect(told({ total: 100, paid: 10, share: 30 })).toEqual([
+      "Friends covered",
+      20,
+      "for you.",
+      [10, 20, 70],
+    ]);
   });
 
-  it("shows examples only to who has nothing personal", () => {
-    expect(wrappedTexts(full).justYou.rows).toEqual([
-      ["Expenses", "60"],
-      ["Spent", "$700"],
+  it("does not make a story of small change", () => {
+    expect(told({ total: 1000, paid: 505, share: 500 })).toEqual([
+      "You and your friends",
+      null,
+      "kept it even.",
+      [500, 500],
     ]);
-    expect(wrappedTexts(bare).justYou.rows).toHaveLength(3);
   });
 });
 

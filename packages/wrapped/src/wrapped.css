@@ -219,6 +219,16 @@
     opacity: 0;
   }
 }
+/* From the left, like a roll of paper. */
+.wr-unroll {
+  animation: wr-unroll 0.8s var(--d, 0s) cubic-bezier(0.65, 0, 0.35, 1)
+    backwards;
+}
+@keyframes wr-unroll {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
 @keyframes wr-draw {
   from {
     stroke-dashoffset: 1;

@@ -136,12 +136,12 @@ export const categoryCard = (data: Wrapped): Card => ({
 type Idea = "spending" | "recurring" | "claude";
 export type SceneId =
   | "cover"
+  | "split"
   | "debtor"
   | "speed"
   | "person"
   | "category"
   | "grew-up"
-  | "just-you"
   | Idea
   | "answer"
   | "square"
@@ -161,6 +161,7 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
       : ideas.includes("recurring") && "recurring";
   const story: (SceneId | false | null)[] = [
     "cover",
+    data.shared && "split",
     data.topDebtor && "debtor",
     (data.quickest ?? data.slowest) && "speed",
     data.people.length > 0 && "person",
@@ -169,7 +170,6 @@ export const storyOf = (data: Wrapped, ideas: Idea[]): SceneId[] => {
     "answer",
     "square",
     // From here on, buttons leave the story.
-    "just-you",
     idea,
     ideas.includes("claude") && "claude",
     "next-group",
@@ -191,6 +191,37 @@ export const NEW_THIS_YEAR = [
 ] as const;
 export type NewFeature = (typeof NEW_THIS_YEAR)[number]["id"];
 
+/**
+ * One bill for the whole year, and who paid which part of it. The part between
+ * what they paid and what was theirs is the story, so it is a part of its own.
+ */
+const splitOf = (
+  { total, paid, share }: NonNullable<Wrapped["shared"]>,
+  currency: string
+) => {
+  const gap = Math.abs(paid - share);
+  const isEven = gap < Math.max(1, total * 0.01);
+  const fronted = paid > share;
+  const own = isEven ? share : Math.min(paid, share);
+  const between = isEven ? 0 : gap;
+  return {
+    line: `You split ${formatWhole(total, currency)} with friends. ${formatWhole(share, currency)} was yours.`,
+    before: isEven
+      ? "You and your friends"
+      : fronted
+        ? "You fronted"
+        : "Friends covered",
+    /** Without it, they are even. */
+    amount: isEven ? null : gap,
+    after: isEven ? "kept it even." : fronted ? "for them." : "for you.",
+    parts: [
+      { name: isEven || fronted ? "Yours" : "You", amount: own },
+      { name: fronted ? "Fronted" : "Covered", amount: between },
+      { name: "Friends", amount: Math.max(0, total - own - between) },
+    ].filter((part) => part.amount > 0),
+  };
+};
+
 type Debt = NonNullable<Wrapped["topDebtor"]>;
 const debtLine = ({ left, amount }: Debt, currency: string) => {
   const most = "The most anyone owed you.";
@@ -202,13 +233,13 @@ const debtLine = ({ left, amount }: Debt, currency: string) => {
 
 /** Every sentence of the story. */
 export const wrappedTexts = (data: Wrapped) => {
-  const { year, baseCurrency, topDebtor, shared, personal } = data;
-  const money = (amount: number) => formatWhole(amount, baseCurrency);
+  const { year, baseCurrency, topDebtor, shared } = data;
   const [closest] = data.people;
   const [category] = data.habits.categories;
   const [spent] = data.spending;
 
   return {
+    split: shared && splitOf(shared, baseCurrency),
     cover: {
       headline: "Who are you when the bill comes?",
       note: "Tap through to find out.",
@@ -223,32 +254,11 @@ export const wrappedTexts = (data: Wrapped) => {
     },
     category: category && `${category.title} again? You really like that.`,
     grewUp: "Banana grew up this year",
-    split: shared && {
-      headline: `You split ${money(shared.total)} with friends.`,
-      rows: [
-        ["Your share", money(shared.share)],
-        ["You paid", money(shared.paid)],
-      ] as Rows,
-    },
-    /** Instead, for who has not split anything. */
-    justYou: {
-      headline: "Banana is for just you too.",
-      rows: (personal
-        ? [
-            ["Expenses", number(personal.count)],
-            ["Spent", money(personal.amount)],
-          ]
-        : [
-            ["Lunch", "$6"],
-            ["Grab home", "$14"],
-            ["Haircut", "$28"],
-          ]) as Rows,
-    },
     spending:
       spent &&
       `Where did ${year} go? ${spent.percent}% went to ${spent.title}.`,
     recurring: "Set it once. They log themselves.",
-    claude: "Bring your own AI. It logs to Banana.",
+    claude: "Bring your own Claude. Banana has no AI that reads your expenses.",
     answer: "So, who are you when the bill comes?",
     square: {
       headline: `Start ${year + 1} square.`,

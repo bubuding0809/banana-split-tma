@@ -82,6 +82,10 @@ import {
 } from "@/components/features/Expense/recurrencePresets";
 import AppLogo from "@/components/features/Settings/AppLogo";
 import {
+  BananaToClaude,
+  CLAUDE_PITCH,
+} from "@/components/features/Settings/ConnectClaudeSheet";
+import {
   EmptySection,
   SnapshotExpenseCell,
 } from "@/components/features/Snapshot/SnapshotParts";
@@ -1369,81 +1373,149 @@ const TripCell = ({ at }: { at?: string }) => (
 
 // * Claude ======================================================================
 
-const SUPPER: Entry = {
-  emoji: "🍜",
-  what: "Supper",
-  amount: 24,
-  parts: 2,
-  on: [18, 12],
-};
-const BEFORE: Entry[] = [
-  {
-    emoji: "🛒",
-    what: "Groceries",
-    amount: 42,
-    parts: 2,
-    on: [16, 12],
-    payer: "Alex",
-  },
-  { emoji: "🎉", what: "Movie night", amount: 30, parts: 2, on: [12, 12] },
-];
-
+/** The only film that leaves Banana, as it is their own Claude that connects. */
 const claude: Film = {
   banana: "loving-it",
   steps: [
-    { ms: 1500, far: true },
-    { ms: 700, look: "chat", zoom: 1.08 },
-    { ms: 1700, look: "chat", zoom: 1.08 },
-    { ms: 900, far: true },
-    { ms: 2900, look: "supper", zoom: 1.1 },
+    { ms: 1200, far: true },
+    { ms: 1300, tap: "connect" },
+    { ms: 1900, tap: "add-to-claude" },
+    { ms: 1900, tap: "add" },
+    { ms: 2200, tap: "allow", zoom: 1 },
+    { ms: 2000, look: "app" },
+    { ms: 1300, look: "chat", zoom: 1.05 },
+    { ms: 2700, look: "chat", zoom: 1.05 },
   ],
-  Screen: ({ step }) => (
-    <>
-      <Page shown title="Claude">
-        <div
-          data-at="chat"
-          className="grid h-[340px] content-start gap-5 px-5 pt-6"
-        >
-          <p
-            style={{ animationDelay: "0.4s" }}
-            className="film-pop bg-card text-body max-w-[260px] justify-self-end rounded-[22px] px-4 py-3"
-          >
-            $24 for supper, split with Alex
-          </p>
-          {step >= 2 && (
-            <div className="film-pop flex items-start gap-3">
+  Screen: ({ step }) => {
+    const connected = step >= 5;
+    return (
+      <>
+        <Page shown title="🍌 Banana Splitz">
+          <div className="mx-4 px-4 pb-4 pt-2">
+            <p className="text-heading font-bold">Bring your own AI</p>
+            <p className="text-callout text-muted-foreground mt-1">
+              Just tell it what you spent.
+            </p>
+          </div>
+          <Section>
+            <SectionContent data-at="app">
+              <Cell>
+                <CellMedia variant="avatar">
+                  <AppLogo name="Claude" />
+                </CellMedia>
+                <CellContent>
+                  <CellTitle className="font-semibold">Claude</CellTitle>
+                  <CellCaption className="flex items-center gap-1.5">
+                    {connected && (
+                      <span className="film-pop bg-success size-2 flex-none rounded-full" />
+                    )}
+                    {connected ? "Just now" : "Not connected"}
+                  </CellCaption>
+                </CellContent>
+                <CellAction>
+                  {connected ? (
+                    <Button
+                      size="sm"
+                      variant="glass"
+                      tabIndex={-1}
+                      className="film-pop"
+                    >
+                      Disconnect
+                    </Button>
+                  ) : (
+                    <Button size="sm" data-at="connect" tabIndex={-1}>
+                      Connect
+                    </Button>
+                  )}
+                </CellAction>
+              </Cell>
+            </SectionContent>
+          </Section>
+        </Page>
+        <Sheet open={step === 2} title="Connect Claude">
+          <div className="flex flex-col items-center px-8 pb-6 pt-4 text-center">
+            <BananaToClaude />
+            <p className="text-body mt-5 text-balance">{CLAUDE_PITCH}</p>
+          </div>
+          <div className="grid gap-2 px-4">
+            <Button data-at="add-to-claude" tabIndex={-1}>
+              Add to Claude
+            </Button>
+            <Button variant="ghost" tabIndex={-1}>
+              Copy link instead
+            </Button>
+          </div>
+        </Sheet>
+        {/* Claude's own dialog, with only what matters here. */}
+        <Page shown={step === 3 || step === 4} title="Your Claude">
+          <div className="bg-card rounded-card mx-4 mt-2 grid gap-3 p-5">
+            <div className="flex items-center gap-3">
               <AppLogo name="Claude" className="size-9" />
-              <p className="text-body max-w-[260px] pt-1.5">
-                Done. Alex owes you $12.
-              </p>
+              <p className="text-body font-semibold">Add custom connector</p>
             </div>
-          )}
-        </div>
-      </Page>
-      <Page shown={step >= 3} title="👥 Group">
-        <GroupTabs />
-        <SectionHeader variant="title" className="mx-4 pt-2">
-          {monthOf(SUPPER)}
-        </SectionHeader>
-        <Section>
-          <SectionContent>
-            <Fold open={step >= 4}>
-              <div data-at="supper" className={step >= 4 ? "film-pop" : ""}>
-                <EntryRow entry={SUPPER} flash={step === 4} />
+            <p className="bg-muted text-body rounded-[12px] px-4 py-3">
+              Banana Splitz
+            </p>
+            <p className="bg-muted text-body text-muted-foreground truncate rounded-[12px] px-4 py-3">
+              Banana&apos;s link, filled in
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button size="sm" variant="ghost" tabIndex={-1}>
+                Cancel
+              </Button>
+              <Button size="sm" data-at="add" tabIndex={-1}>
+                Add
+              </Button>
+            </div>
+          </div>
+        </Page>
+        <Page shown={step === 4} title="🍌 Banana Splitz">
+          <div className="bg-card rounded-card mx-4 px-5 pb-5 pt-6 text-center">
+            <p className="text-heading/tight text-balance font-bold">
+              Connect Claude to Banana Splitz?
+            </p>
+            <p className="text-body text-muted-foreground mt-2">
+              It will act as you, in all your groups.
+            </p>
+            <ul className="text-callout my-5 grid list-disc gap-2 pl-5 text-left">
+              <li>See your groups, expenses and balances</li>
+              <li>
+                Add and delete expenses and payments, and change group settings
+              </li>
+            </ul>
+            <div className="grid">
+              <Button data-at="allow" tabIndex={-1}>
+                Log in with Telegram
+              </Button>
+            </div>
+          </div>
+        </Page>
+        <Page shown={step >= 6} title="Your Claude">
+          <div
+            data-at="chat"
+            className="grid h-[340px] content-start gap-5 px-5 pt-6"
+          >
+            {step >= 6 && (
+              <p
+                style={{ animationDelay: "0.4s" }}
+                className="film-pop bg-card text-body max-w-[260px] justify-self-end rounded-[22px] px-4 py-3"
+              >
+                $24 for supper, split with Alex
+              </p>
+            )}
+            {step >= 7 && (
+              <div className="film-pop flex items-start gap-3">
+                <AppLogo name="Claude" className="size-9" />
+                <p className="text-body max-w-[260px] pt-1.5">
+                  Added to Banana. Alex owes you $12.
+                </p>
               </div>
-            </Fold>
-            {BEFORE.map((entry, index) => (
-              <EntryRow
-                key={entry.what}
-                entry={entry}
-                separator={index > 0 || step >= 4}
-              />
-            ))}
-          </SectionContent>
-        </Section>
-      </Page>
-    </>
-  ),
+            )}
+          </div>
+        </Page>
+      </>
+    );
+  },
 };
 
 export const FILMS: Record<NewFeature, Film> = {
