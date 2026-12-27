@@ -19,7 +19,6 @@ export const generateApiKeyHandler = async (
   db: Db,
   authType: string
 ) => {
-  // Only superadmin can generate keys
   if (authType !== "superadmin") {
     throw new TRPCError({
       code: "FORBIDDEN",
@@ -27,7 +26,6 @@ export const generateApiKeyHandler = async (
     });
   }
 
-  // Verify chat exists
   const chat = await db.chat.findUnique({ where: { id: input.chatId } });
   if (!chat) {
     throw new TRPCError({
@@ -36,7 +34,6 @@ export const generateApiKeyHandler = async (
     });
   }
 
-  // Verify user exists
   const user = await db.user.findUnique({ where: { id: input.createdById } });
   if (!user) {
     throw new TRPCError({
@@ -45,7 +42,6 @@ export const generateApiKeyHandler = async (
     });
   }
 
-  // Revoke any existing active key for this chat
   await db.chatApiKey.updateMany({
     where: {
       chatId: input.chatId,
@@ -61,7 +57,6 @@ export const generateApiKeyHandler = async (
   const rawKey = `bsk_${randomBytes.toString("base64url")}`;
   const keyPrefix = rawKey.slice(0, 8);
 
-  // Hash the key for storage
   const keyHash = crypto.createHash("sha256").update(rawKey).digest("hex");
 
   const name =

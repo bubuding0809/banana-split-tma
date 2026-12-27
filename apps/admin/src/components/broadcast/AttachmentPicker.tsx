@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { Paperclip, X, Image as ImageIcon, FileVideo } from "lucide-react";
+import { Paperclip, X, FileVideo } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format";
 
@@ -140,8 +140,4 @@ function AttachmentThumb({ attachment }: { attachment: Attachment }) {
       <FileVideo className="h-5 w-5" />
     </div>
   );
-}
-
-export function iconForKind(kind: AttachmentKind) {
-  return kind === "photo" ? ImageIcon : FileVideo;
 }

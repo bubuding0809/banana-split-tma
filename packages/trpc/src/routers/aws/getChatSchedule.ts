@@ -37,17 +37,14 @@ export const getChatScheduleHandler = async (
   try {
     const { chatId } = input;
 
-    // Get existing schedule from AWS EventBridge Scheduler
     const schedulerClient = getSchedulerClient();
     const schedule = await getGroupReminderSchedule(schedulerClient, chatId);
     return schedule;
   } catch (error) {
-    // Re-throw TRPCErrors as-is
     if (error instanceof TRPCError) {
       throw error;
     }
 
-    // Handle AWS and other errors
     log.error({ err: error }, "schedule.get.failed");
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",

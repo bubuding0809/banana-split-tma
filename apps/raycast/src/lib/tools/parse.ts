@@ -36,10 +36,3 @@ export function parseJsonArray<T>(value: string, field: string): T[] {
     throw new Error(`${field} must be a valid JSON array`);
   }
 }
-
-export function parseBooleanString(value: string, field: string): boolean {
-  const v = value.toLowerCase();
-  if (v === "true") return true;
-  if (v === "false") return false;
-  throw new Error(`${field} must be true or false`);
-}

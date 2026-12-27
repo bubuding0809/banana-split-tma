@@ -57,7 +57,6 @@ export const settleAllDebtsHandler = async (
   log: Logger = trpcLogger
 ) => {
   try {
-    // Validate that sender and receiver are different
     if (input.senderId === input.receiverId) {
       throw new TRPCError({
         code: "BAD_REQUEST",

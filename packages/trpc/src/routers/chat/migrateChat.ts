@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Logger } from "@repo/logger";
 import { Db, serverProcedure, trpcLogger } from "../../trpc.js";
-import { getSchedulerClient } from "../aws/utils/schedulerClient.js"; // For type-only import
+import { getSchedulerClient } from "../aws/utils/schedulerClient.js";
 import {
   getGroupReminderSchedule,
   deleteGroupReminderSchedule,
@@ -256,7 +256,6 @@ export const migrateChatHandler = async (
       );
 
       if (existingSchedule) {
-        // Get the AWS Group Reminder Lambda ARN
         const AWS_GROUP_REMINDER_LAMBDA_ARN =
           process.env.AWS_GROUP_REMINDER_LAMBDA_ARN;
 
@@ -278,7 +277,6 @@ export const migrateChatHandler = async (
             // No-op: missing schedule is fine.
           }
 
-          // Delete the old schedule
           await deleteGroupReminderSchedule(schedulerClient, Number(oldChatId));
 
           // Create new schedule with the new chat ID, preserving all existing configuration

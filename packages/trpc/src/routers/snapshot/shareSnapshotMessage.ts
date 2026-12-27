@@ -471,7 +471,6 @@ function groupByDate(ctx: SnapshotContext): GroupedBreakdown[] {
 }
 
 function renderItemLine(
-  ctx: SnapshotContext,
   item: NormalizedExpense,
   view: SnapshotView,
   prefix: string
@@ -519,7 +518,7 @@ function renderBreakdown(ctx: SnapshotContext, view: SnapshotView): string[] {
     shown.forEach((item, i) => {
       const isLast = i === shown.length - 1 && overflow === 0;
       const prefix = isLast ? "┗" : "┣";
-      out.push(renderItemLine(ctx, item, view, prefix));
+      out.push(renderItemLine(item, view, prefix));
     });
 
     if (overflow > 0) {

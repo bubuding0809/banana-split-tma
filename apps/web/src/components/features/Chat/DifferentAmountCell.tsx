@@ -63,5 +63,3 @@ export function DifferentAmountCell({
     </Cell>
   );
 }
-
-export default DifferentAmountCell;

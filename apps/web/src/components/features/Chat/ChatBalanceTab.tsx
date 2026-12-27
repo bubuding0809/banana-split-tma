@@ -83,7 +83,6 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     const transformedDebtors: Array<NonNullable<typeof debtors>[0]> = [];
     const transformedCreditors: Array<NonNullable<typeof creditors>[0]> = [];
 
-    // Process each simplified debt transaction
     for (const debt of simplifiedDebts) {
       if (debt.toUserId === userId) {
         // Current user will receive money (debtor owes current user)

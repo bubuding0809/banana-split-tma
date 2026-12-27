@@ -17,7 +17,6 @@ import { getSchedulerClient } from "./utils/schedulerClient.js";
 const AWS_GROUP_REMINDER_LAMBDA_ARN =
   process.env.AWS_GROUP_REMINDER_LAMBDA_ARN!;
 
-// Valid days of the week
 const DAYS_OF_WEEK = [
   "monday",
   "tuesday",
@@ -172,7 +171,6 @@ export const updateGroupReminderScheduleHandler = async (
   try {
     const { chatId, dayOfWeek, time, timezone, description, enabled } = input;
 
-    // Get existing schedule
     const schedulerClient = getSchedulerClient();
     const existingSchedule = await getGroupReminderSchedule(
       schedulerClient,
@@ -215,7 +213,6 @@ export const updateGroupReminderScheduleHandler = async (
       };
     }
 
-    // Merge existing schedule with updates
     const mergedConfig = mergeScheduleUpdate(existingSchedule, {
       dayOfWeek,
       time,
@@ -227,15 +224,12 @@ export const updateGroupReminderScheduleHandler = async (
     const scheduleName = generateGroupReminderScheduleName(chatId);
     const scheduleExpression = `weekly on ${mergedConfig.dayOfWeek} at ${mergedConfig.time}`;
 
-    // Create standardized payload for GroupReminderLambda
     const lambdaPayload = {
       chatId: chatId.toString(),
     };
 
-    // Delete existing schedule first
     await deleteGroupReminderSchedule(schedulerClient, chatId);
 
-    // Create new schedule with updated configuration
     const result = await createRecurringScheduleHandler(
       {
         scheduleName,
@@ -250,7 +244,6 @@ export const updateGroupReminderScheduleHandler = async (
       log
     );
 
-    // Return domain-specific response
     return {
       scheduleArn: result.scheduleArn,
       scheduleName: result.scheduleName,
@@ -268,12 +261,10 @@ export const updateGroupReminderScheduleHandler = async (
       message: `Successfully updated weekly group reminder for chat ${chatId} - now scheduled for ${mergedConfig.dayOfWeek} at ${mergedConfig.time} (${mergedConfig.timezone})`,
     };
   } catch (error) {
-    // Re-throw TRPCErrors as-is
     if (error instanceof TRPCError) {
       throw error;
     }
 
-    // Handle validation and other errors
     log.error({ err: error }, "schedule.update.failed");
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",

@@ -41,7 +41,6 @@ import { createTelegramLogin } from "@dko/trpc/telegramLogin";
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
-//* Create an express app
 const app = express();
 app.use(cors());
 
@@ -64,10 +63,8 @@ app.use((_req, res, next) => {
   next();
 });
 
-//* Create a router to handle all API requests
 const router = Router();
 
-//* Route all TRPC requests to the TRPC middleware
 router.use(
   "/trpc",
   trpcExpress.createExpressMiddleware({
@@ -76,7 +73,6 @@ router.use(
   })
 );
 
-//* Add REST endpoints for TRPC
 router.use(
   "/rest",
   createOpenApiExpressMiddleware({

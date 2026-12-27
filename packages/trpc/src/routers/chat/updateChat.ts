@@ -50,7 +50,6 @@ export const updateChatHandler = async (
   log: Logger = trpcLogger
 ) => {
   try {
-    // Check if chat exists
     const existingChat = await db.chat.findUnique({
       where: { id: input.chatId },
     });
@@ -62,7 +61,6 @@ export const updateChatHandler = async (
       });
     }
 
-    // Build update data object with only provided fields
     const updateData: {
       threadId?: bigint | null;
       title?: string;
@@ -127,7 +125,6 @@ export const updateChatHandler = async (
       throw error;
     }
 
-    // Log the error for debugging
     log.error({ err: error }, "chat.update.failed");
 
     throw new TRPCError({

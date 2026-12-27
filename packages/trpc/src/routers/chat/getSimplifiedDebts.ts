@@ -42,7 +42,6 @@ export const getSimplifiedDebtsHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db
 ) => {
-  // Get all chat members
   const members = await getMembersHandler({ chatId: input.chatId }, db);
 
   if (!members || members.length === 0) {
@@ -62,7 +61,6 @@ export const getSimplifiedDebtsHandler = async (
   // We need to avoid double counting by calculating each user's total net balance
   const memberBalances = new Map<number, number>();
 
-  // Initialize all members with 0 balance
   for (const member of members) {
     memberBalances.set(Number(member.id), 0);
   }
@@ -105,19 +103,15 @@ export const getSimplifiedDebtsHandler = async (
     }
   }
 
-  // Simplify debts
   const simplifiedDebts = simplifyDebts(memberBalances);
 
-  // Validate the simplification
   validateDebtSimplification(memberBalances, simplifiedDebts);
 
-  // Calculate transaction reduction
   const transactionReduction = calculateTransactionReduction(
     originalDebtCount,
     simplifiedDebts.length
   );
 
-  // Format chat members for response
   const chatMembers = members.map((member) => ({
     id: Number(member.id),
     username: member.username,

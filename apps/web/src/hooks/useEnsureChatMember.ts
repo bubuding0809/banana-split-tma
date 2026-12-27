@@ -33,7 +33,6 @@ const useEnsureChatMember = (
     // Check if chat data is available and the hook is enabled
     if (!dchatData || !enabled) return;
 
-    // Check if user is a member of the chat
     const member = dchatData.members.find((m) => Number(m.id) === userId);
 
     // Add user as a member of the chat if they are not already a member

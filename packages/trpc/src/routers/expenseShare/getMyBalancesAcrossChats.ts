@@ -146,7 +146,6 @@ function balancesIn(
     const chatSettlements = settlementsByChat.get(chatIdNum) ?? [];
     const chatTransfers = transfersByChat.get(chatIdNum) ?? [];
 
-    // Group by currency
     const sharesByCurrency = new Map<string, typeof chatShares>();
     for (const s of chatShares) {
       const cur = s.expense.currency;

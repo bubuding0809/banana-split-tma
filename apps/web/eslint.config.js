@@ -33,8 +33,6 @@ export default [
           // them explicitly.
           ignore: [
             "no-scrollbar",
-            "animate-badge-pop",
-            "animate-badge-shake",
             "mobile-body",
             "mobile-wrap",
             "mobile-content",

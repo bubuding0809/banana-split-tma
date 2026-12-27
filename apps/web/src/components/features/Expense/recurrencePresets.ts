@@ -80,7 +80,6 @@ import {
   addMonths,
   addYears,
   differenceInCalendarWeeks,
-  format,
   getDay,
 } from "date-fns";
 
@@ -177,13 +176,6 @@ export function nextUpcomingOccurrence(
   return cur;
 }
 
-export interface RecurrenceSummaryInput {
-  frequency: CanonicalFrequency;
-  interval: number;
-  weekdays: Weekday[];
-  endDate: Date | null;
-}
-
 export const WEEKDAY_LABEL: Record<Weekday, string> = {
   SUN: "Sun",
   MON: "Mon",
@@ -228,31 +220,4 @@ export function splitRecurrenceSummary(input: {
     return { left: `Every ${interval} ${unit}`, right: days };
   }
   return { left: "Every", right: `${interval} ${unit}` };
-}
-
-export function formatRecurrenceSummary(input: RecurrenceSummaryInput): string {
-  const { frequency, interval, weekdays, endDate } = input;
-  let base: string;
-
-  if (interval === 1) {
-    base = {
-      DAILY: "Every day",
-      WEEKLY: weekdays.length
-        ? `Weekly on ${weekdays.map((w) => WEEKDAY_LABEL[w]).join(", ")}`
-        : "Weekly",
-      MONTHLY: "Monthly",
-      YEARLY: "Yearly",
-    }[frequency];
-  } else {
-    const unit = `${UNIT_SINGULAR[frequency]}s`;
-    base = `Every ${interval} ${unit}`;
-    if (frequency === "WEEKLY" && weekdays.length) {
-      base += ` on ${weekdays.map((w) => WEEKDAY_LABEL[w]).join(", ")}`;
-    }
-  }
-
-  if (endDate) {
-    return `${base} until ${format(endDate, "d MMM yyyy")}`;
-  }
-  return base;
 }

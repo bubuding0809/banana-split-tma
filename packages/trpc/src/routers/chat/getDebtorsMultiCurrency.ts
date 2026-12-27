@@ -34,7 +34,6 @@ export const getDebtorsMultiCurrencyHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db
 ) => {
-  // Get chat members
   const members = await getMembersHandler({ chatId: input.chatId }, db);
 
   // Get all unique currencies used in this chat, including currencies that
@@ -118,7 +117,6 @@ export const getDebtorsMultiCurrencyHandler = async (
 
   const membersWithBalances = await Promise.all(memberBalanceQueries);
 
-  // Filter out members with no debtor balances
   const debtors = membersWithBalances.filter(
     ({ balances }) => balances.length > 0
   );

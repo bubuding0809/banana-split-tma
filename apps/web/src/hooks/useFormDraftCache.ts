@@ -43,5 +43,3 @@ export function useFormDraftCache<TValues>(
     clearFormDraft(key);
   }, [key]);
 }
-
-export default useFormDraftCache;

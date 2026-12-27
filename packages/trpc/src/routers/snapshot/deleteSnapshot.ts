@@ -14,7 +14,6 @@ export const deleteSnapshotHandler = async (
     chatId: bigint | null;
   }
 ) => {
-  // First check if the snapshot exists and belongs to the user
   const snapshot = await db.expenseSnapshot.findUnique({
     where: {
       id: input.snapshotId,

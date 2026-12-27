@@ -88,7 +88,6 @@ const MultiCurrencyBalanceModal = ({
     );
   }, [member.balances, baseCurrency]);
 
-  // Query conversion rates for all foreign currencies using bulk endpoint
   const { data: multipleRatesData, status: multipleRatesStatus } =
     trpc.currency.getMultipleRates.useQuery(
       {
@@ -101,7 +100,6 @@ const MultiCurrencyBalanceModal = ({
       }
     );
 
-  // Calculate total balance converted to base currency
   const convertedTotal = useMemo(() => {
     if (!member.balances || !baseCurrency) return 0;
 
@@ -120,7 +118,6 @@ const MultiCurrencyBalanceModal = ({
       const amount = balance.amount;
       const currency = balance.currency;
 
-      // Convert to base currency if needed
       if (currency === baseCurrency) {
         return acc + amount;
       } else {
@@ -137,7 +134,6 @@ const MultiCurrencyBalanceModal = ({
     multipleRatesData?.rates,
   ]);
 
-  // Settlement mutation
   const settleAllDebtsMutation = trpc.settlement.settleAllDebts.useMutation({
     onSuccess: () => {
       onSettled(

@@ -53,10 +53,8 @@ export const createSettlementHandler = async (
   callerUserId?: number
 ) => {
   try {
-    // Determine the currency to use
     let currency = input.currency;
     if (!currency) {
-      // Fetch chat's baseCurrency if no currency provided
       const chat = await db.chat.findUnique({
         where: { id: input.chatId },
         select: { baseCurrency: true },
@@ -83,7 +81,6 @@ export const createSettlementHandler = async (
       });
     }
 
-    // Validate that sender and receiver are different
     if (input.senderId === input.receiverId) {
       throw new TRPCError({
         code: "BAD_REQUEST",

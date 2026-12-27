@@ -60,7 +60,6 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   const utils = trpc.useUtils();
   const updateChatMutation = trpc.chat.updateChat.useMutation({
     onMutate: () => {
-      // Optimistically update the chat data
       utils.chat.getChat.cancel({ chatId });
       utils.chat.getChat.setData({ chatId }, (oldData) => {
         if (!oldData) return oldData;
@@ -244,7 +243,6 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
     });
   };
 
-  // Ensure user is a member of the chat
   const { isPending: isEnsuringChatMember, data: ensureChatMemberData } =
     useEnsureChatMember(
       {

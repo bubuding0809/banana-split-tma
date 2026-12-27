@@ -12,7 +12,7 @@ interface UseRequestContactReturn {
   isSupported: boolean;
 }
 
-export const useRequestContact = (): UseRequestContactReturn => {
+const useRequestContact = (): UseRequestContactReturn => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

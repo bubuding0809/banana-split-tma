@@ -2,7 +2,6 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import type { Api } from "grammy";
 import { SplitMode } from "@dko/database";
-import { BASE_CATEGORIES } from "@repo/categories";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
 import { assertUsersInChat } from "../../utils/chatValidation.js";

@@ -24,7 +24,6 @@ export const revokeUserTokenHandler = async (
 
   const bigUserId = BigInt(userId);
 
-  // Find the active token belonging to this user
   const token = await db.userApiKey.findFirst({
     where: {
       id: input.tokenId,

@@ -117,7 +117,6 @@ export const createExpensesBulkHandler = async (
 
   const baseCurrency = chat.baseCurrency;
 
-  // Process all expenses in parallel
   const settledResults = await Promise.allSettled(
     input.expenses.map((expense) =>
       createExpenseHandler(

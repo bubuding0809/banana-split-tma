@@ -47,21 +47,6 @@ importers:
       "@dko/trpc":
         specifier: workspace:*
         version: link:../../packages/trpc
-      "@radix-ui/react-dialog":
-        specifier: ^1.1.15
-        version: 1.1.15(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      "@radix-ui/react-popover":
-        specifier: ^1.1.15
-        version: 1.1.15(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      "@radix-ui/react-scroll-area":
-        specifier: ^1.2.10
-        version: 1.2.10(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      "@radix-ui/react-separator":
-        specifier: ^1.1.8
-        version: 1.1.8(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      "@radix-ui/react-slot":
-        specifier: ^1.2.4
-        version: 1.2.4(@types/react@19.0.10)(react@19.2.4)
       "@repo/wrapped":
         specifier: workspace:*
         version: link:../../packages/wrapped
@@ -95,9 +80,6 @@ importers:
       cookie:
         specifier: ^1.1.1
         version: 1.1.1
-      dotenv:
-        specifier: ^16.4.7
-        version: 16.6.1
       framer-motion:
         specifier: ^12.38.0
         version: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -150,9 +132,6 @@ importers:
       "@tailwindcss/vite":
         specifier: ^4.1.10
         version: 4.2.2(vite@6.4.1(@types/node@22.19.15)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))
-      "@types/cookie":
-        specifier: ^1.0.0
-        version: 1.0.0
       "@types/node":
         specifier: ^22.10.5
         version: 22.19.15
@@ -204,9 +183,6 @@ importers:
       "@vercel/functions":
         specifier: ^2.2.12
         version: 2.2.13(@aws-sdk/credential-provider-web-identity@3.972.28)
-      date-fns:
-        specifier: ^4.1.0
-        version: 4.1.0
       decimal.js:
         specifier: ^10.5.0
         version: 10.6.0
@@ -328,9 +304,6 @@ importers:
       multer:
         specifier: ^2.1.1
         version: 2.1.1
-      serverless-http:
-        specifier: ^3.2.0
-        version: 3.2.0
       superjson:
         specifier: ^2.2.2
         version: 2.2.6
@@ -344,9 +317,6 @@ importers:
       "@repo/eslint-config":
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      "@repo/typescript-config":
-        specifier: workspace:*
-        version: link:../../packages/typescript-config
       "@types/express":
         specifier: ^5.0.1
         version: 5.0.6
@@ -414,9 +384,6 @@ importers:
       "@repo/eslint-config":
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      "@repo/typescript-config":
-        specifier: workspace:*
-        version: link:../../packages/typescript-config
       "@types/express":
         specifier: ^5.0.1
         version: 5.0.6
@@ -657,9 +624,6 @@ importers:
       "@trpc/server":
         specifier: ^11.0.0
         version: 11.16.0(typescript@5.8.2)
-      "@trpc/tanstack-react-query":
-        specifier: ^11.0.0
-        version: 11.16.0(@tanstack/react-query@5.96.0(react@19.2.4))(@trpc/client@11.0.0(@trpc/server@11.16.0(typescript@5.8.2))(typescript@5.8.2))(@trpc/server@11.16.0(typescript@5.8.2))(react@19.2.4)(typescript@5.8.2)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -706,9 +670,6 @@ importers:
         specifier: ^3.25.76
         version: 3.25.76
     devDependencies:
-      "@eslint/js":
-        specifier: ^9.21.0
-        version: 9.39.4
       "@julr/vite-plugin-validate-env":
         specifier: ^2.2.2
         version: 2.2.2(vite@6.4.1(@types/node@22.19.17)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))
@@ -739,21 +700,9 @@ importers:
       eslint-plugin-better-tailwindcss:
         specifier: ^4
         version: 4.4.1(eslint@9.39.4(jiti@2.6.1))(tailwindcss@4.2.2)(typescript@5.8.2)
-      eslint-plugin-react-hooks:
-        specifier: ^5.1.0
-        version: 5.2.0(eslint@9.39.4(jiti@2.6.1))
-      eslint-plugin-react-refresh:
-        specifier: ^0.4.19
-        version: 0.4.26(eslint@9.39.4(jiti@2.6.1))
-      globals:
-        specifier: ^15.15.0
-        version: 15.15.0
       happy-dom:
         specifier: ^20.8.9
         version: 20.8.9
-      typescript-eslint:
-        specifier: ^8.24.1
-        version: 8.58.0(eslint@9.39.4(jiti@2.6.1))(typescript@5.8.2)
       vite:
         specifier: ^6.2.0
         version: 6.4.1(@types/node@22.19.17)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3)
@@ -791,9 +740,6 @@ importers:
         specifier: ^6.5.0
         version: 6.19.2(typescript@5.8.2)
     devDependencies:
-      "@repo/eslint-config":
-        specifier: workspace:*
-        version: link:../eslint-config
       "@repo/typescript-config":
         specifier: workspace:*
         version: link:../typescript-config
@@ -882,9 +828,6 @@ importers:
 
   packages/trpc:
     dependencies:
-      "@aws-sdk/client-eventbridge":
-        specifier: ^3.873.0
-        version: 3.1021.0
       "@aws-sdk/client-scheduler":
         specifier: ^3.873.0
         version: 3.1021.0
@@ -909,9 +852,6 @@ importers:
       "@vercel/functions":
         specifier: ^2.2.12
         version: 2.2.13(@aws-sdk/credential-provider-web-identity@3.972.28)
-      date-fns:
-        specifier: ^4.1.0
-        version: 4.1.0
       decimal.js:
         specifier: ^10.5.0
         version: 10.6.0
@@ -937,9 +877,6 @@ importers:
         specifier: ^3.25.76
         version: 3.25.76
     devDependencies:
-      "@repo/eslint-config":
-        specifier: workspace:*
-        version: link:../eslint-config
       "@repo/typescript-config":
         specifier: workspace:*
         version: link:../typescript-config
@@ -1122,13 +1059,6 @@ packages:
         integrity: sha512-4RkU9EsI6ZpBve5fseQlGNUWKMa1RLPQ1dnjnQoe07ldfIzcsGb5hC5W0Dm7u423KWzawlrpbjXBrXCEv9zazQ==,
       }
 
-  "@aws-sdk/client-eventbridge@3.1021.0":
-    resolution:
-      {
-        integrity: sha512-Jjhbe2gZLgO+i9gymrBWmrEdpsfjQn1JvLo4Srex5u7OXGH+5eR/TmJ5J9PRV9d57f+xT3fA9u8B0FmVzyQjyA==,
-      }
-    engines: { node: ">=20.0.0" }
-
   "@aws-sdk/client-scheduler@3.1021.0":
     resolution:
       {
@@ -1220,13 +1150,6 @@ packages:
       }
     engines: { node: ">=20.0.0" }
 
-  "@aws-sdk/middleware-sdk-s3@3.972.27":
-    resolution:
-      {
-        integrity: sha512-gomO6DZwx+1D/9mbCpcqO5tPBqYBK7DtdgjTIjZ4yvfh/S7ETwAPS0XbJgP2JD8Ycr5CwVrEkV1sFtu3ShXeOw==,
-      }
-    engines: { node: ">=20.0.0" }
-
   "@aws-sdk/middleware-user-agent@3.972.28":
     resolution:
       {
@@ -1248,13 +1171,6 @@ packages:
       }
     engines: { node: ">=20.0.0" }
 
-  "@aws-sdk/signature-v4-multi-region@3.996.15":
-    resolution:
-      {
-        integrity: sha512-Ukw2RpqvaL96CjfH/FgfBmy/ZosHBqoHBCFsN61qGg99F33vpntIVii8aNeh65XuOja73arSduskoa4OJea9RQ==,
-      }
-    engines: { node: ">=20.0.0" }
-
   "@aws-sdk/token-providers@3.1021.0":
     resolution:
       {
@@ -1266,13 +1182,6 @@ packages:
     resolution:
       {
         integrity: sha512-Atfcy4E++beKtwJHiDln2Nby8W/mam64opFPTiHEqgsthqeydFS1pY+OUlN1ouNOmf8ArPU/6cDS65anOP3KQw==,
-      }
-    engines: { node: ">=20.0.0" }
-
-  "@aws-sdk/util-arn-parser@3.972.3":
-    resolution:
-      {
-        integrity: sha512-HzSD8PMFrvgi2Kserxuff5VitNq2sgf3w9qxmskKDiDTThWfVteJxuCS9JXiPIPtmCrp+7N9asfIaVhBFORllA==,
       }
     engines: { node: ">=20.0.0" }
 
@@ -4463,22 +4372,6 @@ packages:
       "@types/react-dom":
         optional: true
 
-  "@radix-ui/react-primitive@2.1.4":
-    resolution:
-      {
-        integrity: sha512-9hQc4+GNVtJAIEPEqlYqW5RiYdrr8ea5XQ0ZOnD6fgru+83kqT15mq2OCcbe8KnjRZl5vF3ks69AKz3kh1jrhg==,
-      }
-    peerDependencies:
-      "@types/react": "*"
-      "@types/react-dom": "*"
-      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      "@types/react":
-        optional: true
-      "@types/react-dom":
-        optional: true
-
   "@radix-ui/react-progress@1.1.7":
     resolution:
       {
@@ -4575,22 +4468,6 @@ packages:
       "@types/react-dom":
         optional: true
 
-  "@radix-ui/react-separator@1.1.8":
-    resolution:
-      {
-        integrity: sha512-sDvqVY4itsKwwSMEe0jtKgfTh+72Sy3gPmQpjqcQneqQ4PFmr/1I0YA+2/puilhggCe2gJcx5EBAYFkWkdpa5g==,
-      }
-    peerDependencies:
-      "@types/react": "*"
-      "@types/react-dom": "*"
-      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      "@types/react":
-        optional: true
-      "@types/react-dom":
-        optional: true
-
   "@radix-ui/react-slider@1.3.6":
     resolution:
       {
@@ -4611,18 +4488,6 @@ packages:
     resolution:
       {
         integrity: sha512-aeNmHnBxbi2St0au6VBVC7JXFlhLlOnvIIlePNniyUNAClzmtAUEY8/pBiK3iHjufOlwA+c20/8jngo7xcrg8A==,
-      }
-    peerDependencies:
-      "@types/react": "*"
-      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      "@types/react":
-        optional: true
-
-  "@radix-ui/react-slot@1.2.4":
-    resolution:
-      {
-        integrity: sha512-Jl+bCv8HxKnlTLVrcDE8zTMJ09R9/ukw4qBs/oZClOfoQk/cOTbDn+NceXfV7j09YPVQUryJPHurafcSg6EVKA==,
       }
     peerDependencies:
       "@types/react": "*"
@@ -6721,19 +6586,6 @@ packages:
     peerDependencies:
       typescript: 5.8.2
 
-  "@trpc/tanstack-react-query@11.16.0":
-    resolution:
-      {
-        integrity: sha512-kfNYJ5NCk67tmRCO/QWCycJmRamuEKmZf1HRG8yCBl8aTJdTwVq7l6AffFIMab3Q+NmQzwP8XXkAEK/EelKYOA==,
-      }
-    hasBin: true
-    peerDependencies:
-      "@tanstack/react-query": ^5.80.3
-      "@trpc/client": 11.16.0
-      "@trpc/server": 11.16.0
-      react: ">=18.2.0"
-      typescript: 5.8.2
-
   "@ts-morph/common@0.11.1":
     resolution:
       {
@@ -6871,13 +6723,6 @@ packages:
       {
         integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==,
       }
-
-  "@types/cookie@1.0.0":
-    resolution:
-      {
-        integrity: sha512-mGFXbkDQJ6kAXByHS7QAggRXgols0mAdP4MuXgloGY1tXokvzaFFM4SMqWvf7AH0oafI7zlFJwoGWzmhDqTZ9w==,
-      }
-    deprecated: This is a stub types definition. cookie provides its own type definitions, so you do not need this installed.
 
   "@types/cookiejar@2.1.5":
     resolution:
@@ -10142,14 +9987,6 @@ packages:
     peerDependencies:
       eslint: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0
 
-  eslint-plugin-react-refresh@0.4.26:
-    resolution:
-      {
-        integrity: sha512-1RETEylht2O6FM/MvgnyvT+8K21wLqDNg4qD51Zj3guhjt433XbnnkVttHMyaVyAFD03QSV4LPS5iE3VQmO7XQ==,
-      }
-    peerDependencies:
-      eslint: ">=8.40"
-
   eslint-plugin-react@7.37.5:
     resolution:
       {
@@ -10931,13 +10768,6 @@ packages:
     resolution:
       {
         integrity: sha512-oahGvuMGQlPw/ivIYBjVSrWAfWLBeku5tpPE2fOPLi+WHffIWbuh2tCjhyQhTBPMf5E9jDEH4FOmTYgYwbKwtQ==,
-      }
-    engines: { node: ">=18" }
-
-  globals@15.15.0:
-    resolution:
-      {
-        integrity: sha512-7ACyT3wmyp3I61S4fG682L0VA2RGD9otkqGJIwNUMF1SWUombIIk+af1unuDYgMm082aHYwD+mzJvv9Iu8dsgg==,
       }
     engines: { node: ">=18" }
 
@@ -14807,13 +14637,6 @@ packages:
       }
     engines: { node: ">= 18" }
 
-  serverless-http@3.2.0:
-    resolution:
-      {
-        integrity: sha512-QvSyZXljRLIGqwcJ4xsKJXwkZnAVkse1OajepxfjkBXV0BMvRS5R546Z4kCBI8IygDzkQY0foNPC/rnipaE9pQ==,
-      }
-    engines: { node: ">=12.0" }
-
   set-blocking@2.0.0:
     resolution:
       {
@@ -16954,51 +16777,6 @@ snapshots:
       "@smithy/util-utf8": 2.3.0
       tslib: 2.8.1
 
-  "@aws-sdk/client-eventbridge@3.1021.0":
-    dependencies:
-      "@aws-crypto/sha256-browser": 5.2.0
-      "@aws-crypto/sha256-js": 5.2.0
-      "@aws-sdk/core": 3.973.26
-      "@aws-sdk/credential-provider-node": 3.972.29
-      "@aws-sdk/middleware-host-header": 3.972.8
-      "@aws-sdk/middleware-logger": 3.972.8
-      "@aws-sdk/middleware-recursion-detection": 3.972.9
-      "@aws-sdk/middleware-user-agent": 3.972.28
-      "@aws-sdk/region-config-resolver": 3.972.10
-      "@aws-sdk/signature-v4-multi-region": 3.996.15
-      "@aws-sdk/types": 3.973.6
-      "@aws-sdk/util-endpoints": 3.996.5
-      "@aws-sdk/util-user-agent-browser": 3.972.8
-      "@aws-sdk/util-user-agent-node": 3.973.14
-      "@smithy/config-resolver": 4.4.13
-      "@smithy/core": 3.23.13
-      "@smithy/fetch-http-handler": 5.3.15
-      "@smithy/hash-node": 4.2.12
-      "@smithy/invalid-dependency": 4.2.12
-      "@smithy/middleware-content-length": 4.2.12
-      "@smithy/middleware-endpoint": 4.4.28
-      "@smithy/middleware-retry": 4.4.46
-      "@smithy/middleware-serde": 4.2.16
-      "@smithy/middleware-stack": 4.2.12
-      "@smithy/node-config-provider": 4.3.12
-      "@smithy/node-http-handler": 4.5.1
-      "@smithy/protocol-http": 5.3.12
-      "@smithy/smithy-client": 4.12.8
-      "@smithy/types": 4.13.1
-      "@smithy/url-parser": 4.2.12
-      "@smithy/util-base64": 4.3.2
-      "@smithy/util-body-length-browser": 4.2.2
-      "@smithy/util-body-length-node": 4.2.3
-      "@smithy/util-defaults-mode-browser": 4.3.44
-      "@smithy/util-defaults-mode-node": 4.2.48
-      "@smithy/util-endpoints": 3.3.3
-      "@smithy/util-middleware": 4.2.12
-      "@smithy/util-retry": 4.2.13
-      "@smithy/util-utf8": 4.2.2
-      tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
-
   "@aws-sdk/client-scheduler@3.1021.0":
     dependencies:
       "@aws-crypto/sha256-browser": 5.2.0
@@ -17184,23 +16962,6 @@ snapshots:
       "@smithy/types": 4.13.1
       tslib: 2.8.1
 
-  "@aws-sdk/middleware-sdk-s3@3.972.27":
-    dependencies:
-      "@aws-sdk/core": 3.973.26
-      "@aws-sdk/types": 3.973.6
-      "@aws-sdk/util-arn-parser": 3.972.3
-      "@smithy/core": 3.23.13
-      "@smithy/node-config-provider": 4.3.12
-      "@smithy/protocol-http": 5.3.12
-      "@smithy/signature-v4": 5.3.12
-      "@smithy/smithy-client": 4.12.8
-      "@smithy/types": 4.13.1
-      "@smithy/util-config-provider": 4.2.2
-      "@smithy/util-middleware": 4.2.12
-      "@smithy/util-stream": 4.5.21
-      "@smithy/util-utf8": 4.2.2
-      tslib: 2.8.1
-
   "@aws-sdk/middleware-user-agent@3.972.28":
     dependencies:
       "@aws-sdk/core": 3.973.26
@@ -17263,15 +17024,6 @@ snapshots:
       "@smithy/types": 4.13.1
       tslib: 2.8.1
 
-  "@aws-sdk/signature-v4-multi-region@3.996.15":
-    dependencies:
-      "@aws-sdk/middleware-sdk-s3": 3.972.27
-      "@aws-sdk/types": 3.973.6
-      "@smithy/protocol-http": 5.3.12
-      "@smithy/signature-v4": 5.3.12
-      "@smithy/types": 4.13.1
-      tslib: 2.8.1
-
   "@aws-sdk/token-providers@3.1021.0":
     dependencies:
       "@aws-sdk/core": 3.973.26
@@ -17287,10 +17039,6 @@ snapshots:
   "@aws-sdk/types@3.973.6":
     dependencies:
       "@smithy/types": 4.13.1
-      tslib: 2.8.1
-
-  "@aws-sdk/util-arn-parser@3.972.3":
-    dependencies:
       tslib: 2.8.1
 
   "@aws-sdk/util-endpoints@3.996.5":
@@ -19350,15 +19098,6 @@ snapshots:
       "@types/react": 19.0.10
       "@types/react-dom": 19.0.4(@types/react@19.0.10)
 
-  "@radix-ui/react-primitive@2.1.4(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)":
-    dependencies:
-      "@radix-ui/react-slot": 1.2.4(@types/react@19.0.10)(react@19.2.4)
-      react: 19.2.4
-      react-dom: 19.2.4(react@19.2.4)
-    optionalDependencies:
-      "@types/react": 19.0.10
-      "@types/react-dom": 19.0.4(@types/react@19.0.10)
-
   "@radix-ui/react-progress@1.1.7(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)":
     dependencies:
       "@radix-ui/react-context": 1.1.2(@types/react@19.0.10)(react@19.2.4)
@@ -19459,15 +19198,6 @@ snapshots:
       "@types/react": 19.0.10
       "@types/react-dom": 19.0.4(@types/react@19.0.10)
 
-  "@radix-ui/react-separator@1.1.8(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)":
-    dependencies:
-      "@radix-ui/react-primitive": 2.1.4(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      react: 19.2.4
-      react-dom: 19.2.4(react@19.2.4)
-    optionalDependencies:
-      "@types/react": 19.0.10
-      "@types/react-dom": 19.0.4(@types/react@19.0.10)
-
   "@radix-ui/react-slider@1.3.6(@types/react-dom@19.0.4(@types/react@19.0.10))(@types/react@19.0.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)":
     dependencies:
       "@radix-ui/number": 1.1.1
@@ -19495,13 +19225,6 @@ snapshots:
       "@types/react": 19.0.10
 
   "@radix-ui/react-slot@1.2.3(@types/react@19.0.10)(react@19.2.4)":
-    dependencies:
-      "@radix-ui/react-compose-refs": 1.1.2(@types/react@19.0.10)(react@19.2.4)
-      react: 19.2.4
-    optionalDependencies:
-      "@types/react": 19.0.10
-
-  "@radix-ui/react-slot@1.2.4(@types/react@19.0.10)(react@19.2.4)":
     dependencies:
       "@radix-ui/react-compose-refs": 1.1.2(@types/react@19.0.10)(react@19.2.4)
       react: 19.2.4
@@ -20975,14 +20698,6 @@ snapshots:
     dependencies:
       typescript: 5.8.2
 
-  "@trpc/tanstack-react-query@11.16.0(@tanstack/react-query@5.96.0(react@19.2.4))(@trpc/client@11.0.0(@trpc/server@11.16.0(typescript@5.8.2))(typescript@5.8.2))(@trpc/server@11.16.0(typescript@5.8.2))(react@19.2.4)(typescript@5.8.2)":
-    dependencies:
-      "@tanstack/react-query": 5.96.0(react@19.2.4)
-      "@trpc/client": 11.0.0(@trpc/server@11.16.0(typescript@5.8.2))(typescript@5.8.2)
-      "@trpc/server": 11.16.0(typescript@5.8.2)
-      react: 19.2.4
-      typescript: 5.8.2
-
   "@ts-morph/common@0.11.1":
     dependencies:
       fast-glob: 3.3.3
@@ -21059,10 +20774,6 @@ snapshots:
   "@types/connect@3.4.38":
     dependencies:
       "@types/node": 22.19.17
-
-  "@types/cookie@1.0.0":
-    dependencies:
-      cookie: 1.1.1
 
   "@types/cookiejar@2.1.5": {}
 
@@ -23573,10 +23284,6 @@ snapshots:
     dependencies:
       eslint: 9.39.4(jiti@2.6.1)
 
-  eslint-plugin-react-refresh@0.4.26(eslint@9.39.4(jiti@2.6.1)):
-    dependencies:
-      eslint: 9.39.4(jiti@2.6.1)
-
   eslint-plugin-react@7.37.5(eslint@9.39.4(jiti@2.6.1)):
     dependencies:
       array-includes: 3.1.9
@@ -24184,8 +23891,6 @@ snapshots:
       path-is-absolute: 1.0.1
 
   globals@14.0.0: {}
-
-  globals@15.15.0: {}
 
   globals@16.5.0: {}
 
@@ -26860,8 +26565,6 @@ snapshots:
       send: 1.2.1
     transitivePeerDependencies:
       - supports-color
-
-  serverless-http@3.2.0: {}
 
   set-blocking@2.0.0: {}
 

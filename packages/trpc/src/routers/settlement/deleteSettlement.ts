@@ -79,7 +79,6 @@ export const deleteSettlementHandler = async (
       throw error;
     }
 
-    // Handle Prisma record not found error
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2025"

@@ -68,7 +68,6 @@ export const deleteExpenseHandler = async (
       );
     }
 
-    // Delete the expense from database
     await db.expense.delete({
       where: {
         id: input.expenseId,
@@ -84,7 +83,6 @@ export const deleteExpenseHandler = async (
       throw error;
     }
 
-    // Handle Prisma record not found error
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2025"

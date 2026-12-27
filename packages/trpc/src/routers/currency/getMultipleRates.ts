@@ -36,7 +36,6 @@ export const getMultipleRatesHandler = async (
       autoRefresh,
     } = input;
 
-    // Remove duplicates and filter out base currency
     const uniqueTargetCurrencies = [...new Set(targetCurrencies)].filter(
       (currency) => currency !== baseCurrency
     );
@@ -50,7 +49,6 @@ export const getMultipleRatesHandler = async (
       }
     > = {};
 
-    // Get rates for each target currency
     await Promise.all(
       uniqueTargetCurrencies.map(async (targetCurrency) => {
         try {

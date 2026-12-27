@@ -199,17 +199,3 @@ export function parseScheduleExpression(expression: string): ParsedSchedule {
 
   throw new Error(`Unsupported schedule expression: ${expression}`);
 }
-
-/**
- * Validates that a schedule expression is properly formatted
- * @param expression - Schedule expression to validate
- * @returns true if valid, throws error if invalid
- */
-export function validateScheduleExpression(expression: string): boolean {
-  try {
-    parseScheduleExpression(expression);
-    return true;
-  } catch (error) {
-    throw error;
-  }
-}

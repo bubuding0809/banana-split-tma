@@ -41,7 +41,6 @@ const PayNowQR = ({ phoneNumber, amount, merchantName }: PayNowQRProps) => {
     if (!qrImageSrc) return;
 
     try {
-      // Create a file from the base64 data
       const res = await fetch(qrImageSrc);
       const blob = await res.blob();
       const file = new File([blob], `paynow-${merchantName}.png`, {

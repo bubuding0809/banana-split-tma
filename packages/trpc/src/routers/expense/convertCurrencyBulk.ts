@@ -40,7 +40,6 @@ export const convertCurrencyBulkHandler = async (
   try {
     const { chatId, fromCurrency, toCurrency, userId } = input;
 
-    // Validate chat exists and user has access
     const chat = await db.chat.findFirst({
       where: {
         id: chatId,
@@ -59,7 +58,6 @@ export const convertCurrencyBulkHandler = async (
       });
     }
 
-    // Return early if converting to same currency
     if (fromCurrency === toCurrency) {
       return {
         convertedExpenses: 0,
@@ -70,7 +68,6 @@ export const convertCurrencyBulkHandler = async (
       };
     }
 
-    // Get current exchange rate
     const exchangeRate = await getCurrentRateHandler(
       {
         baseCurrency: fromCurrency,
@@ -84,7 +81,6 @@ export const convertCurrencyBulkHandler = async (
 
     const rate = new Decimal(exchangeRate.rate);
 
-    // Get all expenses to convert
     const expensesToConvert = await db.expense.findMany({
       where: {
         chatId,
@@ -95,7 +91,6 @@ export const convertCurrencyBulkHandler = async (
       },
     });
 
-    // Get all settlements to convert
     const settlementsToConvert = await db.settlement.findMany({
       where: {
         chatId,
@@ -107,16 +102,13 @@ export const convertCurrencyBulkHandler = async (
     let totalSettlementsAmount = 0;
     let convertedTransfers = 0;
 
-    // Perform conversion in a transaction
     await db.$transaction(
       async (tx) => {
-        // Convert expenses
         for (const expense of expensesToConvert) {
           const originalAmount = new Decimal(expense.amount.toString());
           const convertedAmount = originalAmount.mul(rate);
           totalExpensesAmount += toNumber(originalAmount);
 
-          // Update expense
           await tx.expense.update({
             where: { id: expense.id },
             data: {
@@ -125,7 +117,6 @@ export const convertCurrencyBulkHandler = async (
             },
           });
 
-          // Update expense shares if they exist
           if (expense.shares.length > 0) {
             for (const share of expense.shares) {
               if (share.amount) {
@@ -150,7 +141,6 @@ export const convertCurrencyBulkHandler = async (
           }
         }
 
-        // Convert settlements
         for (const settlement of settlementsToConvert) {
           const originalAmount = new Decimal(settlement.amount.toString());
           const convertedAmount = originalAmount.mul(rate);

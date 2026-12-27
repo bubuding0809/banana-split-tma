@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { Db, protectedProcedure } from "../../trpc.js";
-import { Prisma } from "@dko/database";
 import { assertChatAccess } from "../../middleware/chatScope.js";
 
 const inputSchema = z.object({

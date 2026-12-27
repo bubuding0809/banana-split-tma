@@ -27,7 +27,6 @@ export const createChatHandler = async (
   log: Logger = trpcLogger
 ) => {
   try {
-    // Validate chat type
     if (!Object.values(ChatType).includes(input.chatType as ChatType)) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -35,7 +34,6 @@ export const createChatHandler = async (
       });
     }
 
-    // Check if chat already exists
     const existingChat = await db.chat.findUnique({
       where: { id: input.chatId },
     });
@@ -79,7 +77,6 @@ export const createChatHandler = async (
       cause: error,
     });
   } finally {
-    // Create a default group reminder schedule for the chat
     try {
       await createGroupReminderScheduleHandler(
         {

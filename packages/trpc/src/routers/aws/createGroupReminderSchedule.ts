@@ -10,7 +10,6 @@ import { getGroupReminderSchedule } from "./utils/groupReminderUtils.js";
 const AWS_GROUP_REMINDER_LAMBDA_ARN =
   process.env.AWS_GROUP_REMINDER_LAMBDA_ARN!;
 
-// Valid days of the week
 const DAYS_OF_WEEK = [
   "monday",
   "tuesday",
@@ -244,16 +243,13 @@ export const createGroupReminderScheduleHandler = async (
       );
     }
 
-    // Generate schedule name and expression
     const scheduleName = generateScheduleName(chatId);
     const scheduleExpression = buildScheduleExpression(dayOfWeek, time);
 
-    // Create standardized payload for GroupReminderLambda
     const lambdaPayload = {
       chatId: chatId,
     };
 
-    // Generate description if not provided
     const finalDescription =
       description ||
       `Weekly group reminder for chat ${chatId} every ${dayOfWeek} at ${time} (${timezone})`;
@@ -272,7 +268,6 @@ export const createGroupReminderScheduleHandler = async (
       "schedule.groupReminder.create.attempt"
     );
 
-    // Call the base createRecurringSchedule handler
     const result = await createRecurringScheduleHandler(
       {
         scheduleName,
@@ -287,7 +282,6 @@ export const createGroupReminderScheduleHandler = async (
       log
     );
 
-    // Return domain-specific response
     return {
       scheduleArn: result.scheduleArn,
       scheduleName: result.scheduleName,
@@ -305,12 +299,10 @@ export const createGroupReminderScheduleHandler = async (
       message: `Successfully created weekly group reminder for chat ${chatId} every ${dayOfWeek} at ${time} (${timezone})`,
     };
   } catch (error) {
-    // Re-throw TRPCErrors as-is
     if (error instanceof TRPCError) {
       throw error;
     }
 
-    // Handle validation and other errors
     log.error({ err: error }, "schedule.groupReminder.create.failed");
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",

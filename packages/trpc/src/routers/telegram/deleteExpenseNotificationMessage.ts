@@ -1,4 +1,3 @@
-import { TRPCError } from "@trpc/server";
 import type { Api } from "grammy";
 import { type Logger } from "@repo/logger";
 import { trpcLogger } from "../../trpc.js";

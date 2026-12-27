@@ -322,16 +322,13 @@ export const formOpts = formOptions({
 
 Centralized constants for consistent UI behavior:
 
-- `ANIMATION_DURATIONS` - Standard timing for animations (highlight, badge pop/shake)
-- `SCROLL_MARGINS` - Top margin offsets for scroll-to positioning
-- `CSS_CLASSES` - Reusable animation class names (select highlight, badge animations)
+- `ANIMATION_DURATIONS` - Standard timing for animations (highlight)
 
 ```typescript
-import { ANIMATION_DURATIONS, CSS_CLASSES } from "@/constants/ui";
+import { ANIMATION_DURATIONS } from "@/constants/ui";
 
 // Use in animations
 setTimeout(() => setHighlight(false), ANIMATION_DURATIONS.HIGHLIGHT);
-className={cn("base-class", isHighlighted && CSS_CLASSES.SELECT_HIGHLIGHT)}
 ```
 
 ## Database Integration
@@ -646,7 +643,6 @@ Both hooks require `trufflehog` (see Prerequisites). They self-skip with a warni
 - `isSignificantAmount(amount)` - Check if amount ≥ 0.01 (worth displaying)
 - `formatCurrencyWithCode(amount, code)` - Format with Intl.NumberFormat, fallback handling
 - `getBalanceType(balance)` - Classify balance as 'positive', 'negative', or 'zero'
-- `getBalanceColorClass(balance)` - Get Tailwind class for balance styling
 
 **Pattern**: Backend handles all monetary calculations; frontend uses Decimal.js only for display-level math.
 

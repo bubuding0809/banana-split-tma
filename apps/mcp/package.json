@@ -30,7 +30,6 @@
   "devDependencies": {
     "@banananasplitz/cli": "workspace:*",
     "@repo/eslint-config": "workspace:*",
-    "@repo/typescript-config": "workspace:*",
     "@types/express": "^5.0.1",
     "@types/node": "^20.11.17",
     "eslint": "^9.21.0",

@@ -25,10 +25,6 @@ export const editReminderScheduleSchema = z.object({
     }),
 });
 
-export type EditReminderScheduleFormData = z.infer<
-  typeof editReminderScheduleSchema
->;
-
 /**
  * Form options for @tanstack/react-form
  */
@@ -59,7 +55,6 @@ export function convert12HourTo24Hour(time12h: string): string {
   const minute = timeMatch[2] || "00";
   const period = timeMatch[3].toLowerCase();
 
-  // Convert to 24-hour format
   if (period === "pm" && hour !== 12) {
     hour += 12;
   } else if (period === "am" && hour === 12) {
