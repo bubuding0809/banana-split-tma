@@ -48,7 +48,8 @@ export default function ConvertCurrenciesCell({ chatId, ...handlers }: Props) {
   return (
     <>
       {currencies.length > 0 && (
-        <Section>
+        // Stays in reach above a long list, which fades out under it.
+        <Section className="bg-background after:from-background after:bg-linear-to-b sticky top-0 z-10 mb-2 pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:to-transparent">
           <SectionContent>
             <Cell
               render={
