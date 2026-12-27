@@ -1,11 +1,11 @@
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId } from "react";
 import {
   OptionCard,
   OptionCardGroup,
   OptionCardTitle,
 } from "@repo/ui/components/option-card";
 import { Section, SectionContent } from "@repo/ui/components/section";
-import type { BananaName } from "@repo/wrapped/Banana";
+import { type BananaName, preloadBanana } from "@repo/wrapped/Banana";
 import BananaHeader from "@/components/form/BananaHeader";
 import type { SplitModeType } from "./AddExpenseForm.type";
 
@@ -86,16 +86,24 @@ const MODES: {
   {
     value: "EQUAL",
     title: "Equal",
-    banana: "hugging",
+    // The one we like best.
+    banana: "loving-it",
     picture: <Pizza cuts={[-90, 0, 90, 180]} />,
   },
   {
     value: "SHARES",
     title: "Shares",
-    banana: "flexing",
+    // For when you pay for your sweetheart too.
+    banana: "strawberry-kiss",
     picture: <Pizza cuts={[-90, 90, 180]} />,
   },
-  { value: "EXACT", title: "Exact", banana: "wise-elder", picture: <Coins /> },
+  {
+    value: "EXACT",
+    title: "Exact",
+    // To the cent, among friends? Banana shows its dark side.
+    banana: "evil-eggplant",
+    picture: <Coins />,
+  },
 ];
 
 interface SplitModePickerProps {
@@ -114,13 +122,15 @@ const SplitModePicker = ({
   tries,
 }: SplitModePickerProps) => {
   const titleId = useId();
+  // So that each one is there as soon as its option is picked.
+  useEffect(() => MODES.forEach(({ banana }) => preloadBanana(banana)), []);
   const picked = MODES.findIndex((mode) => mode.value === value);
 
   return (
     <Section>
       <BananaHeader
         id={titleId}
-        banana={MODES[picked]?.banana ?? "hugging"}
+        banana={MODES[picked]?.banana ?? "loving-it"}
         error={error}
         tries={tries}
       >
