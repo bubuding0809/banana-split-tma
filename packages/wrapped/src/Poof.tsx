@@ -1,4 +1,3 @@
-import "@fontsource/bagel-fat-one/latin-400.css";
 import "./wrapped.css";
 import type { CSSProperties } from "react";
 
@@ -33,7 +32,15 @@ const BITS = Array.from({ length: 14 }, (_, i) => {
 });
 
 /** One layer of the cloud. A darker, larger one behind gives it an outline. */
-const Cloud = ({ color, extra = 0 }: { color: string; extra?: number }) =>
+const Cloud = ({
+  color,
+  shade,
+  extra = 0,
+}: {
+  color: string;
+  shade?: string;
+  extra?: number;
+}) =>
   PUFFS.map(([x, y, size], i) => (
     <span
       key={i}
@@ -44,6 +51,7 @@ const Cloud = ({ color, extra = 0 }: { color: string; extra?: number }) =>
           height: size + extra,
           margin: -(size + extra) / 2,
           background: color,
+          boxShadow: shade,
           "--x": `${x}px`,
           "--y": `${y}px`,
         } as CSSProperties
@@ -69,16 +77,8 @@ const Poof = () => (
       />
     ))}
     <Cloud color={INK} extra={5} />
-    <Cloud color="#fffdf3" />
-    <span className="wr-poof-word wr-poof-pop">Poof!</span>
+    <Cloud color="#fffdf3" shade="inset -5px -7px 0 #f2e5bf" />
   </>
-);
-
-/** Put this on the page before the cloud, to have its letters ready. */
-export const PoofFont = () => (
-  <span aria-hidden className="wr-poof-word invisible">
-    Poof!
-  </span>
 );
 
 export default Poof;

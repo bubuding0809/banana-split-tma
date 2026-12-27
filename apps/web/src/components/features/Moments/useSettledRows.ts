@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-/** When the row goes up in smoke. Matches `vanish` in index.css. */
+/** When the row goes up in smoke. */
 export const POOF_MS = 700;
-/** Until the smoke is gone too. */
-export const SETTLED_MS = 1340;
+/** Until the smoke is gone too, also on a slow phone. */
+export const SETTLED_MS = 1400;
 
 interface Settled<Row> {
   row: Row;

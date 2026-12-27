@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PoofOver from "./PoofOver";
 
@@ -8,29 +8,34 @@ vi.mock("@telegram-apps/sdk-react", () => ({
   hapticFeedback: { impactOccurred: { ifAvailable: vi.fn() } },
 }));
 
-// One of them is only there to load the letters.
-const words = () => screen.getAllByText("Poof!").length;
+const onPoof = vi.fn();
+const cloud = () => document.querySelector(".fixed.pointer-events-none");
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
-beforeEach(() => void vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  mocks.calm = false;
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.clearAllMocks();
 });
 
-it("comes after the delay, and lets taps through", () => {
-  mocks.calm = false;
-  render(<PoofOver delay={700} />);
+it("comes together with what it hides", () => {
+  render(<PoofOver delay={700} onPoof={onPoof} />);
   wait(699);
-  expect(words()).toBe(1);
+  expect(cloud()).toBeNull();
+  expect(onPoof).not.toHaveBeenCalled();
   wait(1);
-  expect(words()).toBe(2);
-  expect(document.querySelector(".fixed.pointer-events-none")).not.toBeNull();
+  expect(cloud()).not.toBeNull();
+  expect(onPoof).toHaveBeenCalledOnce();
 });
 
 it("does not come with reduced motion", () => {
   mocks.calm = true;
-  render(<PoofOver delay={700} />);
+  render(<PoofOver delay={700} onPoof={onPoof} />);
   wait(2000);
-  expect(words()).toBe(1);
+  expect(cloud()).toBeNull();
+  expect(onPoof).not.toHaveBeenCalled();
 });

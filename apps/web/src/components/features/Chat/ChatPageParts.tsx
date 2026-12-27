@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Check, Settings } from "lucide-react";
 import {
@@ -162,58 +162,66 @@ export const BalanceRow = ({
   settled?: string | false;
   children: ReactNode;
   onClick: () => void;
-}) => (
-  <Cell
-    ref={(element: HTMLElement | null) => {
-      // CSS cannot animate from a height it does not know.
-      if (!settled)
-        element?.style.setProperty("--row-height", `${element.offsetHeight}px`);
-    }}
-    aria-disabled={!!settled || undefined}
-    className={cn(
-      settled &&
-        "animate-settle motion-reduce:animate-settle-calm only:motion-safe:animate-settle-only pointer-events-none overflow-hidden"
-    )}
-    render={
-      <button
-        type="button"
-        onClick={() => {
-          if (settled) return;
-          hapticFeedback.selectionChanged.ifAvailable();
-          onClick();
-        }}
-      />
-    }
-  >
-    <CellMedia variant={media}>
-      <span className="relative h-fit">
-        {avatar}
-        {settled && (
-          <span className="bg-success ring-card motion-safe:animate-tick absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full text-white ring-2">
-            <Check className="size-3" strokeWidth={3.5} />
-          </span>
-        )}
-      </span>
-    </CellMedia>
-    <CellContent>
-      <CellLabel
-        role={settled ? "status" : undefined}
-        className="text-muted-foreground"
-      >
-        {settled || label}
-      </CellLabel>
-      <span className={cn(settled && "struck")}>{children}</span>
-    </CellContent>
-    {settled ? (
-      <>
-        <BananaPeek name="dancing" stays className="bottom-0 right-4" />
-        <PoofOver delay={POOF_MS} />
-      </>
-    ) : (
-      <CellChevron />
-    )}
-  </Cell>
-);
+}) => {
+  const [poofed, setPoofed] = useState(false);
+  if (poofed && !settled) setPoofed(false);
+  return (
+    <Cell
+      ref={(element: HTMLElement | null) => {
+        // CSS cannot animate from a height it does not know.
+        if (!settled)
+          element?.style.setProperty(
+            "--row-height",
+            `${element.offsetHeight}px`
+          );
+      }}
+      aria-disabled={!!settled || undefined}
+      className={cn(
+        settled &&
+          "animate-settle motion-reduce:animate-settle-calm pointer-events-none overflow-hidden",
+        poofed && "animate-settle-poof only:animate-settle-poof-only"
+      )}
+      render={
+        <button
+          type="button"
+          onClick={() => {
+            if (settled) return;
+            hapticFeedback.selectionChanged.ifAvailable();
+            onClick();
+          }}
+        />
+      }
+    >
+      <CellMedia variant={media}>
+        <span className="relative h-fit">
+          {avatar}
+          {settled && (
+            <span className="bg-success ring-card motion-safe:animate-tick absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full text-white ring-2">
+              <Check className="size-3" strokeWidth={3.5} />
+            </span>
+          )}
+        </span>
+      </CellMedia>
+      <CellContent>
+        <CellLabel
+          role={settled ? "status" : undefined}
+          className="text-muted-foreground"
+        >
+          {settled || label}
+        </CellLabel>
+        <span className={cn(settled && "struck")}>{children}</span>
+      </CellContent>
+      {settled ? (
+        <>
+          <BananaPeek name="dancing" stays className="bottom-0 right-4" />
+          <PoofOver delay={POOF_MS} onPoof={() => setPoofed(true)} />
+        </>
+      ) : (
+        <CellChevron />
+      )}
+    </Cell>
+  );
+};
 
 const BalanceRowSkeleton = () => (
   <Cell aria-hidden>
