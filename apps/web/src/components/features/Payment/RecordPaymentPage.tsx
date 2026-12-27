@@ -4,6 +4,7 @@ import { useStore } from "@tanstack/react-form";
 import { useEffect, useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
+import { preloadBanana } from "@repo/wrapped/Banana";
 import AmountSection from "@/components/form/AmountSection";
 import DetailsSection from "@/components/form/DetailsSection";
 import {
@@ -15,6 +16,7 @@ import { useAppForm, useFormDraftCache } from "@/hooks";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
+import { setRowMoment } from "../Moments/rowMoment";
 import {
   isValidAmount,
   isValidDescription,
@@ -97,7 +99,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
         return;
       }
       try {
-        await createSettlement.mutateAsync({
+        const { id } = await createSettlement.mutateAsync({
           chatId,
           ...toParties(value.direction, userId, Number(counterparty.id)),
           amount: Number(value.amount),
@@ -113,6 +115,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
             counterparty
           ),
         });
+        setRowMoment({ id, kind: "new" });
       } catch (error) {
         console.error("Failed to record payment", error);
         hapticFeedback.notificationOccurred.ifAvailable("error");
@@ -132,6 +135,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
       leaveTo("transaction");
     },
   });
+  useEffect(() => preloadBanana("cash"), []);
   const finishDraft = useFormDraftCache(draftKey, form);
 
   const values = useStore(form.store, (state) => state.values);

@@ -44,6 +44,8 @@ const PayeeFormStep = withForm({
     return (
       <PersonRadioSection
         title="Who paid?"
+        // It throws your money around, or loves the friend who paid.
+        banana={payee === String(userId) ? "cash" : "loving-it"}
         value={payee}
         onValueChange={(id) => form.setFieldValue("payee", id)}
       >

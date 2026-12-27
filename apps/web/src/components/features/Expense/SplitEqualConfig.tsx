@@ -11,7 +11,6 @@ import {
 } from "@repo/ui/components/cell";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Section, SectionContent } from "@repo/ui/components/section";
-import { FormErrors } from "@/components/form/FormCells";
 import { PersonContent } from "@/components/form/PersonCells";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { withForm } from "@/hooks";
@@ -22,8 +21,8 @@ import { InvolvedHeader, plural, SummaryBar } from "./SplitParts";
 
 const SplitEqualConfig = withForm({
   ...formOpts,
-  props: { chatId: 0, error: null as string | null },
-  render: function Render({ form, chatId, error }) {
+  props: { chatId: 0 },
+  render: function Render({ form, chatId }) {
     const { amount, currency, participants, payee } = useStore(
       form.store,
       (state) => state.values
@@ -102,7 +101,6 @@ const SplitEqualConfig = withForm({
               );
             })}
           </SectionContent>
-          <FormErrors list={[error]} />
         </Section>
         <SummaryBar
           title="Split equally"

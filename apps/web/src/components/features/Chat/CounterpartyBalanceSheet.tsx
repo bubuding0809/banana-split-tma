@@ -129,6 +129,8 @@ interface Props {
   currencyMap: CurrencyMap;
   onOpenChange: (open: boolean) => void;
   onAfterMutate: () => void;
+  /** Everything is settled. Closes this too. */
+  onSettled: () => void;
 }
 
 /** Everything one person and you owe each other, across all groups. */
@@ -139,6 +141,7 @@ export function CounterpartyBalanceSheet({
   currencyMap,
   onOpenChange,
   onAfterMutate,
+  onSettled,
 }: Props) {
   const { show } = useSnackbar();
   const tUser = useSignal(initData.user);
@@ -159,9 +162,7 @@ export function CounterpartyBalanceSheet({
   const settle = trpc.expenseShare.settleAllWithUser.useMutation({
     onSuccess: () => {
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      show({ title: `Settled all with ${firstName}` });
-      onAfterMutate();
-      onOpenChange(false);
+      onSettled();
     },
     onError: (e) => {
       hapticFeedback.notificationOccurred.ifAvailable("error");

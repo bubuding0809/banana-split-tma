@@ -4,17 +4,11 @@ import { Button } from "@repo/ui/components/button";
 import {
   Cell,
   CellAction,
-  CellCaption,
   CellContent,
-  CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
-import {
-  Section,
-  SectionContent,
-  SectionFooter,
-} from "@repo/ui/components/section";
+import { Section, SectionContent } from "@repo/ui/components/section";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import type { AppConnection, ConnectedAppGroup } from "./aiApps";
 import AppLogo from "./AppLogo";
@@ -49,18 +43,22 @@ export default function AppConnectionsSheet({
       title={app.name}
     >
       <DrawerBody>
+        <div className="mb-4 grid justify-items-center gap-2 px-4 text-center">
+          <AppLogo app={app.known} className="size-14 rounded-[14px]" />
+          {app.place && (
+            <p className="text-callout text-muted-foreground break-all">
+              {app.place}
+            </p>
+          )}
+        </div>
         <Section>
           <SectionContent>
             {app.connections.map((connection) => {
               const added = `Added ${format(connection.createdAt, "d MMM yyyy")}`;
               return (
                 <Cell key={connection.id}>
-                  <CellMedia variant="avatar">
-                    <AppLogo app={app.known} />
-                  </CellMedia>
                   <CellContent>
-                    <CellTitle className="font-semibold">{app.name}</CellTitle>
-                    <CellCaption>{added}</CellCaption>
+                    <CellTitle>{added}</CellTitle>
                     <LastUsed at={connection.lastUsedAt} />
                   </CellContent>
                   <CellAction>
@@ -78,9 +76,6 @@ export default function AppConnectionsSheet({
               );
             })}
           </SectionContent>
-          {app.place && (
-            <SectionFooter className="break-all">{app.place}</SectionFooter>
-          )}
         </Section>
       </DrawerBody>
       {onAdd && (

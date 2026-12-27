@@ -51,6 +51,7 @@ interface ChatBalanceCellProps {
   balanceType: "debtor" | "creditor";
   baseCurrency: string;
   currencyMap: CurrencyMap;
+  settled: boolean;
   onClick: () => void;
 }
 
@@ -60,6 +61,7 @@ const ChatBalanceCell = ({
   balanceType,
   baseCurrency,
   currencyMap,
+  settled,
   onClick,
 }: ChatBalanceCellProps) => {
   const { data: memberInfo } = trpc.telegram.getChatMember.useQuery({
@@ -73,6 +75,7 @@ const ChatBalanceCell = ({
     <BalanceRow
       avatar={<MemberAvatar userId={member.id} />}
       label={balanceType === "debtor" ? `${name} owes you` : `You owe ${name}`}
+      settled={settled && `All square with ${name}`}
       onClick={onClick}
     >
       <span className="grid gap-0.5">

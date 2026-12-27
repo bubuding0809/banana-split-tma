@@ -29,7 +29,7 @@ const problemsOf = (values: ExpenseValues): Record<string, string> => {
     problems[String(path[0])] ??= message;
   // The schema only checks that there is some text.
   if (!problems.amount && !(Number(values.amount) > 0))
-    problems.amount = "An amount is required";
+    problems.amount = "How much was it?";
   return problems;
 };
 
@@ -60,7 +60,7 @@ const ExpenseForm = withForm({
     const submitting = useStore(form.store, (state) => state.isSubmitting);
     // How often the user tried to go on from the first and the last step.
     const [amountTries, setAmountTries] = useState(0);
-    const [splitTried, setSplitTried] = useState(false);
+    const [splitTries, setSplitTries] = useState(0);
     const [pickingCategory, setPickingCategory] = useState(() =>
       consumePickerReopen(chatId)
     );
@@ -83,7 +83,7 @@ const ExpenseForm = withForm({
             ? Boolean(currentProblems.payee)
             : splitProblem(current) !== null;
       if (step === 0) setAmountTries((tries) => tries + 1);
-      if (step === 2) setSplitTried(true);
+      if (step === 2) setSplitTries((tries) => tries + 1);
       hapticFeedback.notificationOccurred.ifAvailable(
         blocked ? "warning" : "success"
       );
@@ -124,7 +124,7 @@ const ExpenseForm = withForm({
           <SplitModeFormStep
             form={form}
             chatId={chatId}
-            showProblem={splitTried}
+            tries={splitTries}
             submitText={submitText}
             onSubmit={handleNext}
           />

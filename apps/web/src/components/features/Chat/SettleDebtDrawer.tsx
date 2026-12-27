@@ -40,6 +40,8 @@ interface SettleDebtDrawerProps {
   member: Member;
   /** Negative when you owe `member`, positive when they owe you. */
   balance: { currency: string; amount: number };
+  /** Closes this too. `refreshed` is when the new balances are there. */
+  onSettled: (refreshed: Promise<unknown>) => void;
 }
 
 /** Settles one currency with one person. */
@@ -49,6 +51,7 @@ const SettleDebtDrawer = ({
   chatId,
   member,
   balance,
+  onSettled,
 }: SettleDebtDrawerProps) => {
   const { show } = useSnackbar();
   const trpcUtils = trpc.useUtils();
@@ -76,18 +79,17 @@ const SettleDebtDrawer = ({
   const phoneNumber = youOwe ? memberData?.phoneNumber : undefined;
 
   // * Mutations =================================================================================
-  const invalidateBalances = () => {
-    trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
-    trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
-    trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
-  };
+  const invalidateBalances = () =>
+    Promise.all([
+      trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId }),
+      trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId }),
+      trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+    ]);
 
   const settleMutation = trpc.settlement.createSettlement.useMutation({
     onSuccess: () => {
-      invalidateBalances();
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      show({ title: `Settled with ${member.firstName}` });
-      onOpenChange(false);
+      onSettled(invalidateBalances());
     },
     onError: (error) => {
       console.error("Error creating settlement:", error);
@@ -259,7 +261,7 @@ const SettleDebtDrawer = ({
           counterpartyName={member.firstName}
           onOpenChange={setMoveOpen}
           onAfterMutate={() => {
-            invalidateBalances();
+            void invalidateBalances();
             onOpenChange(false);
           }}
         />

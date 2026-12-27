@@ -6,6 +6,7 @@ import {
   type Ref,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from "react";
@@ -16,11 +17,15 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { cn } from "@repo/ui/lib/utils";
+import { prefersCalm } from "@repo/wrapped/Banana";
+import { Thump } from "@repo/wrapped/Poof";
 import type {
   CombinedTransaction,
   GroupedTransactions,
 } from "@/types/transaction.types";
 import { formatMonthKey } from "@/utils/date";
+import BananaPeek from "../Moments/BananaPeek";
+import type { RowMoment } from "../Moments/rowMoment";
 import ChatExpenseCell from "./ChatExpenseCell";
 import ChatSettlementCell from "./ChatSettlementCell";
 import ChatTransferCell from "./ChatTransferCell";
@@ -29,6 +34,11 @@ import { TransactionRowSkeleton } from "./TransactionRow";
 export interface TransactionListRef {
   /** False when the filters hide it. */
   scrollToTransaction: (transactionId: string) => boolean;
+  /** Only scrolls when it is out of sight. False when the filters hide it. */
+  revealTransaction: (
+    transactionId: string,
+    behavior?: ScrollBehavior
+  ) => boolean;
   /** Scrolls to the heading of a month. False when the filters hide it. */
   scrollToMonth: (monthKey: string) => boolean;
 }
@@ -47,6 +57,8 @@ type ListItem =
     };
 
 const ROW_HEIGHT = 66;
+/** What the spending bar and a snackbar cover at the bottom of the screen. */
+const COVERED = 140;
 const SIZES: Record<ListItem["type"], number> = {
   top: 76,
   loading: 6 * ROW_HEIGHT,
@@ -66,6 +78,8 @@ interface TransactionListProps {
   chatRows: ChatCategoryRow[];
   selectedId?: string;
   flashIds: string[];
+  /** What just happened to one of them. Its row shows it. */
+  moment?: RowMoment;
   /** Scrolls with the list, above it. */
   top?: ReactNode;
   empty: ReactNode;
@@ -83,6 +97,7 @@ const TransactionList = ({
   chatRows,
   selectedId,
   flashIds,
+  moment,
   top,
   empty,
   onOpen,
@@ -136,14 +151,30 @@ const TransactionList = ({
       virtualizer.scrollToIndex(index, { align });
       return true;
     };
+    const indexOf = (id: string) =>
+      items.findIndex(
+        (item) => item.type === "transaction" && item.transaction.id === id
+      );
     return {
-      scrollToTransaction: (id) =>
-        scrollTo(
-          items.findIndex(
-            (item) => item.type === "transaction" && item.transaction.id === id
-          ),
-          "center"
-        ),
+      scrollToTransaction: (id) => scrollTo(indexOf(id), "center"),
+      revealTransaction: (id, behavior) => {
+        const index = indexOf(id);
+        const list = parentRef.current;
+        const row = virtualizer.measurementsCache[index];
+        if (!list || !row) return scrollTo(index, "center");
+        const isCovered = () =>
+          list.getBoundingClientRect().top + row.end - list.scrollTop >
+          window.innerHeight - COVERED;
+        if (row.start < list.scrollTop || isCovered())
+          scrollTo(index, "center");
+        // The list itself goes on below the screen when the page is at its top.
+        if (isCovered())
+          list.scrollIntoView({
+            block: "end",
+            behavior: prefersCalm() ? "auto" : behavior,
+          });
+        return true;
+      },
       scrollToMonth: (monthKey) =>
         scrollTo(
           items.findIndex(
@@ -197,6 +228,41 @@ const TransactionList = ({
     };
   }, [virtualizer, items, onVisibleMonthChange]);
 
+  const momentIndex = moment
+    ? items.findIndex(
+        (item) =>
+          item.type === "transaction" && item.transaction.id === moment.id
+      )
+    : -1;
+  const isNew = moment?.kind === "new";
+  const isDeleted = moment?.kind === "deleted";
+
+  // Where the rows are while a deleted one is on its way out. Once it is gone,
+  // the ones below close up from there.
+  const placesRef = useRef<Map<unknown, number>>(undefined);
+  const isLeaving = isDeleted && momentIndex !== -1;
+  useLayoutEffect(() => {
+    const rows = virtualizer.getVirtualItems();
+    if (isLeaving) {
+      placesRef.current = new Map(rows.map(({ key, start }) => [key, start]));
+      return;
+    }
+    const places = placesRef.current;
+    placesRef.current = undefined;
+    if (!places || prefersCalm()) return;
+    for (const { key, index, start } of rows) {
+      const gap = (places.get(key) ?? start) - start;
+      if (gap <= 0) continue;
+      // Not `transform`, which is where the list puts a row.
+      parentRef.current
+        ?.querySelector(`[data-index="${index}"]`)
+        ?.animate?.([{ translate: `0 ${gap}px` }, { translate: "0 0" }], {
+          duration: 260,
+          easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+        });
+    }
+  });
+
   const renderItem = (item: ListItem) => {
     switch (item.type) {
       case "top":
@@ -215,7 +281,18 @@ const TransactionList = ({
         return empty;
       case "header":
         return (
-          <SectionHeader variant="title" className="mx-4">
+          <SectionHeader
+            variant="title"
+            className={cn(
+              "mx-4",
+              // Goes with the only row of its month.
+              isLeaving &&
+                groupedTransactions[item.monthKey].every(
+                  ({ id }) => id === moment.id
+                ) &&
+                "animate-toss-calm"
+            )}
+          >
             {formatMonthKey(item.monthKey)}
           </SectionHeader>
         );
@@ -230,6 +307,7 @@ const TransactionList = ({
             sortBy={sortBy}
             chatRows={chatRows}
             selected={item.transaction.id === selectedId}
+            moment={item.transaction.id === moment?.id ? moment : undefined}
             flash={flashIds.includes(item.transaction.id)}
             onOpen={onOpen}
           />
@@ -261,10 +339,45 @@ const TransactionList = ({
               key={row.key}
               ref={virtualizer.measureElement}
               data-index={row.index}
-              className="absolute inset-x-0 top-0 flow-root"
+              className={cn(
+                "absolute inset-x-0 top-0 flow-root",
+                row.index === momentIndex && "z-10",
+                // The rows below make room.
+                isNew &&
+                  momentIndex !== -1 &&
+                  row.index > momentIndex &&
+                  "motion-safe:animate-make-room"
+              )}
               style={{ transform: `translateY(${row.start}px)` }}
             >
+              {row.index === momentIndex &&
+                !isDeleted &&
+                item.type === "transaction" && (
+                  <BananaPeek
+                    name={
+                      !isNew
+                        ? "wise-elder"
+                        : item.transaction.type === "expense"
+                          ? "loving-it"
+                          : "cash"
+                    }
+                    className="bottom-full right-8"
+                  />
+                )}
               {renderItem(item)}
+              {row.index === momentIndex &&
+                isNew &&
+                item.type === "transaction" && (
+                  <div
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-x-4 top-0 -z-10 motion-reduce:hidden",
+                      item.last ? "bottom-6" : "bottom-0"
+                    )}
+                  >
+                    <Thump />
+                  </div>
+                )}
             </div>
           );
         })}
@@ -282,6 +395,7 @@ interface TransactionItemProps {
   sortBy: "date" | "createdAt";
   chatRows: ChatCategoryRow[];
   selected: boolean;
+  moment?: RowMoment;
   flash: boolean;
   onOpen: (transaction: CombinedTransaction) => void;
 }
@@ -294,6 +408,7 @@ const TransactionItem = memo(
     first,
     last,
     chatRows,
+    moment,
     onOpen,
     ...state
   }: TransactionItemProps) => {
@@ -302,13 +417,19 @@ const TransactionItem = memo(
       separator: !first,
       onOpen: () => onOpen(transaction),
     };
+    const { kind, before } = moment ?? {};
     return (
       <div
         data-transaction-id={transaction.id}
+        inert={kind === "deleted"}
         className={cn(
           "bg-card mx-4 overflow-hidden",
           first && "rounded-t-card",
-          last && "rounded-b-card mb-6"
+          last && "rounded-b-card mb-6",
+          kind === "new" &&
+            "animate-land motion-reduce:animate-land-calm motion-safe:**:data-[slot=cell-media]:animate-hop",
+          kind === "edited" && "animate-press motion-reduce:animate-land-calm",
+          kind === "deleted" && "animate-toss motion-reduce:animate-toss-calm"
         )}
       >
         {transaction.type === "expense" && (
@@ -317,6 +438,10 @@ const TransactionItem = memo(
             expense={transaction}
             categoryEmoji={
               resolveCategory(transaction.categoryId, chatRows)?.emoji
+            }
+            before={before}
+            oldEmoji={
+              before && resolveCategory(before.categoryId, chatRows)?.emoji
             }
           />
         )}

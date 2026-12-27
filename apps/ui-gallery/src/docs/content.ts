@@ -177,6 +177,15 @@ export const COMPONENT_GROUPS: { title: string; pages: ComponentPage[] }[] = [
         ],
       },
       {
+        id: "number-pad",
+        title: "Number pad",
+        text: "Keys for an amount, always in view.",
+        tips: [
+          'Give the amount input inputMode="none", so the phone does not open its own keyboard too.',
+          "Hide it while another field has the focus.",
+        ],
+      },
+      {
         id: "date-input",
         title: "Date input",
         text: "Shows a date or time your way and opens the phone's own picker.",

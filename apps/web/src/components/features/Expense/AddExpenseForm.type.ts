@@ -39,11 +39,11 @@ const RecurrenceForm = z
 // below so consumers that need .shape access (e.g. AmountFormStep reading
 // description maxLength) can still reach it. ZodEffects has no .shape.
 export const expenseFormBaseSchema = z.object({
-  amount: z.string().min(1, "An amount is required"),
+  amount: z.string().min(1, "How much was it?"),
   currency: z.string().min(3).max(3, "Currency code must be 3 characters"),
   description: z
     .string()
-    .min(1, "A Description is required")
+    .min(1, "Give me a word or two!")
     .max(60, "Description is too long"),
   date: z
     .string()
@@ -103,7 +103,7 @@ export const expenseFormSchema = expenseFormBaseSchema
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["recurrence"],
-        message: `End date must be on or after ${format(next, "d MMM yyyy")} (the next occurrence)`,
+        message: `End date must be on or after ${format(next, "d MMM yyyy")}`,
       });
     }
   });

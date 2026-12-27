@@ -7,11 +7,6 @@ import {
   CellTitle,
 } from "@repo/ui/components/cell";
 import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
-import {
   CATEGORY_TITLES,
   CategoryPickerSheet,
 } from "@/components/features/Category";
@@ -19,7 +14,7 @@ import { ClearableCell } from "@/components/form/FormCells";
 import { useChatCategories } from "@/hooks/useChatCategories";
 import { markPickerForReopen } from "./categoryPickerReopen";
 
-interface CategorySectionProps {
+interface CategoryRowProps {
   chatId: number;
   categoryId: string | null;
   onPick: (categoryId: string | null) => void;
@@ -27,13 +22,14 @@ interface CategorySectionProps {
   onPickerOpenChange: (open: boolean) => void;
 }
 
-const CategorySection = ({
+/** A row for a `SectionContent`, with the picker it opens. */
+const CategoryRow = ({
   chatId,
   categoryId,
   onPick,
   pickerOpen,
   onPickerOpenChange,
-}: CategorySectionProps) => {
+}: CategoryRowProps) => {
   const navigate = useNavigate();
   const { visible, resolve } = useChatCategories(chatId);
   const picked = resolve(categoryId);
@@ -51,30 +47,27 @@ const CategorySection = ({
   };
 
   return (
-    <Section>
-      <SectionHeader>Category</SectionHeader>
-      <SectionContent>
-        <ClearableCell
-          tone={picked ? undefined : "primary"}
-          onClick={() => onPickerOpenChange(true)}
-          clearLabel="Clear category"
-          onClear={picked ? () => onPick(null) : undefined}
-        >
-          {picked ? (
-            <CellMedia aria-hidden variant="emoji">
-              {picked.emoji}
-            </CellMedia>
-          ) : (
-            <CellMedia>
-              <Plus strokeWidth={1.8} />
-            </CellMedia>
-          )}
-          <CellContent>
-            <CellTitle>{picked?.title ?? "Pick a category"}</CellTitle>
-          </CellContent>
-          {!picked && <CellChevron />}
-        </ClearableCell>
-      </SectionContent>
+    <>
+      <ClearableCell
+        tone={picked ? undefined : "primary"}
+        onClick={() => onPickerOpenChange(true)}
+        clearLabel="Clear category"
+        onClear={picked ? () => onPick(null) : undefined}
+      >
+        {picked ? (
+          <CellMedia aria-hidden variant="emoji">
+            {picked.emoji}
+          </CellMedia>
+        ) : (
+          <CellMedia>
+            <Plus strokeWidth={1.8} />
+          </CellMedia>
+        )}
+        <CellContent>
+          <CellTitle>{picked?.title ?? "Pick a category"}</CellTitle>
+        </CellContent>
+        {!picked && <CellChevron />}
+      </ClearableCell>
       <CategoryPickerSheet
         open={pickerOpen}
         onOpenChange={onPickerOpenChange}
@@ -94,8 +87,8 @@ const CategorySection = ({
           )
         }
       />
-    </Section>
+    </>
   );
 };
 
-export default CategorySection;
+export default CategoryRow;
