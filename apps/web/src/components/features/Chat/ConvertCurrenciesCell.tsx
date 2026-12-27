@@ -3,15 +3,16 @@ import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChipButton } from "@repo/ui/components/chip-group";
 import { Separator } from "@repo/ui/components/separator";
-import { sumDecimals, toNumber } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import ConvertCurrenciesDrawer from "./ConvertCurrenciesDrawer";
+import ConvertCurrenciesDrawer, {
+  type ConversionHandlers,
+} from "./ConvertCurrenciesDrawer";
 
-interface Props {
+interface Props extends ConversionHandlers {
   chatId: number;
 }
 
-export default function ConvertCurrenciesCell({ chatId }: Props) {
+export default function ConvertCurrenciesCell({ chatId, ...handlers }: Props) {
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
   const [open, setOpen] = useState(false);
@@ -28,15 +29,7 @@ export default function ConvertCurrenciesCell({ chatId }: Props) {
       baseCurrency
         ? (currencies ?? [])
             .filter(({ currency }) => currency.code !== baseCurrency)
-            .map(({ currency, debtors, creditors }) => ({
-              ...currency,
-              // Creditors are negative: it is what you owe them.
-              net: toNumber(
-                sumDecimals(
-                  [...debtors, ...creditors].map(({ balance }) => balance)
-                ).toDecimalPlaces(2)
-              ),
-            }))
+            .map(({ currency }) => currency)
         : [],
     [currencies, baseCurrency]
   );
@@ -78,7 +71,8 @@ export default function ConvertCurrenciesCell({ chatId }: Props) {
         open={open}
         onOpenChange={setOpen}
         baseCurrency={baseCurrency}
-        foreign={foreign}
+        foreign={foreign.map(({ code }) => code)}
+        {...handlers}
       />
     </>
   );

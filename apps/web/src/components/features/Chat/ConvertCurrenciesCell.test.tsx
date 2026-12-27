@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { trpcMock } from "@/test/trpcMock";
@@ -16,10 +22,15 @@ const currency = (code: string, name: string, countryCode: string) => ({
 const SGD = currency("SGD", "Singapore Dollar", "SG");
 const JPY = currency("JPY", "Japanese Yen", "JP");
 
+const handlers = {
+  onStart: vi.fn(),
+  onFailed: vi.fn(),
+  onConverted: vi.fn(),
+};
 const show = () =>
   render(
     <SnackbarProvider>
-      <ConvertCurrenciesCell chatId={-100} />
+      <ConvertCurrenciesCell chatId={-100} {...handlers} />
     </SnackbarProvider>
   );
 const openSheet = () =>
@@ -35,7 +46,6 @@ describe("ConvertCurrenciesCell", () => {
   beforeEach(() => {
     trpcMock.queries["chat.getChat"] = { baseCurrency: "SGD", threadId: 7 };
     trpcMock.queries["currency.getSupportedCurrencies"] = [SGD, JPY];
-    trpcMock.queries["currency.getCurrentRate"] = { rate: 0.01 };
     trpcMock.queries["currency.getCurrenciesWithBalance"] = [
       { currency: SGD, debtors: [], creditors: [] },
       {
@@ -48,9 +58,10 @@ describe("ConvertCurrenciesCell", () => {
   afterEach(() => {
     cleanup();
     trpcMock.reset();
+    vi.clearAllMocks();
   });
 
-  it("shows what it does to my balance, and then does it", async () => {
+  it("says what it does, does it, and closes itself", async () => {
     const mutation = trpcMock.onMutation("expense.convertCurrencyBulk", {
       convertedExpenses: 2,
       convertedSettlements: 1,
@@ -58,10 +69,9 @@ describe("ConvertCurrenciesCell", () => {
     });
     show();
     openSheet();
-    expect(await screen.findByText("1 SGD = 100 JPY today")).toBeDefined();
-    expect(screen.getByText("What you owe")).toBeDefined();
-    expect(screen.getByText(/2,500\.00/)).toBeDefined();
-    expect(screen.getByText(/25\.00/)).toBeDefined();
+    expect(await screen.findByText(/Every JPY amount/)).toBeDefined();
+    // No amounts or rates.
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/\d/);
     expect(mutation).not.toHaveBeenCalled();
 
     await convert();
@@ -69,9 +79,6 @@ describe("ConvertCurrenciesCell", () => {
       await screen.findByText("Bye JPY, hello SGD!", undefined, {
         timeout: 2000,
       })
-    ).toBeDefined();
-    expect(
-      screen.getByText("2 expenses and 1 payment converted")
     ).toBeDefined();
     expect(mutation).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -82,6 +89,14 @@ describe("ConvertCurrenciesCell", () => {
         sendNotification: true,
       })
     );
+    expect(handlers.onStart).toHaveBeenCalledOnce();
+    await waitFor(() => expect(handlers.onConverted).toHaveBeenCalledOnce(), {
+      timeout: 2500,
+    });
+    expect(handlers.onConverted.mock.calls[0]?.[0]).toEqual({
+      from: "JPY",
+      to: "SGD",
+    });
   });
 
   it("goes back to the choice when it fails", async () => {
@@ -92,6 +107,8 @@ describe("ConvertCurrenciesCell", () => {
     openSheet();
     await convert();
     expect(await screen.findByText("Server is down")).toBeDefined();
+    expect(handlers.onFailed).toHaveBeenCalledOnce();
+    expect(handlers.onConverted).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "Convert JPY to SGD" })
     ).toBeDefined();

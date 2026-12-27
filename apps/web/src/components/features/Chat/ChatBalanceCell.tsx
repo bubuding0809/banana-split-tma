@@ -1,6 +1,9 @@
 import type { RouterOutputs } from "@dko/trpc";
+import type { CSSProperties } from "react";
 import MemberAvatar from "@/components/ui/MemberAvatar";
+import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
+import type { ConversionStep } from "../Moments/useConversionMoment";
 import BalanceAmount from "./BalanceAmount";
 import { BalanceRow } from "./ChatPageParts";
 
@@ -45,6 +48,27 @@ const BalanceEntry = ({
   );
 };
 
+/** How one amount moves when a currency goes into another. */
+const entryMoment = (
+  balances: CurrencyBalance[],
+  index: number,
+  conversion?: ConversionStep
+) => {
+  if (!conversion) return {};
+  const { from, to, phase } = conversion;
+  const { currency } = balances[index]!;
+  if (phase === "land")
+    return { className: cn(currency === to && "animate-absorbed origin-left") };
+  if (currency !== from) return {};
+  const target = balances.findIndex((other) => other.currency === to);
+  return {
+    // Into the amount it joins, or it turns over when there is none yet.
+    className:
+      target < 0 ? "animate-turn-over" : "animate-absorb grid origin-left",
+    style: { "--rows": target - index } as CSSProperties,
+  };
+};
+
 interface ChatBalanceCellProps {
   chatId: number;
   member: MemberWithBalances;
@@ -52,6 +76,8 @@ interface ChatBalanceCellProps {
   baseCurrency: string;
   currencyMap: CurrencyMap;
   settled: boolean;
+  /** While one of these currencies is converted into another. */
+  conversion?: ConversionStep;
   onClick: () => void;
 }
 
@@ -62,6 +88,7 @@ const ChatBalanceCell = ({
   baseCurrency,
   currencyMap,
   settled,
+  conversion,
   onClick,
 }: ChatBalanceCellProps) => {
   const { data: memberInfo } = trpc.telegram.getChatMember.useQuery({
@@ -79,13 +106,18 @@ const ChatBalanceCell = ({
       onClick={onClick}
     >
       <span className="grid gap-0.5">
-        {member.balances.map((balance) => (
-          <BalanceEntry
+        {member.balances.map((balance, index) => (
+          <span
             key={balance.currency}
-            balance={balance}
-            baseCurrency={baseCurrency}
-            currencyMap={currencyMap}
-          />
+            data-balance={`${member.id}-${balance.currency}`}
+            {...entryMoment(member.balances, index, conversion)}
+          >
+            <BalanceEntry
+              balance={balance}
+              baseCurrency={baseCurrency}
+              currencyMap={currencyMap}
+            />
+          </span>
         ))}
       </span>
     </BalanceRow>
