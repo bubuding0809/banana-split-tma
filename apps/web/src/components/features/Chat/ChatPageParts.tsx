@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Check, Settings } from "lucide-react";
 import {
@@ -152,6 +152,7 @@ export const BalanceRow = ({
   media = "avatar",
   label,
   settled = false,
+  moment = {},
   children,
   onClick,
 }: {
@@ -160,6 +161,8 @@ export const BalanceRow = ({
   label: string;
   /** What the label says from then on. */
   settled?: string | false;
+  /** How it moves with the rows around it. */
+  moment?: { className?: string; style?: CSSProperties };
   children: ReactNode;
   onClick: () => void;
 }) => {
@@ -169,14 +172,16 @@ export const BalanceRow = ({
     <Cell
       ref={(element: HTMLElement | null) => {
         // CSS cannot animate from a height it does not know.
-        if (!settled)
+        if (!settled && !moment.className)
           element?.style.setProperty(
             "--row-height",
             `${element.offsetHeight}px`
           );
       }}
       aria-disabled={!!settled || undefined}
+      style={moment.style}
       className={cn(
+        moment.className,
         settled &&
           "animate-settle motion-reduce:animate-settle-calm pointer-events-none overflow-hidden",
         poofed && "animate-settle-poof only:animate-settle-poof-only"

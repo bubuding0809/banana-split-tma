@@ -1,17 +1,21 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { CalendarArrowUp, ChevronsUpDown } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { format } from "date-fns";
 import type { RouterOutputs } from "@dko/trpc";
 import { Badge } from "@repo/ui/components/badge";
 import {
   Cell,
   CellAction,
+  CellAside,
+  CellCaption,
   CellContent,
   CellControl,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
 import { Checkbox } from "@repo/ui/components/checkbox";
+import { Chip, ChipButton, ChipGroup } from "@repo/ui/components/chip-group";
 import { DrawerBody } from "@repo/ui/components/drawer";
 import {
   DropdownMenu,
@@ -33,15 +37,18 @@ import { useMemberName } from "@/hooks/useMemberName";
 import {
   compareDatesDesc,
   formatDateKey,
-  formatExpenseDateCompact,
   formatJumpToDate,
   formatMonthKey,
 } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { compareTransactions } from "@/utils/transactionHelpers";
-import { RelationAside, relationOf, RowDetails } from "../Chat/ExpenseRowParts";
+import { RowDetails } from "../Chat/ExpenseRowParts";
+import { matchPick, type QuickPick } from "./quickPicks";
 
 type Expense = RouterOutputs["expense"]["getExpenseByChat"][number];
+
+/** Jumping is for a long list. */
+const JUMP_FROM_DAYS = 8;
 
 interface ExpenseRowProps {
   expense: Expense;
@@ -61,15 +68,15 @@ const ExpenseRow = memo(
     lit,
     onToggle,
   }: ExpenseRowProps) => {
-    const { currency, date, description, id } = expense;
+    const { currency, description, id } = expense;
     const payer = useMemberName(expense.chatId, expense.payerId);
+    const share = expense.shares.find((s) => s.userId === userId)?.amount;
     return (
       <Cell
-        data-day={formatDateKey(new Date(date))}
         selected={picked}
         // A chat can have hundreds of expenses. Rows off screen are not drawn.
         className={cn(
-          "scroll-mt-28 py-3 transition-colors duration-300 [contain-intrinsic-size:auto_66px] [content-visibility:auto]",
+          "py-3 transition-colors duration-300 [contain-intrinsic-size:auto_66px] [content-visibility:auto]",
           lit && "bg-primary/25"
         )}
         render={<label />}
@@ -89,46 +96,64 @@ const ExpenseRow = memo(
             {description}
           </CellTitle>
           <RowDetails
-            details={[
-              // The checkbox takes space, and the user's own part is on the right.
-              ...(relationOf(expense, userId).amount === undefined
-                ? [formatCurrencyWithCode(expense.amount, currency)]
-                : []),
-              formatExpenseDateCompact(new Date(date)),
-            ]}
+            details={[formatCurrencyWithCode(expense.amount, currency)]}
           >
             {payer.firstName}
           </RowDetails>
         </CellContent>
-        <RelationAside expense={expense} userId={userId} />
+        <CellAside className="gap-0.5">
+          {share ? (
+            <>
+              <span>{formatCurrencyWithCode(share, currency)}</span>
+              <CellCaption>your share</CellCaption>
+            </>
+          ) : (
+            <CellCaption>not yours</CellCaption>
+          )}
+        </CellAside>
       </Cell>
     );
   }
 );
 ExpenseRow.displayName = "ExpenseRow";
 
-/** The days that have expenses, by month. Newest first, like the list. */
-const groupDays = (sorted: Expense[]) => {
-  const months = new Map<string, string[]>();
-  for (const day of new Set(
-    sorted.map(({ date }) => formatDateKey(new Date(date)))
+/** Newest day first. */
+const groupByDay = (expenses: Expense[]) => {
+  const days = new Map<string, Expense[]>();
+  for (const expense of [...expenses].sort((a, b) =>
+    compareTransactions(a, b, "date", compareDatesDesc)
   )) {
+    const day = formatDateKey(new Date(expense.date));
+    const known = days.get(day);
+    if (known) known.push(expense);
+    else days.set(day, [expense]);
+  }
+  return [...days];
+};
+
+const groupByMonth = (days: string[]) => {
+  const months = new Map<string, string[]>();
+  for (const day of days) {
     const month = day.slice(0, 7);
     months.set(month, [...(months.get(month) ?? []), day]);
   }
   return [...months];
 };
 
+const dateOf = (day: string) => new Date(`${day}T00:00:00`);
+
 interface ExpensePickerProps {
   chatId: number;
   expenses: Expense[];
-  picked: string[];
+  picks: QuickPick[];
+  picked: ReadonlySet<string>;
   onChange: (update: (picked: string[]) => string[]) => void;
 }
 
 const ExpensePicker = ({
   chatId,
   expenses,
+  picks,
   picked,
   onChange,
 }: ExpensePickerProps) => {
@@ -139,16 +164,9 @@ const ExpensePicker = ({
   const target = useRef<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
 
-  const sorted = useMemo(
-    () =>
-      [...expenses].sort((a, b) =>
-        compareTransactions(a, b, "date", compareDatesDesc)
-      ),
-    [expenses]
-  );
-  const months = useMemo(() => groupDays(sorted), [sorted]);
-  const pickedIds = useMemo(() => new Set(picked), [picked]);
-  const every = sorted.every(({ id }) => pickedIds.has(id));
+  const days = useMemo(() => groupByDay(expenses), [expenses]);
+  const months = useMemo(() => groupByMonth(days.map(([day]) => day)), [days]);
+  const current = matchPick(picks, picked);
 
   const handleToggle = useCallback(
     (id: string, checked: boolean) => {
@@ -183,53 +201,74 @@ const ExpensePicker = ({
   };
 
   return (
-    <SectionContent ref={list}>
-      <Cell tone="primary" render={<label />}>
-        <CellMedia>
-          <Checkbox
-            aria-label="Select all expenses"
-            checked={every}
-            indeterminate={picked.length > 0 && !every}
-            onCheckedChange={() => {
-              hapticFeedback.impactOccurred.ifAvailable("light");
-              onChange(() => (every ? [] : sorted.map(({ id }) => id)));
-            }}
-          />
-        </CellMedia>
-        <CellContent>
-          <CellTitle>Select all expenses</CellTitle>
-        </CellContent>
-      </Cell>
-      <Cell
-        tone="primary"
-        render={
-          <button
-            type="button"
+    <div ref={list}>
+      <ChipGroup
+        scroll
+        aria-label="Quick picks"
+        className="mb-3 px-4"
+        value={current ? [current.key] : []}
+        onValueChange={([key]) => {
+          hapticFeedback.impactOccurred.ifAvailable("light");
+          onChange(() => picks.find((pick) => pick.key === key)?.ids ?? []);
+        }}
+      >
+        {picks.map(({ key, label }) => (
+          <Chip key={key} value={key} variant="card">
+            {label}
+          </Chip>
+        ))}
+        {days.length >= JUMP_FROM_DAYS && (
+          <ChipButton
+            variant="card"
             onClick={() => {
               hapticFeedback.impactOccurred.ifAvailable("light");
               setJumping(true);
             }}
-          />
-        }
-      >
-        <CellMedia>
-          <CalendarArrowUp strokeWidth={1.8} />
-        </CellMedia>
-        <CellContent>
-          <CellTitle>Jump to date</CellTitle>
-        </CellContent>
-      </Cell>
-      {sorted.map((expense) => (
-        <ExpenseRow
-          key={expense.id}
-          expense={expense}
-          userId={userId}
-          emoji={resolve(expense.categoryId)?.emoji}
-          picked={pickedIds.has(expense.id)}
-          lit={litDay === formatDateKey(new Date(expense.date))}
-          onToggle={handleToggle}
-        />
-      ))}
+          >
+            <CalendarArrowUp />
+            Jump to date
+          </ChipButton>
+        )}
+      </ChipGroup>
+      {days.map(([day, items]) => {
+        const every = items.every(({ id }) => picked.has(id));
+        const label = format(dateOf(day), "EEE, d MMM yyyy");
+        return (
+          <Section key={day} data-day={day} className="scroll-mt-32">
+            <SectionHeader>
+              {label}
+              <button
+                type="button"
+                aria-label={`${every ? "Clear" : "Select"} ${label}`}
+                className="text-primary relative cursor-pointer font-medium outline-none before:absolute before:-inset-x-4 before:-inset-y-3 focus-visible:underline active:opacity-60"
+                onClick={() => {
+                  hapticFeedback.impactOccurred.ifAvailable("light");
+                  const ids = items.map(({ id }) => id);
+                  onChange((all) => {
+                    const others = all.filter((id) => !ids.includes(id));
+                    return every ? others : [...others, ...ids];
+                  });
+                }}
+              >
+                {every ? "Clear" : "Select"}
+              </button>
+            </SectionHeader>
+            <SectionContent>
+              {items.map((expense) => (
+                <ExpenseRow
+                  key={expense.id}
+                  expense={expense}
+                  userId={userId}
+                  emoji={resolve(expense.categoryId)?.emoji}
+                  picked={picked.has(expense.id)}
+                  lit={litDay === day}
+                  onToggle={handleToggle}
+                />
+              ))}
+            </SectionContent>
+          </Section>
+        );
+      })}
       <TelegramDrawer
         open={jumping}
         onOpenChange={setJumping}
@@ -240,12 +279,12 @@ const ExpensePicker = ({
           <Section>
             <SectionHeader>Choose via a month</SectionHeader>
             <SectionContent>
-              {months.map(([month, days]) => (
+              {months.map(([month, dates]) => (
                 <DropdownMenu key={month}>
                   <Cell
                     render={
                       <DropdownMenuTrigger
-                        aria-label={`${formatMonthKey(month)}, ${days.length} ${days.length === 1 ? "date" : "dates"}`}
+                        aria-label={`${formatMonthKey(month)}, ${dates.length} ${dates.length === 1 ? "date" : "dates"}`}
                       />
                     }
                   >
@@ -253,12 +292,12 @@ const ExpensePicker = ({
                       <CellTitle>{formatMonthKey(month)}</CellTitle>
                     </CellContent>
                     <CellAction>
-                      <Badge>{days.length}</Badge>
+                      <Badge>{dates.length}</Badge>
                       <ChevronsUpDown className="size-4" />
                     </CellAction>
                   </Cell>
                   <DropdownMenuContent>
-                    {days.map((day) => (
+                    {dates.map((day) => (
                       <DropdownMenuItem
                         key={day}
                         onClick={() => {
@@ -267,7 +306,7 @@ const ExpensePicker = ({
                           setJumping(false);
                         }}
                       >
-                        {formatJumpToDate(new Date(`${day}T00:00:00`))}
+                        {formatJumpToDate(dateOf(day))}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -277,7 +316,7 @@ const ExpensePicker = ({
           </Section>
         </DrawerBody>
       </TelegramDrawer>
-    </SectionContent>
+    </div>
   );
 };
 

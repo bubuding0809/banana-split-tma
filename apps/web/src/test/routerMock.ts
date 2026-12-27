@@ -17,15 +17,16 @@ const subscribe = (listener: () => void) => {
 };
 
 type Update = {
-  search: (prev: Record<string, unknown>) => Record<string, unknown>;
+  /** A function changes this page's own params. */
+  search: unknown;
 };
 export const getRouteApi = () => ({
   useSearch: () => useSyncExternalStore(subscribe, () => router.search),
-  useNavigate:
-    () =>
-    ({ search }: Update) => {
-      router.search = search(router.search);
-      listeners.forEach((listener) => listener());
-    },
+  useNavigate: () => (update: Update) => {
+    const { search } = update;
+    if (typeof search !== "function") return router.leave(update);
+    router.search = search(router.search);
+    listeners.forEach((listener) => listener());
+  },
 });
 export const useNavigate = () => router.leave;
