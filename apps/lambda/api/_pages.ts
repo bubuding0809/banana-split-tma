@@ -122,7 +122,7 @@ const claudePage = (
 <p>Check what Claude is about to do before you approve it, above all when it deletes something or messages other people.</p>
 
 <h2>Disconnect</h2>
-<p>In Banana Splitz, open Settings, then Connected apps. Tap Disconnect next to Claude. It loses access right away.</p>
+<p>In Banana Splitz, open Settings, then Connected apps. Tap Claude, then Disconnect. It loses access right away.</p>
 
 <h2 id="problems">If something goes wrong</h2>
 <ul>
