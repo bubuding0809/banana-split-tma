@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { Settings } from "lucide-react";
+import { Check, Settings } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -23,6 +23,7 @@ import {
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { cn } from "@repo/ui/lib/utils";
+import BananaPeek from "../Moments/BananaPeek";
 
 /** Parts shared by the group page and the personal page. */
 
@@ -140,34 +141,72 @@ export const ViewTabs = <Value extends string>({
   </div>
 );
 
+/**
+ * What is open between two people. With `settled`, it ticks itself off and
+ * folds away.
+ */
 export const BalanceRow = ({
   avatar,
+  media = "avatar",
   label,
+  settled = false,
   children,
   onClick,
 }: {
   avatar: ReactNode;
+  media?: "avatar" | "emoji";
   label: string;
+  /** What the label says from then on. */
+  settled?: string | false;
   children: ReactNode;
   onClick: () => void;
 }) => (
   <Cell
+    ref={(element: HTMLElement | null) => {
+      // CSS cannot animate from a height it does not know.
+      if (!settled)
+        element?.style.setProperty("--row-height", `${element.offsetHeight}px`);
+    }}
+    aria-disabled={!!settled || undefined}
+    className={cn(
+      settled &&
+        "animate-settle motion-reduce:animate-settle-calm only:animate-settle-calm pointer-events-none overflow-hidden"
+    )}
     render={
       <button
         type="button"
         onClick={() => {
+          if (settled) return;
           hapticFeedback.selectionChanged.ifAvailable();
           onClick();
         }}
       />
     }
   >
-    <CellMedia variant="avatar">{avatar}</CellMedia>
+    <CellMedia variant={media}>
+      <span className="relative h-fit">
+        {avatar}
+        {settled && (
+          <span className="bg-success ring-card motion-safe:animate-tick absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full text-white ring-2">
+            <Check className="size-3" strokeWidth={3.5} />
+          </span>
+        )}
+      </span>
+    </CellMedia>
     <CellContent>
-      <CellLabel className="text-muted-foreground">{label}</CellLabel>
-      {children}
+      <CellLabel
+        role={settled ? "status" : undefined}
+        className="text-muted-foreground"
+      >
+        {settled || label}
+      </CellLabel>
+      <span className={cn(settled && "struck")}>{children}</span>
     </CellContent>
-    <CellChevron />
+    {settled ? (
+      <BananaPeek name="dancing" className="bottom-0 right-4" />
+    ) : (
+      <CellChevron />
+    )}
   </Cell>
 );
 
@@ -205,7 +244,7 @@ export const BalanceSection = ({
       ) : children.length > 0 ? (
         children
       ) : (
-        <p className="text-callout text-muted-foreground grid min-h-16 place-items-center p-4 text-center">
+        <p className="text-callout text-muted-foreground starting:opacity-0 grid min-h-16 place-items-center p-4 text-center transition-opacity duration-300">
           {empty}
         </p>
       )}

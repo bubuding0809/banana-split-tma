@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@dko/trpc";
 import { Note } from "@repo/wrapped";
+import { useSnackbar } from "@repo/ui/components/snackbar";
 import { useLastValue } from "@/hooks/useLastValue";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
@@ -20,6 +21,7 @@ interface SquareNotesProps {
 /** The balances of the personal page, each on a piece of paper. */
 const SquareNotes = ({ balances, onChange }: SquareNotesProps) => {
   const { counterparties, baseCurrency } = balances;
+  const { show } = useSnackbar();
   const [openId, setOpenId] = useState<number | null>(null);
   const { data: currencies } = trpc.currency.getSupportedCurrencies.useQuery(
     {}
@@ -67,6 +69,11 @@ const SquareNotes = ({ balances, onChange }: SquareNotesProps) => {
           currencyMap={currencyMap}
           onOpenChange={(isOpen) => !isOpen && setOpenId(null)}
           onAfterMutate={onChange}
+          onSettled={() => {
+            show({ title: `All square with ${shown.firstName}` });
+            setOpenId(null);
+            onChange();
+          }}
         />
       )}
     </>

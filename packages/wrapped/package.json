@@ -7,8 +7,7 @@
     ".": "./src/index.ts",
     "./Banana": "./src/Banana.tsx",
     "./BananaSays": "./src/BananaSays.tsx",
-    "./EntryArt": "./src/EntryArt.tsx",
-    "./Zap": "./src/Zap.tsx"
+    "./EntryArt": "./src/EntryArt.tsx"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

@@ -21,10 +21,10 @@ import type {
   GroupedTransactions,
 } from "@/types/transaction.types";
 import { formatMonthKey } from "@/utils/date";
+import BananaPeek from "../Moments/BananaPeek";
 import ChatExpenseCell from "./ChatExpenseCell";
 import ChatSettlementCell from "./ChatSettlementCell";
 import ChatTransferCell from "./ChatTransferCell";
-import RowWelcome from "./RowWelcome";
 import { TransactionRowSkeleton } from "./TransactionRow";
 
 export interface TransactionListRef {
@@ -67,7 +67,7 @@ interface TransactionListProps {
   chatRows: ChatCategoryRow[];
   selectedId?: string;
   flashIds: string[];
-  /** A new expense. Its row gets a small welcome. */
+  /** A new expense or payment. Its row gets a small welcome. */
   landingId?: string;
   /** Scrolls with the list, above it. */
   top?: ReactNode;
@@ -282,7 +282,14 @@ const TransactionList = ({
               )}
               style={{ transform: `translateY(${row.start}px)` }}
             >
-              {row.index === landingIndex && <RowWelcome />}
+              {row.index === landingIndex && item.type === "transaction" && (
+                <BananaPeek
+                  name={
+                    item.transaction.type === "expense" ? "loving-it" : "cash"
+                  }
+                  className="bottom-full right-8"
+                />
+              )}
               {renderItem(item)}
             </div>
           );

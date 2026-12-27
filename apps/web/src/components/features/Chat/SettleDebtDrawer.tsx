@@ -24,7 +24,6 @@ import { assetUrls } from "@/assets/urls";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { formatCurrencyWithCode, isSignificantAmount } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import { useMoment } from "../Moments/useMoment";
 import { balanceTone } from "./BalanceAmount";
 import CopyPhoneButton from "./CopyPhoneButton";
 import { DifferentAmountCell } from "./DifferentAmountCell";
@@ -41,8 +40,8 @@ interface SettleDebtDrawerProps {
   member: Member;
   /** Negative when you owe `member`, positive when they owe you. */
   balance: { currency: string; amount: number };
-  /** Other currencies stay open between you two. */
-  hasMore?: boolean;
+  /** Closes this too. `refreshed` is when the new balances are there. */
+  onSettled: (refreshed: Promise<unknown>) => void;
 }
 
 /** Settles one currency with one person. */
@@ -52,10 +51,9 @@ const SettleDebtDrawer = ({
   chatId,
   member,
   balance,
-  hasMore = false,
+  onSettled,
 }: SettleDebtDrawerProps) => {
   const { show } = useSnackbar();
-  const showMoment = useMoment("square", open);
   const trpcUtils = trpc.useUtils();
   const tUserData = useSignal(initData.user);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -81,24 +79,17 @@ const SettleDebtDrawer = ({
   const phoneNumber = youOwe ? memberData?.phoneNumber : undefined;
 
   // * Mutations =================================================================================
-  const invalidateBalances = () => {
-    trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
-    trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
-    trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
-  };
+  const invalidateBalances = () =>
+    Promise.all([
+      trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId }),
+      trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId }),
+      trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+    ]);
 
   const settleMutation = trpc.settlement.createSettlement.useMutation({
     onSuccess: () => {
-      invalidateBalances();
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      showMoment({
-        name: !hasMore ? "square" : youOwe ? "paid" : "received",
-        note: [
-          `You and ${member.firstName}`,
-          formatCurrencyWithCode(amount, currency),
-        ],
-      });
-      onOpenChange(false);
+      onSettled(invalidateBalances());
     },
     onError: (error) => {
       console.error("Error creating settlement:", error);
@@ -270,7 +261,7 @@ const SettleDebtDrawer = ({
           counterpartyName={member.firstName}
           onOpenChange={setMoveOpen}
           onAfterMutate={() => {
-            invalidateBalances();
+            void invalidateBalances();
             onOpenChange(false);
           }}
         />

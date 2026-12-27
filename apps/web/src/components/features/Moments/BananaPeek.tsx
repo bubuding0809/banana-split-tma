@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import Banana from "@repo/wrapped/Banana";
+import Banana, { type BananaName } from "@repo/wrapped/Banana";
+import { cn } from "@/utils/cn";
 
 const COLORS = ["#ffd60a", "#ff5a3c", "#1fa971", "#2f6bff", "#f0569c"];
 const FLECKS = Array.from({ length: 9 }, (_, i) => {
@@ -15,13 +16,22 @@ const FLECKS = Array.from({ length: 9 }, (_, i) => {
 });
 
 /**
- * Banana peeks over the edge of a new row. Only decoration, and never in the
- * way of a tap. Goes in the same positioned element as the row.
+ * Banana comes up from behind an edge and goes again. Only decoration, and
+ * never in the way of a tap. `className` says where, with `bottom` as the edge.
  */
-const RowWelcome = () => (
+const BananaPeek = ({
+  name,
+  className,
+}: {
+  name: BananaName;
+  className: string;
+}) => (
   <div
     aria-hidden
-    className="pointer-events-none absolute bottom-full right-8 z-10 size-14 motion-reduce:hidden"
+    className={cn(
+      "pointer-events-none absolute z-10 size-14 motion-reduce:hidden",
+      className
+    )}
   >
     {FLECKS.map(({ x, y, turn, color }, i) => (
       <span
@@ -38,9 +48,9 @@ const RowWelcome = () => (
       />
     ))}
     <div className="absolute inset-0 overflow-hidden">
-      <Banana name="loving-it" className="animate-peek size-full" />
+      <Banana name={name} className="animate-peek size-full" />
     </div>
   </div>
 );
 
-export default RowWelcome;
+export default BananaPeek;

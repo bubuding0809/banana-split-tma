@@ -71,6 +71,7 @@ const open = (changes: Partial<typeof alex> = {}) =>
       currencyMap={new Map()}
       onOpenChange={() => {}}
       onAfterMutate={() => {}}
+      onSettled={() => {}}
     />
   );
 

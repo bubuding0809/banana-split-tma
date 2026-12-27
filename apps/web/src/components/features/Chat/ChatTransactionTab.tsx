@@ -38,7 +38,7 @@ import type {
   TransactionSortOrder,
 } from "@/utils/transactionHelpers";
 import { trpc } from "@/utils/trpc";
-import { useLanding } from "../Moments/useMoment";
+import { setLandingId, useLandingId } from "../Moments/landing";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
 import SettlementDetailsModal from "./SettlementDetailsModal";
 import TransactionFiltersBar, {
@@ -123,7 +123,7 @@ const ChatTransactionTab = ({
     [navigate]
   );
 
-  const { landingId, setLandingId } = useLanding();
+  const landingId = useLandingId();
 
   // * Queries =====================================================================================
   const { data: expensesData, isLoading: isExpensesLoading } =
@@ -219,9 +219,13 @@ const ChatTransactionTab = ({
     listRef.current?.scrollToTransaction(linkedId);
   }, [linkedId, loading]);
 
-  // A new expense, once the list has it. The list animates its row.
+  // A new expense or payment, once the list has it. The list animates its row.
   const landed =
-    !loading && !!landingId && !!expenses?.some(({ id }) => id === landingId);
+    !loading &&
+    !!landingId &&
+    [expenses, settlements].some((list) =>
+      list?.some(({ id }) => id === landingId)
+    );
   useEffect(() => {
     if (!landingId) return;
     const stop = () => setLandingId(undefined);
@@ -233,7 +237,7 @@ const ChatTransactionTab = ({
     // Someone who is already doing something else keeps their place.
     document.addEventListener("pointerdown", stop);
     return () => document.removeEventListener("pointerdown", stop);
-  }, [landingId, landed, setLandingId]);
+  }, [landingId, landed]);
 
   useEffect(() => {
     if (flashIds.length === 0) return;

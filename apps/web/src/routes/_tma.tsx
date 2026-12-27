@@ -15,7 +15,6 @@ import {
 } from "@telegram-apps/sdk-react";
 import { useEffect } from "react";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
-import MomentProvider from "@/components/features/Moments/MomentProvider";
 import { cn } from "@/utils/cn";
 import { z } from "zod";
 
@@ -131,9 +130,7 @@ function LayoutComponent() {
           </div>
         )}
         <SnackbarProvider>
-          <MomentProvider>
-            <Outlet />
-          </MomentProvider>
+          <Outlet />
         </SnackbarProvider>
       </div>
     </div>

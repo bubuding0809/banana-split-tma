@@ -6,7 +6,7 @@ import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
-import { useLanding } from "../Moments/useMoment";
+import { setLandingId } from "../Moments/landing";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
 import { presetToTemplate } from "./recurrencePresets";
@@ -21,7 +21,6 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const { prevTab, currentFormStep, membersExpanded } = routeApi.useSearch();
   const leave = useLeaveToChat(chatId);
   const { show } = useSnackbar();
-  const { setLandingId } = useLanding();
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   trpc.chat.getMembers.usePrefetchQuery({ chatId });
