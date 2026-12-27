@@ -7,6 +7,8 @@
  * Spec: EMVCo Merchant Presented QR Code Specification v1.1
  */
 
+const MAX_NAME_LENGTH = 25;
+
 /** Builds one EMV TLV field: tag (2 chars) + length (2 digits) + value. */
 export function tlv(tag: string, value: string): string {
   return tag + value.length.toString().padStart(2, "0") + value;
@@ -28,12 +30,32 @@ export function crc16(data: string): string {
   return crc.toString(16).toUpperCase().padStart(4, "0");
 }
 
+/**
+ * The payee name as field 59 allows it: printable ASCII, 25 characters at most.
+ *
+ * Telegram names often have accents, emoji or Chinese characters. Those are
+ * more than one byte in the QR code, so the field length and the checksum no
+ * longer match and bank apps call the code invalid. The bank app shows the
+ * name registered with PayNow, so nothing is lost by dropping them here.
+ */
+export function toPayNowName(name: string): string {
+  return (
+    name
+      .normalize("NFKD") // "é" becomes "e" and an accent, which is dropped below
+      .replace(/[^\x20-\x7E]/g, "")
+      .replace(/ +/g, " ")
+      .trim()
+      .slice(0, MAX_NAME_LENGTH)
+      .trim() || "NA"
+  );
+}
+
 export interface GeneratePayNowQRParams {
   /** 8-digit SG mobile number without country code, e.g. "91234567" */
   mobileNumber: string;
   /** Amount in SGD */
   amount: number;
-  /** Payee display name, max 25 chars */
+  /** Payee display name. Cleaned with `toPayNowName`. */
   merchantName: string;
   /** Whether the payer can edit the amount. Defaults to true. */
   editable?: boolean;
@@ -62,7 +84,7 @@ export function generatePayNowQRString({
     tlv("53", "702"),
     tlv("54", amount.toFixed(2)),
     tlv("58", "SG"),
-    tlv("59", merchantName || "NA"),
+    tlv("59", toPayNowName(merchantName)),
     tlv("60", "Singapore"),
     "6304",
   ].join("");

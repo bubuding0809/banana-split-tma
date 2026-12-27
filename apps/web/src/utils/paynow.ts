@@ -1,10 +1,4 @@
-/**
- * PayNow validation utilities.
- *
- * QR string generation has been moved to the server-side tRPC layer
- * (payment.generatePayNowQR) to leverage the `paynow-generator` npm
- * package which requires Node.js APIs (Buffer, crc-full).
- */
+/** PayNow phone number checks. The QR text is made in `paynow-qr.ts`. */
 
 /**
  * Returns true if the phone number is a valid Singapore mobile number
