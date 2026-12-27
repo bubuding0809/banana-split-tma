@@ -40,7 +40,6 @@ const EditSnapshotPage = ({ chatId, snapshotId }: EditSnapshotPageProps) => {
       <SnapshotForm
         chatId={chatId}
         snapshotId={snapshotId}
-        titleLabel="Snapshot title"
         initial={{
           title: snapshot.title,
           expenseIds: snapshot.expenses.map(({ id }) => id),

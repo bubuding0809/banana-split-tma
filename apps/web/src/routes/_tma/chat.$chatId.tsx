@@ -49,7 +49,7 @@ function ChatIdRoute() {
     ) {
       sessionStorage.setItem(deepLinkConsumedKey, "true");
 
-      // Navigate to snapshots page and pass the ID in search params to auto-open modal
+      // The snapshots route opens the one with this ID
       navigate({
         to: "/chat/$chatId/snapshots",
         params: { chatId: chatId.toString() },

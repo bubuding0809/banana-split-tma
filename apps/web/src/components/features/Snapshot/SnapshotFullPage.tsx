@@ -1,7 +1,26 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { format } from "date-fns";
+import { Pencil, Send } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@repo/ui/components/accordion";
+import { ActionBar, ActionBarItem } from "@repo/ui/components/action-bar";
+import { avatarColor } from "@repo/ui/components/avatar";
 import { BarChart } from "@repo/ui/components/bar-chart";
+import {
+  Cell,
+  CellAside,
+  CellCaption,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import {
   PageHeader,
   PageHeaderAmount,
@@ -11,23 +30,33 @@ import {
 import {
   Section,
   SectionContent,
-  SectionHeader,
+  SectionFooter,
 } from "@repo/ui/components/section";
+import { useSnackbar } from "@repo/ui/components/snackbar";
+import { Spinner } from "@repo/ui/components/spinner";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/tabs";
+import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
+import MemberAvatar from "@/components/ui/MemberAvatar";
 import { useBackButton } from "@/hooks/useBackButton";
-import { formatExpenseDate, formatSnapshotDateRange } from "@/utils/date";
-import { formatCurrencyWithCode, sumDecimals } from "@/utils/financial";
+import { useMemberName } from "@/hooks/useMemberName";
+import { cn } from "@/utils/cn";
+import { formatSnapshotDateRange } from "@/utils/date";
+import { formatCurrencyWithCode } from "@/utils/financial";
+import { trpc } from "@/utils/trpc";
+import { DeleteTransactionButton } from "../Chat/TransactionDetailsParts";
 import type {
   CategoryGroup,
+  MemberTotal,
   SnapshotAggregations,
 } from "./aggregations/computeSnapshotAggregations";
+import CategoryBar, { categorySeed, TOP_CATEGORIES } from "./CategoryBar";
 import { useSnapshotAggregations } from "./hooks/useSnapshotAggregations";
 import {
   countExpenses,
@@ -37,82 +66,147 @@ import {
   SNAPSHOT_TITLES,
 } from "./SnapshotParts";
 
-export const SNAPSHOT_VIEWS = ["cat", "date"] as const;
+export const SNAPSHOT_VIEWS = ["cat", "date", "people"] as const;
 type SnapshotView = (typeof SNAPSHOT_VIEWS)[number];
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/snapshots_/$snapshotId");
-const TOP_CATEGORIES = 8;
 
-interface Bar {
-  key: string;
-  label: string;
-  value: number;
-  count: number;
+interface GroupRowProps {
+  id: string;
+  media: ReactNode;
+  title: string;
+  /** The same color as its part of the bar. */
+  seed?: string;
+  share: number;
+  total: number;
+  baseCurrency: string;
+  items: CategoryGroup["items"];
+  showDates: boolean;
 }
 
-const toCategoryBars = (groups: CategoryGroup[]): Bar[] => {
-  const rest = groups.slice(TOP_CATEGORIES);
-  const bars = groups.slice(0, TOP_CATEGORIES).map((group) => ({
-    key: group.key,
-    label: `${group.emoji} ${group.title}`,
-    value: group.totalInBase,
-    count: group.items.length,
-  }));
-  if (rest.length > 0)
-    bars.push({
-      key: "__more__",
-      label: `➕ ${rest.length} more`,
-      value: sumDecimals(rest.map((group) => group.totalInBase)).toNumber(),
-      count: rest.flatMap((group) => group.items).length,
-    });
-  return bars;
+/** One category or day. Opens to the expenses in it. */
+const GroupRow = ({
+  id,
+  media,
+  title,
+  seed,
+  share,
+  total,
+  baseCurrency,
+  items,
+  showDates,
+}: GroupRowProps) => {
+  const userId = useSignal(initData.user)?.id;
+  return (
+    <AccordionItem value={id}>
+      <AccordionTrigger
+        onClick={() => hapticFeedback.selectionChanged.ifAvailable()}
+      >
+        <CellMedia variant="avatar">{media}</CellMedia>
+        <CellContent>
+          <CellTitle>{title}</CellTitle>
+          <CellCaption className="flex items-center gap-1.5 tabular-nums">
+            {seed && (
+              <span
+                aria-hidden
+                className={cn(
+                  "bg-linear-to-b size-2 flex-none rounded-full",
+                  avatarColor(seed)
+                )}
+              />
+            )}
+            <span className="truncate">
+              {Math.round((share / total) * 100)}% · {items.length}{" "}
+              {items.length === 1 ? "item" : "items"}
+            </span>
+          </CellCaption>
+        </CellContent>
+        <CellAside>{formatCurrencyWithCode(share, baseCurrency)}</CellAside>
+      </AccordionTrigger>
+      <AccordionContent className="text-foreground bg-muted/40 p-0">
+        {items.map((item) => (
+          <SnapshotExpenseCell
+            key={item.id}
+            emoji={showDates ? undefined : item.categoryEmoji}
+            description={item.description}
+            payerName={item.payerId === userId ? "You" : item.payer.firstName}
+            amount={item.amountInBase}
+            share={item.userShareInBase}
+            currency={baseCurrency}
+            date={showDates ? item.date : undefined}
+          />
+        ))}
+      </AccordionContent>
+    </AccordionItem>
+  );
 };
 
-const Charts = ({ aggregations }: { aggregations: SnapshotAggregations }) => {
-  const userId = useSignal(initData.user)?.id;
+const MemberRow = ({
+  chatId,
+  member,
+  most,
+  baseCurrency,
+}: {
+  chatId: number;
+  member: MemberTotal;
+  most: number;
+  baseCurrency: string;
+}) => {
+  const { name } = useMemberName(chatId, member.userId);
+  return (
+    <Cell>
+      <CellMedia variant="avatar">
+        <MemberAvatar userId={member.userId} />
+      </CellMedia>
+      <CellContent className="gap-1">
+        <span className="flex justify-between gap-3">
+          <CellTitle>{name}</CellTitle>
+          <span className="text-body flex-none tabular-nums">
+            {formatCurrencyWithCode(member.shareInBase, baseCurrency)}
+          </span>
+        </span>
+        <span
+          aria-hidden
+          className="bg-muted block h-2 overflow-hidden rounded-full"
+        >
+          <span
+            className="bg-primary animate-ui-grow-x block h-full origin-left rounded-full"
+            style={{
+              width: `${most > 0 ? (member.shareInBase / most) * 100 : 0}%`,
+            }}
+          />
+        </span>
+        <CellCaption className="tabular-nums">
+          {member.paidInBase > 0
+            ? `Paid ${formatCurrencyWithCode(member.paidInBase, baseCurrency)}`
+            : "Paid nothing"}
+        </CellCaption>
+      </CellContent>
+    </Cell>
+  );
+};
+
+const NoShare = () => (
+  <EmptySection
+    media="🤷"
+    title="Nothing here was yours"
+    description="You have no share in these expenses. See People for who does."
+  />
+);
+
+const Breakdown = ({
+  chatId,
+  aggregations,
+}: {
+  chatId: number;
+  aggregations: SnapshotAggregations;
+}) => {
   const { view = "cat" } = routeApi.useSearch();
   const navigate = routeApi.useNavigate();
-  const { baseCurrency, byCategory, byDate, userShareInBase } = aggregations;
-  const money = (value: number) => formatCurrencyWithCode(value, baseCurrency);
-
-  if (byCategory.length === 0)
-    return (
-      <EmptySection
-        media="🤷"
-        description="You have no share in these expenses, so there is nothing to chart."
-      />
-    );
-
-  const views = [
-    {
-      id: "cat",
-      tab: "📋 Category",
-      name: "category",
-      orientation: "horizontal",
-      bars: toCategoryBars(byCategory),
-      groups: byCategory,
-    },
-    {
-      id: "date",
-      tab: "📅 Date",
-      name: "date",
-      orientation: "vertical",
-      bars: byDate.map((group) => ({
-        key: group.key,
-        label: format(group.date, "d MMM"),
-        value: group.totalInBase,
-        count: group.items.length,
-      })),
-      // The list matches the shared message: newest day first.
-      groups: byDate
-        .map((group) => ({
-          ...group,
-          emoji: "📅",
-          title: formatExpenseDate(group.date),
-        }))
-        .reverse(),
-    },
-  ] as const;
+  const { baseCurrency, byCategory, byDate, byMember, userShareInBase } =
+    aggregations;
+  const hasShare = byCategory.length > 0;
+  const shared = { total: userShareInBase, baseCurrency };
 
   return (
     <Tabs
@@ -128,62 +222,189 @@ const Charts = ({ aggregations }: { aggregations: SnapshotAggregations }) => {
       {/* Sticks below Telegram's own buttons. Hides the rows that go under it. */}
       <div className="bg-background sticky top-[calc(var(--inset-top,0px)-16px)] z-20 -mt-4 mb-1 px-4 pb-3 pt-6">
         <TabsList aria-label="Group by">
-          {views.map(({ id, tab }) => (
-            <TabsTrigger key={id} value={id} className="flex-1">
-              {tab}
-            </TabsTrigger>
-          ))}
+          <TabsTrigger value="cat" className="flex-1">
+            Category
+          </TabsTrigger>
+          <TabsTrigger value="date" className="flex-1">
+            Day
+          </TabsTrigger>
+          <TabsTrigger value="people" className="flex-1">
+            People
+          </TabsTrigger>
         </TabsList>
       </div>
-      {views.map(({ id, name, orientation, bars, groups }) => (
-        <TabsContent key={id} value={id}>
+      <TabsContent value="cat">
+        {hasShare ? (
           <Section>
-            <SectionHeader>By {name} · your share</SectionHeader>
             <SectionContent>
-              <BarChart
-                aria-label={`Your share by ${name}`}
-                orientation={orientation}
-                data={bars}
-                formatValue={money}
-                getDetail={({ value, count }) =>
-                  `${countExpenses(count)} · ${Math.round((value / userShareInBase) * 100)}% of total`
-                }
-              />
+              <div className="px-4 pb-3 pt-4">
+                <CategoryBar
+                  categories={byCategory}
+                  className="animate-ui-grow-x h-3.5 origin-left"
+                />
+              </div>
+              <Accordion multiple>
+                {byCategory.map(
+                  ({ key, emoji, title, items, totalInBase }, i) => (
+                    <GroupRow
+                      key={key}
+                      id={key}
+                      media={<EmojiTile>{emoji}</EmojiTile>}
+                      title={title}
+                      seed={i < TOP_CATEGORIES ? categorySeed(i) : undefined}
+                      share={totalInBase}
+                      items={items}
+                      showDates
+                      {...shared}
+                    />
+                  )
+                )}
+              </Accordion>
             </SectionContent>
           </Section>
-          {groups.map(({ key, emoji, title, items, totalInBase }) => (
-            <Section key={key}>
-              <SectionHeader variant="title">
-                <span className="flex min-w-0 gap-1.5">
-                  <span aria-hidden>{emoji}</span>
-                  <span className="truncate">{title}</span>
-                  <span className="text-muted-foreground flex-none font-normal">
-                    · {items.length}
-                  </span>
-                </span>
-                <span className="tabular-nums">{money(totalInBase)}</span>
-              </SectionHeader>
-              <SectionContent>
-                {items.map((item) => (
-                  <SnapshotExpenseCell
-                    key={item.id}
-                    emoji={item.categoryEmoji}
-                    description={item.description}
-                    payerName={
-                      item.payerId === userId ? "You" : item.payer.firstName
-                    }
-                    amount={item.amountInBase}
-                    share={item.userShareInBase}
-                    currency={baseCurrency}
-                    date={id === "date" ? undefined : item.date}
-                  />
-                ))}
-              </SectionContent>
-            </Section>
-          ))}
-        </TabsContent>
-      ))}
+        ) : (
+          <NoShare />
+        )}
+      </TabsContent>
+      <TabsContent value="date">
+        {hasShare ? (
+          <Section>
+            <SectionContent>
+              {byDate.length > 1 && (
+                <BarChart
+                  aria-label="Your share by day"
+                  orientation="vertical"
+                  data={byDate.map((group) => ({
+                    key: group.key,
+                    label: format(group.date, "d MMM"),
+                    value: group.totalInBase,
+                    count: group.items.length,
+                  }))}
+                  formatValue={(value) =>
+                    formatCurrencyWithCode(value, baseCurrency)
+                  }
+                  getDetail={({ value, count }) =>
+                    `${countExpenses(count)} · ${Math.round((value / userShareInBase) * 100)}% of total`
+                  }
+                />
+              )}
+              <Accordion multiple>
+                {/* Like every list of expenses: newest first. */}
+                {[...byDate]
+                  .reverse()
+                  .map(({ key, date, items, totalInBase }) => (
+                    <GroupRow
+                      key={key}
+                      id={key}
+                      media={
+                        <span className="grid size-10 place-content-center text-center">
+                          <span className="text-heading/6 font-medium tabular-nums">
+                            {format(date, "d")}
+                          </span>
+                          <span className="text-caption/4 text-muted-foreground">
+                            {format(date, "MMM")}
+                          </span>
+                        </span>
+                      }
+                      title={format(date, "EEEE")}
+                      share={totalInBase}
+                      items={items}
+                      showDates={false}
+                      {...shared}
+                    />
+                  ))}
+              </Accordion>
+            </SectionContent>
+          </Section>
+        ) : (
+          <NoShare />
+        )}
+      </TabsContent>
+      <TabsContent value="people">
+        <Section>
+          <SectionContent>
+            {byMember.map((member) => (
+              <MemberRow
+                key={member.userId}
+                chatId={chatId}
+                member={member}
+                most={byMember[0]!.shareInBase}
+                baseCurrency={baseCurrency}
+              />
+            ))}
+          </SectionContent>
+          <SectionFooter>
+            The bar is what each person&apos;s share cost. &ldquo;Paid&rdquo; is
+            what they paid for everyone.
+          </SectionFooter>
+        </Section>
+      </TabsContent>
     </Tabs>
+  );
+};
+
+const Actions = ({
+  chatId,
+  snapshotId,
+}: {
+  chatId: number;
+  snapshotId: string;
+}) => {
+  const navigate = routeApi.useNavigate();
+  const { show } = useSnackbar();
+  const [asking, setAsking] = useState(false);
+  const share = trpc.snapshot.shareSnapshotMessage.useMutation();
+
+  const handleShare = async () => {
+    try {
+      await share.mutateAsync({ snapshotId });
+    } catch (error) {
+      console.error("Failed to share snapshot", error);
+      hapticFeedback.notificationOccurred.ifAvailable("error");
+      show({
+        title: "Could not share the snapshot",
+        description: "Please try again.",
+      });
+      return;
+    }
+    hapticFeedback.notificationOccurred.ifAvailable("success");
+    show({ title: "Shared to the group" });
+  };
+
+  return (
+    <ActionBar>
+      <ActionBarItem
+        disabled={share.isPending}
+        onClick={() => {
+          hapticFeedback.impactOccurred.ifAvailable("light");
+          setAsking(true);
+        }}
+      >
+        {share.isPending ? <Spinner /> : <Send />}
+        Share
+      </ActionBarItem>
+      <ActionBarItem
+        onClick={() => {
+          hapticFeedback.impactOccurred.ifAvailable("light");
+          navigate({
+            to: "/chat/$chatId/edit-snapshot/$snapshotId",
+            params: { chatId: String(chatId), snapshotId },
+            search: { prevTab: "transaction", title: SNAPSHOT_TITLES.edit },
+          });
+        }}
+      >
+        <Pencil />
+        Edit
+      </ActionBarItem>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="Share Snapshot"
+        description="Share this snapshot to the group chat?"
+        action="Share"
+        onConfirm={handleShare}
+      />
+    </ActionBar>
   );
 };
 
@@ -199,18 +420,27 @@ export const SnapshotFullPage = ({
   const navigate = routeApi.useNavigate();
   const { status, error, aggregations, retry } =
     useSnapshotAggregations(snapshotId);
+  const utils = trpc.useUtils();
+  const deleteSnapshot = trpc.snapshot.delete.useMutation({
+    onSuccess: () => {
+      // At once, or the list still shows it for a moment.
+      utils.snapshot.getByChat.setData({ chatId }, (list) =>
+        list?.filter(({ id }) => id !== snapshotId)
+      );
+      void utils.snapshot.getByChat.invalidate({ chatId });
+    },
+  });
 
-  useBackButton(() => {
-    hapticFeedback.impactOccurred.ifAvailable("light");
+  const goToList = (replace = false) =>
     navigate({
       to: "/chat/$chatId/snapshots",
       params: { chatId: String(chatId) },
-      // Opens the details again. They would only repeat an error.
-      search: {
-        title: SNAPSHOT_TITLES.list,
-        ...(status !== "error" && { snapshotId }),
-      },
+      search: { title: SNAPSHOT_TITLES.list },
+      replace,
     });
+  useBackButton(() => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    goToList();
   });
 
   if (status === "error")
@@ -222,7 +452,8 @@ export const SnapshotFullPage = ({
   if (!aggregations)
     return <LoadingScreen>Loading your snapshot...</LoadingScreen>;
 
-  const { details, dateRange, baseCurrency, userShareInBase } = aggregations;
+  const { details, dateRange, baseCurrency, totalInBase, userShareInBase } =
+    aggregations;
   return (
     <TelegramScreen>
       <PageHeader>
@@ -232,14 +463,27 @@ export const SnapshotFullPage = ({
             ? formatSnapshotDateRange(dateRange.earliest, dateRange.latest)
             : "No expenses"}
         </PageHeaderDescription>
-        <PageHeaderAmount className="text-destructive">
+        <PageHeaderAmount>
           {formatCurrencyWithCode(userShareInBase, baseCurrency)}
         </PageHeaderAmount>
-        <PageHeaderDescription className="text-callout mt-0">
+        <PageHeaderDescription className="text-callout mt-0 tabular-nums">
+          your share of {formatCurrencyWithCode(totalInBase, baseCurrency)} ·{" "}
           {countExpenses(details.expenses.length)}
         </PageHeaderDescription>
       </PageHeader>
-      <Charts aggregations={aggregations} />
+      <Actions chatId={chatId} snapshotId={snapshotId} />
+      <Breakdown chatId={chatId} aggregations={aggregations} />
+      <div className="mx-4 mb-4 grid">
+        <DeleteTransactionButton
+          title="Delete Snapshot?"
+          description="This only removes the snapshot. Its expenses stay."
+          done="Snapshot deleted"
+          failed="Could not delete the snapshot. Please try again later."
+          pending={deleteSnapshot.isPending}
+          onDelete={() => deleteSnapshot.mutateAsync({ snapshotId })}
+          onDeleted={() => goToList(true)}
+        />
+      </div>
     </TelegramScreen>
   );
 };
