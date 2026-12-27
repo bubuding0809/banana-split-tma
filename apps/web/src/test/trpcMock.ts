@@ -22,16 +22,27 @@ export const createTrpcMock = () => {
       };
     };
   const useMutation =
-    (path: string) => (options?: { onSuccess?: () => void }) => ({
-      isPending: false,
-      mutateAsync: async (input: unknown) => {
+    (path: string) =>
+    (options?: {
+      onSuccess?: (result: unknown) => void;
+      onError?: (error: Error) => void;
+    }) => {
+      const mutateAsync = async (input: unknown) => {
         const run = mutations[path];
         if (!run) throw new Error(`No mutation ${path}`);
         const result = await run(input);
-        options?.onSuccess?.();
+        options?.onSuccess?.(result);
         return result;
-      },
-    });
+      };
+      return {
+        isPending: false,
+        mutateAsync,
+        mutate: (input: unknown) =>
+          void mutateAsync(input).catch((error: Error) =>
+            options?.onError?.(error)
+          ),
+      };
+    };
 
   const at = (path: string[]): unknown =>
     new Proxy(() => {}, {
