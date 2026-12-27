@@ -1,21 +1,25 @@
 import { initData, useSignal } from "@telegram-apps/sdk-react";
 import { trpc } from "@/utils/trpc";
+import { setRowMoment } from "../Moments/rowMoment";
 import SnapshotForm from "./SnapshotForm";
 
 const CreateSnapshotPage = ({ chatId }: { chatId: number }) => {
   const userId = useSignal(initData.user)?.id ?? 0;
   const utils = trpc.useUtils();
   const createSnapshot = trpc.snapshot.create.useMutation({
-    onSuccess: () => void utils.snapshot.getByChat.invalidate({ chatId }),
+    onSuccess: ({ id }) => {
+      // The list shows it developing.
+      setRowMoment({ kind: "new", id });
+      void utils.snapshot.getByChat.invalidate({ chatId });
+    },
   });
 
   return (
     <SnapshotForm
       chatId={chatId}
-      titleLabel="Give your snapshot a title"
       initial={{ title: "", expenseIds: [] }}
-      submitText="Create snapshot"
-      failed="Could not create the snapshot"
+      submitText="Take snapshot"
+      failed="Could not take the snapshot"
       onSubmit={(values) =>
         createSnapshot.mutateAsync({ creatorId: userId, chatId, ...values })
       }

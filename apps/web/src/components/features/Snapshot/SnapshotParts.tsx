@@ -23,8 +23,8 @@ import { RowDate, RowDetails } from "../Chat/ExpenseRowParts";
 /** Page titles, for the `title` search param. */
 export const SNAPSHOT_TITLES = {
   list: "📸 Snapshots",
-  charts: "📸 Snapshot",
-  create: "📸 Create snapshot",
+  details: "📸 Snapshot",
+  create: "📸 New snapshot",
   edit: "📸 Edit snapshot",
 } as const;
 
@@ -32,6 +32,7 @@ export const countExpenses = (count: number) =>
   `${count} ${count === 1 ? "expense" : "expenses"}`;
 
 interface SnapshotExpenseCellProps {
+  /** Left out under a heading with the category. */
   emoji?: string;
   description: string;
   payerName: string;
@@ -44,7 +45,7 @@ interface SnapshotExpenseCellProps {
 }
 
 export const SnapshotExpenseCell = ({
-  emoji = "❓",
+  emoji,
   description,
   payerName,
   amount,
@@ -54,9 +55,11 @@ export const SnapshotExpenseCell = ({
 }: SnapshotExpenseCellProps) => (
   <Cell className="py-3">
     {date && <RowDate date={new Date(date)} under="month" />}
-    <CellMedia variant="avatar">
-      <EmojiTile>{emoji}</EmojiTile>
-    </CellMedia>
+    {emoji && (
+      <CellMedia variant="avatar">
+        <EmojiTile>{emoji}</EmojiTile>
+      </CellMedia>
+    )}
     <CellContent className="gap-0.5">
       <CellTitle wrap className="font-medium">
         {description}
@@ -66,9 +69,7 @@ export const SnapshotExpenseCell = ({
       </RowDetails>
     </CellContent>
     <CellAside className="gap-0.5">
-      <span className="text-destructive">
-        {formatCurrencyWithCode(share, currency)}
-      </span>
+      <span>{formatCurrencyWithCode(share, currency)}</span>
       <CellCaption>your share</CellCaption>
     </CellAside>
   </Cell>

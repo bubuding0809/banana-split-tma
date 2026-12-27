@@ -14,11 +14,12 @@ import { backButton, mainButton, secondaryButton } from "@/test/telegramSdk";
 import { trpcMock } from "@/test/trpcMock";
 import CreateSnapshotPage from "./CreateSnapshotPage";
 import EditSnapshotPage from "./EditSnapshotPage";
-import SnapshotDetailsModal from "./SnapshotDetailsModal";
 import { SnapshotFullPage } from "./SnapshotFullPage";
+import SnapshotPage from "./SnapshotPage";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
+vi.mock("@/hooks/useLeaveToChat", () => ({ useLeaveToChat: () => vi.fn() }));
 vi.mock("@tanstack/react-router", () => import("@/test/routerMock"));
 
 const expense = (
@@ -61,6 +62,13 @@ describe("snapshot pages", () => {
     router.search = {};
     Object.assign(trpcMock.queries, {
       "chat.getChat": { baseCurrency: "SGD", members: [] },
+      "snapshot.getByChat": [
+        {
+          id: "s1",
+          title: "Trip",
+          expenses: [dinner, taxi, gift],
+        },
+      ],
       "category.listByChat": { items: [] },
       "telegram.getChatMember": { user: { first_name: "Alex" } },
       "expense.getExpenseByChat": [taxi, dinner, gift],
@@ -81,10 +89,9 @@ describe("snapshot pages", () => {
   });
 
   it("says what is missing, then creates", async () => {
-    const create = trpcMock.onMutation("snapshot.create");
+    const create = trpcMock.onMutation("snapshot.create", { id: "s2" });
     show(<CreateSnapshotPage chatId={-100} />);
     await tapMain();
-    expect(screen.getByText("A title is required")).toBeDefined();
     expect(screen.getByText("Pick at least one expense")).toBeDefined();
     expect(create).not.toHaveBeenCalled();
 
@@ -92,7 +99,8 @@ describe("snapshot pages", () => {
       target: { value: " Trip " },
     });
     tick("Taxi");
-    expect(screen.getByText("1 selected")).toBeDefined();
+    expect(screen.getByText("1 of 3")).toBeDefined();
+    expect(mainButton.params.text).toBe("Take snapshot · 1 expense");
     await tapMain();
     await waitFor(() => expect(router.leave).toHaveBeenCalled());
     expect(create).toHaveBeenCalledWith({
@@ -104,23 +112,46 @@ describe("snapshot pages", () => {
     expect(trpcMock.invalidated).toContain("snapshot.getByChat");
   });
 
-  it("shows what each expense means for me, newest first", () => {
+  it("names itself after its dates when nobody does", async () => {
+    const create = trpcMock.onMutation("snapshot.create", { id: "s2" });
     show(<CreateSnapshotPage chatId={-100} />);
-    const rows = screen
-      .getAllByRole("checkbox")
-      .slice(1)
-      .map((row) => row.closest("[data-day]")?.textContent);
-    expect(rows[0]).toMatch(/Dinner.*You · 7 Dec.*20\.00lent/);
-    expect(rows[1]).toMatch(/Taxi.*Alex · 5 Dec.*6\.00borrowed/);
-    expect(rows[2]).toMatch(/Gift.*Alex · .*15\.00 · 5 Dec.*unrelated/);
+    fireEvent.click(screen.getByRole("button", { name: "Everything" }));
+    expect(screen.getByPlaceholderText("5–7 Dec 2026")).toBeDefined();
+    await tapMain();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "5–7 Dec 2026",
+        expenseIds: ["Taxi", "Dinner", "Gift"],
+      })
+    );
   });
 
-  it("selects all and none", () => {
+  it("adds up my share while I pick, a day at a time", () => {
     show(<CreateSnapshotPage chatId={-100} />);
-    tick("Select all expenses");
-    expect(screen.getByText("3 selected")).toBeDefined();
-    tick("Select all expenses");
-    expect(screen.queryByText(/selected$/)).toBeNull();
+    expect(
+      screen
+        .getAllByRole("checkbox")
+        .map((row) => row.getAttribute("aria-label"))
+    ).toEqual(["Dinner", "Taxi", "Gift"]);
+    fireEvent.click(screen.getByRole("button", { name: /Select Sat, 5 Dec/ }));
+    expect(screen.getByText("2 of 3")).toBeDefined();
+    expect(screen.getByText(/6\.00/, { selector: ".text-body" })).toBeDefined();
+    tick("Dinner");
+    expect(
+      screen.getByText(/16\.00/, { selector: ".text-body" })
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Clear Sat, 5 Dec/ }));
+    expect(screen.getByText("1 of 3")).toBeDefined();
+  });
+
+  it("picks everything and nothing", () => {
+    show(<CreateSnapshotPage chatId={-100} />);
+    const everything = screen.getByRole("button", { name: "Everything" });
+    fireEvent.click(everything);
+    expect(screen.getByText("3 of 3")).toBeDefined();
+    expect(everything.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(everything);
+    expect(screen.getByText("0 of 3")).toBeDefined();
   });
 
   it("keeps the form when saving fails", async () => {
@@ -135,7 +166,7 @@ describe("snapshot pages", () => {
     tick("Taxi");
     await tapMain();
     expect(
-      await screen.findByText("Could not create the snapshot")
+      await screen.findByText("Could not take the snapshot")
     ).toBeDefined();
     expect(router.leave).not.toHaveBeenCalled();
     expect(mainButton.params.isEnabled).toBe(true);
@@ -174,7 +205,7 @@ describe("snapshot pages", () => {
     const update = trpcMock.onMutation("snapshot.update");
     trpcMock.queries["expense.getExpenseByChat"] = [taxi, dinner];
     show(<EditSnapshotPage chatId={-100} snapshotId="s1" />);
-    expect(screen.getByText("2 selected")).toBeDefined();
+    expect(screen.getByText("2 of 2")).toBeDefined();
     await act(async () => {
       mainButton.tap();
       mainButton.tap();
@@ -185,26 +216,30 @@ describe("snapshot pages", () => {
     );
   });
 
-  it("lists only my expenses in the details, and deletes", async () => {
-    const remove = trpcMock.onMutation("snapshot.delete");
-    const close = vi.fn();
-    show(
-      <SnapshotDetailsModal
-        open
-        chatId={-100}
-        snapshotId="s1"
-        onOpenChange={close}
-      />
+  it("shows a snapshot at a glance, and opens it", () => {
+    show(<SnapshotPage chatId={-100} />);
+    const card = screen.getByRole("button", { name: /Trip/ });
+    expect(card.textContent).toMatch(/5–7 Dec 2026 · 3 expenses/);
+    expect(card.textContent).toMatch(/16\.00 your share/);
+    fireEvent.click(card);
+    expect(router.leave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: { chatId: "-100", snapshotId: "s1" },
+      })
     );
-    expect(await screen.findByText("5–7 Dec 2026")).toBeDefined();
-    expect(screen.getByText("3 expenses")).toBeDefined();
-    expect(screen.getByText("Dinner")).toBeDefined();
-    expect(screen.queryByText("Gift")).toBeNull();
+  });
 
+  it("deletes, then goes back to the list", async () => {
+    const remove = trpcMock.onMutation("snapshot.delete");
+    show(<SnapshotFullPage chatId={-100} snapshotId="s1" />);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const buttons = await screen.findAllByRole("button", { name: "Delete" });
     await act(async () => fireEvent.click(buttons.at(-1)!));
-    await waitFor(() => expect(close).toHaveBeenCalledWith(false));
+    await waitFor(() =>
+      expect(router.leave).toHaveBeenCalledWith(
+        expect.objectContaining({ to: "/chat/$chatId/snapshots" })
+      )
+    );
     expect(remove).toHaveBeenCalledWith({ snapshotId: "s1" });
   });
 
@@ -213,15 +248,8 @@ describe("snapshot pages", () => {
       throw new Error("offline");
     };
     vi.spyOn(console, "error").mockImplementation(() => {});
-    show(
-      <SnapshotDetailsModal
-        open
-        chatId={-100}
-        snapshotId="s1"
-        onOpenChange={() => {}}
-      />
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    show(<SnapshotFullPage chatId={-100} snapshotId="s1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
     const buttons = await screen.findAllByRole("button", { name: "Share" });
     await act(async () => fireEvent.click(buttons.at(-1)!));
     expect(
@@ -229,15 +257,26 @@ describe("snapshot pages", () => {
     ).toBeDefined();
   });
 
-  it("charts my share by category and by date", () => {
+  it("breaks my share down by category, day and person", () => {
     show(<SnapshotFullPage chatId={-100} snapshotId="s1" />);
-    expect(
-      screen.getByRole("button", { name: /Uncategorized.*2 expenses · 100%/ })
-    ).toBeDefined();
-    fireEvent.click(screen.getByRole("tab", { name: /Date/ }));
+    expect(screen.getByText(/your share of/).textContent).toMatch(/57\.00/);
+    const category = screen.getByRole("button", {
+      name: /Uncategorized.*100% · 2 items/,
+    });
+    // Only what the user has a share in.
+    fireEvent.click(category);
+    expect(screen.getByText("Dinner")).toBeDefined();
+    expect(screen.queryByText("Gift")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Day" }));
     expect(router.search.view).toBe("date");
     expect(
-      screen.getByRole("button", { name: /7 Dec.*1 expense · 63%/ })
+      screen.getByRole("button", { name: /Monday.*63% · 1 item/ })
     ).toBeDefined();
+
+    fireEvent.click(screen.getByRole("tab", { name: "People" }));
+    const [alex, you] = screen.getAllByText(/^Paid /);
+    expect(alex!.textContent).toMatch(/27\.00/);
+    expect(you!.textContent).toMatch(/30\.00/);
   });
 });

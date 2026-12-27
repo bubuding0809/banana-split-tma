@@ -3,7 +3,12 @@ import { TRPCError } from "@trpc/server";
 import { type Logger } from "@repo/logger";
 import { Db, protectedProcedure, trpcLogger } from "../../trpc.js";
 import { ChatType } from "@dko/database";
+import type { Api } from "grammy";
 import { assertChatAccess } from "../../middleware/chatScope.js";
+import {
+  sendSimplifyNotice,
+  type SimplifyActor,
+} from "../telegram/sendSimplifyNotice.js";
 
 export const inputSchema = z.object({
   chatId: z.number().transform((val) => BigInt(val)),
@@ -40,6 +45,8 @@ export const outputSchema = z.object({
 export const updateChatHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db,
+  teleBot: Api,
+  actor: SimplifyActor,
   log: Logger = trpcLogger
 ) => {
   try {
@@ -103,6 +110,12 @@ export const updateChatHandler = async (
       data: updateData,
     });
 
+    if (
+      updatedChat.debtSimplificationEnabled !==
+      existingChat.debtSimplificationEnabled
+    )
+      await sendSimplifyNotice(updatedChat, actor, teleBot, log);
+
     return {
       ...updatedChat,
       threadId: updatedChat.threadId ? Number(updatedChat.threadId) : undefined,
@@ -138,5 +151,11 @@ export default protectedProcedure
   .output(outputSchema)
   .mutation(async ({ input, ctx }) => {
     await assertChatAccess(ctx.session, ctx.db, input.chatId);
-    return updateChatHandler(input, ctx.db, ctx.log);
+    return updateChatHandler(
+      input,
+      ctx.db,
+      ctx.teleBot,
+      ctx.session.user,
+      ctx.log
+    );
   });

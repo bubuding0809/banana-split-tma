@@ -43,6 +43,14 @@ export type DateGroup = {
   items: NormalizedExpense[];
 };
 
+export type MemberTotal = {
+  userId: number;
+  /** What their part of the expenses cost, in base currency. */
+  shareInBase: number;
+  /** What they paid, for themselves and others. */
+  paidInBase: number;
+};
+
 export type SnapshotAggregations = {
   details: SnapshotDetails;
   baseCurrency: string;
@@ -51,13 +59,8 @@ export type SnapshotAggregations = {
   userShareInBase: number;
   byCategory: CategoryGroup[];
   byDate: DateGroup[];
-  /**
-   * Resolved category emoji for every expense in the snapshot — keyed
-   * by expense id. Includes expenses the user has no share in, so
-   * consumers like SnapshotDetailsModal can show the right emoji even
-   * for rows that don't appear in the user-share-filtered `byCategory`.
-   */
-  categoryEmojiByExpenseId: Map<string, string>;
+  /** Everyone in it, whoever spent most first. */
+  byMember: MemberTotal[];
 };
 
 type ComputeArgs = {
@@ -87,6 +90,14 @@ export function computeSnapshotAggregations({
   const normalized: NormalizedExpense[] = [];
   let totalInBase = 0;
   let userShareInBase = 0;
+  const members = new Map<number, MemberTotal>();
+  const memberOf = (userId: number) => {
+    const known = members.get(userId);
+    if (known) return known;
+    const member = { userId, shareInBase: 0, paidInBase: 0 };
+    members.set(userId, member);
+    return member;
+  };
 
   for (const expense of details.expenses) {
     const rate =
@@ -95,6 +106,9 @@ export function computeSnapshotAggregations({
         : (rates[expense.currency]?.rate ?? 1);
     const amountInBase = Number(expense.amount) / rate;
     totalInBase += amountInBase;
+    memberOf(expense.payerId).paidInBase += amountInBase;
+    for (const share of expense.shares)
+      memberOf(share.userId).shareInBase += Number(share.amount ?? 0) / rate;
 
     const userShare = expense.shares.find((s) => s.userId === currentUserId);
     const expenseUserShareInBase =
@@ -180,13 +194,9 @@ export function computeSnapshotAggregations({
     g.items.sort((a, b) => b.userShareInBase - a.userShareInBase);
   }
 
-  // Emoji lookup spans every expense in the snapshot, regardless of
-  // whether the user has a share in it — needed by consumers (e.g.
-  // SnapshotDetailsModal) that list the full expense set.
-  const categoryEmojiByExpenseId = new Map<string, string>();
-  for (const item of normalized) {
-    categoryEmojiByExpenseId.set(item.id, item.categoryEmoji);
-  }
+  const byMember = [...members.values()]
+    .filter(({ shareInBase, paidInBase }) => shareInBase > 0 || paidInBase > 0)
+    .sort((a, b) => b.shareInBase - a.shareInBase);
 
   return {
     details,
@@ -196,6 +206,6 @@ export function computeSnapshotAggregations({
     userShareInBase,
     byCategory,
     byDate,
-    categoryEmojiByExpenseId,
+    byMember,
   };
 }

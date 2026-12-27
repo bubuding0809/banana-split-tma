@@ -3,6 +3,7 @@ import {
   type BroadcastContext,
   type BroadcastMedia,
 } from "../../services/broadcast.js";
+import { fetchClip } from "../../services/clip.js";
 import {
   appLink,
   messageStates,
@@ -18,30 +19,14 @@ export const MAX_SEND = 50;
 const messageFor = (year: number) =>
   `🎉 **Bye ${year}, hello ${year + 1}!**\n\nA little something from Banana: your ${year}, all wrapped up.`;
 
-/**
- * The moving picture on the message. The same for everybody, so there is nothing
- * of anybody in it. It lies in `apps/lambda/public`, one for each year.
- */
+/** The moving picture on the message, one for each year. */
 async function clipFor(
   ctx: BroadcastContext,
   year: number
 ): Promise<BroadcastMedia | undefined> {
   const filename = `wrapped-${year}.mp4`;
-  try {
-    const response = await fetch(
-      new URL(filename, process.env.PUBLIC_API_URL),
-      {
-        signal: AbortSignal.timeout(10_000),
-      }
-    );
-    if (!response.ok) throw new Error(`No clip: ${response.status}`);
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return { kind: "animation", buffer, filename };
-  } catch (err) {
-    // The message matters more than its picture.
-    ctx.log.error({ err }, "wrapped.clip.failed");
-    return undefined;
-  }
+  const buffer = await fetchClip(filename, ctx.log);
+  return buffer && { kind: "animation", buffer, filename };
 }
 
 /**
