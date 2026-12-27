@@ -1,6 +1,6 @@
-import "@fontsource-variable/figtree/index.css";
-import "@fontsource/bagel-fat-one/latin-400.css";
-import "@fontsource/gaegu/latin-700.css";
+import "./text.css";
+import "./title.css";
+import "./hand.css";
 import "./wrapped.css";
 import { useEffect, useMemo, useState } from "react";
 import { preloadBanana } from "./Banana";

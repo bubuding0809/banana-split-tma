@@ -14,6 +14,7 @@ import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import {
   Section,
   SectionContent,
+  SectionFooter,
   SectionHeader,
 } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
@@ -24,6 +25,7 @@ import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import { balanceTone } from "./BalanceAmount";
 import type { CurrencyMap } from "./ChatBalanceCell";
+import { useSettledRows } from "../Moments/useSettledRows";
 import CopyPhoneButton from "./CopyPhoneButton";
 import { deriveMoveParams, type MoveParams } from "./deriveMoveParams";
 import { MoveDebtSheet } from "./MoveDebtSheet";
@@ -36,6 +38,8 @@ interface Group {
   nativeNet: number;
   baseNet: number;
 }
+const keyOf = ({ chatId, currency }: Pick<Group, "chatId" | "currency">) =>
+  `${chatId}-${currency}`;
 interface Counterparty {
   userId: number;
   firstName: string;
@@ -128,7 +132,8 @@ interface Props {
   baseCurrency: string;
   currencyMap: CurrencyMap;
   onOpenChange: (open: boolean) => void;
-  onAfterMutate: () => void;
+  /** Resolves when the new balances are there. */
+  onAfterMutate: () => unknown;
   /** Everything is settled. Closes this too. */
   onSettled: () => void;
 }
@@ -147,8 +152,11 @@ export function CounterpartyBalanceSheet({
   const tUser = useSignal(initData.user);
   const callerId = Number(tUser?.id ?? 0);
   const [moveTarget, setMoveTarget] = useState<MoveParams | null>(null);
+  // The group a debt just went to, and it is there.
+  const [arrived, setArrived] = useState<string>();
 
   const { userId, firstName, lastName, totalBaseNet, groups } = counterparty;
+  const rows = useSettledRows(groups, keyOf);
   const youOwe = totalBaseNet <= 0;
   const total = Math.abs(totalBaseNet);
 
@@ -210,12 +218,18 @@ export function CounterpartyBalanceSheet({
         <Section>
           <SectionHeader>Breakdown</SectionHeader>
           <SectionContent>
-            {groups.map((group) => {
-              const { chatId, chatTitle, currency, nativeNet, baseNet } = group;
+            {rows.shown.map((group) => {
+              const { chatTitle, currency, nativeNet, baseNet } = group;
+              const leaves = rows.isMoved(group);
               const move = deriveMoveParams(group, callerId, userId);
               return (
                 <Cell
-                  key={`${chatId}-${currency}`}
+                  key={keyOf(group)}
+                  className={cn(
+                    leaves &&
+                      "animate-moved motion-reduce:animate-settle-calm pointer-events-none overflow-hidden",
+                    arrived === keyOf(group) && "animate-land-calm"
+                  )}
                   render={
                     move ? (
                       <button
@@ -250,6 +264,11 @@ export function CounterpartyBalanceSheet({
               );
             })}
           </SectionContent>
+          {groups.length > 0 && (
+            <SectionFooter>
+              Tap a group to move its debt to another one.
+            </SectionFooter>
+          )}
         </Section>
 
         {phoneNumber && baseCurrency === "SGD" && total > 0 && (
@@ -266,7 +285,19 @@ export function CounterpartyBalanceSheet({
           counterpartyUserId={userId}
           counterpartyName={firstName}
           onOpenChange={(o) => !o && setMoveTarget(null)}
-          onAfterMutate={onAfterMutate}
+          onMoved={({ chatId }) => {
+            const from = groups.find(
+              (group) =>
+                group.chatId === moveTarget?.sourceChatId &&
+                group.currency === moveTarget.currency
+            );
+            if (!from) return void onAfterMutate();
+            const refreshed = Promise.resolve(onAfterMutate());
+            rows.settle(from, refreshed, true);
+            void refreshed.then(() =>
+              setArrived(keyOf({ chatId, currency: from.currency }))
+            );
+          }}
         />
       </DrawerBody>
       <DrawerFooter>

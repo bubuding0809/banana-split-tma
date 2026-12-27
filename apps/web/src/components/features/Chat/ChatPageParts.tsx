@@ -152,6 +152,7 @@ export const BalanceRow = ({
   media = "avatar",
   label,
   settled = false,
+  moved = false,
   moment = {},
   children,
   onClick,
@@ -161,12 +162,15 @@ export const BalanceRow = ({
   label: string;
   /** What the label says from then on. */
   settled?: string | false;
+  /** It went to another group: no smoke, it just leaves. */
+  moved?: boolean;
   /** How it moves with the rows around it. */
   moment?: { className?: string; style?: CSSProperties };
   children: ReactNode;
   onClick: () => void;
 }) => {
   const [poofed, setPoofed] = useState(false);
+  const ticked = !!settled && !moved;
   if (poofed && !settled) setPoofed(false);
   return (
     <Cell
@@ -182,7 +186,9 @@ export const BalanceRow = ({
       style={moment.style}
       className={cn(
         moment.className,
-        settled &&
+        moved &&
+          "animate-moved motion-reduce:animate-settle-calm pointer-events-none overflow-hidden",
+        ticked &&
           "animate-settle motion-reduce:animate-settle-calm pointer-events-none overflow-hidden",
         poofed && "animate-settle-poof only:animate-settle-poof-only"
       )}
@@ -200,7 +206,7 @@ export const BalanceRow = ({
       <CellMedia variant={media}>
         <span className="relative h-fit">
           {avatar}
-          {settled && (
+          {ticked && (
             <span className="bg-success ring-card motion-safe:animate-tick absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full text-white ring-2">
               <Check className="size-3" strokeWidth={3.5} />
             </span>
@@ -214,15 +220,15 @@ export const BalanceRow = ({
         >
           {settled || label}
         </CellLabel>
-        <span className={cn(settled && "struck")}>{children}</span>
+        <span className={cn(ticked && "struck")}>{children}</span>
       </CellContent>
-      {settled ? (
+      {ticked ? (
         <>
           <BananaPeek name="dancing" stays className="bottom-0 right-4" />
           <PoofOver delay={POOF_MS} onPoof={() => setPoofed(true)} />
         </>
       ) : (
-        <CellChevron />
+        !moved && <CellChevron />
       )}
     </Cell>
   );

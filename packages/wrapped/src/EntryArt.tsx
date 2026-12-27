@@ -1,4 +1,4 @@
-import "@fontsource/bagel-fat-one/latin-400.css";
+import "./title.css";
 import Banana from "./Banana";
 
 const FLAGS = ["#ffe135", "#fffdf3", "#7ee0a5", "#ffb3d1"];

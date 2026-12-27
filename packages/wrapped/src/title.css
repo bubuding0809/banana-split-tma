@@ -1,0 +1,11 @@
+/* The fat letters of the titles. */
+/* In the styles themselves: a font that is fetched when its text is already
+ * there shows another font first. */
+@font-face {
+  font-family: "Bagel Fat One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2?inline")
+    format("woff2");
+}
