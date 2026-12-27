@@ -16,6 +16,7 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { cn } from "@repo/ui/lib/utils";
+import { Thump } from "@repo/wrapped/Poof";
 import type {
   CombinedTransaction,
   GroupedTransactions,
@@ -275,6 +276,7 @@ const TransactionList = ({
               data-index={row.index}
               className={cn(
                 "absolute inset-x-0 top-0 flow-root",
+                row.index === landingIndex && "z-10",
                 // The rows below make room.
                 landingIndex !== -1 &&
                   row.index > landingIndex &&
@@ -291,6 +293,17 @@ const TransactionList = ({
                 />
               )}
               {renderItem(item)}
+              {row.index === landingIndex && item.type === "transaction" && (
+                <div
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-x-4 top-0 -z-10 motion-reduce:hidden",
+                    item.last ? "bottom-6" : "bottom-0"
+                  )}
+                >
+                  <Thump />
+                </div>
+              )}
             </div>
           );
         })}
@@ -337,7 +350,8 @@ const TransactionItem = memo(
           "bg-card mx-4 overflow-hidden",
           first && "rounded-t-card",
           last && "rounded-b-card mb-6",
-          landing && "animate-land motion-reduce:animate-land-calm"
+          landing &&
+            "animate-land motion-reduce:animate-land-calm motion-safe:**:data-[slot=cell-media]:animate-hop"
         )}
       >
         {transaction.type === "expense" && (

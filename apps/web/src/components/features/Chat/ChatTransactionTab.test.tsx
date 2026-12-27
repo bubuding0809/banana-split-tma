@@ -381,7 +381,7 @@ describe("a new expense or payment", () => {
   it.each([ramen, payment])("gets a short welcome, once", ({ id }) => {
     showLanding(id);
     expect(landing()?.getAttribute("data-transaction-id")).toBe(id);
-    act(() => vi.advanceTimersByTime(1100));
+    act(() => vi.advanceTimersByTime(1200));
     expect(landing()).toBeNull();
   });
 

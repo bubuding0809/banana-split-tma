@@ -51,7 +51,7 @@ import TransferDetailsModal from "./TransferDetailsModal";
 
 const FLASH_MS = 2000;
 /** As long as the longest `animate-land` in index.css. */
-const LANDING_MS = 1100;
+const LANDING_MS = 1200;
 const NO_FILTERS: string[] = [];
 
 export interface ChatTransactionTabRef {
