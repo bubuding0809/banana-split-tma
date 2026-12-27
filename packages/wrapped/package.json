@@ -8,7 +8,9 @@
     "./Banana": "./src/Banana.tsx",
     "./EntryArt": "./src/EntryArt.tsx",
     "./hand.css": "./src/hand.css",
-    "./Poof": "./src/Poof.tsx"
+    "./Poof": "./src/Poof.tsx",
+    "./text.css": "./src/text.css",
+    "./title.css": "./src/title.css"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

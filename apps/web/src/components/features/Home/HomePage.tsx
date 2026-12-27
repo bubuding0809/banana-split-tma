@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import "@fontsource-variable/figtree/index.css";
-import "@fontsource/bagel-fat-one/latin-400.css";
+import "@repo/wrapped/text.css";
+import "@repo/wrapped/title.css";
 import "./home.css";
 import balances from "@/assets/home/balances.webp";
 import banana from "@/assets/home/banana.svg";

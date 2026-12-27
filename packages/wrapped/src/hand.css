@@ -1,2 +1,11 @@
 /* Banana's handwriting. */
-@import "@fontsource/gaegu/latin-700.css";
+/* In the styles themselves: a font that is fetched when its text is already
+ * there shows another font first. */
+@font-face {
+  font-family: "Gaegu";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("@fontsource/gaegu/files/gaegu-latin-700-normal.woff2?inline")
+    format("woff2");
+}
