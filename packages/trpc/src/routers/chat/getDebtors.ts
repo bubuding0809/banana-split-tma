@@ -15,7 +15,6 @@ export const getDebtorsHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db
 ) => {
-  //* Get chat members
   const members = await getMembersHandler({ chatId: input.chatId }, db);
 
   //* Get net share for each member (except the main user)

@@ -65,7 +65,6 @@ export const deleteGroupReminderScheduleHandler = async (
 
     const scheduleName = generateGroupReminderScheduleName(chatId);
 
-    // Delete the schedule
     const deleted = await deleteScheduleUtil(schedulerClient, chatId);
 
     if (!deleted) {
@@ -75,7 +74,6 @@ export const deleteGroupReminderScheduleHandler = async (
       });
     }
 
-    // Return confirmation with details
     return {
       chatId,
       scheduleName,
@@ -91,12 +89,10 @@ export const deleteGroupReminderScheduleHandler = async (
       message: `Successfully deleted weekly group reminder for chat ${chatId}`,
     };
   } catch (error) {
-    // Re-throw TRPCErrors as-is
     if (error instanceof TRPCError) {
       throw error;
     }
 
-    // Handle AWS SDK and other errors
     if (error instanceof Error) {
       if (error.name === "ResourceNotFoundException") {
         throw new TRPCError({

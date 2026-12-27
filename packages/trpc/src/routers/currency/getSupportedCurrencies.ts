@@ -34,7 +34,6 @@ export const getSupportedCurrenciesHandler = async (
       new Map();
 
     if (includeRates || onlyWithRates) {
-      // Fetch available rates from database
       const availableRates = await db.currencyRate.findMany({
         where: {
           baseCurrency: "USD", // USD as base currency
@@ -53,10 +52,8 @@ export const getSupportedCurrenciesHandler = async (
       );
     }
 
-    // Get all currencies from comprehensive database
     let allCurrencies = getAllCurrencies();
 
-    // Filter to only currencies with rates if requested
     if (onlyWithRates) {
       allCurrencies = allCurrencies.filter((currency) =>
         ratesMap.has(currency.code)

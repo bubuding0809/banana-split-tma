@@ -52,7 +52,6 @@ export const useTransactionGrouping = ({
 }: UseTransactionGroupingParams): UseTransactionGroupingReturn => {
   // Combine and group transactions by month buckets then sort them by the sortBy field
   const { groupedTransactions, sortedKeys } = useMemo(() => {
-    // Combine expenses, settlements and transfers into one typed array
     let combinedTransactions = combineTransactions(
       expenses,
       settlements,
@@ -60,7 +59,6 @@ export const useTransactionGrouping = ({
       transfers
     );
 
-    // Filter by related transactions if relatedOnly is true
     if (relatedOnly) {
       combinedTransactions = filterRelatedTransactions(
         combinedTransactions,

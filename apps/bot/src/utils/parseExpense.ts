@@ -5,7 +5,6 @@ export interface ParsedExpense {
   date?: Date;
 }
 
-const AMOUNT_RE = /^\$?(\d+(?:\.\d{1,2})?)$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

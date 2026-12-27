@@ -21,7 +21,6 @@ export default protectedProcedure
       return { scoped: false as const };
     }
 
-    // Fetch chat title for the scoped chat
     const chat = await ctx.db.chat.findUnique({
       where: { id: chatId },
       select: { title: true },

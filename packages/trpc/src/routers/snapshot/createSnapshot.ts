@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
-import { Decimal } from "decimal.js";
 import { assertUsersInChat } from "../../utils/chatValidation.js";
 
 const inputSchema = z.object({
@@ -18,10 +17,8 @@ export const createSnapshotHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db
 ) => {
-  console.log("Start createSnapshotHandler");
   await assertUsersInChat(db, input.chatId, [input.creatorId]);
 
-  // First verify all expenses exist and belong to the chat
   const expenses = await db.expense.findMany({
     where: {
       id: { in: input.expenseIds },
@@ -38,17 +35,11 @@ export const createSnapshotHandler = async (
     );
   }
 
-  // No longer need to calculate total amount since we support multicurrency
-  // Individual expense amounts are preserved in their original currencies
-
-  // Create the snapshot
-  console.log("Creating snapshot");
   const snapshot = await db.expenseSnapshot.create({
     data: {
       chatId: input.chatId,
       creatorId: input.creatorId,
       title: input.title,
-      // Remove currency field - snapshots now support multicurrency expenses
       expenses: {
         connect: input.expenseIds.map((id) => ({ id })),
       },

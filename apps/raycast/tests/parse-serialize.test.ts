@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  parseBooleanString,
   parseCommaSeparatedNumbers,
   parseJsonArray,
   parseNumber,
@@ -36,12 +35,6 @@ describe("parse helpers", () => {
     expect(parseJsonArray<{ userId: number }>('[{"userId":123}]', "customSplits")).toEqual([{ userId: 123 }]);
     expect(() => parseJsonArray("{}", "customSplits")).toThrow("customSplits must be a valid JSON array");
     expect(() => parseJsonArray("not-json", "customSplits")).toThrow("customSplits must be a valid JSON array");
-  });
-
-  it("parses boolean strings", () => {
-    expect(parseBooleanString("true", "enabled")).toBe(true);
-    expect(parseBooleanString("FALSE", "enabled")).toBe(false);
-    expect(() => parseBooleanString("yes", "enabled")).toThrow("enabled must be true or false");
   });
 });
 

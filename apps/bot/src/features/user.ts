@@ -1,6 +1,5 @@
 import { Composer, InlineKeyboard, Keyboard } from "grammy";
 import { BotContext } from "../types.js";
-import { TRPCError } from "@trpc/server";
 import { BotMessages } from "./messages.js";
 import { escapeMarkdownV2 } from "../utils/markdown.js";
 import { ChatUtils } from "../utils/chat.js";
@@ -151,7 +150,6 @@ userFeature.command("start", async (ctx, next) => {
       return;
     }
 
-    // Create new user
     await ctx.trpc.user.createUser({
       userId: ctx.from.id,
       firstName: ctx.from!.first_name,

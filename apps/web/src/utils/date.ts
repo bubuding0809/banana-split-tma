@@ -36,15 +36,6 @@ export const formatExpenseDateCompact = (date: Date): string =>
   format(date, isThisYear(date) ? "d MMM" : "d MMM yyyy");
 
 /**
- * Format createdAt for short display in expense cells when sorting by createdAt
- */
-export const formatExpenseDateShortCreatedAt = (
-  date: Date | string
-): string => {
-  return format(new Date(date), "do MMM");
-};
-
-/**
  * Get month and year for grouping expenses
  */
 export const getMonthYear = (date: Date): { month: number; year: number } => {
@@ -52,13 +43,6 @@ export const getMonthYear = (date: Date): { month: number; year: number } => {
     month: getMonth(date),
     year: getYear(date),
   };
-};
-
-/**
- * Format month and year for display in expense group headers
- */
-export const formatMonthYear = (date: Date): string => {
-  return format(date, "MMMM yyyy");
 };
 
 /**
@@ -86,15 +70,6 @@ export const compareDatesDesc = (a: Date, b: Date): number => {
  */
 export const compareDatesAsc = (a: Date, b: Date): number => {
   return compareAsc(a, b);
-};
-
-/**
- * Check if two dates are in the same month and year
- */
-export const isSameMonthYear = (date1: Date, date2: Date): boolean => {
-  const { month: month1, year: year1 } = getMonthYear(date1);
-  const { month: month2, year: year2 } = getMonthYear(date2);
-  return month1 === month2 && year1 === year2;
 };
 
 /**

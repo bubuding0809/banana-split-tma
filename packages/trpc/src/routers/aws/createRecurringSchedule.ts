@@ -147,14 +147,12 @@ export const createRecurringScheduleHandler = async (
       retryPolicy,
     } = input;
 
-    // Validate inputs
     assertValidLambdaArn(lambdaArn);
 
     if (payload !== undefined) {
       validateLambdaPayload(payload);
     }
 
-    // Validate start/end date logic
     if (startDate && endDate && startDate >= endDate) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -162,7 +160,6 @@ export const createRecurringScheduleHandler = async (
       });
     }
 
-    // Parse schedule expression
     let parsedSchedule;
     try {
       parsedSchedule = parseScheduleExpression(scheduleExpression);
@@ -173,7 +170,6 @@ export const createRecurringScheduleHandler = async (
       });
     }
 
-    // Create Lambda target configuration
     const lambdaTarget = createLambdaTarget(lambdaArn, payload);
     // Note: RoleArn will be set in the Target configuration below
 
@@ -184,7 +180,6 @@ export const createRecurringScheduleHandler = async (
       MaximumEventAgeInSeconds: 60 * 60 * 24,
     };
 
-    // Prepare schedule configuration
     const scheduleInput: CreateScheduleInput = {
       Name: scheduleName,
       GroupName: scheduleGroup,
@@ -203,7 +198,6 @@ export const createRecurringScheduleHandler = async (
       },
     };
 
-    // Add start and end dates if provided
     if (startDate || endDate) {
       scheduleInput.ScheduleExpression = parsedSchedule.expression;
 
@@ -216,12 +210,10 @@ export const createRecurringScheduleHandler = async (
       }
     }
 
-    // Create the schedule
     const createCommand = new CreateScheduleCommand(scheduleInput);
     const schedulerClient = getSchedulerClient();
     const result = await schedulerClient.send(createCommand);
 
-    // Get the created schedule details
     const getCommand = new GetScheduleCommand({
       Name: scheduleName,
       GroupName: scheduleGroup,
@@ -253,7 +245,6 @@ export const createRecurringScheduleHandler = async (
       throw error;
     }
 
-    // Handle AWS SDK errors
     if (error instanceof Error) {
       if (error.name === "ConflictException") {
         throw new TRPCError({

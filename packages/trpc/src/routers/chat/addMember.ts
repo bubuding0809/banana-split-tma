@@ -24,7 +24,6 @@ export const addMemberHandler = async (
   db: Db
 ) => {
   try {
-    // Check if chat exists
     const chat = await db.chat.findUnique({
       where: { id: input.chatId },
       include: { members: true },
@@ -36,7 +35,6 @@ export const addMemberHandler = async (
       });
     }
 
-    // Check if user exists
     const user = await db.user.findUnique({ where: { id: input.userId } });
     if (!user) {
       throw new TRPCError({
@@ -45,7 +43,6 @@ export const addMemberHandler = async (
       });
     }
 
-    // Check if user is already a member
     const isAlreadyMember = chat.members.some(
       (member) => member.id === input.userId
     );
@@ -56,7 +53,6 @@ export const addMemberHandler = async (
       });
     }
 
-    // Add member to chat
     return db.chat.update({
       where: { id: input.chatId },
       data: { members: { connect: { id: input.userId } } },

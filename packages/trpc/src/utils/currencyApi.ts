@@ -473,19 +473,6 @@ export function getCurrencySymbol(currencyCode: string): string {
 }
 
 /**
- * Gets comprehensive currency information
- * @param currencyCode - ISO currency code (e.g., "USD", "EUR")
- * @returns Currency information object or null if not found
- */
-export function getCurrencyInfo(currencyCode: string): CurrencyInfo | null {
-  return (
-    CURRENCY_DATABASE[
-      currencyCode.toUpperCase() as keyof typeof CURRENCY_DATABASE
-    ] || null
-  );
-}
-
-/**
  * Gets the decimal digits for a currency
  * @param currencyCode - ISO currency code (e.g., "USD", "EUR")
  * @returns Number of decimal digits for the currency
@@ -539,12 +526,4 @@ export function isCacheExpired(updatedAt: Date, ttlSeconds?: number): boolean {
   const now = new Date();
   const ageInSeconds = (now.getTime() - updatedAt.getTime()) / 1000;
   return ageInSeconds > ttl;
-}
-
-/**
- * Gets the configured currency cache TTL in seconds
- * @returns TTL in seconds
- */
-export function getCurrencyCacheTTL(): number {
-  return CURRENCY_CACHE_TTL_SECONDS;
 }

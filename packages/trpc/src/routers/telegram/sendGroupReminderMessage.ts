@@ -44,7 +44,6 @@ export const sendGroupReminderMessageHandler = async (
   db: any,
   log: Logger = trpcLogger
 ) => {
-  // Convert string chatId to number for database queries
   let chatIdNumber: number;
   try {
     chatIdNumber = parseInt(input.chatId, 10);

@@ -22,7 +22,7 @@
  * recordings go to .uat/<label>.jsonl (default label: extensive).
  */
 import { spawn, execSync, execFileSync } from "node:child_process";
-import { mkdirSync, openSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, openSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadEnv } from "dotenv";
@@ -637,7 +637,6 @@ async function main(): Promise<void> {
     // =====================================================================
     // Group A — expense lifecycle
     // =====================================================================
-    let expense1Id: string | undefined;
     let expense2Id: string | undefined;
     await group("A-expense-lifecycle", async () => {
       const expense1 = await step(
@@ -656,7 +655,6 @@ async function main(): Promise<void> {
           }),
         (e) => `expense ${e.id}`
       );
-      expense1Id = expense1.id;
 
       await step("db.audit expense1 telegramMessageId set", async () => {
         const row = await prisma.expense.findUniqueOrThrow({

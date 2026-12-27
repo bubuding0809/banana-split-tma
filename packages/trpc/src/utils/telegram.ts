@@ -56,25 +56,6 @@ export function escapeMarkdown(
 }
 
 /**
- * Helper function to create a user mention as HTML tag.
- *
- * @param userId - The user's id which you want to mention
- * @param name - The name the mention is showing
- * @returns The inline mention for the user as HTML
- */
-export function mentionHtml(userId: number | string, name: string): string {
-  // HTML escape function equivalent to Python's html.escape()
-  const escapedName = name
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#x27;");
-
-  return `<a href="tg://user?id=${userId}">${escapedName}</a>`;
-}
-
-/**
  * Helper function to create a user mention in Markdown syntax.
  *
  * @param userId - The user's id which you want to mention

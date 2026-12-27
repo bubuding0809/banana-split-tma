@@ -50,7 +50,6 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db
 ) => {
-  // Get all chat members
   const members = await getMembersHandler({ chatId: input.chatId }, db);
 
   if (!members || members.length === 0) {
@@ -110,13 +109,11 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
     };
   }
 
-  // Process each currency separately
   const currencyResults = await Promise.all(
     allUsedCurrencies.map(async (currency) => {
       // Calculate net balances for all members for this currency
       const memberBalances = new Map<number, number>();
 
-      // Initialize all members with 0 balance
       for (const member of members) {
         memberBalances.set(Number(member.id), 0);
       }
@@ -140,7 +137,6 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
             db
           );
 
-          // Update balances
           const currentBalance1 = memberBalances.get(userId1) || 0;
           const currentBalance2 = memberBalances.get(userId2) || 0;
 
@@ -157,13 +153,10 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
         }
       }
 
-      // Simplify debts for this currency
       const simplifiedDebts = simplifyDebts(memberBalances);
 
-      // Validate the simplification
       validateDebtSimplification(memberBalances, simplifiedDebts);
 
-      // Calculate transaction reduction
       const transactionReduction = calculateTransactionReduction(
         originalDebtCount,
         simplifiedDebts.length
@@ -198,14 +191,12 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
     }
   }
 
-  // Convert map to array format
   const combinedSimplifiedDebts = Array.from(debtMap.entries()).map(
     ([key, balances]) => {
       const [fromUserIdStr, toUserIdStr] = key.split("-");
       const fromUserId = Number(fromUserIdStr);
       const toUserId = Number(toUserIdStr);
 
-      // Ensure we have valid user IDs
       if (isNaN(fromUserId) || isNaN(toUserId)) {
         throw new Error(`Invalid user IDs in debt simplification: ${key}`);
       }
@@ -218,7 +209,6 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
     }
   );
 
-  // Combine transaction reductions
   const combinedTransactionReduction = currencyResults.reduce(
     (acc, { currency, transactionReduction }) => {
       acc[currency] = transactionReduction;
@@ -227,7 +217,6 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
     {} as Record<string, (typeof currencyResults)[0]["transactionReduction"]>
   );
 
-  // Format chat members for response
   const chatMembers = members.map((member) => ({
     id: Number(member.id),
     username: member.username,

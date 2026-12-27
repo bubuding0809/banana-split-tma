@@ -222,7 +222,6 @@ export const buildDateMap = (
     dateMap.get(dateKey)!.transactionIds.push(String(transaction.id));
   });
 
-  // Convert to array of dates
   const allDates = Array.from(dateMap.entries())
     .map(([key, data]) => ({
       key,
@@ -231,7 +230,6 @@ export const buildDateMap = (
     }))
     .sort((a, b) => compareFn(new Date(a.key), new Date(b.key)));
 
-  // Group dates by months
   const monthMap = new Map<
     string,
     { display: string; dates: typeof allDates }

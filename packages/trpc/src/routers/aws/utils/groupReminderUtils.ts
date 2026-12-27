@@ -89,10 +89,8 @@ function parseCronExpression(cronExpression: string): {
 
     const [minute, hour, , , dayOfWeek] = parts;
 
-    // Check that we have the required parts
     if (!minute || !hour || !dayOfWeek) return {};
 
-    // Parse time from minute and hour
     const minuteNum = parseInt(minute, 10);
     const hourNum = parseInt(hour, 10);
 
@@ -109,7 +107,6 @@ function parseCronExpression(cronExpression: string): {
 
     const time = formatTime24To12(hourNum, minuteNum);
 
-    // Parse day of week
     const dayName = CRON_TO_DAY[dayOfWeek.toUpperCase()];
 
     return {
@@ -126,38 +123,6 @@ function parseCronExpression(cronExpression: string): {
 }
 
 /**
- * Parses human-readable schedule expression to extract day of week and time
- * Example: "weekly on monday at 9:00am" -> { dayOfWeek: "monday", time: "9:00am" }
- */
-function parseHumanReadableExpression(expression: string): {
-  dayOfWeek?: string;
-  time?: string;
-} {
-  try {
-    const expr = expression.toLowerCase().trim();
-
-    // Match "weekly on [day] at [time]" pattern
-    const weeklyMatch = expr.match(
-      /^weekly(?:\s+on\s+(\w+))?(?:\s+at\s+(.+))?$/
-    );
-    if (weeklyMatch) {
-      return {
-        dayOfWeek: weeklyMatch[1] || undefined,
-        time: weeklyMatch[2] || undefined,
-      };
-    }
-
-    return {};
-  } catch (error) {
-    trpcLogger.warn(
-      { err: error, expression },
-      "schedule.expression.parse.failed"
-    );
-    return {};
-  }
-}
-
-/**
  * Extracts schedule details from various expression formats
  * Tries multiple parsing strategies in order of preference
  */
@@ -165,7 +130,6 @@ export function extractScheduleDetails(scheduleExpression?: string): {
   dayOfWeek?: string;
   time?: string;
 } {
-  // Default fallback values
   const defaults = { dayOfWeek: undefined, time: undefined };
 
   // Try to parse from the main schedule expression first (AWS cron format)
@@ -203,11 +167,9 @@ export async function getGroupReminderSchedule(
       return null;
     }
 
-    // Extract schedule details from available information
     const description = response.Description || "";
     const scheduleExpression = response.ScheduleExpression || "";
 
-    // Parse schedule expression to extract day/time info
     const { dayOfWeek, time } = extractScheduleDetails(scheduleExpression);
     if (!dayOfWeek || !time) {
       throw new TRPCError({
@@ -215,7 +177,6 @@ export async function getGroupReminderSchedule(
         message: `Failed to parse schedule expression for chat ID: ${chatId}`,
       });
     }
-    dayOfWeek;
 
     return {
       scheduleName,
@@ -232,9 +193,9 @@ export async function getGroupReminderSchedule(
     };
   } catch (error) {
     if (error instanceof Error && error.name === "ResourceNotFoundException") {
-      return null; // Schedule doesn't exist
+      return null;
     }
-    throw error; // Re-throw other errors
+    throw error;
   }
 }
 
@@ -263,18 +224,8 @@ export async function deleteGroupReminderSchedule(
         message: `Group reminder schedule not found for chat ID: ${chatId}`,
       });
     }
-    throw error; // Re-throw other errors
+    throw error;
   }
-}
-
-/**
- * Converts day of week + time to human-readable schedule expression
- */
-export function buildScheduleExpression(
-  dayOfWeek: string,
-  time: string
-): string {
-  return `weekly on ${dayOfWeek} at ${time}`;
 }
 
 /**

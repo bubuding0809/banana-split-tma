@@ -68,10 +68,8 @@ const EditReminderScheduleModal: React.FC<EditReminderScheduleModalProps> = ({
 }) => {
   const snackbar = useSnackbar();
 
-  // TRPC Utils
   const trpcUtils = trpc.useUtils();
 
-  // Form setup
   const form = useAppForm({
     ...editReminderScheduleFormOpts,
     defaultValues: {
@@ -95,7 +93,6 @@ const EditReminderScheduleModal: React.FC<EditReminderScheduleModalProps> = ({
     },
   });
 
-  // Mutation
   const updateMutation = trpc.aws.updateGroupReminderSchedule.useMutation({
     // Not shown before it is saved: that would reset the form it came from.
     onSuccess: (_result, { timezone, dayOfWeek, time }) => {

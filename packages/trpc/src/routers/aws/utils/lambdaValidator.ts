@@ -73,7 +73,6 @@ const AWS_REGIONS = [
 export function validateLambdaArn(arn: string): ParsedLambdaArn {
   const trimmedArn = arn.trim();
 
-  // Check basic ARN format
   const match = trimmedArn.match(LAMBDA_ARN_PATTERN);
 
   if (!match) {
@@ -93,7 +92,6 @@ export function validateLambdaArn(arn: string): ParsedLambdaArn {
   const accountIdStr = accountId || "";
   const functionNameStr = functionName || "";
 
-  // Validate region
   const isValidRegion = AWS_REGIONS.includes(regionStr);
 
   // Validate account ID (12 digits)

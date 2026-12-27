@@ -50,7 +50,6 @@ export const updateUserHandler = async (
       }
     }
 
-    // Check if user exists
     const existingUser = await db.user.findUnique({
       where: { id: input.userId },
     });
@@ -62,7 +61,6 @@ export const updateUserHandler = async (
       });
     }
 
-    // Build update data object with only provided fields
     const updateData: {
       firstName?: string;
       lastName?: string | null;

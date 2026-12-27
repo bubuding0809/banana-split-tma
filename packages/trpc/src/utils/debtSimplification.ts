@@ -14,14 +14,6 @@ export interface SimplifiedDebt {
 }
 
 /**
- * Represents a user's net balance in the debt graph
- */
-interface UserBalance {
-  userId: number;
-  balance: Decimal;
-}
-
-/**
  * Simplifies debts using a clean greedy algorithm to minimize the number of transactions.
  * This algorithm repeatedly matches the largest creditor with the largest debtor until all debts are resolved.
  *

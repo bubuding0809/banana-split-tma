@@ -15,7 +15,6 @@ export const updateSnapshotHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db
 ) => {
-  // First verify snapshot exists and belongs to the chat
   const existingSnapshot = await db.expenseSnapshot.findUnique({
     where: {
       id: input.snapshotId,
@@ -34,7 +33,6 @@ export const updateSnapshotHandler = async (
     throw new Error("Snapshot does not belong to this chat");
   }
 
-  // Verify all expenses exist and belong to the chat
   const expenses = await db.expense.findMany({
     where: {
       id: { in: input.expenseIds },

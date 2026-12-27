@@ -44,7 +44,6 @@ async function calculateCrossRate(
     return null;
   }
 
-  // Check if either rate is expired
   if (
     isCacheExpired(baseToFallback.updatedAt) ||
     isCacheExpired(fallbackToTarget.updatedAt)
@@ -93,7 +92,6 @@ export const getCurrentRateHandler = async (
     const { baseCurrency, targetCurrency, fallbackBaseCurrency, autoRefresh } =
       input;
 
-    // Return 1.0 if both currencies are the same
     if (baseCurrency === targetCurrency) {
       return {
         baseCurrency,

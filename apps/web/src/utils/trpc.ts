@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { httpBatchLink } from "@trpc/client";
-import { createTRPCQueryUtils, createTRPCReact } from "@trpc/react-query";
+import { createTRPCReact } from "@trpc/react-query";
 import { TRPCClientError } from "@trpc/client";
 import superjson from "superjson";
 import type { AppRouter } from "@dko/trpc";
@@ -37,9 +37,4 @@ export const trpcClient = trpc.createClient({
       },
     }),
   ],
-});
-
-export const trpcUtils = createTRPCQueryUtils({
-  client: trpcClient,
-  queryClient,
 });

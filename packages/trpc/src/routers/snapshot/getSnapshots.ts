@@ -13,7 +13,6 @@ export const getSnapshotsHandler = async (
   const snapshots = await db.expenseSnapshot.findMany({
     where: {
       chatId: input.chatId,
-      // Remove currency filtering - show all snapshots regardless of currency
     },
     include: {
       creator: true,

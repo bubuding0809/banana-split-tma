@@ -40,7 +40,6 @@ export const revokeTokenHandler = async (
     });
   }
 
-  // Find the active token belonging to this chat
   const token = await db.chatApiKey.findFirst({
     where: {
       id: input.tokenId,

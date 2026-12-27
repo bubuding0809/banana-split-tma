@@ -26,7 +26,6 @@ export const refreshRatesHandler = async (
   try {
     const { baseCurrency } = input;
 
-    // Fetch latest rates from API
     const apiResponse = await fetchExchangeRates(baseCurrency);
 
     if (!apiResponse.success) {
@@ -36,7 +35,6 @@ export const refreshRatesHandler = async (
       });
     }
 
-    // Process all available rates from API
     const ratesToUpdate = Object.entries(apiResponse.rates);
 
     // Update rates in database using transaction for atomicity

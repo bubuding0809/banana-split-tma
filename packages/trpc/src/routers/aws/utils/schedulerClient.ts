@@ -1,12 +1,10 @@
 import { SchedulerClient } from "@aws-sdk/client-scheduler";
 import { awsCredentialsProvider } from "@vercel/functions/oidc";
 
-// Environment variables
-const AWS_REGION = process.env.AWS_REGION!;
+export const AWS_REGION = process.env.AWS_REGION!;
 const AWS_ROLE_ARN = process.env.AWS_ROLE_ARN!;
 const IS_VERCEL_RUNTIME = process.env.VERCEL === "1";
 
-// Validate required environment variables
 function validateEnvironment() {
   if (!AWS_REGION) {
     throw new Error("AWS_REGION environment variable is required");
@@ -19,7 +17,6 @@ function validateEnvironment() {
   }
 }
 
-// Singleton scheduler client instance
 let schedulerClientInstance: SchedulerClient | null = null;
 
 /**
@@ -51,34 +48,3 @@ export function getSchedulerClient(): SchedulerClient {
 
   return schedulerClientInstance;
 }
-
-/**
- * Creates a new scheduler client instance (bypassing singleton)
- * Use this only when you need a fresh client instance
- */
-export function createSchedulerClient(): SchedulerClient {
-  validateEnvironment();
-
-  if (IS_VERCEL_RUNTIME) {
-    return new SchedulerClient({
-      credentials: awsCredentialsProvider({
-        roleArn: AWS_ROLE_ARN,
-      }),
-      region: AWS_REGION,
-    });
-  } else {
-    return new SchedulerClient({
-      region: AWS_REGION,
-    });
-  }
-}
-
-/**
- * Resets the singleton instance (mainly for testing)
- */
-export function resetSchedulerClient(): void {
-  schedulerClientInstance = null;
-}
-
-// Export environment variables for use in other files
-export { AWS_REGION, AWS_ROLE_ARN, IS_VERCEL_RUNTIME };

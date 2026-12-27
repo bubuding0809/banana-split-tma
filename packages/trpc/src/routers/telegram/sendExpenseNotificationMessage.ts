@@ -78,8 +78,6 @@ const inputSchema = z.object({
   recurringTemplateId: z.string().uuid().nullish(),
 });
 
-// Exported type for use in other handlers
-export type ExpenseNotificationData = z.infer<typeof inputSchema>;
 export type ExpenseParticipant = z.infer<typeof participantSchema>;
 
 // Raw currency format — `SGD 50.00` — matches web + CLI + the bot's

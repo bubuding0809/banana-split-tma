@@ -33,46 +33,6 @@ export function getBalanceType(
 }
 
 /**
- * Gets the appropriate label for a balance
- * @param balance - Balance amount
- * @returns User-friendly label
- */
-export function getBalanceLabel(balance: number | null | undefined): string {
-  const type = getBalanceType(balance);
-  switch (type) {
-    case "positive":
-      return "owes you";
-    case "negative":
-      return "is owed";
-    case "zero":
-      return "Settled";
-    default:
-      return "Unknown";
-  }
-}
-
-/**
- * Gets CSS classes for balance styling
- * @param balance - Balance amount
- * @returns CSS class string for styling
- */
-export function getBalanceColorClass(
-  balance: number | null | undefined
-): string {
-  const type = getBalanceType(balance);
-  switch (type) {
-    case "positive":
-      return "text-green-500"; // Money to receive (positive)
-    case "negative":
-      return "text-red-500"; // Money to pay (negative)
-    case "zero":
-      return "text-gray-500"; // Settled/neutral
-    default:
-      return "text-gray-500";
-  }
-}
-
-/**
  * Frontend Decimal utilities for precise calculations in UI components
  *
  * These are primarily used for form validation and display calculations
@@ -86,13 +46,6 @@ export function getBalanceColorClass(
  */
 export const toDecimal = (value: string | number): Decimal =>
   new Decimal(value || 0);
-
-/**
- * Converts a Decimal back to a number for display or API calls
- * @param decimal - Decimal instance
- * @returns Number value
- */
-export const toNumber = (decimal: Decimal): number => decimal.toNumber();
 
 /**
  * Sums an array of values using Decimal arithmetic for precision
@@ -118,7 +71,6 @@ export function formatCurrencyWithCode(
   }
 
   try {
-    // Use Intl.NumberFormat for proper currency formatting
     const formatter = new Intl.NumberFormat("en", {
       style: "currency",
       currency: currencyCode.toUpperCase(),

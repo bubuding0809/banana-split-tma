@@ -156,5 +156,3 @@ export const fmt = (n: number, currency = "SGD") =>
     currency,
     currencyDisplay: "narrowSymbol",
   }).format(Math.abs(n));
-export const signed = (n: number, currency = "SGD") =>
-  `${n < 0 ? "−" : n > 0 ? "+" : ""}${fmt(n, currency)}`;

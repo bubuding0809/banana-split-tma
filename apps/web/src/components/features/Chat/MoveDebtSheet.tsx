@@ -222,5 +222,3 @@ export function MoveDebtSheet({
     </TelegramDrawer>
   );
 }
-
-export default MoveDebtSheet;

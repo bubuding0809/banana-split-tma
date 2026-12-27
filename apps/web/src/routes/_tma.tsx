@@ -28,7 +28,6 @@ export const Route = createFileRoute("/_tma")({
   ),
 });
 
-// Initialize telegram mini app sdk
 try {
   initTma();
 } catch (err) {
@@ -58,7 +57,6 @@ function LayoutComponent() {
     }
   }, [isFullScreen, isViewPortMounted, launchParams.platform]);
 
-  // Mount Telegram Mini App components
   useEffect(() => {
     // Ensure initData is properly restored
     initData.restore();
@@ -116,7 +114,6 @@ function LayoutComponent() {
       document.getElementById("content")?.classList.add("mobile-content");
     };
 
-    // Enable sticky mode
     enableSticky();
   }, []);
 

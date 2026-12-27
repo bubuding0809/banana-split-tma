@@ -227,7 +227,6 @@ const calculateExactSplits = (
 ): { userId: bigint; amount: number }[] => {
   validateAllParticipantsCovered(customSplits, participantIds);
 
-  // Validate individual amounts are positive and don't exceed total
   for (const split of customSplits) {
     if (split.amount <= 0) {
       throw new TRPCError({
@@ -266,7 +265,6 @@ const calculatePercentageSplits = (
 ): { userId: bigint; amount: number }[] => {
   validateAllParticipantsCovered(customSplits, participantIds);
 
-  // Validate individual percentages are valid (0-100%)
   for (const split of customSplits) {
     if (split.amount <= 0 || split.amount > 100) {
       throw new TRPCError({
@@ -376,7 +374,6 @@ export const updateExpenseHandler = async (
   log: Logger = trpcLogger
 ) => {
   try {
-    // Assert all users are members of the chat
     await assertUsersInChat(db, input.chatId, [
       input.creatorId,
       input.payerId,
@@ -401,7 +398,6 @@ export const updateExpenseHandler = async (
       });
     }
 
-    // Verify the expense belongs to the specified chat
     if (existingExpense.chatId !== input.chatId) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -432,13 +428,11 @@ export const updateExpenseHandler = async (
       }
     }
 
-    // Determine the currency to use
     let currency = input.currency;
     if (!currency) {
       currency = existingExpense.chat.baseCurrency;
     }
 
-    // Calculate the new splits for each participant
     const splits = calculateSplits(
       input.amount,
       input.splitMode,
@@ -446,9 +440,7 @@ export const updateExpenseHandler = async (
       input.customSplits
     );
 
-    // Update expense and shares in a transaction
     const updatedExpense = await db.$transaction(async (tx) => {
-      // Update the main expense record
       const expense = await tx.expense.update({
         where: { id: input.expenseId },
         data: {
@@ -467,12 +459,10 @@ export const updateExpenseHandler = async (
         },
       });
 
-      // Delete existing expense shares
       await tx.expenseShare.deleteMany({
         where: { expenseId: input.expenseId },
       });
 
-      // Create new expense shares for each participant
       await tx.expenseShare.createMany({
         data: splits.map((split) => ({
           expenseId: input.expenseId,
@@ -524,7 +514,6 @@ export const updateExpenseHandler = async (
     // update.
     if (input.sendNotification && changedFields.length > 0) {
       try {
-        // Fetch creator and participant details for notification
         const [payer, creator, participants] = await Promise.all([
           db.user.findUnique({
             where: { id: input.payerId },
@@ -541,7 +530,6 @@ export const updateExpenseHandler = async (
         ]);
 
         if (creator && payer && participants.length > 0) {
-          // Map splits to participants with user info
           const participantsWithAmounts = splits.map((split) => {
             const participant = participants.find((p) => p.id === split.userId);
             if (!participant) {

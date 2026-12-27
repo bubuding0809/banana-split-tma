@@ -16,7 +16,6 @@ export const revokeApiKeyHandler = async (
   db: Db,
   authType: string
 ) => {
-  // Only superadmin can revoke keys
   if (authType !== "superadmin") {
     throw new TRPCError({
       code: "FORBIDDEN",
@@ -24,7 +23,6 @@ export const revokeApiKeyHandler = async (
     });
   }
 
-  // Find active key for this chat
   const activeKey = await db.chatApiKey.findFirst({
     where: {
       chatId: input.chatId,
@@ -39,7 +37,6 @@ export const revokeApiKeyHandler = async (
     });
   }
 
-  // Revoke it
   await db.chatApiKey.update({
     where: { id: activeKey.id },
     data: { revokedAt: new Date() },

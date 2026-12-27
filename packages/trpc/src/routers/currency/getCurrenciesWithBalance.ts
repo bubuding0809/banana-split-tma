@@ -70,7 +70,6 @@ export const getCurrenciesWithBalanceHandler = async (
       }),
     ]);
 
-    // Combine and deduplicate currencies
     const allUsedCurrencies = [
       ...new Set([
         ...expenseCurrencies.map((e) => e.currency),
