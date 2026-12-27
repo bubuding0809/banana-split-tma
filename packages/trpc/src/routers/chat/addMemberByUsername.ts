@@ -37,13 +37,13 @@ export const addMemberByUsernameHandler = async (
   if (matches.length === 0) {
     throw new TRPCError({
       code: "NOT_FOUND",
-      message: `No Banana Splitz user with username @${username}. They need to open the bot or mini app once, or be added by numeric user ID.`,
+      message: `No Banana Splitz user with username @${username}. Check the spelling. If it is right, they need to open the bot or mini app once.`,
     });
   }
   if (matches.length > 1) {
     throw new TRPCError({
       code: "CONFLICT",
-      message: `More than one user matches @${username}; add by numeric user ID instead`,
+      message: `More than one user matches @${username}. Add them from the group's settings in Banana Splitz instead.`,
     });
   }
 
