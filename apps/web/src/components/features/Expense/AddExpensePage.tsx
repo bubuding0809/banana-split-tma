@@ -1,7 +1,8 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
+import { preloadBanana } from "@repo/wrapped/Banana";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { readFormDraft } from "@/utils/formDraft";
@@ -82,6 +83,8 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
       leave({ selectedTab: "transaction", selectedCurrency: value.currency });
     },
   });
+  // For the welcome of its row in the list.
+  useEffect(() => preloadBanana("loving-it"), []);
   const finishDraft = useFormDraftCache(draftKey, form);
 
   return (

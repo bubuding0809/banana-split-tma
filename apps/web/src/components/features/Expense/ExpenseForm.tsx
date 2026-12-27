@@ -7,7 +7,6 @@ import { formOpts } from "./AddExpenseForm";
 import { expenseFormSchema } from "./AddExpenseForm.type";
 import AmountFormStep, { type AmountStepErrors } from "./AmountFormStep";
 import { consumePickerReopen } from "./categoryPickerReopen";
-import NewExpenseStep from "./NewExpenseStep";
 import PayeeFormStep from "./PayeeFormStep";
 import SplitModeFormStep from "./SplitModeFormStep";
 import { splitProblem } from "./splitProblem";
@@ -65,7 +64,6 @@ const ExpenseForm = withForm({
     const [pickingCategory, setPickingCategory] = useState(() =>
       consumePickerReopen(chatId)
     );
-    const FirstStep = isEditMode ? AmountFormStep : NewExpenseStep;
     const submitText = isEditMode ? "Update 🚀" : "Save 🚀";
 
     const problems = problemsOf(values);
@@ -104,9 +102,10 @@ const ExpenseForm = withForm({
         onBack={() => (step > 0 ? onStepChange(step - 1) : onLeave())}
       >
         {step === 0 && (
-          <FirstStep
+          <AmountFormStep
             form={form}
             chatId={chatId}
+            isEditMode={isEditMode}
             errors={errors}
             tries={amountTries}
             categoryPickerOpen={pickingCategory}

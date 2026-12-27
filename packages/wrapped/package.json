@@ -6,7 +6,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./Banana": "./src/Banana.tsx",
-    "./BananaSays": "./src/BananaSays.tsx",
     "./EntryArt": "./src/EntryArt.tsx",
     "./Poof": "./src/Poof.tsx"
   },
