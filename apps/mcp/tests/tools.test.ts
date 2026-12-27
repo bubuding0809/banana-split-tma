@@ -458,6 +458,30 @@ describe("simple tools call the right procedure", () => {
 });
 
 describe("errors", () => {
+  it.each([
+    [
+      "list_expenses",
+      { chat_id: GROUP, limit: 500 },
+      "limit: Number must be less than or equal to 200",
+    ],
+    [
+      "list_my_spending",
+      { month: "April" },
+      "month: Use YYYY-MM, e.g. 2026-04",
+    ],
+    ["get_expense", {}, "expense_id: Required"],
+  ])(
+    "says in words what is wrong with the input of %s",
+    async (name, args, message) => {
+      const { call, calls } = await connect(asAlice);
+      const { text, isError } = await call(`banana_${name}`, args);
+      expect(isError).toBe(true);
+      expect(text).toContain(message);
+      expect(text).not.toMatch(/[[{]/);
+      expect(calls).toEqual([]);
+    }
+  );
+
   const failing = async (error: Error) => {
     const t = await connect({ ...asAlice, "expense.deleteExpense": error });
     return (await t.call("banana_delete_expense", { expense_id: UUID })).text;
