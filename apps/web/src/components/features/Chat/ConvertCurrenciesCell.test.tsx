@@ -114,10 +114,32 @@ describe("ConvertCurrenciesCell", () => {
     ).toBeDefined();
   });
 
-  it("is not there when everything is in the usual currency", () => {
+  it("asks what to convert the usual currency into", async () => {
+    const mutation = trpcMock.onMutation("expense.convertCurrencyBulk", {
+      convertedExpenses: 1,
+      convertedSettlements: 0,
+      convertedTransfers: 0,
+    });
     trpcMock.queries["currency.getCurrenciesWithBalance"] = [
       { currency: SGD, debtors: [], creditors: [] },
     ];
+    show();
+    openSheet();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Choose a currency" })
+    );
+    fireEvent.click(await screen.findByText("Japanese Yen"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Convert SGD to JPY" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Convert" }));
+    expect(mutation).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ fromCurrency: "SGD", toCurrency: "JPY" })
+    );
+  });
+
+  it("is not there when the group has no amounts", () => {
+    trpcMock.queries["currency.getCurrenciesWithBalance"] = [];
     show();
     expect(screen.queryByRole("button")).toBeNull();
   });

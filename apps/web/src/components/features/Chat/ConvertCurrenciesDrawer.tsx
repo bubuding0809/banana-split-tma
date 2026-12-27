@@ -1,6 +1,6 @@
 import "@repo/wrapped/hand.css";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@repo/ui/components/button";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
@@ -35,8 +35,8 @@ interface ConvertCurrenciesDrawerProps extends ConversionHandlers {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   baseCurrency: string;
-  /** The other currencies in this group. */
-  foreign: string[];
+  /** Those used in this group, with the base currency last. */
+  currencies: string[];
 }
 
 const ConvertCurrenciesDrawer = ({
@@ -44,7 +44,7 @@ const ConvertCurrenciesDrawer = ({
   open,
   onOpenChange,
   baseCurrency,
-  foreign,
+  currencies,
   onStart,
   onFailed,
   onConverted,
@@ -66,8 +66,11 @@ const ConvertCurrenciesDrawer = ({
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   const { data: supported } = trpc.currency.getSupportedCurrencies.useQuery({});
 
-  const from = foreign.includes(fromCode) ? fromCode : (foreign[0] ?? "");
-  const to = toCode && toCode !== from ? toCode : baseCurrency;
+  const from = currencies.includes(fromCode)
+    ? fromCode
+    : (currencies[0] ?? baseCurrency);
+  // The base currency has no usual one to go to, so that is asked.
+  const to = [toCode, baseCurrency].find((code) => code && code !== from);
 
   const currency = (code: string): CoinCurrency =>
     supported?.find((option) => option.code === code) ?? {
@@ -110,6 +113,7 @@ const ConvertCurrenciesDrawer = ({
   });
 
   const handleConvert = () => {
+    if (!to) return;
     onStart();
     setRunning({ from, to });
     convert.mutate({
@@ -159,11 +163,11 @@ const ConvertCurrenciesDrawer = ({
               <CurrencyChoice
                 label="Change all"
                 currency={currency(from)}
-                onClick={foreign.length > 1 ? pick("from") : undefined}
+                onClick={currencies.length > 1 ? pick("from") : undefined}
               />
               <CurrencyChoice
                 label="into"
-                currency={currency(to)}
+                currency={to ? currency(to) : undefined}
                 onClick={pick("to")}
               />
               <ArrowRight
@@ -173,15 +177,20 @@ const ConvertCurrenciesDrawer = ({
             </SectionContent>
           </Section>
           <p className="text-callout text-muted-foreground mx-8 mb-1 text-balance text-center">
-            Every {from} amount in this group becomes {to}, for everyone, at
-            today&apos;s rate.
+            {to
+              ? `Every ${from} amount so far becomes ${to}, for everyone in this group, at today's rate.`
+              : `Choose what every ${from} amount in this group becomes.`}
           </p>
         </div>
       </DrawerBody>
       <DrawerFooter className={cn(running && "invisible")} inert={!!running}>
-        <Button onClick={() => setAsking(true)}>
-          Convert {from} to {to}
-        </Button>
+        {to ? (
+          <Button onClick={() => setAsking(true)}>
+            Convert {from} to {to}
+          </Button>
+        ) : (
+          <Button onClick={pick("to")}>Choose a currency</Button>
+        )}
       </DrawerFooter>
       {running && (
         <Stage
@@ -203,8 +212,10 @@ const ConvertCurrenciesDrawer = ({
         }}
         featuredCurrencies={
           choosing === "from"
-            ? foreign
-            : [baseCurrency, ...foreign.filter((code) => code !== from)]
+            ? currencies
+            : [...new Set([baseCurrency, ...currencies])].filter(
+                (code) => code !== from
+              )
         }
         showRecentlyUsed={false}
         showOthers={choosing === "to"}
@@ -228,7 +239,8 @@ const ConvertCurrenciesDrawer = ({
 
 interface CurrencyChoiceProps {
   label: string;
-  currency: CoinCurrency;
+  /** Left out when it is still to be chosen. */
+  currency?: CoinCurrency;
   /** Left out when there is nothing else to choose. */
   onClick?: () => void;
 }
@@ -236,18 +248,24 @@ interface CurrencyChoiceProps {
 const CurrencyChoice = ({ label, currency, onClick }: CurrencyChoiceProps) => (
   <button
     type="button"
-    aria-label={`${label} ${currency.name}`}
+    aria-label={`${label} ${currency?.name ?? "which currency?"}`}
     disabled={!onClick}
     onClick={onClick}
     className="focus-visible:ring-primary/60 active:enabled:bg-foreground/5 rounded-card grid justify-items-center gap-1.5 px-3 pb-2 pt-3 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
   >
     <span className="text-footnote text-muted-foreground">{label}</span>
     {/* A new flag flips in, so it is clear which one changed. */}
-    <span key={currency.code} className="motion-safe:animate-flip-in block">
-      <CurrencyFlag {...currency} size={56} />
+    <span key={currency?.code} className="motion-safe:animate-flip-in block">
+      {currency ? (
+        <CurrencyFlag {...currency} size={56} />
+      ) : (
+        <span className="border-muted-foreground/40 text-muted-foreground grid size-14 place-items-center rounded-full border-2 border-dashed">
+          <Plus aria-hidden className="size-6" />
+        </span>
+      )}
     </span>
     <span className="text-body flex items-center gap-1 font-semibold">
-      {currency.code}
+      {currency?.code ?? "Choose"}
       {onClick && (
         <ChevronDown aria-hidden className="text-muted-foreground size-4" />
       )}

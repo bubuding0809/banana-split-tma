@@ -18,27 +18,29 @@ export default function ConvertCurrenciesCell({ chatId, ...handlers }: Props) {
   const [open, setOpen] = useState(false);
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
-  const { data: currencies } = trpc.currency.getCurrenciesWithBalance.useQuery(
+  const { data: withBalance } = trpc.currency.getCurrenciesWithBalance.useQuery(
     { userId, chatId },
     { enabled: !!userId }
   );
 
   const baseCurrency = chat?.baseCurrency;
-  const foreign = useMemo(
+  // The usual currency goes last: mostly the others are converted into it.
+  const currencies = useMemo(
     () =>
-      baseCurrency
-        ? (currencies ?? [])
-            .filter(({ currency }) => currency.code !== baseCurrency)
-            .map(({ currency }) => currency)
-        : [],
-    [currencies, baseCurrency]
+      (withBalance ?? [])
+        .map(({ currency }) => currency)
+        .sort(
+          (a, b) =>
+            Number(a.code === baseCurrency) - Number(b.code === baseCurrency)
+        ),
+    [withBalance, baseCurrency]
   );
 
   if (!userId || !baseCurrency) return null;
 
   return (
     <>
-      {foreign.length > 0 && (
+      {currencies.length > 0 && (
         // Sticks above the balances, like the filters of the transactions.
         <div className="bg-background sticky top-0 z-10 mb-3">
           <div className="px-4 pb-3 pt-[5px]">
@@ -54,7 +56,7 @@ export default function ConvertCurrenciesCell({ chatId, ...handlers }: Props) {
               <ArrowLeftRight aria-hidden />
               Convert currencies
               <span className="text-body ml-auto">
-                {foreign
+                {currencies
                   .slice(0, 4)
                   .map(({ flagEmoji }) => flagEmoji)
                   .join(" ")}
@@ -71,7 +73,7 @@ export default function ConvertCurrenciesCell({ chatId, ...handlers }: Props) {
         open={open}
         onOpenChange={setOpen}
         baseCurrency={baseCurrency}
-        foreign={foreign.map(({ code }) => code)}
+        currencies={currencies.map(({ code }) => code)}
         {...handlers}
       />
     </>
