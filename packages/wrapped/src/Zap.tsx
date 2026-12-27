@@ -2,7 +2,13 @@ import "@fontsource-variable/figtree/index.css";
 import "@fontsource/bagel-fat-one/latin-400.css";
 import "@fontsource/gaegu/latin-700.css";
 import "./wrapped.css";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import Banana, { type BananaName } from "./Banana";
 import { at, fitted, Floor, u } from "./parts";
 
@@ -30,11 +36,57 @@ export interface ZapScene {
   title: string;
 }
 
+/** The scenery of a moment: the floor, flying paper, Banana and the title. */
+export const ZapStage = ({
+  scene: { floor, banana, title },
+  children,
+}: {
+  scene: ZapScene;
+  /** Below the title. */
+  children: ReactNode;
+}) => (
+  <div aria-hidden className="wr-frame">
+    <div className="wr-stage">
+      <Floor h={70} color={floor} />
+      {BITS.map(({ x, y, turn, color }, i) => (
+        <span
+          key={i}
+          className="wr-bit"
+          style={at({ l: 48.5, t: 72, w: 3, h: i % 2 ? 5 : 3 }, {
+            background: color,
+            borderRadius: i % 3 ? 2 : 99,
+            "--x": u(x),
+            "--y": u(y),
+            "--r": `${turn}deg`,
+          } as CSSProperties)}
+        />
+      ))}
+      <Banana
+        name={banana}
+        className="wr-stamp"
+        style={at({ l: 6, t: 26, w: 88 })}
+      />
+      <div style={at({ l: 5, r: 5, t: 134 })}>
+        <div
+          className="wr-fat wr-up"
+          style={at(
+            { size: fitted(title, 17, 90), delay: 0.1 },
+            { color: "#fffdf3", textAlign: "center" }
+          )}
+        >
+          {title}
+        </div>
+        {children}
+      </div>
+    </div>
+  </div>
+);
+
 /**
  * A screen of Wrapped for a moment in the app. Goes by itself, or at a tap.
  */
 const Zap = ({
-  scene: { page, floor, banana, title },
+  scene,
   note,
   className,
   onDone,
@@ -62,10 +114,10 @@ const Zap = ({
     <div
       className={`wr wr-zap ${className ?? ""}`}
       data-leaving={leaving || undefined}
-      style={{ backgroundColor: page }}
+      style={{ backgroundColor: scene.page }}
     >
       <p role="status" className="sr-only">
-        {[title, ...note].join(" ")}
+        {[scene.title, ...note].join(" ")}
       </p>
       <button
         type="button"
@@ -73,67 +125,35 @@ const Zap = ({
         onClick={() => setLeaving(true)}
         style={{ position: "absolute", inset: 0, outline: "none" }}
       />
-      <div aria-hidden className="wr-frame">
-        <div className="wr-stage">
-          <Floor h={70} color={floor} />
-          {BITS.map(({ x, y, turn, color }, i) => (
-            <span
-              key={i}
-              className="wr-bit"
-              style={at({ l: 48.5, t: 72, w: 3, h: i % 2 ? 5 : 3 }, {
-                background: color,
-                borderRadius: i % 3 ? 2 : 99,
-                "--x": u(x),
-                "--y": u(y),
-                "--r": `${turn}deg`,
-              } as CSSProperties)}
-            />
+      <ZapStage scene={scene}>
+        <div
+          className="wr-hand wr-up"
+          style={at(
+            { delay: 0.25, turn: -2 },
+            {
+              margin: `${u(5)} ${u(9)} 0`,
+              padding: `${u(4)} ${u(5)}`,
+              background: "var(--paper)",
+              lineHeight: 1.2,
+              textAlign: "center",
+            }
+          )}
+        >
+          {note.map((line) => (
+            <div
+              key={line}
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: u(Math.max(4.6, fitted(line, 7.6, 58))),
+              }}
+            >
+              {line}
+            </div>
           ))}
-          <Banana
-            name={banana}
-            className="wr-stamp"
-            style={at({ l: 6, t: 26, w: 88 })}
-          />
-          <div style={at({ l: 5, r: 5, t: 134 })}>
-            <div
-              className="wr-fat wr-up"
-              style={at(
-                { size: fitted(title, 17, 90), delay: 0.1 },
-                { color: "#fffdf3", textAlign: "center" }
-              )}
-            >
-              {title}
-            </div>
-            <div
-              className="wr-hand wr-up"
-              style={at(
-                { delay: 0.25, turn: -2 },
-                {
-                  margin: `${u(5)} ${u(9)} 0`,
-                  padding: `${u(4)} ${u(5)}`,
-                  background: "var(--paper)",
-                  lineHeight: 1.2,
-                  textAlign: "center",
-                }
-              )}
-            >
-              {note.map((line) => (
-                <div
-                  key={line}
-                  style={{
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    fontSize: u(Math.max(4.6, fitted(line, 7.6, 58))),
-                  }}
-                >
-                  {line}
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
-      </div>
+      </ZapStage>
     </div>
   );
 };

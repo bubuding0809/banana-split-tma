@@ -38,6 +38,7 @@ import type {
   TransactionSortOrder,
 } from "@/utils/transactionHelpers";
 import { trpc } from "@/utils/trpc";
+import { useLanding } from "../Moments/useMoment";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
 import SettlementDetailsModal from "./SettlementDetailsModal";
 import TransactionFiltersBar, {
@@ -119,6 +120,8 @@ const ChatTransactionTab = ({
     },
     [navigate]
   );
+
+  const { landingId, missLanding } = useLanding();
 
   // * Queries =====================================================================================
   const { data: expensesData, isLoading: isExpensesLoading } =
@@ -213,6 +216,13 @@ const ChatTransactionTab = ({
     scrolledToLink.current = true;
     listRef.current?.scrollToTransaction(linkedId);
   }, [linkedId, loading]);
+
+  // Brings the row of a new expense in sight, for the moment that lands in it.
+  useEffect(() => {
+    if (!landingId || loading || !expenses?.some(({ id }) => id === landingId))
+      return;
+    if (!listRef.current?.scrollToTransaction(landingId)) missLanding();
+  }, [landingId, loading, expenses, missLanding]);
 
   useEffect(() => {
     if (flashIds.length === 0) return;

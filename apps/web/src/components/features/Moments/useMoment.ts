@@ -28,6 +28,12 @@ export const MOMENTS = {
     banana: "wise-elder",
     title: "On repeat!",
   },
+  added: {
+    page: "#f0569c",
+    floor: "#c42f74",
+    banana: "loving-it",
+    title: "On the tab!",
+  },
 } as const satisfies Record<string, ZapScene>;
 
 export type MomentName = keyof typeof MOMENTS;
@@ -37,10 +43,29 @@ export interface Moment {
   note: string[];
 }
 
+/** A new expense, which Banana drops into its row in the list. */
+export interface Landing {
+  /** Of the expense. */
+  id: string;
+  name: "added" | "scheduled";
+  date: Date;
+  emoji: string;
+  title: string;
+  description: string;
+  amount: string;
+  /** The page is covered: time to go to the list, unseen. */
+  onCovered: () => void;
+}
+
 export const MomentContext = createContext({
   show: (() => {}) as (moment: Moment) => void,
   /** Loads the sticker ahead. */
   prepare: (() => {}) as (name: MomentName) => void,
+  land: (({ onCovered }) => onCovered()) as (landing: Landing) => void,
+  /** The expense that is about to land. The list scrolls to it. */
+  landingId: undefined as string | undefined,
+  /** The list does not show it, because of a filter. */
+  missLanding: () => {},
 });
 
 /**
@@ -53,4 +78,9 @@ export const useMoment = (likely?: MomentName, isLikely = true) => {
     if (likely && isLikely) prepare(likely);
   }, [likely, isLikely, prepare]);
   return show;
+};
+
+export const useLanding = () => {
+  const { land, landingId, missLanding } = useContext(MomentContext);
+  return { land, landingId, missLanding };
 };
