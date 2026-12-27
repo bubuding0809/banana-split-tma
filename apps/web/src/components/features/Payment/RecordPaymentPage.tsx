@@ -1,18 +1,22 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useStore } from "@tanstack/react-form";
+import { Calendar } from "lucide-react";
 import { useEffect, useState } from "react";
+import { IconTile } from "@repo/ui/components/icon-tile";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { preloadBanana } from "@repo/wrapped/Banana";
 import AmountSection from "@/components/form/AmountSection";
-import DetailsSection from "@/components/form/DetailsSection";
+import DescriptionSection from "@/components/form/DescriptionSection";
+import { DateCell } from "@/components/form/FormCells";
 import {
   PersonRadioCell,
   PersonRadioSection,
 } from "@/components/form/PersonCells";
 import StepForm from "@/components/form/StepForm";
 import { useAppForm, useFormDraftCache } from "@/hooks";
+import { useBananaRemark } from "@/hooks/useBananaRemark";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
@@ -37,10 +41,10 @@ const DIRECTIONS: Record<PaymentDirection, { tab: string; title: string }> = {
 };
 
 const problemsOf = ({ amount, description, date }: RecordPaymentValues) => ({
-  amount: isValidAmount(amount) ? undefined : "An amount is required",
+  amount: isValidAmount(amount) ? undefined : "How much was it?",
   description: isValidDescription(description)
     ? undefined
-    : "A Description is required",
+    : "Give me a word or two!",
   date: !date
     ? "A date is required"
     : date > formatDateKey(new Date())
@@ -58,6 +62,8 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
   const { show } = useSnackbar();
   // How often the user tried to go on from the first step.
   const [tries, setTries] = useState(0);
+  const [whoTries, setWhoTries] = useState(0);
+  const { remark, say, hush } = useBananaRemark<"currency">();
 
   const utils = trpc.useUtils();
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
@@ -142,6 +148,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
   const submitting = useStore(form.store, (state) => state.isSubmitting);
   const problems = problemsOf(values);
   const errors: Partial<typeof problems> = tries > 0 ? problems : {};
+  const problem = errors.amount || errors.description || errors.date;
   const others = (members ?? []).filter(({ id }) => Number(id) !== userId);
 
   // With one other member there is nothing to choose.
@@ -164,10 +171,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
     }
     if (!current.counterpartyId) {
       hapticFeedback.notificationOccurred.ifAvailable("warning");
-      show({
-        title: "Pick a member first",
-        description: "Choose who you paid or who paid you.",
-      });
+      setWhoTries((count) => count + 1);
       return;
     }
     form.handleSubmit();
@@ -190,24 +194,41 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
             amount={values.amount}
             currency={values.currency}
             onAmountChange={(next) => form.setFieldValue("amount", next)}
-            onCurrencyChange={(next) => form.setFieldValue("currency", next)}
+            onCurrencyChange={(next) => {
+              form.setFieldValue("currency", next);
+              const usual = chat?.baseCurrency;
+              if (usual && next !== usual)
+                say("currency", `We usually use ${usual}`);
+              else hush();
+            }}
+            remark={problem ? undefined : (remark ?? undefined)}
             error={errors.amount}
             tries={tries}
           />
-          <DetailsSection
-            description={values.description}
+          <DescriptionSection
+            value={values.description}
             maxLength={PAYMENT_DESCRIPTION_MAX}
             placeholder="e.g. Concert tickets"
-            onDescriptionChange={(next) =>
-              form.setFieldValue("description", next)
-            }
-            date={values.date}
-            onDateChange={(next) => form.setFieldValue("date", next)}
-            descriptionError={errors.description}
-            otherErrors={[errors.date]}
+            onChange={(next) => form.setFieldValue("description", next)}
+            error={errors.description}
+            otherError={errors.date}
             tries={tries}
             problemAbove={Boolean(errors.amount)}
-          />
+            bananaAway={Boolean(errors.amount || (!problem && remark))}
+          >
+            <DateCell
+              icon={
+                <IconTile color="red">
+                  <Calendar />
+                </IconTile>
+              }
+              label="Transaction Date"
+              value={values.date}
+              max={formatDateKey(new Date())}
+              empty="Select date"
+              onChange={(next) => form.setFieldValue("date", next)}
+            />
+          </DescriptionSection>
         </>
       ) : (
         <>
@@ -228,6 +249,11 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
           </Tabs>
           <PersonRadioSection
             title={DIRECTIONS[values.direction].title}
+            banana={values.direction === "paid" ? "cash" : "loving-it"}
+            error={
+              whoTries > 0 && !values.counterpartyId && "Pick someone first!"
+            }
+            tries={whoTries}
             value={values.counterpartyId}
             onValueChange={(id) => form.setFieldValue("counterpartyId", id)}
           >

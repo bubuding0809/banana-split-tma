@@ -15,12 +15,12 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { Separator } from "@repo/ui/components/separator";
+import { cn } from "@repo/ui/lib/utils";
 import CurrencyDrawer from "@/components/ui/CurrencyDrawer";
 import CurrencyFlag from "@/components/ui/CurrencyFlag";
 import { useFocusFirstProblem } from "@/hooks/useFocusFirstProblem";
 import { trpc } from "@/utils/trpc";
 import BananaHeader from "./BananaHeader";
-import { FormErrors } from "./FormCells";
 
 interface AmountSectionProps {
   chatId: number;
@@ -33,8 +33,8 @@ interface AmountSectionProps {
   /** How often the user tried to go on. Each time focuses a wrong amount. */
   tries: number;
   autoFocus?: boolean;
-  /** Banana says what is wrong, in place of the red text. */
-  bananaErrors?: boolean;
+  /** What Banana says about the picked currency. */
+  remark?: { text: string; id: number };
   /** Below the amount. */
   children?: ReactNode;
 }
@@ -50,7 +50,7 @@ const AmountSection = ({
   error,
   tries,
   autoFocus = false,
-  bananaErrors = false,
+  remark,
   children,
 }: AmountSectionProps) => {
   const tUserData = useSignal(initData.user);
@@ -68,18 +68,25 @@ const AmountSection = ({
 
   return (
     <Section>
-      {bananaErrors && error ? (
-        <BananaHeader
-          banana={null}
-          error={error}
-          errorId={errorId}
-          tries={tries}
-        >
+      {/* Banana only drops by, so nothing below may move for it. */}
+      <div className="relative">
+        <SectionHeader className={cn((error || remark) && "invisible")}>
           Amount
-        </BananaHeader>
-      ) : (
-        <SectionHeader>Amount</SectionHeader>
-      )}
+        </SectionHeader>
+        {(error || remark) && (
+          <div className="absolute inset-x-0 bottom-0">
+            <BananaHeader
+              banana="wise-elder"
+              error={error}
+              errorId={errorId}
+              remark={remark}
+              tries={tries}
+            >
+              Amount
+            </BananaHeader>
+          </div>
+        )}
+      </div>
       <SectionContent>
         <Cell
           render={<button type="button" onClick={() => setPicking(true)} />}
@@ -111,15 +118,11 @@ const AmountSection = ({
           currency={currency}
           onValueChange={onAmountChange}
           onBlur={onBlur}
-          className={
-            bananaErrors
-              ? "[&_input[aria-invalid]]:placeholder:text-muted-foreground/50 [&_input[aria-invalid]]:text-inherit"
-              : undefined
-          }
+          // Banana's tag points at it already, so nothing turns red.
+          className="[&_input[aria-invalid]]:placeholder:text-muted-foreground/50 [&_input[aria-invalid]]:text-inherit"
         />
         {children}
       </SectionContent>
-      {!bananaErrors && <FormErrors id={errorId} list={[error]} />}
       <CurrencyDrawer
         open={picking}
         onOpenChange={setPicking}

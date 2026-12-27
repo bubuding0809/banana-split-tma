@@ -5,15 +5,18 @@ import { Section, SectionContent } from "@repo/ui/components/section";
 import { Separator } from "@repo/ui/components/separator";
 import AmountSection from "@/components/form/AmountSection";
 import BananaHeader from "@/components/form/BananaHeader";
+import DescriptionSection from "@/components/form/DescriptionSection";
 import { DateCell } from "@/components/form/FormCells";
+import { categoryBanana } from "@/components/features/Category";
 import { withForm } from "@/hooks";
-import { formatDateKey } from "@/utils/date";
+import { useBananaRemark } from "@/hooks/useBananaRemark";
+import { formatDateKey, formatExpenseDateCompact } from "@/utils/date";
 import { trpc } from "@/utils/trpc";
 import { formOpts } from "./AddExpenseForm";
 import CategoryRow from "./CategoryRow";
 import ConvertedAmountCell from "./ConvertedAmountCell";
-import DescriptionSection from "./DescriptionSection";
 import RepeatAndEndDateSection from "./RepeatAndEndDateSection";
+import { nextUpcomingOccurrence, presetToTemplate } from "./recurrencePresets";
 
 export const DESCRIPTION_MAX = 60;
 
@@ -23,6 +26,21 @@ export interface AmountStepErrors {
   date?: string;
   recurrence?: string;
 }
+
+/** When a repeating expense comes back, or null when it does not. */
+const nextDate = ({
+  date,
+  recurrence,
+}: Pick<typeof formOpts.defaultValues, "date" | "recurrence">) => {
+  if (recurrence.preset === "NONE" || !date) return null;
+  const { endDate, ...rest } = recurrence;
+  const next = nextUpcomingOccurrence(
+    new Date(`${date}T00:00:00`),
+    presetToTemplate(rest)
+  );
+  if (endDate && next > new Date(`${endDate}T23:59:59`)) return null;
+  return formatExpenseDateCompact(next);
+};
 
 const AmountFormStep = withForm({
   ...formOpts,
@@ -49,18 +67,34 @@ const AmountFormStep = withForm({
     const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
     const baseCurrency = chat?.baseCurrency || "SGD";
 
-    const dateError = errors.date ?? errors.recurrence;
+    const { remark, at, say, hush } = useBananaRemark<
+      "currency" | "category" | "repeat"
+    >();
+    // There is one Banana, and it goes to where the first problem is.
+    const dateError =
+      !errors.amount &&
+      !errors.description &&
+      (errors.date ?? errors.recurrence);
+    const problem = errors.amount || errors.description || dateError;
+    const next = nextDate(values);
+    const { categoryId } = values;
 
     return (
       <>
         <AmountSection
           autoFocus
-          bananaErrors
           chatId={chatId}
           amount={amount}
           currency={currency}
           onAmountChange={(next) => form.setFieldValue("amount", next)}
-          onCurrencyChange={(next) => form.setFieldValue("currency", next)}
+          onCurrencyChange={(next) => {
+            form.setFieldValue("currency", next);
+            const usual = chat?.baseCurrency;
+            if (usual && next !== usual)
+              say("currency", `We usually use ${usual}`);
+            else hush();
+          }}
+          remark={problem ? undefined : at("currency")}
           error={errors.amount}
           tries={tries}
         >
@@ -72,6 +106,7 @@ const AmountFormStep = withForm({
               onApply={(converted) => {
                 form.setFieldValue("amount", converted);
                 form.setFieldValue("currency", baseCurrency);
+                hush();
               }}
             />
           )}
@@ -79,29 +114,42 @@ const AmountFormStep = withForm({
         <DescriptionSection
           value={values.description}
           maxLength={DESCRIPTION_MAX}
+          placeholder="e.g. Supper at Paradise Biryani"
           onChange={(next) => form.setFieldValue("description", next)}
           error={errors.description}
           tries={tries}
           problemAbove={Boolean(errors.amount)}
-          bananaAway={Boolean(
-            errors.amount || (!errors.description && dateError)
-          )}
+          mood={categoryId ? categoryBanana(categoryId).banana : undefined}
+          remark={problem ? undefined : at("category")}
+          bananaAway={
+            problem
+              ? !errors.description || Boolean(errors.amount)
+              : Boolean(remark && remark.spot !== "category")
+          }
         >
           <Separator className="mx-4" />
           <CategoryRow
             chatId={chatId}
-            categoryId={values.categoryId}
-            onPick={(categoryId) => {
-              form.setFieldValue("categoryId", categoryId);
+            categoryId={categoryId}
+            onPick={(picked) => {
+              form.setFieldValue("categoryId", picked);
+              if (picked) say("category", categoryBanana(picked).text);
+              else hush();
             }}
             pickerOpen={categoryPickerOpen}
             onPickerOpenChange={onCategoryPickerOpenChange}
           />
         </DescriptionSection>
         <Section>
-          {dateError && !errors.amount && !errors.description && (
-            <BananaHeader banana={null} error={dateError} tries={tries}>
-              Date
+          {/* Stays while it repeats, so the rows below move only once. */}
+          {(dateError || next) && (
+            <BananaHeader
+              banana={!problem && at("repeat") ? "dancing" : null}
+              error={dateError}
+              remark={problem ? undefined : at("repeat")}
+              tries={tries}
+            >
+              {next ? `Next one: ${next}` : "Date"}
             </BananaHeader>
           )}
           <SectionContent>
@@ -122,6 +170,7 @@ const AmountFormStep = withForm({
               <RepeatAndEndDateSection
                 value={values.recurrence}
                 startDate={values.date}
+                onTurnedOn={() => say("repeat", "On repeat, got it!")}
                 onChange={({ preset, ...rest }) =>
                   form.setFieldValue(
                     "recurrence",
