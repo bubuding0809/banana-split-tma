@@ -33,6 +33,8 @@ interface TransactionRowProps extends TransactionRowState {
   /** First part of the second line. */
   description: ReactNode;
   amount?: string;
+  /** The amount before an edit. */
+  oldAmount?: string;
   aside: ReactNode;
   loading?: boolean;
   recurring?: boolean;
@@ -50,6 +52,7 @@ const TransactionRow = ({
   title,
   description,
   amount,
+  oldAmount,
   aside,
   loading = false,
   recurring = false,
@@ -92,7 +95,12 @@ const TransactionRow = ({
       {loading ? (
         <Skeleton className="my-0.5 w-32" />
       ) : (
-        <RowDetails details={amount ? [amount] : []}>{description}</RowDetails>
+        <RowDetails
+          details={amount ? [amount] : []}
+          oldDetails={oldAmount ? [oldAmount] : []}
+        >
+          {description}
+        </RowDetails>
       )}
     </CellContent>
     {aside}

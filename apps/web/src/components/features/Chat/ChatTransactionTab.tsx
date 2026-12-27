@@ -38,7 +38,7 @@ import type {
   TransactionSortOrder,
 } from "@/utils/transactionHelpers";
 import { trpc } from "@/utils/trpc";
-import { setLandingId, useLandingId } from "../Moments/landing";
+import { setRowMoment, useRowMoment } from "../Moments/rowMoment";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
 import SettlementDetailsModal from "./SettlementDetailsModal";
 import TransactionFiltersBar, {
@@ -50,8 +50,8 @@ import TransactionList, { type TransactionListRef } from "./TransactionList";
 import TransferDetailsModal from "./TransferDetailsModal";
 
 const FLASH_MS = 2000;
-/** As long as the longest `animate-land` in index.css. */
-const LANDING_MS = 1200;
+/** As long as the longest `animate-land` or `animate-press` in index.css. */
+const MOMENT_MS = 1200;
 const NO_FILTERS: string[] = [];
 
 export interface ChatTransactionTabRef {
@@ -123,11 +123,14 @@ const ChatTransactionTab = ({
     [navigate]
   );
 
-  const landingId = useLandingId();
+  const moment = useRowMoment();
 
   // * Queries =====================================================================================
-  const { data: expensesData, isLoading: isExpensesLoading } =
-    trpc.expense.getAllExpensesByChat.useQuery({ chatId });
+  const {
+    data: expensesData,
+    isLoading: isExpensesLoading,
+    isFetching: isExpensesFetching,
+  } = trpc.expense.getAllExpensesByChat.useQuery({ chatId });
   const expenses = expensesData as ExpenseTransaction[] | undefined;
   const { data: settlements, isLoading: isSettlementsLoading } =
     trpc.settlement.getAllSettlementsByChat.useQuery({ chatId });
@@ -219,25 +222,33 @@ const ChatTransactionTab = ({
     listRef.current?.scrollToTransaction(linkedId);
   }, [linkedId, loading]);
 
-  // A new expense or payment, once the list has it. The list animates its row.
-  const landed =
+  // A new expense or payment once the list has it, or an edited one once the
+  // list has the changes. A deleted one is still there. The list does the rest.
+  const { id: momentId, kind: momentKind } = moment ?? {};
+  const momentReady =
     !loading &&
-    !!landingId &&
-    [expenses, settlements].some((list) =>
-      list?.some(({ id }) => id === landingId)
+    !(momentKind === "edited" && isExpensesFetching) &&
+    [expenses, settlements, transfers].some((list) =>
+      list?.some(({ id }) => id === momentId)
     );
   useEffect(() => {
-    if (!landingId) return;
-    const stop = () => setLandingId(undefined);
-    if (landed) {
-      listRef.current?.scrollToTransaction(landingId);
-      const timer = setTimeout(stop, LANDING_MS);
+    if (!momentId) return;
+    if (momentKind === "deleted") {
+      if (momentReady) listRef.current?.revealTransaction(momentId, "smooth");
+      return;
+    }
+    const stop = () => setRowMoment(undefined);
+    if (momentReady) {
+      const found = listRef.current?.revealTransaction(momentId);
+      // The filters hide it, so its details show that the edit worked.
+      if (!found && momentKind === "edited") setOpenedId(momentId);
+      const timer = setTimeout(stop, MOMENT_MS);
       return () => clearTimeout(timer);
     }
     // Someone who is already doing something else keeps their place.
     document.addEventListener("pointerdown", stop);
     return () => document.removeEventListener("pointerdown", stop);
-  }, [landingId, landed]);
+  }, [momentId, momentKind, momentReady]);
 
   useEffect(() => {
     if (flashIds.length === 0) return;
@@ -310,7 +321,7 @@ const ChatTransactionTab = ({
         chatRows={chatRows}
         selectedId={openedId}
         flashIds={flashIds}
-        landingId={landingId}
+        moment={momentReady ? moment : undefined}
         onOpen={handleOpen}
         onVisibleMonthChange={onVisibleMonthChange}
         top={

@@ -369,6 +369,10 @@ describe("expense form", () => {
       })
     );
     expect(sessionStorage.length).toBe(0);
+    // To its row in the list, which shows what changed.
+    expect(router.leave).toHaveBeenCalledWith(
+      expect.objectContaining({ search: { selectedTab: "transaction" } })
+    );
   });
 
   it("can leave while the expense is loading", async () => {
