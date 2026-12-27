@@ -4,6 +4,7 @@ import MemberAvatar from "@/components/ui/MemberAvatar";
 import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
 import type { ConversionStep } from "../Moments/useConversionMoment";
+import type { RowChange } from "../Moments/useSimplifyMoment";
 import BalanceAmount from "./BalanceAmount";
 import { BalanceRow } from "./ChatPageParts";
 
@@ -69,6 +70,25 @@ const entryMoment = (
   };
 };
 
+/** How a row moves when debts are simplified. */
+const rowMoment = (change: RowChange | undefined, landed: boolean) => {
+  if (!change) return {};
+  if (!landed)
+    return change.kind === "gone"
+      ? {
+          className: change.stays ? "animate-merge-stay" : "animate-merge",
+          style: { "--rows": change.rows } as CSSProperties,
+        }
+      : { className: "relative z-1 bg-card" };
+  if (change.kind === "gone") return {};
+  return {
+    className:
+      change.kind === "new" && !change.inPlace
+        ? "animate-appear"
+        : "animate-land-calm",
+  };
+};
+
 interface ChatBalanceCellProps {
   chatId: number;
   member: MemberWithBalances;
@@ -78,6 +98,10 @@ interface ChatBalanceCellProps {
   settled: boolean;
   /** While one of these currencies is converted into another. */
   conversion?: ConversionStep;
+  /** While debts are simplified: what that does to this row. */
+  change?: RowChange;
+  /** The new debts are there. */
+  landed?: boolean;
   onClick: () => void;
 }
 
@@ -89,6 +113,8 @@ const ChatBalanceCell = ({
   currencyMap,
   settled,
   conversion,
+  change,
+  landed = false,
   onClick,
 }: ChatBalanceCellProps) => {
   const { data: memberInfo } = trpc.telegram.getChatMember.useQuery({
@@ -104,6 +130,7 @@ const ChatBalanceCell = ({
       label={balanceType === "debtor" ? `${name} owes you` : `You owe ${name}`}
       settled={settled && `All square with ${name}`}
       onClick={onClick}
+      moment={rowMoment(change, landed)}
     >
       <span className="grid gap-0.5">
         {member.balances.map((balance, index) => (
@@ -111,6 +138,11 @@ const ChatBalanceCell = ({
             key={balance.currency}
             data-balance={`${member.id}-${balance.currency}`}
             {...entryMoment(member.balances, index, conversion)}
+            {...(landed &&
+              change?.kind === "changed" &&
+              change.currencies.includes(balance.currency) && {
+                className: "animate-absorbed origin-left",
+              })}
           >
             <BalanceEntry
               balance={balance}

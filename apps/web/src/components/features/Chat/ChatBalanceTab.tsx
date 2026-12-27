@@ -2,8 +2,10 @@ import { initData, useSignal } from "@telegram-apps/sdk-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { preloadBanana } from "@repo/wrapped/Banana";
 import { useLastValue } from "@/hooks/useLastValue";
+import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
 import { useConversionMoment } from "../Moments/useConversionMoment";
+import { compareRows, useSimplifyMoment } from "../Moments/useSimplifyMoment";
 import { useSettledRows } from "../Moments/useSettledRows";
 import ChatBalanceCell, {
   type CurrencyMap,
@@ -55,15 +57,23 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
   );
 
   // Simplified debts query - only fetch when simplified mode is enabled
-  const { data: simplifiedDebtsData, status: simplifiedDebtsStatus } =
-    trpc.chat.getSimplifiedDebtsMultiCurrency.useQuery(
-      {
-        chatId,
-      },
-      {
-        enabled: isSimplified,
-      }
-    );
+  const {
+    data: simplifiedDebtsData,
+    status: simplifiedDebtsStatus,
+    isFetching: isSimplifying,
+  } = trpc.chat.getSimplifiedDebtsMultiCurrency.useQuery(
+    {
+      chatId,
+    },
+    {
+      enabled: isSimplified,
+    }
+  );
+
+  // Turning it on shows the old debts until they go into the new ones.
+  const simplifying = useSimplifyMoment(isSimplified, !isSimplifying);
+  const showsSimplified =
+    isSimplified && (!simplifying || simplifying === "land");
 
   // * Data Transformation =========================================================================
   // Transform simplified debts into debtors/creditors format
@@ -127,11 +137,15 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     hold,
     release,
     play,
-  } = useConversionMoment(transformedData);
-  const displayDebtorStatus = isSimplified
+  } = useConversionMoment(
+    showsSimplified
+      ? transformedData
+      : { debtors: debtors ?? [], creditors: creditors ?? [] }
+  );
+  const displayDebtorStatus = showsSimplified
     ? simplifiedDebtsStatus
     : getDebtorStatus;
-  const displayCreditorStatus = isSimplified
+  const displayCreditorStatus = showsSimplified
     ? simplifiedDebtsStatus
     : getCreditorStatus;
 
@@ -157,6 +171,22 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
   const sectionRef = useRef<HTMLElement>(null);
   // Whose amounts change. The others keep still when the new ones are there.
   const [converted, setConverted] = useState<number[]>([]);
+  const changes = useMemo(
+    () =>
+      (simplifying === "merge" || simplifying === "land") && {
+        debtor: compareRows(debtors ?? [], transformedData.debtors),
+        creditor: compareRows(creditors ?? [], transformedData.creditors),
+      },
+    [simplifying, debtors, creditors, transformedData]
+  );
+  // Where something happens can be further down than the screen.
+  useEffect(() => {
+    if (simplifying !== "merge" || !changes) return;
+    const [id] = [...changes.creditor.keys(), ...changes.debtor.keys()];
+    sectionRef.current
+      ?.querySelector(`[data-balance^="${id}-"]`)
+      ?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [simplifying, changes]);
   const row = (type: "debtor" | "creditor") => (member: MemberWithBalances) => (
     <ChatBalanceCell
       key={member.id}
@@ -166,13 +196,22 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
       baseCurrency={baseCurrency}
       currencyMap={currencyMap}
       conversion={converted.includes(member.id) ? step : undefined}
+      change={changes ? changes[type].get(member.id) : undefined}
+      landed={simplifying === "land"}
       settled={rows[type].isSettled(member)}
       onClick={() => setSelected({ id: member.id, type })}
     />
   );
 
   return (
-    <section ref={sectionRef} className="pb-24">
+    <section
+      ref={sectionRef}
+      aria-busy={simplifying === "wait"}
+      className={cn(
+        "pb-24",
+        simplifying === "wait" && "motion-safe:animate-thinking"
+      )}
+    >
       <ConvertCurrenciesCell
         chatId={chatId}
         onStart={hold}
