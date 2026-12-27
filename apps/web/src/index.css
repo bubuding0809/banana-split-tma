@@ -226,7 +226,10 @@
     transform: rotate(0.6deg);
   }
 }
-/* Debts that are simplified: a row goes into another, and those glow. */
+/*
+ * Debts that are simplified: a row goes into another, and those glow. When they
+ * no longer are, rows come out again, the closest first.
+ */
 @theme {
   --animate-merge:
     merge 0.42s cubic-bezier(0.6, 0, 0.8, 0.4) both,
@@ -234,6 +237,9 @@
   --animate-merge-stay: merge 0.42s 0.1s ease-in both;
   --animate-appear:
     appear 0.3s var(--ease-ios) backwards, land-glow 1.1s ease-out;
+  --animate-split:
+    split 0.42s cubic-bezier(0.23, 1, 0.32, 1) backwards,
+    split-room 0.24s var(--ease-ios) backwards;
   --animate-thinking: thinking 0.7s 0.2s ease-in-out infinite alternate;
 }
 @keyframes merge {
@@ -247,6 +253,25 @@
   to {
     opacity: 0;
     transform: translateY(calc(var(--rows) * 100%)) scale(0.8);
+  }
+}
+@keyframes split {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--rows) * 4rem)) scale(0.8);
+  }
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes split-room {
+  from {
+    max-height: 0;
+    min-height: 0;
+    padding-block: 0;
+  }
+  to {
+    max-height: 8rem;
   }
 }
 @keyframes appear {
