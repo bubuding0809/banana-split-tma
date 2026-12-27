@@ -9,11 +9,7 @@ import {
   CellTitle,
 } from "@repo/ui/components/cell";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/components/radio-group";
-import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
+import { Section, SectionContent } from "@repo/ui/components/section";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import type { BananaName } from "@repo/wrapped/Banana";
 import BananaHeader from "./BananaHeader";
@@ -69,13 +65,17 @@ export const PersonRadioCell = ({
 export const PersonRadioSection = ({
   title,
   banana,
+  error,
+  tries,
   value,
   onValueChange,
   children,
 }: {
   title: string;
   /** Asks the title. */
-  banana?: BananaName;
+  banana: BananaName;
+  error?: string | false;
+  tries?: number;
   /** A member id. */
   value: string;
   onValueChange: (value: string) => void;
@@ -84,13 +84,9 @@ export const PersonRadioSection = ({
   const titleId = useId();
   return (
     <Section>
-      {banana ? (
-        <BananaHeader id={titleId} banana={banana}>
-          {title}
-        </BananaHeader>
-      ) : (
-        <SectionHeader id={titleId}>{title}</SectionHeader>
-      )}
+      <BananaHeader id={titleId} banana={banana} error={error} tries={tries}>
+        {title}
+      </BananaHeader>
       <SectionContent>
         <RadioGroup
           aria-labelledby={titleId}

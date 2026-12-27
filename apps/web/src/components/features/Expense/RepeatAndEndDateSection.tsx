@@ -1,6 +1,6 @@
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { CalendarOff, Repeat } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Cell,
   CellAction,
@@ -34,6 +34,8 @@ interface RepeatAndEndDateSectionProps {
   onChange: (next: RecurrenceValue) => void;
   /** The first date, `YYYY-MM-DD`. The end date cannot be before it. */
   startDate?: string;
+  /** It did not repeat, and now it does. After the picker is closed. */
+  onTurnedOn?: () => void;
 }
 
 /** Rows for a `SectionContent`: how often to repeat, and until when. */
@@ -41,8 +43,12 @@ const RepeatAndEndDateSection = ({
   value,
   onChange,
   startDate,
+  onTurnedOn,
 }: RepeatAndEndDateSectionProps) => {
   const [picking, setPicking] = useState(false);
+  const wasOff = useRef(false);
+  // Some choices close the picker at once, before they are rendered.
+  const picked = useRef<RecurrenceValue["preset"]>("NONE");
   const recurrence: RecurrenceValue = { ...NO_REPEAT, ...value };
   const { preset, endDate } = recurrence;
   const summary =
@@ -54,6 +60,8 @@ const RepeatAndEndDateSection = ({
 
   const openPicker = () => {
     hapticFeedback.impactOccurred.ifAvailable("light");
+    wasOff.current = preset === "NONE";
+    picked.current = preset;
     setPicking(true);
   };
 
@@ -105,10 +113,17 @@ const RepeatAndEndDateSection = ({
       )}
       <RecurrencePickerSheet
         open={picking}
-        onOpenChange={setPicking}
+        onOpenChange={(open) => {
+          setPicking(open);
+          if (!open && wasOff.current && picked.current !== "NONE")
+            onTurnedOn?.();
+        }}
         startDate={startDate}
         value={recurrence}
-        onChange={(next) => onChange(next.preset === "NONE" ? NO_REPEAT : next)}
+        onChange={(next) => {
+          picked.current = next.preset;
+          onChange(next.preset === "NONE" ? NO_REPEAT : next);
+        }}
       />
     </>
   );

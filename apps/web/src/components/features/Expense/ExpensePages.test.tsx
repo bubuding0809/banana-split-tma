@@ -147,6 +147,41 @@ describe("expense form", () => {
     expect(router.search.currentFormStep).toBe(1);
   });
 
+  it("has something to say about each choice, one at a time", async () => {
+    trpcMock.queries["currency.getSupportedCurrencies"] = [
+      {
+        code: "SGD",
+        name: "Singapore Dollar",
+        flagEmoji: "",
+        countryCode: "SG",
+      },
+      { code: "JPY", name: "Japanese Yen", flagEmoji: "", countryCode: "JP" },
+    ];
+    trpcMock.queries["category.listByChat"] = {
+      items: [{ id: "base:food", kind: "base", emoji: "🍜", title: "Food" }],
+    };
+    showAdd();
+    const said = () => screen.getByRole("status").textContent;
+
+    fireEvent.click(screen.getByText("Singapore Dollar"));
+    fireEvent.click(await screen.findByRole("radio", { name: /Yen/ }));
+    expect(said()).toBe("We usually use SGD");
+
+    fireEvent.click(screen.getByText("Pick a category"));
+    fireEvent.click(await screen.findByRole("button", { name: /Food/ }));
+    expect(said()).toBe("Yum!");
+
+    fireEvent.click(screen.getByText("Repeat"));
+    fireEvent.click(await screen.findByText("Monthly"));
+    expect(said()).toBe("On repeat, got it!");
+    expect(screen.getByText(/^Next one: /)).toBeDefined();
+
+    // What is missing goes first.
+    await tap(mainButton);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("How much was it?");
+  });
+
   it("goes back a step, then to the chat, and keeps the draft", async () => {
     showAdd();
     await fillAmount();

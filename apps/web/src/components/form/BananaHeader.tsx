@@ -15,6 +15,8 @@ interface BananaHeaderProps {
   /** What is wrong below. Banana holds it up on a tag, in place of the rest. */
   error?: string | false | null;
   errorId?: string;
+  /** Something nice to say about a choice below, on the same tag. */
+  remark?: { text: string; id: number };
   /** How often the user tried to go on. Each time shows the tag again. */
   tries?: number;
 }
@@ -27,6 +29,7 @@ const BananaHeader = ({
   aside,
   error,
   errorId,
+  remark,
   tries = 0,
 }: BananaHeaderProps) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -39,6 +42,7 @@ const BananaHeader = ({
     if (tries > 0 && shown.current)
       ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [tries]);
+  const tag = error || remark?.text;
   const name = error ? "questioning" : banana;
 
   return (
@@ -55,21 +59,23 @@ const BananaHeader = ({
         <span
           id={id}
           className={
-            error
+            tag
               ? "sr-only"
               : "font-[Gaegu,'Comic_Sans_MS',cursive] text-[21px]/6 font-bold"
           }
         >
           {children}
         </span>
-        {error ? (
+        {tag ? (
           <span
-            key={tries}
+            key={error ? `error-${tries}` : `remark-${remark?.id}`}
             id={errorId}
-            role="alert"
+            role={error ? "alert" : "status"}
             className="motion-safe:animate-tag before:rounded-xs relative -mt-1.5 ml-1 w-fit text-balance rounded-[14px] bg-[#ffe135] px-3 py-[3px] font-[Gaegu,'Comic_Sans_MS',cursive] text-[20px]/6 font-bold text-[#1c1606] before:absolute before:-left-1 before:bottom-2.5 before:size-3 before:rotate-45 before:bg-[#ffe135]"
+            // A picker is still closing over a remark.
+            style={{ animationDelay: error ? undefined : "0.2s" }}
           >
-            {error}
+            {tag}
           </span>
         ) : (
           aside && (
