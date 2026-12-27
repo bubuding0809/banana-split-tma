@@ -1,8 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { useEffect, useState } from "react";
+import { initData, useSignal } from "@telegram-apps/sdk-react";
+import { useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import { preloadBanana } from "@repo/wrapped/Banana";
 import type { RouterOutputs } from "@dko/trpc";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import { useAppForm, useFormDraftCache } from "@/hooks";
@@ -10,9 +9,7 @@ import { useBackButton } from "@/hooks/useBackButton";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { formatDateKey } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
-import type { ExpenseTransaction } from "@/types/transaction.types";
 import { trpc } from "@/utils/trpc";
-import { setRowMoment } from "../Moments/rowMoment";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
 import { toExpenseInput } from "./toExpenseInput";
@@ -75,9 +72,6 @@ const EditForm = ({
       toFormValues(expense)
   );
 
-  // For the row in the list.
-  useEffect(() => preloadBanana("wise-elder"), []);
-
   const form = useAppForm({
     ...formOpts,
     defaultValues,
@@ -97,22 +91,11 @@ const EditForm = ({
         });
         return;
       }
-      // The list still has it as it was, and shows what changed.
-      const expenses = utils.expense.getAllExpensesByChat.getData({
-        chatId,
-      }) as ExpenseTransaction[] | undefined;
-      setRowMoment({
-        id: expenseId,
-        kind: "edited",
-        before: expenses?.find(({ id }) => id === expenseId),
-      });
-      utils.expense.getAllExpensesByChat.invalidate({ chatId });
       utils.expense.getExpenseByChat.invalidate({ chatId });
       utils.currency.getCurrenciesWithBalance.invalidate({ userId, chatId });
       utils.expense.getExpenseDetails.invalidate({ expenseId });
       finishDraft();
-      hapticFeedback.notificationOccurred.ifAvailable("success");
-      leave({ selectedTab: "transaction" });
+      leave({ selectedTab: "transaction", selectedExpense: expenseId });
     },
   });
   const finishDraft = useFormDraftCache(draftKey, form);

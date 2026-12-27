@@ -32,7 +32,6 @@ import {
   sumDecimals,
 } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import { tossRow } from "../Moments/rowMoment";
 import {
   DeleteTransactionButton,
   InfoCell,
@@ -139,15 +138,9 @@ const ExpenseDetailsModal = ({
   const utils = trpc.useUtils();
   const invalidateBalances = useInvalidateChatBalances(chatId);
   const deleteMutation = trpc.expense.deleteExpense.useMutation({
-    onSuccess: (_, { expenseId }) => {
+    onSuccess: () => {
+      utils.expense.getAllExpensesByChat.invalidate({ chatId });
       invalidateBalances();
-      const { getAllExpensesByChat } = utils.expense;
-      void tossRow(expenseId).then(() => {
-        getAllExpensesByChat.setData({ chatId }, (all?: ExpenseTransaction[]) =>
-          all?.filter(({ id }) => id !== expenseId)
-        );
-        void getAllExpensesByChat.invalidate({ chatId });
-      });
     },
   });
 

@@ -21,7 +21,6 @@ import type { TransferTransaction } from "@/types/transaction.types";
 import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import { tossRow } from "../Moments/rowMoment";
 import {
   DeleteTransactionButton,
   InfoCell,
@@ -48,15 +47,9 @@ const TransferDetailsModal = ({
 
   const utils = trpc.useUtils();
   const deleteMutation = trpc.debtTransfer.deleteTransfer.useMutation({
-    onSuccess: (_, { transferId }) => {
-      const { getAllByChat } = utils.debtTransfer;
-      void tossRow(transferId).then(() => {
-        getAllByChat.setData({ chatId }, (all) =>
-          all?.filter(({ id }) => id !== transferId)
-        );
-        void getAllByChat.invalidate();
-      });
+    onSuccess: () => {
       // It changes the balances and the list of both chats.
+      utils.debtTransfer.getAllByChat.invalidate();
       utils.currency.getCurrenciesWithBalance.invalidate();
       utils.chat.getDebtorsMultiCurrency.invalidate();
       utils.chat.getCreditorsMultiCurrency.invalidate();

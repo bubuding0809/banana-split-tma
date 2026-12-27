@@ -17,7 +17,7 @@ import {
   vi,
 } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
-import { type RowMoment, setRowMoment, TOSS_MS } from "../Moments/rowMoment";
+import { setLandingId } from "../Moments/landing";
 import ChatTransactionTab from "./ChatTransactionTab";
 
 const ME = 1;
@@ -54,21 +54,17 @@ vi.mock("@/utils/trpc", () => {
             get: (__, procedure) => ({
               invalidate: () =>
                 mocks.invalidate(`${String(router)}.${String(procedure)}`),
-              setData: vi.fn(),
             }),
           }
         ),
     }
   );
   const mutation = (run: (input: unknown) => Promise<unknown>) => ({
-    useMutation: ({
-      onSuccess,
-    }: {
-      onSuccess: (result: unknown, input: unknown) => void;
-    }) => ({
+    useMutation: ({ onSuccess }: { onSuccess: () => void }) => ({
       isPending: false,
       mutateAsync: async (input: unknown) => {
-        onSuccess(await run(input), input);
+        await run(input);
+        onSuccess();
       },
     }),
   });
@@ -228,17 +224,10 @@ describe("ChatTransactionTab", () => {
     );
     expect(await screen.findByText("Expense deleted")).toBeTruthy();
     expect(mocks.invalidate).toHaveBeenCalledWith(
-      "chat.getDebtorsMultiCurrency"
+      "expense.getAllExpensesByChat"
     );
-    // Its row stays until it is thrown off the list, and cannot be tapped.
-    const row = document.querySelector('[data-transaction-id="ramen"]')!;
-    expect(row.className).toContain("animate-toss");
-    expect(row.hasAttribute("inert")).toBe(true);
-    const refreshed = "expense.getAllExpensesByChat";
-    expect(mocks.invalidate).not.toHaveBeenCalledWith(refreshed);
-    await waitFor(
-      () => expect(mocks.invalidate).toHaveBeenCalledWith(refreshed),
-      { timeout: TOSS_MS + 1000 }
+    expect(mocks.invalidate).toHaveBeenCalledWith(
+      "chat.getDebtorsMultiCurrency"
     );
     expect(lastSearch().selectedExpense).toBeUndefined();
   });
@@ -365,9 +354,9 @@ describe("ChatTransactionTab", () => {
   });
 });
 
-describe("a row that something just happened to", () => {
-  const showMoment = (moment: RowMoment) => {
-    setRowMoment(moment);
+describe("a new expense or payment", () => {
+  const showLanding = (id: string) => {
+    setLandingId(id);
     render(
       <SnackbarProvider>
         <ChatTransactionTab chatId={-1} />
@@ -386,22 +375,19 @@ describe("a row that something just happened to", () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
-    setRowMoment(undefined);
+    setLandingId(undefined);
   });
 
-  it.each([ramen, payment])(
-    "welcomes a new expense or payment, once",
-    ({ id }) => {
-      showMoment({ id, kind: "new" });
-      expect(landing()?.getAttribute("data-transaction-id")).toBe(id);
-      act(() => vi.advanceTimersByTime(1200));
-      expect(landing()).toBeNull();
-    }
-  );
+  it.each([ramen, payment])("gets a short welcome, once", ({ id }) => {
+    showLanding(id);
+    expect(landing()?.getAttribute("data-transaction-id")).toBe(id);
+    act(() => vi.advanceTimersByTime(1200));
+    expect(landing()).toBeNull();
+  });
 
-  it("leaves out the welcome when the user is busy before it is there", () => {
+  it("gets none when the user is busy before it is there", () => {
     mocks.expenses = [];
-    showMoment({ id: "ramen", kind: "new" });
+    showLanding("ramen");
     act(() => vi.advanceTimersByTime(3000));
     fireEvent.pointerDown(document.body);
     cleanup();
@@ -412,30 +398,5 @@ describe("a row that something just happened to", () => {
       </SnackbarProvider>
     );
     expect(landing()).toBeNull();
-  });
-
-  const texts = () =>
-    [...document.querySelectorAll(".animate-swap-out")].map(
-      ({ textContent }) => textContent
-    );
-  const before = { ...ramen, type: "expense" } as unknown as NonNullable<
-    RowMoment["before"]
-  >;
-
-  it("strikes out only what an edit changed", () => {
-    mocks.expenses = [{ ...ramen, description: "Ramen dinner" }];
-    showMoment({ id: "ramen", kind: "edited", before });
-    expect(texts()).toEqual(["Ramen"]);
-    expect(screen.getByText("Ramen dinner")).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1200));
-    expect(texts()).toEqual([]);
-    expect(screen.getByText("Ramen dinner")).toBeTruthy();
-  });
-
-  it("opens an edited expense that the filters hide", () => {
-    mocks.search = { categoryFilters: ["food"] };
-    showMoment({ id: "ramen", kind: "edited", before });
-    act(() => vi.advanceTimersByTime(100));
-    expect(screen.getByText(/You owe/)).toBeTruthy();
   });
 });

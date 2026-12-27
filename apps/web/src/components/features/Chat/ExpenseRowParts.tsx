@@ -3,7 +3,6 @@ import { format } from "date-fns";
 import { CellAside, CellCaption, CellControl } from "@repo/ui/components/cell";
 import { cn } from "@repo/ui/lib/utils";
 import { formatCurrencyWithCode, sumDecimals } from "@/utils/financial";
-import Swap from "../Moments/Swap";
 
 /** Parts of a two-line row, for the transaction list and the snapshots. */
 
@@ -38,23 +37,18 @@ export const RowDate = ({
 export const RowDetails = ({
   children,
   details,
-  oldDetails = [],
 }: {
   children: ReactNode;
   details: string[];
-  /** The same ones before an edit. */
-  oldDetails?: string[];
 }) => (
   <CellCaption className="tabular-nums">
     <span className="inline-block max-w-full truncate align-bottom">
       {children}
     </span>
-    {details.map((detail, index) => (
+    {details.map((detail) => (
       <Fragment key={detail}>
         {" · "}
-        <span className="whitespace-nowrap">
-          <Swap from={oldDetails[index]}>{detail}</Swap>
-        </span>
+        <span className="whitespace-nowrap">{detail}</span>
       </Fragment>
     ))}
   </CellCaption>
@@ -91,30 +85,17 @@ export const relationOf = (
 
 export const RelationAside = ({
   expense,
-  before,
   userId,
 }: {
   expense: ExpenseParts & { currency: string };
-  /** As it was, right after an edit. */
-  before?: ExpenseParts & { currency: string };
   userId: number;
 }) => {
   const { note, amount, tone } = relationOf(expense, userId);
-  const old = before && relationOf(before, userId);
   return (
     <CellAside className="gap-0.5">
       {amount !== undefined && (
         <span className={tone}>
-          <Swap
-            className="justify-items-end"
-            from={
-              old?.amount !== undefined
-                ? formatCurrencyWithCode(old.amount, before!.currency)
-                : undefined
-            }
-          >
-            {formatCurrencyWithCode(amount, expense.currency)}
-          </Swap>
+          {formatCurrencyWithCode(amount, expense.currency)}
         </span>
       )}
       <CellCaption>{note}</CellCaption>
