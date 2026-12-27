@@ -24,6 +24,7 @@ import { formatMonthKey } from "@/utils/date";
 import ChatExpenseCell from "./ChatExpenseCell";
 import ChatSettlementCell from "./ChatSettlementCell";
 import ChatTransferCell from "./ChatTransferCell";
+import RowWelcome from "./RowWelcome";
 import { TransactionRowSkeleton } from "./TransactionRow";
 
 export interface TransactionListRef {
@@ -66,6 +67,8 @@ interface TransactionListProps {
   chatRows: ChatCategoryRow[];
   selectedId?: string;
   flashIds: string[];
+  /** A new expense. Its row gets a small welcome. */
+  landingId?: string;
   /** Scrolls with the list, above it. */
   top?: ReactNode;
   empty: ReactNode;
@@ -83,6 +86,7 @@ const TransactionList = ({
   chatRows,
   selectedId,
   flashIds,
+  landingId,
   top,
   empty,
   onOpen,
@@ -197,6 +201,13 @@ const TransactionList = ({
     };
   }, [virtualizer, items, onVisibleMonthChange]);
 
+  const landingIndex = landingId
+    ? items.findIndex(
+        (item) =>
+          item.type === "transaction" && item.transaction.id === landingId
+      )
+    : -1;
+
   const renderItem = (item: ListItem) => {
     switch (item.type) {
       case "top":
@@ -230,6 +241,7 @@ const TransactionList = ({
             sortBy={sortBy}
             chatRows={chatRows}
             selected={item.transaction.id === selectedId}
+            landing={item.transaction.id === landingId}
             flash={flashIds.includes(item.transaction.id)}
             onOpen={onOpen}
           />
@@ -261,9 +273,16 @@ const TransactionList = ({
               key={row.key}
               ref={virtualizer.measureElement}
               data-index={row.index}
-              className="absolute inset-x-0 top-0 flow-root"
+              className={cn(
+                "absolute inset-x-0 top-0 flow-root",
+                // The rows below make room.
+                landingIndex !== -1 &&
+                  row.index > landingIndex &&
+                  "motion-safe:animate-make-room"
+              )}
               style={{ transform: `translateY(${row.start}px)` }}
             >
+              {row.index === landingIndex && <RowWelcome />}
               {renderItem(item)}
             </div>
           );
@@ -282,6 +301,7 @@ interface TransactionItemProps {
   sortBy: "date" | "createdAt";
   chatRows: ChatCategoryRow[];
   selected: boolean;
+  landing: boolean;
   flash: boolean;
   onOpen: (transaction: CombinedTransaction) => void;
 }
@@ -294,6 +314,7 @@ const TransactionItem = memo(
     first,
     last,
     chatRows,
+    landing,
     onOpen,
     ...state
   }: TransactionItemProps) => {
@@ -308,7 +329,8 @@ const TransactionItem = memo(
         className={cn(
           "bg-card mx-4 overflow-hidden",
           first && "rounded-t-card",
-          last && "rounded-b-card mb-6"
+          last && "rounded-b-card mb-6",
+          landing && "animate-land motion-reduce:animate-land-calm"
         )}
       >
         {transaction.type === "expense" && (

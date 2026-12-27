@@ -50,6 +50,8 @@ import TransactionList, { type TransactionListRef } from "./TransactionList";
 import TransferDetailsModal from "./TransferDetailsModal";
 
 const FLASH_MS = 2000;
+/** As long as the longest `animate-land` in index.css. */
+const LANDING_MS = 1100;
 const NO_FILTERS: string[] = [];
 
 export interface ChatTransactionTabRef {
@@ -121,7 +123,7 @@ const ChatTransactionTab = ({
     [navigate]
   );
 
-  const { landingId, missLanding } = useLanding();
+  const { landingId, setLandingId } = useLanding();
 
   // * Queries =====================================================================================
   const { data: expensesData, isLoading: isExpensesLoading } =
@@ -217,12 +219,21 @@ const ChatTransactionTab = ({
     listRef.current?.scrollToTransaction(linkedId);
   }, [linkedId, loading]);
 
-  // Brings the row of a new expense in sight, for the moment that lands in it.
+  // A new expense, once the list has it. The list animates its row.
+  const landed =
+    !loading && !!landingId && !!expenses?.some(({ id }) => id === landingId);
   useEffect(() => {
-    if (!landingId || loading || !expenses?.some(({ id }) => id === landingId))
-      return;
-    if (!listRef.current?.scrollToTransaction(landingId)) missLanding();
-  }, [landingId, loading, expenses, missLanding]);
+    if (!landingId) return;
+    const stop = () => setLandingId(undefined);
+    if (landed) {
+      listRef.current?.scrollToTransaction(landingId);
+      const timer = setTimeout(stop, LANDING_MS);
+      return () => clearTimeout(timer);
+    }
+    // Someone who is already doing something else keeps their place.
+    document.addEventListener("pointerdown", stop);
+    return () => document.removeEventListener("pointerdown", stop);
+  }, [landingId, landed, setLandingId]);
 
   useEffect(() => {
     if (flashIds.length === 0) return;
@@ -295,6 +306,7 @@ const ChatTransactionTab = ({
         chatRows={chatRows}
         selectedId={openedId}
         flashIds={flashIds}
+        landingId={landingId}
         onOpen={handleOpen}
         onVisibleMonthChange={onVisibleMonthChange}
         top={

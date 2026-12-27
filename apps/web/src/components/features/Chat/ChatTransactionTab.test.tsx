@@ -16,6 +16,7 @@ import {
   vi,
 } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
+import { MomentContext } from "../Moments/useMoment";
 import ChatTransactionTab from "./ChatTransactionTab";
 
 const ME = 1;
@@ -349,5 +350,55 @@ describe("ChatTransactionTab", () => {
     fireEvent.click(await screen.findByText("Sat, Dec 5"));
     const row = document.querySelector('[data-transaction-id="ramen"] button');
     expect(row!.className).toContain("bg-primary/25");
+  });
+});
+
+describe("a new expense", () => {
+  const setLandingId = vi.fn();
+  const showLanding = () =>
+    render(
+      <SnackbarProvider>
+        <MomentContext
+          value={{
+            show: vi.fn(),
+            prepare: vi.fn(),
+            landingId: "ramen",
+            setLandingId,
+          }}
+        >
+          <ChatTransactionTab chatId={-1} />
+        </MomentContext>
+      </SnackbarProvider>
+    );
+  const row = () => document.querySelector('[data-transaction-id="ramen"]');
+
+  beforeEach(() => {
+    mocks.search = {};
+    mocks.settlements = [];
+    mocks.transfers = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  it("gets a short welcome, once", () => {
+    mocks.expenses = [ramen];
+    showLanding();
+    expect(row()?.className).toContain("animate-land");
+    expect(setLandingId).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1100);
+    expect(setLandingId).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
+  it("gets none when the user is busy before it is there", () => {
+    mocks.expenses = [];
+    showLanding();
+    vi.advanceTimersByTime(3000);
+    expect(setLandingId).not.toHaveBeenCalled();
+    fireEvent.pointerDown(document.body);
+    expect(setLandingId).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 });

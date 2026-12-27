@@ -4,13 +4,12 @@ import { useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
-import { formatCurrencyWithCode } from "@/utils/financial";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import { useLanding } from "../Moments/useMoment";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
-import { formatRecurrenceSummary, presetToTemplate } from "./recurrencePresets";
+import { presetToTemplate } from "./recurrencePresets";
 import { toExpenseInput } from "./toExpenseInput";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/add-expense");
@@ -22,11 +21,10 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const { prevTab, currentFormStep, membersExpanded } = routeApi.useSearch();
   const leave = useLeaveToChat(chatId);
   const { show } = useSnackbar();
-  const { land } = useLanding();
+  const { setLandingId } = useLanding();
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   trpc.chat.getMembers.usePrefetchQuery({ chatId });
-  const { data: categories } = trpc.category.listByChat.useQuery({ chatId });
   const createExpense = trpc.expense.createExpense.useMutation();
   const createWithRecurrence =
     trpc.expense.createExpenseWithRecurrence.useMutation();
@@ -47,7 +45,6 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
           currency: chat?.baseCurrency ?? "SGD",
         },
     onSubmit: async ({ value }) => {
-      let id: string;
       try {
         const expense = {
           ...toExpenseInput(value, { chatId, userId }),
@@ -55,9 +52,9 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         };
         const { recurrence } = value;
         if (recurrence.preset === "NONE")
-          ({ id } = await createExpense.mutateAsync(expense));
-        else
-          ({ expenseId: id } = await createWithRecurrence.mutateAsync({
+          setLandingId((await createExpense.mutateAsync(expense)).id);
+        else {
+          const { expenseId } = await createWithRecurrence.mutateAsync({
             expense,
             recurrence: {
               ...presetToTemplate({
@@ -69,7 +66,9 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
               }),
               timezone: chat?.timezone ?? "Asia/Singapore",
             },
-          }));
+          });
+          setLandingId(expenseId);
+        }
       } catch (error) {
         console.error("Failed to create expense", error);
         show({
@@ -80,32 +79,8 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         return;
       }
       finishDraft();
-      const { recurrence, participants } = value;
-      const repeats = recurrence.preset !== "NONE";
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      land({
-        id,
-        name: repeats ? "scheduled" : "added",
-        date: new Date(`${value.date}T00:00:00`),
-        emoji:
-          categories?.items.find((item) => item.id === value.categoryId)
-            ?.emoji ?? "❓",
-        title: value.description.trim(),
-        description: repeats
-          ? formatRecurrenceSummary({
-              ...presetToTemplate({ ...recurrence, endDate: undefined }),
-              endDate: null,
-            })
-          : participants.length > 1
-            ? `Split ${participants.length} ways`
-            : "Not split",
-        amount: formatCurrencyWithCode(Number(value.amount), value.currency),
-        onCovered: () =>
-          void leave({
-            selectedTab: "transaction",
-            selectedCurrency: value.currency,
-          }),
-      });
+      leave({ selectedTab: "transaction", selectedCurrency: value.currency });
     },
   });
   const finishDraft = useFormDraftCache(draftKey, form);
