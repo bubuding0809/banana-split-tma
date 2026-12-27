@@ -24,6 +24,8 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { cn } from "@repo/ui/lib/utils";
 import BananaPeek from "../Moments/BananaPeek";
+import PoofOver from "../Moments/PoofOver";
+import { POOF_MS } from "../Moments/useSettledRows";
 
 /** Parts shared by the group page and the personal page. */
 
@@ -143,7 +145,7 @@ export const ViewTabs = <Value extends string>({
 
 /**
  * What is open between two people. With `settled`, it ticks itself off and
- * folds away.
+ * goes up in smoke.
  */
 export const BalanceRow = ({
   avatar,
@@ -170,7 +172,7 @@ export const BalanceRow = ({
     aria-disabled={!!settled || undefined}
     className={cn(
       settled &&
-        "animate-settle motion-reduce:animate-settle-calm only:animate-settle-calm pointer-events-none overflow-hidden"
+        "animate-settle motion-reduce:animate-settle-calm only:motion-safe:animate-settle-only pointer-events-none overflow-hidden"
     )}
     render={
       <button
@@ -203,7 +205,10 @@ export const BalanceRow = ({
       <span className={cn(settled && "struck")}>{children}</span>
     </CellContent>
     {settled ? (
-      <BananaPeek name="dancing" className="bottom-0 right-4" />
+      <>
+        <BananaPeek name="dancing" stays className="bottom-0 right-4" />
+        <PoofOver delay={POOF_MS} />
+      </>
     ) : (
       <CellChevron />
     )}

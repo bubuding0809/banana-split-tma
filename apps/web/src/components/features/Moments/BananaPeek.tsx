@@ -18,13 +18,16 @@ const FLECKS = Array.from({ length: 9 }, (_, i) => {
 /**
  * Banana comes up from behind an edge and goes again. Only decoration, and
  * never in the way of a tap. `className` says where, with `bottom` as the edge.
+ * With `stays`, it waits there for what comes next.
  */
 const BananaPeek = ({
   name,
   className,
+  stays = false,
 }: {
   name: BananaName;
   className: string;
+  stays?: boolean;
 }) => (
   <div
     aria-hidden
@@ -48,7 +51,10 @@ const BananaPeek = ({
       />
     ))}
     <div className="absolute inset-0 overflow-hidden">
-      <Banana name={name} className="animate-peek size-full" />
+      <Banana
+        name={name}
+        className={cn("size-full", stays ? "animate-rise" : "animate-peek")}
+      />
     </div>
   </div>
 );

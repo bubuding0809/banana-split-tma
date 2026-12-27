@@ -1,7 +1,9 @@
 import { useState } from "react";
 
-/** As long as the longest `animate-settle` in index.css. */
-export const SETTLED_MS = 1300;
+/** When the row goes up in smoke. Matches `vanish` in index.css. */
+export const POOF_MS = 700;
+/** Until the smoke is gone too. */
+export const SETTLED_MS = 1340;
 
 interface Settled<Row> {
   row: Row;
