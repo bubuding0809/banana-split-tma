@@ -2,13 +2,14 @@ import { useStore } from "@tanstack/react-form";
 import { Calendar } from "lucide-react";
 import { IconTile } from "@repo/ui/components/icon-tile";
 import { Section, SectionContent } from "@repo/ui/components/section";
+import { Separator } from "@repo/ui/components/separator";
 import AmountSection from "@/components/form/AmountSection";
 import { DateCell, FormErrors } from "@/components/form/FormCells";
 import { withForm } from "@/hooks";
 import { formatDateKey } from "@/utils/date";
 import { trpc } from "@/utils/trpc";
 import { formOpts } from "./AddExpenseForm";
-import CategorySection from "./CategorySection";
+import CategoryRow from "./CategoryRow";
 import ConvertedAmountCell from "./ConvertedAmountCell";
 import DescriptionSection from "./DescriptionSection";
 import RepeatAndEndDateSection from "./RepeatAndEndDateSection";
@@ -78,16 +79,18 @@ const AmountFormStep = withForm({
           error={errors.description}
           tries={tries}
           problemAbove={Boolean(errors.amount)}
-        />
-        <CategorySection
-          chatId={chatId}
-          categoryId={values.categoryId}
-          onPick={(categoryId) => {
-            form.setFieldValue("categoryId", categoryId);
-          }}
-          pickerOpen={categoryPickerOpen}
-          onPickerOpenChange={onCategoryPickerOpenChange}
-        />
+        >
+          <Separator className="mx-4" />
+          <CategoryRow
+            chatId={chatId}
+            categoryId={values.categoryId}
+            onPick={(categoryId) => {
+              form.setFieldValue("categoryId", categoryId);
+            }}
+            pickerOpen={categoryPickerOpen}
+            onPickerOpenChange={onCategoryPickerOpenChange}
+          />
+        </DescriptionSection>
         <Section>
           <SectionContent>
             <DateCell

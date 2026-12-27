@@ -1,13 +1,8 @@
-import "@repo/wrapped/hand.css";
-import { useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { Cell } from "@repo/ui/components/cell";
 import { Textarea } from "@repo/ui/components/input";
-import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
-import Banana from "@repo/wrapped/Banana";
+import { Section, SectionContent } from "@repo/ui/components/section";
+import BananaHeader from "@/components/form/BananaHeader";
 import { FormErrors } from "@/components/form/FormCells";
 import { useFocusFirstProblem } from "@/hooks/useFocusFirstProblem";
 
@@ -20,9 +15,11 @@ interface DescriptionSectionProps {
   tries: number;
   /** Each try focuses a wrong description, unless something above it is wrong. */
   problemAbove: boolean;
+  /** More rows, below the description. */
+  children?: ReactNode;
 }
 
-/** Banana sits on the edge of the field and asks, where the header would be. */
+/** Banana asks what it was for. More about that can go below. */
 const DescriptionSection = ({
   value,
   maxLength,
@@ -30,29 +27,20 @@ const DescriptionSection = ({
   error,
   tries,
   problemAbove,
+  children,
 }: DescriptionSectionProps) => {
   const errorId = useId();
   const input = useRef<HTMLTextAreaElement>(null);
   useFocusFirstProblem(input, tries, Boolean(error) && !problemAbove);
-  const banana = value.trim() ? "loving-it" : "questioning";
 
   return (
-    <Section className="relative">
-      <SectionHeader className="items-end pl-[68px]">
-        {/* Banana says it in its own hand, and stays when it is answered. */}
-        <span className="text-foreground font-[Gaegu,'Comic_Sans_MS',cursive] text-[21px]/6 font-bold">
-          What was this for?
-        </span>
-        <span className="tabular-nums">
-          {value.length} / {maxLength}
-        </span>
-      </SectionHeader>
-      {/* Behind the card, so its feet are out of sight. */}
-      <Banana
-        key={banana}
-        name={banana}
-        className="pointer-events-none absolute -top-5 left-2.5 size-14"
-      />
+    <Section>
+      <BananaHeader
+        banana={value.trim() ? "loving-it" : "questioning"}
+        aside={`${value.length} / ${maxLength}`}
+      >
+        What was this for?
+      </BananaHeader>
       <SectionContent>
         <Cell render={<label />}>
           <Textarea
@@ -67,6 +55,7 @@ const DescriptionSection = ({
             onChange={(event) => onChange(event.target.value)}
           />
         </Cell>
+        {children}
       </SectionContent>
       <FormErrors id={errorId} list={[error]} />
     </Section>
