@@ -1,8 +1,15 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { ArrowLeftRight, ChevronDown } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { ChipButton } from "@repo/ui/components/chip-group";
-import { Separator } from "@repo/ui/components/separator";
+import {
+  Cell,
+  CellChevron,
+  CellContent,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import { Section, SectionContent } from "@repo/ui/components/section";
 import { trpc } from "@/utils/trpc";
 import ConvertCurrenciesDrawer, {
   type ConversionHandlers,
@@ -41,31 +48,32 @@ export default function ConvertCurrenciesCell({ chatId, ...handlers }: Props) {
   return (
     <>
       {currencies.length > 0 && (
-        // Sticks above the balances, like the filters of the transactions.
-        <div className="bg-background sticky top-0 z-10 mb-3">
-          <div className="px-4 pb-3 pt-[5px]">
-            <ChipButton
-              variant="card"
-              className="w-full"
-              aria-haspopup="dialog"
-              onClick={() => {
-                hapticFeedback.impactOccurred.ifAvailable("light");
-                setOpen(true);
-              }}
+        <Section>
+          <SectionContent>
+            <Cell
+              render={
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    hapticFeedback.impactOccurred.ifAvailable("light");
+                    setOpen(true);
+                  }}
+                />
+              }
             >
-              <ArrowLeftRight aria-hidden />
-              Convert currencies
-              <span className="text-body ml-auto">
-                {currencies
-                  .slice(0, 4)
-                  .map(({ flagEmoji }) => flagEmoji)
-                  .join(" ")}
-              </span>
-              <ChevronDown aria-hidden />
-            </ChipButton>
-          </div>
-          <Separator />
-        </div>
+              <CellMedia>
+                <IconTile color="green">
+                  <ArrowLeftRight />
+                </IconTile>
+              </CellMedia>
+              <CellContent>
+                <CellTitle>Convert currencies</CellTitle>
+              </CellContent>
+              <CellChevron />
+            </Cell>
+          </SectionContent>
+        </Section>
       )}
       {/* Stays when nothing is left to convert, to finish what it shows. */}
       <ConvertCurrenciesDrawer
