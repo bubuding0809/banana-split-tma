@@ -15,6 +15,11 @@ describe("public pages", () => {
     }
   );
 
+  it.each(["/privacy", "/support"])("%s shows the email", async (path) => {
+    const res = await request(app).get(path);
+    expect(res.text).toContain("mailto:bananasplitzsg@gmail.com");
+  });
+
   it("shows the link to paste into Claude", async () => {
     const res = await request(app).get("/docs/claude");
     expect(res.text).toContain("https://banana.test/mcp");
