@@ -40,8 +40,9 @@ interface SettleDebtDrawerProps {
   member: Member;
   /** Negative when you owe `member`, positive when they owe you. */
   balance: { currency: string; amount: number };
-  /** Closes this too. `refreshed` is when the new balances are there. */
-  onSettled: (refreshed: Promise<unknown>) => void;
+  /** Closes this too. `refreshed` is when the new balances are there.
+   * `moved`: it is in another group now. */
+  onSettled: (refreshed: Promise<unknown>, moved?: boolean) => void;
 }
 
 /** Settles one currency with one person. */
@@ -260,10 +261,7 @@ const SettleDebtDrawer = ({
           counterpartyUserId={member.id}
           counterpartyName={member.firstName}
           onOpenChange={setMoveOpen}
-          onAfterMutate={() => {
-            void invalidateBalances();
-            onOpenChange(false);
-          }}
+          onMoved={() => onSettled(invalidateBalances(), true)}
         />
       </DrawerBody>
       <DrawerFooter>

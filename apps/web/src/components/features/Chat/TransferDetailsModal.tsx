@@ -1,10 +1,8 @@
 import { ArrowRight } from "lucide-react";
 import {
   Cell,
-  CellAction,
   CellCaption,
   CellContent,
-  CellLabel,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
@@ -22,12 +20,12 @@ import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import { tossRow } from "../Moments/rowMoment";
+import MovePicture from "./MovePicture";
 import {
   DeleteTransactionButton,
   InfoCell,
   StatusPill,
   TextSection,
-  Total,
 } from "./TransactionDetailsParts";
 
 interface TransferDetailsModalProps {
@@ -84,22 +82,22 @@ const TransferDetailsModal = ({
           </TextSection>
         )}
         <Section>
-          <SectionHeader>Movement</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellContent>
-                <CellLabel>From</CellLabel>
-                <CellTitle>{transfer.sourceChatTitle}</CellTitle>
-              </CellContent>
-              <CellAction className="text-success">− debt removed</CellAction>
-            </Cell>
-            <Cell>
-              <CellContent>
-                <CellLabel>To</CellLabel>
-                <CellTitle>{transfer.targetChatTitle}</CellTitle>
-              </CellContent>
-              <CellAction className="text-destructive">+ debt added</CellAction>
-            </Cell>
+          <SectionContent className="px-4 pb-3 pt-5">
+            <MovePicture
+              from={{
+                chatId: transfer.sourceChatId,
+                chatTitle: transfer.sourceChatTitle,
+              }}
+              to={{
+                chatId: transfer.targetChatId,
+                chatTitle: transfer.targetChatTitle,
+              }}
+              amount={formatCurrencyWithCode(
+                transfer.amount,
+                transfer.currency
+              )}
+              phase="landed"
+            />
           </SectionContent>
         </Section>
         <Section>
@@ -120,9 +118,6 @@ const TransferDetailsModal = ({
                   {creditor.isYou ? "you" : creditor.name}
                 </CellCaption>
               </CellContent>
-              <Total label="Amount">
-                {formatCurrencyWithCode(transfer.amount, transfer.currency)}
-              </Total>
             </Cell>
           </SectionContent>
         </Section>
