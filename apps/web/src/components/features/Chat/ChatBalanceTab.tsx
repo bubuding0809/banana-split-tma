@@ -1,8 +1,9 @@
 import { initData, useSignal } from "@telegram-apps/sdk-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { preloadBanana } from "@repo/wrapped/Banana";
 import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
+import { useConversionMoment } from "../Moments/useConversionMoment";
 import { useSettledRows } from "../Moments/useSettledRows";
 import ChatBalanceCell, {
   type CurrencyMap,
@@ -13,6 +14,8 @@ import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
 import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
 
 const idOf = ({ id }: MemberWithBalances) => id;
+const hasBalance = ({ balances }: MemberWithBalances, code: string) =>
+  balances.some(({ currency }) => currency === code);
 
 interface ChatBalanceTabProps {
   chatId: number;
@@ -118,10 +121,13 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
   }, [isSimplified, simplifiedDebtsData, debtors, creditors, userId]);
 
   // * Conditional Data Sources ====================================================================
-  const displayDebtors = isSimplified ? transformedData.debtors : debtors || [];
-  const displayCreditors = isSimplified
-    ? transformedData.creditors
-    : creditors || [];
+  const {
+    shown: { debtors: displayDebtors, creditors: displayCreditors },
+    step,
+    hold,
+    release,
+    play,
+  } = useConversionMoment(transformedData);
   const displayDebtorStatus = isSimplified
     ? simplifiedDebtsStatus
     : getDebtorStatus;
@@ -148,6 +154,9 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     if (isOpen) preloadBanana("dancing");
   }, [isOpen]);
 
+  const sectionRef = useRef<HTMLElement>(null);
+  // Whose amounts change. The others keep still when the new ones are there.
+  const [converted, setConverted] = useState<number[]>([]);
   const row = (type: "debtor" | "creditor") => (member: MemberWithBalances) => (
     <ChatBalanceCell
       key={member.id}
@@ -156,14 +165,34 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
       balanceType={type}
       baseCurrency={baseCurrency}
       currencyMap={currencyMap}
+      conversion={converted.includes(member.id) ? step : undefined}
       settled={rows[type].isSettled(member)}
       onClick={() => setSelected({ id: member.id, type })}
     />
   );
 
   return (
-    <section className="pb-24">
-      <ConvertCurrenciesCell chatId={chatId} />
+    <section ref={sectionRef} className="pb-24">
+      <ConvertCurrenciesCell
+        chatId={chatId}
+        onStart={hold}
+        onFailed={release}
+        onConverted={(conversion, refreshed) => {
+          const affected = [...displayDebtors, ...displayCreditors].filter(
+            (member) => hasBalance(member, conversion.from)
+          );
+          setConverted(affected.map(idOf));
+          // Two amounts that become one are the ones to see.
+          const best =
+            affected.find((member) => hasBalance(member, conversion.to)) ??
+            affected[0];
+          if (best)
+            sectionRef.current
+              ?.querySelector(`[data-balance="${best.id}-${conversion.from}"]`)
+              ?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+          void play(conversion, refreshed);
+        }}
+      />
       <BalanceSection
         title="🚨 Debts"
         empty="🔥 You are all settled"
