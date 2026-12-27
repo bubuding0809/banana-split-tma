@@ -44,7 +44,7 @@ export interface TransactionListRef {
 }
 
 type ListItem =
-  | { type: "top" | "loading" | "empty" | "end"; key: string }
+  | { type: "loading" | "empty" | "end"; key: string }
   | { type: "header"; key: string; monthKey: string }
   | {
       type: "transaction";
@@ -60,7 +60,6 @@ const ROW_HEIGHT = 66;
 /** What the spending bar and a snackbar cover at the bottom of the screen. */
 const COVERED = 140;
 const SIZES: Record<ListItem["type"], number> = {
-  top: 76,
   loading: 6 * ROW_HEIGHT,
   empty: 240,
   header: 31,
@@ -80,8 +79,6 @@ interface TransactionListProps {
   flashIds: string[];
   /** What just happened to one of them. Its row shows it. */
   moment?: RowMoment;
-  /** Scrolls with the list, above it. */
-  top?: ReactNode;
   empty: ReactNode;
   onOpen: (transaction: CombinedTransaction) => void;
   onVisibleMonthChange?: (monthKey: string) => void;
@@ -98,21 +95,16 @@ const TransactionList = ({
   selectedId,
   flashIds,
   moment,
-  top,
   empty,
   onOpen,
   onVisibleMonthChange,
 }: TransactionListProps) => {
   const parentRef = useRef<HTMLDivElement>(null);
-  const hasTop = Boolean(top);
 
   const items = useMemo((): ListItem[] => {
-    const start: ListItem[] = hasTop ? [{ type: "top", key: "top" }] : [];
-    if (loading) return [...start, { type: "loading", key: "loading" }];
-    if (sortedKeys.length === 0)
-      return [...start, { type: "empty", key: "empty" }];
+    if (loading) return [{ type: "loading", key: "loading" }];
+    if (sortedKeys.length === 0) return [{ type: "empty", key: "empty" }];
     return [
-      ...start,
       ...sortedKeys.flatMap((monthKey): ListItem[] => {
         const transactions = groupedTransactions[monthKey];
         return [
@@ -132,7 +124,7 @@ const TransactionList = ({
       }),
       { type: "end", key: "end" },
     ];
-  }, [hasTop, loading, sortedKeys, groupedTransactions, sortBy]);
+  }, [loading, sortedKeys, groupedTransactions, sortBy]);
 
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -265,8 +257,6 @@ const TransactionList = ({
 
   const renderItem = (item: ListItem) => {
     switch (item.type) {
-      case "top":
-        return top;
       case "loading":
         return (
           <Section aria-busy>
