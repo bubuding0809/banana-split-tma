@@ -14,8 +14,7 @@ const { mutate, show, state } = vi.hoisted(() => ({
   mutate: vi.fn(),
   show: vi.fn(),
   state: {
-    targets: [] as { chatId: number; chatTitle: string; memberCount: number }[],
-    balances: [] as unknown[],
+    targets: [] as unknown[],
     isSuccess: false,
     options: {} as { onError: (error: { message: string }) => void },
   },
@@ -66,9 +65,6 @@ vi.mock("@/utils/trpc", () => {
         getEligibleTransferTargets: {
           useQuery: () => ({ data: state.targets, isLoading: false }),
         },
-        getMyBalancesAcrossChats: {
-          useQuery: () => ({ data: { balances: state.balances } }),
-        },
       },
       debtTransfer: {
         createTransfer: {
@@ -83,6 +79,7 @@ vi.mock("@/utils/trpc", () => {
         currency: { getCurrenciesWithBalance: invalidate },
         chat: { getBulkChatDebts: invalidate },
         expenseShare: {
+          getEligibleTransferTargets: invalidate,
           getMyBalancesAcrossChats: invalidate,
           getMyCounterpartyBalances: invalidate,
         },
@@ -102,11 +99,12 @@ const move: MoveParams = {
 };
 const lads = { chatId: 200, chatTitle: "LADS 2026", memberCount: 5 };
 const ski = { chatId: 300, chatTitle: "Ski 2026", memberCount: 3 };
-/** What Sean and you have open in a group. */
-const between = (chatId: number, net: number, simplified = false) => ({
-  chatId,
-  debtSimplificationEnabled: simplified,
-  counterparties: [{ userId: 2, currency: "SGD", net }],
+/** A balance with someone: negative when you owe them. */
+const net = (userId: number, name: string, amount: number) => ({
+  userId,
+  name,
+  currency: "SGD",
+  net: amount,
 });
 
 const onMoved = vi.fn();
@@ -129,7 +127,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(state, {
     targets: [lads, ski],
-    balances: [],
     isSuccess: false,
   });
 });
@@ -162,23 +159,33 @@ describe("MoveDebtSheet", () => {
   });
 
   it("says what is open there, and what it becomes", () => {
-    state.balances = [between(200, -20), between(300, 71.79)];
+    state.targets = [
+      { ...lads, now: [net(2, "Sean Tan", -20)], after: [net(2, "", -91.79)] },
+      { ...ski, now: [net(2, "Sean Tan", 71.79)], after: [] },
+    ];
     render(sheet());
-    expect(screen.getByText(/^You owe Sean .*20\.00$/)).toBeDefined();
+    expect(screen.getByText(/^you owe Sean/).textContent).toMatch(/20\.00$/);
     pick(/LADS 2026/);
-    expect(
-      screen.getByText(/^After this, you owe Sean .*91\.79$/)
-    ).toBeDefined();
+    const row = () =>
+      screen.getByRole("radio", { checked: true }).closest("label");
+    expect(row()?.textContent).toMatch(/After: you owe Sean .*91\.79$/);
+    expect(screen.getByText(/You’ll owe Sean in/)).toBeDefined();
     pick(/Ski 2026/);
-    expect(screen.getByText("After this, all square with Sean")).toBeDefined();
+    expect(row()?.textContent).toMatch(/After: all square with Sean$/);
   });
 
-  it("does not guess when that group simplifies its debts", () => {
-    state.balances = [between(200, -20, true)];
+  it("says who has the debt in a group that simplifies", () => {
+    state.targets = [
+      {
+        ...lads,
+        now: [net(2, "Sean Tan", 60)],
+        after: [net(3, "Alex", -11.79)],
+      },
+    ];
     render(sheet());
-    pick(/LADS 2026/);
-    expect(screen.queryByText(/After this/)).toBeNull();
-    expect(screen.getByText(/where debts are simplified/)).toBeDefined();
+    expect(screen.getByText(/all square with Sean/)).toBeDefined();
+    expect(screen.getByText(/you owe Alex/).textContent).toMatch(/11\.79$/);
+    expect(screen.getByText(/simplifies its debts/)).toBeDefined();
   });
 
   it("says when there is no other group", () => {

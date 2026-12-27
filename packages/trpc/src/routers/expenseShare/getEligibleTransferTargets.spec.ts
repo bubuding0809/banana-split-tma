@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { Decimal } from "decimal.js";
 import { getEligibleTransferTargetsHandler } from "./getEligibleTransferTargets.js";
 
 function makeDb(
@@ -47,5 +48,76 @@ describe("getEligibleTransferTargetsHandler", () => {
       db
     );
     expect(result).toEqual([]);
+  });
+
+  describe("with a debt of 100 to user 2", () => {
+    /** Group 200: user 2 owes the caller 60, and user 3 is owed 100 by 2. */
+    const load = (debtSimplificationEnabled: boolean) => {
+      const share = (payerId: bigint, userId: bigint, amount: number) => ({
+        userId,
+        amount: new Decimal(amount),
+        expense: { chatId: 200n, payerId, currency: "SGD" },
+      });
+      const users = [
+        { id: 2n, firstName: "Sean", lastName: null },
+        { id: 3n, firstName: "Alex", lastName: "Carter" },
+      ];
+      return {
+        chat: {
+          findMany: vi.fn(async () => [
+            {
+              id: 200n,
+              title: "LADS 2026",
+              debtSimplificationEnabled,
+              members: [{ id: 1n }, { id: 2n }, { id: 3n }],
+              _count: { members: 3 },
+            },
+          ]),
+        },
+        expenseShare: {
+          findMany: vi.fn(async () => [share(1n, 2n, 60), share(3n, 2n, 100)]),
+        },
+        settlement: { findMany: vi.fn(async () => []) },
+        debtTransfer: { findMany: vi.fn(async () => []) },
+        user: { findMany: vi.fn(async () => users) },
+      } as never;
+    };
+    const input = {
+      callerId: 1,
+      counterpartyUserId: 2,
+      sourceChatId: 100,
+      debt: { amount: 100, currency: "SGD", callerOwes: true },
+    };
+
+    it("adds it to what is between them", async () => {
+      const [target] = await getEligibleTransferTargetsHandler(
+        input,
+        load(false)
+      );
+      expect(target!.now).toEqual([
+        { userId: 2, name: "Sean", currency: "SGD", net: 60 },
+      ]);
+      expect(target!.after).toEqual([
+        { userId: 2, name: "Sean", currency: "SGD", net: -40 },
+      ]);
+    });
+
+    it("simplifies it when the group does", async () => {
+      const [target] = await getEligibleTransferTargetsHandler(
+        input,
+        load(true)
+      );
+      expect(target!.after).toEqual([
+        { userId: 3, name: "Alex Carter", currency: "SGD", net: -40 },
+      ]);
+    });
+
+    it("works the other way around", async () => {
+      const [target] = await getEligibleTransferTargetsHandler(
+        { ...input, debt: { ...input.debt, callerOwes: false } },
+        load(false)
+      );
+      expect(target!.after![0]!.net).toBe(160);
+    });
   });
 });

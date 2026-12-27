@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Prisma } from "@dko/database";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { assertNotChatScoped } from "../../middleware/chatScope.js";
 import { TRPCError } from "@trpc/server";
@@ -31,14 +32,17 @@ const outputSchema = z.object({
 
 type Output = z.infer<typeof outputSchema>;
 
-function displayName(firstName: string, lastName: string | null): string {
+export function displayName(
+  firstName: string,
+  lastName: string | null
+): string {
   return lastName ? `${firstName} ${lastName}` : firstName;
 }
 
-/** The chats of these users, with everything their balances are made of. */
-async function loadBalanceChats(db: Db, userIds: bigint[]) {
+/** These chats, with everything their balances are made of. */
+export async function loadBalanceChats(db: Db, where: Prisma.ChatWhereInput) {
   const chats = await db.chat.findMany({
-    where: { members: { some: { id: { in: userIds } } } },
+    where,
     select: {
       id: true,
       title: true,
@@ -126,7 +130,7 @@ async function loadBalanceChats(db: Db, userIds: bigint[]) {
 }
 
 /** What the caller owes and is owed in each of the chats. Names are empty. */
-function balancesIn(
+export function balancesIn(
   callerId: number,
   {
     chats,
@@ -259,7 +263,9 @@ export async function getBalancesOf(
   userIds: bigint[],
   db: Db
 ): Promise<Map<bigint, Output["balances"]>> {
-  const chats = await loadBalanceChats(db, userIds);
+  const chats = await loadBalanceChats(db, {
+    members: { some: { id: { in: userIds } } },
+  });
   return new Map(userIds.map((id) => [id, balancesIn(Number(id), chats)]));
 }
 
@@ -269,7 +275,9 @@ export async function getMyBalancesAcrossChatsHandler(
 ): Promise<Output> {
   const balances = balancesIn(
     callerId,
-    await loadBalanceChats(db, [BigInt(callerId)])
+    await loadBalanceChats(db, {
+      members: { some: { id: BigInt(callerId) } },
+    })
   );
   const counterpartyIds = new Set(
     balances.flatMap((chat) => chat.counterparties.map((cp) => cp.userId))
