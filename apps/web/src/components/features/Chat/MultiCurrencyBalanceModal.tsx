@@ -34,8 +34,8 @@ interface MultiCurrencyBalanceModalProps {
   chatId: number;
   modalOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Nothing is left. Closes this too. */
-  onSettled: (refreshed: Promise<unknown>) => void;
+  /** Nothing is left. Closes this too. `moved`: to another group. */
+  onSettled: (refreshed: Promise<unknown>, moved?: boolean) => void;
   member: MemberWithBalances;
   baseCurrency: string;
   currencyMap: CurrencyMap;
@@ -73,6 +73,7 @@ const MultiCurrencyBalanceModal = ({
   const {
     shown: rows,
     isSettled,
+    isMoved,
     settle,
   } = useSettledRows(member.balances, ({ currency }) => currency);
 
@@ -230,7 +231,11 @@ const MultiCurrencyBalanceModal = ({
                   media="emoji"
                   avatar={info?.flagEmoji ?? "🌍"}
                   label={info?.name ?? currency}
-                  settled={isSettled(balance) && "Settled"}
+                  settled={
+                    isSettled(balance) &&
+                    (isMoved(balance) ? "Moved to another group" : "Settled")
+                  }
+                  moved={isMoved(balance)}
                   onClick={() => setOpenedCurrency(currency)}
                 >
                   <BalanceAmount
@@ -263,11 +268,11 @@ const MultiCurrencyBalanceModal = ({
             chatId={chatId}
             member={member}
             balance={shownBalance}
-            onSettled={(refreshed) => {
+            onSettled={(refreshed, moved) => {
               setOpenedCurrency(null);
               if (rows.every((row) => row === shownBalance || isSettled(row)))
-                onSettled(refreshed);
-              else settle(shownBalance, refreshed);
+                onSettled(refreshed, moved);
+              else settle(shownBalance, refreshed, moved);
             }}
           />
         )}

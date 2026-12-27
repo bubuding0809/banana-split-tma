@@ -111,6 +111,8 @@ interface ChatBalanceCellProps {
   baseCurrency: string;
   currencyMap: CurrencyMap;
   settled: boolean;
+  /** Settled here, because it is in another group now. */
+  moved: boolean;
   /** While one of these currencies is converted into another. */
   conversion?: ConversionStep;
   /** While debts are simplified, or no longer: what that does to this row. */
@@ -127,6 +129,7 @@ const ChatBalanceCell = ({
   baseCurrency,
   currencyMap,
   settled,
+  moved,
   conversion,
   change,
   landed,
@@ -143,7 +146,11 @@ const ChatBalanceCell = ({
     <BalanceRow
       avatar={<MemberAvatar userId={member.id} />}
       label={balanceType === "debtor" ? `${name} owes you` : `You owe ${name}`}
-      settled={settled && `All square with ${name}`}
+      settled={
+        settled &&
+        (moved ? "Moved to another group" : `All square with ${name}`)
+      }
+      moved={moved}
       onClick={onClick}
       moment={rowMoment(change, landed)}
     >

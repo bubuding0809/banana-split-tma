@@ -8,19 +8,22 @@ export const SETTLED_MS = 1400;
 interface Settled<Row> {
   row: Row;
   index: number;
+  moved: boolean;
 }
 
 /**
  * Keeps a debt in its list for a moment after it is settled, so its row can
- * tick itself off. New data usually comes sooner, and has it no more.
+ * tick itself off, or leave when it is `moved` to another group. New data usually comes sooner, and has it no more.
  */
 export const useSettledRows = <Row>(
   rows: Row[],
   keyOf: (row: Row) => string | number
 ) => {
   const [settled, setSettled] = useState<Settled<Row>[]>([]);
-  const isSettled = (row: Row) =>
-    settled.some((other) => keyOf(other.row) === keyOf(row));
+  const find = (row: Row) =>
+    settled.find((other) => keyOf(other.row) === keyOf(row));
+  const isSettled = (row: Row) => !!find(row);
+  const isMoved = (row: Row) => !!find(row)?.moved;
 
   const shown = rows.filter((row) => !isSettled(row));
   [...settled]
@@ -28,10 +31,11 @@ export const useSettledRows = <Row>(
     .forEach(({ row, index }) => shown.splice(index, 0, row));
 
   /** `refreshed` is when the new data is there. */
-  const settle = (row: Row, refreshed: Promise<unknown>) => {
+  const settle = (row: Row, refreshed: Promise<unknown>, moved = false) => {
     const entry = {
       row,
       index: shown.findIndex((other) => keyOf(other) === keyOf(row)),
+      moved,
     };
     const done = () =>
       setSettled((all) => all.filter((other) => other !== entry));
@@ -42,5 +46,5 @@ export const useSettledRows = <Row>(
     ]).then(done);
   };
 
-  return { shown, isSettled, settle };
+  return { shown, isSettled, isMoved, settle };
 };

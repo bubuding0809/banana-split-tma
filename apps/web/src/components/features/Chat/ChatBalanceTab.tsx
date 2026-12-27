@@ -210,6 +210,7 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
         simplifying === "land" ? (isSimplified ? "merged" : "split") : undefined
       }
       settled={rows[type].isSettled(member)}
+      moved={rows[type].isMoved(member)}
       onClick={() => setSelected({ id: member.id, type })}
     />
   );
@@ -264,8 +265,8 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
           chatId={chatId}
           modalOpen={isOpen}
           onOpenChange={(open) => !open && setSelected(null)}
-          onSettled={(refreshed) => {
-            if (selected) rows[selected.type].settle(shown, refreshed);
+          onSettled={(refreshed, moved) => {
+            if (selected) rows[selected.type].settle(shown, refreshed, moved);
             setSelected(null);
           }}
           member={shown}

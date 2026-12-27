@@ -290,6 +290,34 @@
     opacity: 0.55;
   }
 }
+/* A debt that goes to another group: its amount in the picture, then its row. */
+@theme {
+  --animate-carry: carry 0.5s ease-in-out;
+  --animate-moved:
+    moved 0.32s 0.55s cubic-bezier(0.6, 0, 0.8, 0.4) both,
+    moved-room 0.24s 0.8s var(--ease-ios) both;
+}
+@keyframes carry {
+  50% {
+    transform: translateY(-10px) rotate(-3deg);
+  }
+}
+@keyframes moved {
+  to {
+    opacity: 0;
+    transform: translateX(45%);
+  }
+}
+@keyframes moved-room {
+  from {
+    max-height: 8rem;
+  }
+  to {
+    max-height: 0;
+    min-height: 0;
+    padding-block: 0;
+  }
+}
 /* A coin with a currency on each side: `CurrencyCoin`. */
 @theme {
   --animate-coin-spin: coin-spin 0.7s linear infinite;

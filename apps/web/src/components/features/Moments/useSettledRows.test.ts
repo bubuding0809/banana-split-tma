@@ -43,3 +43,11 @@ it("keeps the order when two are settled at once", () => {
   rerender({ rows: [priya] });
   expect(result.current.shown).toEqual([alex, sam, priya]);
 });
+
+it("knows a row that moved from one that is settled", () => {
+  const { result } = start();
+  act(() => result.current.settle(sam, Promise.resolve(), true));
+  act(() => result.current.settle(alex, Promise.resolve()));
+  expect(result.current.isMoved(sam)).toBe(true);
+  expect(result.current.isMoved(alex)).toBe(false);
+});
