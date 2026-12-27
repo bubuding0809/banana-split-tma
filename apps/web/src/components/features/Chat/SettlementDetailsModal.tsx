@@ -19,6 +19,7 @@ import type { SettlementTransaction } from "@/types/transaction.types";
 import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { tossRow } from "../Moments/rowMoment";
 import {
   DeleteTransactionButton,
   MemberAmountCell,
@@ -47,9 +48,15 @@ const SettlementDetailsModal = ({
   const utils = trpc.useUtils();
   const invalidateBalances = useInvalidateChatBalances(chatId);
   const deleteMutation = trpc.settlement.deleteSettlement.useMutation({
-    onSuccess: () => {
-      utils.settlement.getAllSettlementsByChat.invalidate({ chatId });
+    onSuccess: (_, { settlementId }) => {
       invalidateBalances();
+      const { getAllSettlementsByChat } = utils.settlement;
+      void tossRow(settlementId).then(() => {
+        getAllSettlementsByChat.setData({ chatId }, (all) =>
+          all?.filter(({ id }) => id !== settlementId)
+        );
+        void getAllSettlementsByChat.invalidate({ chatId });
+      });
     },
   });
 
