@@ -9,7 +9,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@repo/ui/components/accordion";
-import { ActionBar, ActionBarItem } from "@repo/ui/components/action-bar";
+import { Button } from "@repo/ui/components/button";
 import { avatarColor } from "@repo/ui/components/avatar";
 import { BarChart } from "@repo/ui/components/bar-chart";
 import {
@@ -33,7 +33,6 @@ import {
   SectionFooter,
 } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import { Spinner } from "@repo/ui/components/spinner";
 import {
   Tabs,
   TabsContent,
@@ -372,18 +371,9 @@ const Actions = ({
   };
 
   return (
-    <ActionBar>
-      <ActionBarItem
-        disabled={share.isPending}
-        onClick={() => {
-          hapticFeedback.impactOccurred.ifAvailable("light");
-          setAsking(true);
-        }}
-      >
-        {share.isPending ? <Spinner /> : <Send />}
-        Share
-      </ActionBarItem>
-      <ActionBarItem
+    <div className="mx-4 mb-4 grid grid-cols-2 gap-2">
+      <Button
+        variant="secondary"
         onClick={() => {
           hapticFeedback.impactOccurred.ifAvailable("light");
           navigate({
@@ -393,9 +383,19 @@ const Actions = ({
           });
         }}
       >
-        <Pencil />
+        <Pencil className="size-5" />
         Edit
-      </ActionBarItem>
+      </Button>
+      <Button
+        loading={share.isPending}
+        onClick={() => {
+          hapticFeedback.impactOccurred.ifAvailable("light");
+          setAsking(true);
+        }}
+      >
+        {!share.isPending && <Send className="size-5" />}
+        Share
+      </Button>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
@@ -404,7 +404,7 @@ const Actions = ({
         action="Share"
         onConfirm={handleShare}
       />
-    </ActionBar>
+    </div>
   );
 };
 
