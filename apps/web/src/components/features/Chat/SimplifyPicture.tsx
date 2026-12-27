@@ -4,8 +4,8 @@ import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
 import { cn } from "@/utils/cn";
 import BananaPeek from "../Moments/BananaPeek";
 
-/** Time to read each caption. It ends on the simplified one. */
-const PHASES_MS = [2600, 3400, 2200];
+/** Starts almost right away, and plays again for who missed it. */
+const PHASES_MS = [1000, 2600, 1400];
 
 const MOVES =
   "duration-500 ease-[cubic-bezier(0.5,1.5,0.5,1)] motion-reduce:transition-none";
