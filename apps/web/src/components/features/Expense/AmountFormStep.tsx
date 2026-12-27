@@ -1,11 +1,16 @@
 import { useStore } from "@tanstack/react-form";
+import { Calendar } from "lucide-react";
+import { IconTile } from "@repo/ui/components/icon-tile";
+import { Section, SectionContent } from "@repo/ui/components/section";
 import AmountSection from "@/components/form/AmountSection";
-import DetailsSection from "@/components/form/DetailsSection";
+import { DateCell, FormErrors } from "@/components/form/FormCells";
 import { withForm } from "@/hooks";
+import { formatDateKey } from "@/utils/date";
 import { trpc } from "@/utils/trpc";
 import { formOpts } from "./AddExpenseForm";
 import CategorySection from "./CategorySection";
 import ConvertedAmountCell from "./ConvertedAmountCell";
+import DescriptionSection from "./DescriptionSection";
 import RepeatAndEndDateSection from "./RepeatAndEndDateSection";
 
 export const DESCRIPTION_MAX = 60;
@@ -66,34 +71,14 @@ const AmountFormStep = withForm({
             />
           )}
         </AmountSection>
-        <DetailsSection
-          description={values.description}
+        <DescriptionSection
+          value={values.description}
           maxLength={DESCRIPTION_MAX}
-          placeholder="e.g. Supper at Paradise Biryani"
-          onDescriptionChange={(next) =>
-            form.setFieldValue("description", next)
-          }
-          date={values.date}
-          onDateChange={(next) => form.setFieldValue("date", next)}
-          descriptionError={errors.description}
-          otherErrors={[errors.date, errors.recurrence]}
+          onChange={(next) => form.setFieldValue("description", next)}
+          error={errors.description}
           tries={tries}
           problemAbove={Boolean(errors.amount)}
-        >
-          {/* A saved expense cannot get a schedule: updateExpense has none. */}
-          {!isEditMode && (
-            <RepeatAndEndDateSection
-              value={values.recurrence}
-              startDate={values.date}
-              onChange={({ preset, ...rest }) =>
-                form.setFieldValue(
-                  "recurrence",
-                  preset === "NONE" ? { preset } : { preset, ...rest }
-                )
-              }
-            />
-          )}
-        </DetailsSection>
+        />
         <CategorySection
           chatId={chatId}
           categoryId={values.categoryId}
@@ -103,6 +88,36 @@ const AmountFormStep = withForm({
           pickerOpen={categoryPickerOpen}
           onPickerOpenChange={onCategoryPickerOpenChange}
         />
+        <Section>
+          <SectionContent>
+            <DateCell
+              icon={
+                <IconTile color="red">
+                  <Calendar />
+                </IconTile>
+              }
+              label="Transaction Date"
+              value={values.date}
+              max={formatDateKey(new Date())}
+              empty="Select date"
+              onChange={(next) => form.setFieldValue("date", next)}
+            />
+            {/* A saved expense cannot get a schedule: updateExpense has none. */}
+            {!isEditMode && (
+              <RepeatAndEndDateSection
+                value={values.recurrence}
+                startDate={values.date}
+                onChange={({ preset, ...rest }) =>
+                  form.setFieldValue(
+                    "recurrence",
+                    preset === "NONE" ? { preset } : { preset, ...rest }
+                  )
+                }
+              />
+            )}
+          </SectionContent>
+          <FormErrors list={[errors.date, errors.recurrence]} />
+        </Section>
       </>
     );
   },
