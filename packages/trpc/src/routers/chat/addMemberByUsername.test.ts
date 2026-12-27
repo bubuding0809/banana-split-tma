@@ -56,6 +56,17 @@ describe("addMemberByUsernameHandler", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
+  // Most people may only add others by username.
+  it.each([
+    ["nobody has it", []],
+    ["several have it", [chastina, { ...chastina, id: 43n }]],
+  ])("does not suggest a user ID when %s", async (_case, users) => {
+    const { db } = makeDb(users);
+    await expect(
+      addMemberByUsernameHandler({ chatId: 1, username: "chastina" }, db)
+    ).rejects.toThrow(/^(?!.*user ID).*$/);
+  });
+
   it("CONFLICT when already a member", async () => {
     const { db } = makeDb([chastina], [{ id: 42n }]);
     await expect(

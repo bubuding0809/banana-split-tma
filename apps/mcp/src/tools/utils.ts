@@ -74,6 +74,26 @@ export function readableMessage(message: string): string {
   return message;
 }
 
+/**
+ * Checks a tool's input as usual, but says in words what is wrong with it. The
+ * MCP library shows the message of zod's error, which is a list in JSON.
+ */
+export function readableInput<T extends z.ZodRawShape>(
+  shape: T
+): z.ZodObject<T> {
+  const schema = z.object(shape);
+  const check = schema.safeParseAsync;
+  schema.safeParseAsync = async (...args) => {
+    const result = await check(...args);
+    if (!result.success) {
+      const message = readableMessage(result.error.message);
+      Object.defineProperty(result.error, "message", { value: message });
+    }
+    return result;
+  };
+  return schema;
+}
+
 export function readableError(error: unknown): string {
   if (!(error instanceof Error)) return readableMessage(String(error));
   if (!(error instanceof TRPCClientError)) {
