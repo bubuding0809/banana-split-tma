@@ -311,6 +311,38 @@ const ChatTransactionTab = ({
           setFiltersOpen(true);
         }}
       />
+      {recurringCount > 0 && (
+        // Stays in reach above the list, which fades out under it.
+        <Section className="after:from-background after:bg-linear-to-b relative z-10 mb-0 flex-none pb-1 pt-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:to-transparent">
+          <SectionContent>
+            <Cell
+              render={
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticFeedback.impactOccurred.ifAvailable("light");
+                    void navigate({
+                      to: "/chat/$chatId/recurring-expenses",
+                      params: { chatId: String(chatId) },
+                    });
+                  }}
+                />
+              }
+            >
+              <CellMedia>
+                <IconTile color="purple">
+                  <Repeat />
+                </IconTile>
+              </CellMedia>
+              <CellContent>
+                <CellTitle>Recurring expenses</CellTitle>
+              </CellContent>
+              <CellAction>{recurringCount}</CellAction>
+              <CellChevron />
+            </Cell>
+          </SectionContent>
+        </Section>
+      )}
       <TransactionList
         ref={listRef}
         chatId={chatId}
@@ -324,39 +356,6 @@ const ChatTransactionTab = ({
         moment={momentReady ? moment : undefined}
         onOpen={handleOpen}
         onVisibleMonthChange={onVisibleMonthChange}
-        top={
-          recurringCount > 0 && (
-            <Section>
-              <SectionContent>
-                <Cell
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        hapticFeedback.impactOccurred.ifAvailable("light");
-                        void navigate({
-                          to: "/chat/$chatId/recurring-expenses",
-                          params: { chatId: String(chatId) },
-                        });
-                      }}
-                    />
-                  }
-                >
-                  <CellMedia>
-                    <IconTile color="purple">
-                      <Repeat />
-                    </IconTile>
-                  </CellMedia>
-                  <CellContent>
-                    <CellTitle>Recurring expenses</CellTitle>
-                  </CellContent>
-                  <CellAction>{recurringCount}</CellAction>
-                  <CellChevron />
-                </Cell>
-              </SectionContent>
-            </Section>
-          )
-        }
         empty={
           <Empty>
             <EmptyMedia>{hasTransactions ? "🔍" : "🍌"}</EmptyMedia>
