@@ -1,0 +1,273 @@
+/* The walkthroughs in Wrapped. Real screens, moved by springs. */
+.film {
+  --spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  font-family: var(--default-font-family, system-ui, sans-serif);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.3;
+  text-align: left;
+  user-select: none;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  .film {
+    /* One that goes a little too far, and a heavier one that hardly does. */
+    --spring: linear(
+      0,
+      0.055,
+      0.188,
+      0.357,
+      0.532,
+      0.692,
+      0.826,
+      0.93,
+      1.004,
+      1.051,
+      1.075,
+      1.083,
+      1.08,
+      1.07,
+      1.056,
+      1.041,
+      1.027,
+      1.016,
+      1.007,
+      1,
+      0.996,
+      0.994,
+      0.993,
+      0.993,
+      0.994,
+      0.995,
+      1
+    );
+    --glide: linear(
+      0,
+      0.047,
+      0.155,
+      0.287,
+      0.423,
+      0.548,
+      0.657,
+      0.747,
+      0.819,
+      0.875,
+      0.917,
+      0.947,
+      0.969,
+      0.984,
+      0.993,
+      0.999,
+      1.003,
+      1.004,
+      1.005,
+      1.005,
+      1.004,
+      1.004,
+      1.003,
+      1.002,
+      1
+    );
+  }
+}
+/* On a slide it needs an edge of its own. */
+.wr .film {
+  border-radius: 26px;
+  background: rgb(28 22 6 / 0.16);
+}
+/* Glass would blur the text, as what is behind it keeps moving. */
+.film .glass,
+.film .glass-popover {
+  background-color: var(--glass-solid);
+  backdrop-filter: none;
+}
+.film-view {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+/* No will-change here: the browser would then blur what grows. */
+.film-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transition: transform 0.95s var(--glide);
+}
+.film-phone {
+  position: relative;
+  overflow: hidden;
+  border-radius: 44px;
+  box-shadow:
+    0 0 0 7px #1c1606,
+    0 16px 0 7px rgb(28 22 6 / 0.2);
+}
+/* Looks over the top edge of the phone, which covers its cut. */
+.film-banana {
+  position: absolute;
+  left: 50%;
+  top: -124px;
+  width: 156px;
+  height: 156px;
+  translate: -50%;
+}
+.film-page {
+  position: absolute;
+  inset: 0;
+  padding-top: 20px;
+  transition: translate 0.7s var(--glide);
+}
+.film-scroll {
+  transition: translate 0.8s var(--glide);
+}
+.film-scrim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transition: opacity 0.35s ease-out;
+}
+.film-sheet {
+  position: absolute;
+  inset: auto 0 0;
+  /* More of it below the edge, for when the spring lifts it too far. */
+  margin-bottom: -40px;
+  padding-bottom: 56px;
+  transition: translate 0.75s var(--spring);
+}
+.film-dialog {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transition:
+    scale 0.55s var(--spring),
+    opacity 0.18s ease-out;
+}
+.film-pop {
+  animation: film-pop 0.75s var(--spring) both;
+}
+.film-rise {
+  animation: film-rise 0.75s var(--spring) both;
+}
+.film-swap {
+  display: inline-block;
+  animation: film-swap 0.6s var(--spring);
+}
+/* Makes room for a row, or closes the gap of one that left. */
+.film-fold {
+  display: grid;
+  transition:
+    grid-template-rows 0.6s var(--glide),
+    opacity 0.25s ease-out;
+}
+.film-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.film-flight {
+  position: absolute;
+  z-index: 5;
+  width: 0;
+  height: 0;
+  animation:
+    film-flight 0.75s var(--glide) both,
+    film-gone 0.2s 0.65s ease-in forwards;
+}
+.film-flight > span {
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  animation: film-arc 0.75s ease-in-out both;
+}
+.film-finger {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  width: 0;
+  height: 0;
+  transition:
+    transform 0.75s var(--glide),
+    opacity 0.2s ease-out;
+}
+.film-finger > svg {
+  position: absolute;
+  /* The tip of the finger is at 0, 0. */
+  left: -23px;
+  top: -4px;
+  width: 64px;
+  max-width: none;
+  overflow: visible;
+  transform-origin: 36% 6%;
+  filter: drop-shadow(0 3px 0 rgb(28 22 6 / 0.25));
+  transition: scale 0.16s ease-out;
+}
+.film-finger > svg[data-pressed] {
+  scale: 0.84;
+}
+.film-ring {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  margin: -42px;
+  border-radius: 99px;
+  background: rgb(255 197 49 / 0.75);
+  animation: film-ring 0.5s ease-out both;
+}
+@keyframes film-pop {
+  from {
+    opacity: 0;
+    scale: 0.8;
+    translate: 0 22px;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes film-rise {
+  from {
+    translate: 0 120px;
+  }
+}
+@keyframes film-swap {
+  from {
+    scale: 0.6;
+  }
+}
+@keyframes film-flight {
+  from {
+    transform: translate(var(--from-x), var(--from-y));
+  }
+}
+@keyframes film-arc {
+  50% {
+    transform: translateY(-46px) scale(1.7) rotate(-8deg);
+  }
+}
+@keyframes film-gone {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes film-ring {
+  from {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .film-flight {
+    display: none;
+  }
+}

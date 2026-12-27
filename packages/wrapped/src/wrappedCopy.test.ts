@@ -3,7 +3,7 @@ import type { Wrapped } from "./types";
 import {
   answerCard,
   categoryCard,
-  loggerTitle,
+  personaOf,
   storyOf,
   waitParts,
   wrappedTexts,
@@ -69,18 +69,19 @@ describe("storyOf", () => {
   it("tells the whole story in order", () => {
     expect(storyOf(full, [...ALL])).toEqual([
       "cover",
+      "split",
       "debtor",
       "speed",
       "person",
       "category",
       "grew-up",
-      "just-you",
-      "spending",
-      "claude",
       "answer",
       "square",
+      "spending",
+      "claude",
       "next-group",
       "own-year",
+      "thanks",
     ]);
   });
 
@@ -88,11 +89,11 @@ describe("storyOf", () => {
     expect(storyOf(bare, [])).toEqual([
       "cover",
       "grew-up",
-      "just-you",
       "answer",
       "square",
       "next-group",
       "own-year",
+      "thanks",
     ]);
   });
 
@@ -119,46 +120,78 @@ describe("wrappedTexts", () => {
     expect(line(17_700)).toBe("The most anyone owed you. Still does.");
     expect(line(500)).toBe("The most anyone owed you. $500 to go.");
   });
+});
 
-  it("shows examples only to who has nothing personal", () => {
-    expect(wrappedTexts(full).justYouRows).toEqual([
-      ["Expenses", "60"],
-      ["Spent", "$700"],
+describe("the split of the year", () => {
+  const told = (shared: Wrapped["shared"]) => {
+    const { before, amount, after } = wrappedTexts({ ...full, shared }).split!;
+    return [before, amount, after];
+  };
+
+  it("tells who paid for whom", () => {
+    expect(told({ total: 100, paid: 70, share: 30 })).toEqual([
+      "You fronted",
+      40,
+      "for friends this year.",
     ]);
-    expect(wrappedTexts(bare).justYouRows).toHaveLength(3);
+    expect(told({ total: 100, paid: 10, share: 30 })).toEqual([
+      "Friends covered",
+      20,
+      "for you this year.",
+    ]);
+  });
+
+  it("does not make a story of small change", () => {
+    expect(told({ total: 1000, paid: 505, share: 500 })).toEqual([
+      "You and your friends",
+      null,
+      "kept it even.",
+    ]);
   });
 });
 
 describe("cards to share", () => {
   it("name no friends and no debts", () => {
     const text = JSON.stringify([answerCard(full), categoryCard(full)]);
-    expect(text).not.toMatch(/Alex|Sam|Max|17,700|owe/i);
+    expect(text).not.toMatch(/Alex|Sam|Max|17,700|\\$|\\bowe/i);
     expect(answerCard(full).rows).toEqual([
-      ["Expenses logged", "1,200"],
-      ["Groups", "4"],
-      ["Busiest month", "October"],
-      ["Peak hour", "9 PM"],
+      ["Bills typed in", "×1,200"],
+      ["Food, again", "×555"],
+      ["Total", "Top 3%"],
     ]);
     expect(answerCard(full).footer).toBe("Banana Splitz, 1 Jan to 25 Dec 2026");
   });
 });
 
-describe("loggerTitle", () => {
-  it("brags about a high place only", () => {
-    expect(loggerTitle(full)).toBe("I'm a top 3% bill logger");
-    const low = { ...full, top: { ...full.top, logged: 26 } };
-    expect(loggerTitle(low)).toBe("I'm a late-night bill logger");
-    const at = (hour: number) =>
-      loggerTitle({ ...low, when: { ...full.when!, hour } });
-    expect([3, 7, 10, 12, 15, 18].map(at)).toEqual([
-      "I'm a late-night bill logger",
-      "I'm an early-bird bill logger",
-      "I'm an office-hours bill logger",
-      "I'm a lunch-break bill logger",
-      "I'm an office-hours bill logger",
-      "I'm an after-dinner bill logger",
+describe("personaOf", () => {
+  const who = (over: Partial<Wrapped>) =>
+    personaOf({
+      ...full,
+      expenses: 3000,
+      shared: { total: 100, paid: 40, share: 50 },
+      ...over,
+    })[0];
+  it("goes by what somebody does with bills", () => {
+    expect(who({ logged: full.logged })).toBe("The midnight auditor");
+    expect(who({ shared: { total: 100, paid: 70, share: 50 } })).toBe(
+      "The human ATM"
+    );
+    expect(who({ expenses: 1300 })).toBe("The group accountant");
+    expect(who({ logged: { count: 0, lastYear: null } })).toBe("The VIP guest");
+    const at = (hour: number) => who({ when: { ...full.when!, hour } });
+    expect([3, 7, 10, 12, 18].map(at)).toEqual([
+      "The midnight auditor",
+      "The morning-after detective",
+      "The one logging at work",
+      "The lunch table cashier",
+      "The dinner table cashier",
     ]);
-    expect(loggerTitle(bare)).toBe("I let others do the logging");
+  });
+  it("goes by what they buy when they hardly log", () => {
+    expect(who({ when: null })).toBe("The one ordering seconds");
+    expect(who({ when: null, habits: { categories: [] } })).toBe(
+      "The one who forgot"
+    );
   });
 });
 

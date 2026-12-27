@@ -179,8 +179,9 @@ const setup = (identity: Identity = {}) => {
     response.headers["set-cookie"]![0]!.split(";")[0]!;
 
   /** Up to where Telegram sends the person back to us. */
-  const reachTelegram = async (redirectUri = CLAUDE) => {
-    const clientId = (await register(redirectUri)).body.client_id as string;
+  const reachTelegram = async (redirectUri = CLAUDE, name = "Claude") => {
+    const clientId = (await register(redirectUri, name)).body
+      .client_id as string;
     const page = await authorize(clientId, { redirect_uri: redirectUri });
     const cookie = cookieOf(page);
     const start = await request(app)
@@ -295,20 +296,93 @@ describe("which apps may connect", () => {
     "https://claude.com/api/mcp/auth_callback",
     "http://localhost:3118/callback",
     "http://127.0.0.1/callback",
+    "https://muse.test/oauth/callback",
   ])("accepts %s", async (uri) => {
     expect((await setup().register(uri)).status).toBe(201);
   });
 
   it.each([
-    "https://evil.test/callback",
-    "https://claude.ai.evil.test/api/mcp/auth_callback",
-    "https://claude.ai/somewhere-else",
+    "http://muse.test/callback",
+    "https://me:pw@muse.test/callback",
+    "https://muse.test/callback#part",
+    "https://203.0.113.7/callback",
+    "https://2130706433/callback",
+    "https://[2001:db8::1]/callback",
+    "javascript:alert(1)",
     "http://localhost.evil.test/callback",
     "http://localhost@evil.test/callback",
     "https://localhost/callback",
     "cursor://callback",
   ])("refuses %s", async (uri) => {
     expect((await setup().register(uri)).status).toBe(400);
+  });
+
+  it("keeps the safe addresses of an app that sends more", async () => {
+    const { app } = setup();
+    const safe = ["https://muse.test/cb", "http://localhost:8787/callback"];
+    const { status, body } = await request(app)
+      .post("/register")
+      .send({
+        client_name: "Muse",
+        redirect_uris: ["cursor://some/callback", ...safe],
+      });
+    expect(status).toBe(201);
+    expect(body.redirect_uris).toEqual(safe);
+  });
+
+  const consent = async (name: string | undefined, uri: string) => {
+    const { app, authorize } = setup();
+    const { body } = await request(app)
+      .post("/register")
+      .send({ client_name: name, redirect_uris: [uri] });
+    return (await authorize(body.client_id, { redirect_uri: uri })).text;
+  };
+
+  it("names the app and its website", async () => {
+    const page = await consent("Muse", "https://www.muse.test/callback");
+    expect(page).toContain("Connect Muse to Banana Splitz?");
+    expect(page).toContain("This app is on<strong>muse.test</strong>");
+    expect(page).toContain("and trust muse.test.");
+  });
+
+  it.each([
+    ["Claude", "https://evil.test/callback"],
+    ["\uFF23laude", "https://evil.test/callback"],
+    ["C\u200Blaude", "https://evil.test/callback"],
+    ["C.l.a.u.d.e", "https://evil.test/callback"],
+    ["Cl\u0430ude", "https://evil.test/callback"],
+    ["Cl\u00E0ude AI", "https://evil.test/callback"],
+    [undefined, "https://evil.test/callback"],
+    ["Claude", "https://claude.ai.evil.test/api/mcp/auth_callback"],
+    ["Claude", "https://claude.ai/somewhere-else"],
+  ])("does not let %j at %s pass for Claude", async (name, uri) => {
+    const { hostname } = new URL(uri);
+    const page = await consent(name, uri);
+    expect(page).toContain("Connect this app to Banana Splitz?");
+    expect(page).toContain(`<strong>${hostname}</strong>`);
+  });
+
+  it("does not let a name pretend to be somewhere else", async () => {
+    const page = await consent("Muse (meta.test)", "https://evil.test/cb");
+    expect(page).toContain("Connect Muse meta.test to Banana Splitz?");
+    expect(page).toContain("<strong>evil.test</strong>");
+  });
+
+  it("does not send people on when the request is wrong", async () => {
+    const { register, authorize } = setup();
+    const uri = "https://evil.test/callback";
+    const { client_id } = (await register(uri)).body;
+    for (const [key, value] of [
+      ["code_challenge_method", "plain"],
+      ["resource", "https://other.test/mcp"],
+    ] as const) {
+      const page = await authorize(client_id, {
+        redirect_uri: uri,
+        [key]: value,
+      });
+      expect(page.status).toBe(400);
+      expect(page.headers.location).toBeUndefined();
+    }
   });
 
   it("does not let a registered app change its address", async () => {
@@ -375,6 +449,25 @@ describe("logging in", () => {
     later(11 * MINUTE);
     expect((await comeBack(cookie, { state, code: "c" })).status).toBe(400);
     expect(telegram).not.toHaveBeenCalled();
+  });
+
+  it("goes back to another AI app, and remembers where that is", async () => {
+    const { reachTelegram, comeBack, db } = setup();
+    const uri = "https://muse.test/callback?from=banana";
+    const { cookie, state } = await reachTelegram(uri, "Muse");
+    const back = await comeBack(cookie, { state, code: "telegram-code" });
+    const url = linkOf(back);
+    expect(url.origin + url.pathname).toBe("https://muse.test/callback");
+    expect(url.searchParams.get("from")).toBe("banana");
+    expect(url.searchParams.get("code")).toBeTruthy();
+    expect(db.rows).toMatchObject([{ name: "Muse (muse.test)" }]);
+  });
+
+  it("lists an app under its address when the name is not its own", async () => {
+    const { reachTelegram, comeBack, db } = setup();
+    const { cookie, state } = await reachTelegram("https://evil.test/cb");
+    await comeBack(cookie, { state, code: "telegram-code" });
+    expect(db.rows).toMatchObject([{ name: "An app (evil.test)" }]);
   });
 
   it("goes straight back to a program on a computer", async () => {

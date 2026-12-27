@@ -9,6 +9,9 @@ import {
 } from "@/components/ui/dialog";
 import { personName, willMessage, type Person } from "./status";
 
+/** On a phone the ticks are out of sight, so it says who. */
+const NAMED = 5;
+
 type Props = {
   people: Person[];
   /** Sends the message to one who has it already. */
@@ -44,6 +47,12 @@ export function ConfirmSendDialog({
             Their Wrapped opens for them from this moment.
           </DialogDescription>
         </DialogHeader>
+        {people.length > 1 && (
+          <p className="bg-muted rounded-md p-3 text-sm">
+            {people.slice(0, NAMED).map(personName).join(", ")}
+            {people.length > NAMED && ` and ${people.length - NAMED} more`}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel

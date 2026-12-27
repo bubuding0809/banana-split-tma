@@ -15,7 +15,6 @@ export type BananaName =
   | "loving-it"
   | "questioning"
   | "sarcasm-sign"
-  | "sinking-in-bath"
   | "sparkly-eyes"
   | "wise-elder";
 

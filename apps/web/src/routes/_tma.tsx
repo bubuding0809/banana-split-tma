@@ -15,6 +15,7 @@ import {
 } from "@telegram-apps/sdk-react";
 import { useEffect } from "react";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
+import { useEarlierOpen } from "@/components/features/Wrapped/useWrappedCounts";
 import { cn } from "@/utils/cn";
 import { z } from "zod";
 
@@ -43,6 +44,8 @@ function LayoutComponent() {
   const launchParams = useLaunchParams();
   const isMiniAppMounted = useSignal(miniApp.isMounted);
   const pageColor = useSignal(themeParams.secondaryBackgroundColor);
+
+  useEarlierOpen();
 
   // Try to fullscreen the viewport when the component mounts
   useEffect(() => {

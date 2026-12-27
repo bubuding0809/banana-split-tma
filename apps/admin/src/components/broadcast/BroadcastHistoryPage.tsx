@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { BroadcastDetailSheet } from "./BroadcastDetailSheet";
 import { Image as ImageIcon, MoreHorizontal, Paperclip } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,14 +73,16 @@ export function BroadcastHistoryPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between border-b px-6 py-4">
+      <header className="flex flex-col gap-3 border-b px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6 md:py-4">
         <h1 className="text-xl font-semibold">Broadcast history</h1>
         <div className="flex items-center gap-2">
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search preview…"
-            className="h-8 w-60"
+            type="search"
+            aria-label="Search preview"
+            className="md:h-8 md:w-60"
           />
           <Button
             size="sm"
@@ -91,7 +94,7 @@ export function BroadcastHistoryPage() {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-auto">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {list.isLoading ? (
           <p className="text-muted-foreground p-6 text-sm">Loading…</p>
         ) : rows.length === 0 ? (
@@ -99,17 +102,14 @@ export function BroadcastHistoryPage() {
             No broadcasts yet.
           </p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 sticky top-0 text-left">
-              <tr>
-                <th className="px-6 py-2 font-medium">Sent</th>
-                <th className="px-2 py-2 font-medium">Preview</th>
-                <th className="w-10 px-2 py-2 font-medium"></th>
-                <th className="w-24 px-2 py-2 font-medium">Delivered</th>
-                <th className="w-40 px-6 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="bg-muted sticky top-0 z-10 hidden px-6 py-2 text-sm font-medium md:flex">
+              <span className="w-28">Sent</span>
+              <span className="flex-1 px-2">Preview</span>
+              <span className="w-24 px-2">Delivered</span>
+              <span className="w-40">Status</span>
+            </div>
+            <ul className="text-sm">
               {rows.map((b) => {
                 const statusLabel =
                   b.status === "SENDING"
@@ -122,77 +122,82 @@ export function BroadcastHistoryPage() {
                           ? "Partial failure"
                           : "Sent";
                 return (
-                  <tr key={b.id} className="hover:bg-muted/50 border-b">
-                    <td className="whitespace-nowrap px-6 py-2">
-                      <NavLink
-                        to={`/broadcast/history/${b.id}`}
-                        className="block"
-                      >
-                        {relativeTime(b.createdAt)}
-                      </NavLink>
-                    </td>
-                    <td className="max-w-sm truncate px-2 py-2">
-                      {b.text.slice(0, 60)}
-                      {b.text.length > 60 ? "…" : ""}
-                    </td>
-                    <td className="px-2 py-2">
-                      {b.mediaKind === "PHOTO" ? (
-                        <ImageIcon className="h-3.5 w-3.5" />
-                      ) : b.mediaKind ? (
-                        <Paperclip className="h-3.5 w-3.5" />
-                      ) : null}
-                    </td>
-                    <td
-                      className={`px-2 py-2 ${b.failCount > 0 ? "text-amber-600" : ""}`}
+                  <li
+                    key={b.id}
+                    className="hover:bg-muted/50 flex items-center border-b pr-1 md:pr-6"
+                  >
+                    <NavLink
+                      to={`/broadcast/history/${b.id}`}
+                      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-3 pl-4 md:flex-nowrap md:gap-x-0 md:py-2 md:pl-6"
                     >
-                      {b.successCount}/{b.totalRecipients}
-                    </td>
-                    <td className="px-6 py-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span>{statusLabel}</span>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 w-6 p-0"
-                            >
-                              <MoreHorizontal className="h-3.5 w-3.5" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onSelect={() =>
-                                navigate(`/broadcast/history/${b.id}`)
-                              }
-                            >
-                              Open detail
+                      <span className="flex min-w-0 items-center gap-2 max-md:w-full md:order-1 md:flex-1 md:px-2">
+                        {b.mediaKind === "PHOTO" ? (
+                          <ImageIcon className="size-3.5 shrink-0" />
+                        ) : b.mediaKind ? (
+                          <Paperclip className="size-3.5 shrink-0" />
+                        ) : null}
+                        <span className="line-clamp-2 break-words md:line-clamp-1">
+                          {b.text || "(no text)"}
+                        </span>
+                      </span>
+                      <span className="max-md:text-muted-foreground shrink-0 md:w-28">
+                        {relativeTime(b.createdAt)}
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 md:order-2 md:w-24 md:px-2",
+                          b.failCount > 0
+                            ? "text-amber-600"
+                            : "max-md:text-muted-foreground"
+                        )}
+                      >
+                        {b.successCount}/{b.totalRecipients}
+                        <span className="md:hidden"> delivered</span>
+                      </span>
+                      <span className="max-md:text-muted-foreground shrink-0 md:order-3 md:w-32">
+                        {statusLabel}
+                      </span>
+                    </NavLink>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label="More"
+                          className="max-md:size-11"
+                        >
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() =>
+                            navigate(`/broadcast/history/${b.id}`)
+                          }
+                        >
+                          Open detail
+                        </DropdownMenuItem>
+                        {b.failCount > 0 && (
+                          <DropdownMenuItem
+                            onSelect={() => onResendFailures(b.id)}
+                          >
+                            Resend to failures
+                          </DropdownMenuItem>
+                        )}
+                        {b.status === "SENDING" &&
+                          Date.now() - new Date(b.createdAt).getTime() >
+                            10 * 60_000 && (
+                            <DropdownMenuItem onSelect={() => onResume(b.id)}>
+                              Resume send
                             </DropdownMenuItem>
-                            {b.failCount > 0 && (
-                              <DropdownMenuItem
-                                onSelect={() => onResendFailures(b.id)}
-                              >
-                                Resend to failures
-                              </DropdownMenuItem>
-                            )}
-                            {b.status === "SENDING" &&
-                              Date.now() - new Date(b.createdAt).getTime() >
-                                10 * 60_000 && (
-                                <DropdownMenuItem
-                                  onSelect={() => onResume(b.id)}
-                                >
-                                  Resume send
-                                </DropdownMenuItem>
-                              )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </td>
-                  </tr>
+                          )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
+            </ul>
+          </>
         )}
 
         {list.hasNextPage && (

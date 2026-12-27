@@ -10,6 +10,7 @@ import { ConfirmBroadcastDialog } from "./ConfirmBroadcastDialog";
 import { BroadcastResultsDialog } from "./BroadcastResultsDialog";
 import { AttachmentPicker, type Attachment } from "./AttachmentPicker";
 import type { TargetMode } from "./AudiencePopover";
+import { cn } from "@/lib/utils";
 import { broadcastWithMedia } from "@/lib/broadcastWithMedia";
 import type {
   BroadcastFailure,
@@ -132,8 +133,8 @@ export function BroadcastPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <main className="grid flex-1 gap-4 overflow-hidden px-6 py-4 lg:grid-cols-[55fr_45fr]">
-        <div className="flex min-h-0 flex-col gap-3">
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:px-6 lg:grid lg:grid-cols-[55fr_45fr] lg:overflow-hidden">
+        <div className="flex shrink-0 flex-col gap-3 lg:min-h-0">
           <MessageComposer
             value={message}
             onChange={setMessage}
@@ -149,11 +150,16 @@ export function BroadcastPage() {
         <TelegramPreview value={message} attachment={attachment} />
       </main>
 
-      <footer className="bg-background flex flex-col gap-2 border-t px-6 py-3">
-        <p className="text-muted-foreground text-xs">
+      <footer className="bg-background flex flex-col gap-2 border-t px-4 py-3 md:px-6">
+        <p
+          className={cn(
+            "text-muted-foreground text-xs",
+            !disabledReason && "max-md:hidden"
+          )}
+        >
           {disabledReason ?? "Press ⌘↵ / Ctrl↵ to broadcast."}
         </p>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <AudienceBar
             targetMode={targetMode}
             onTargetModeChange={setTargetMode}

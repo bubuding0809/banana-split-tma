@@ -82,7 +82,7 @@ export function BroadcastDetailSheet({ broadcastId, open }: Props) {
         if (!o) navigate("/broadcast/history");
       }}
     >
-      <SheetContent side="right" className="w-full sm:max-w-xl">
+      <SheetContent side="right" className="w-full gap-0 sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>Broadcast details</SheetTitle>
         </SheetHeader>
@@ -92,15 +92,15 @@ export function BroadcastDetailSheet({ broadcastId, open }: Props) {
         ) : !detail.data ? (
           <p className="text-muted-foreground p-6 text-sm">Not found.</p>
         ) : (
-          <div className="flex h-full flex-col">
-            <div className="space-y-2 border-b px-6 py-4">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="space-y-2 border-b px-4 pb-4 md:px-6">
               <p className="text-muted-foreground text-xs">
                 {new Date(detail.data.createdAt).toLocaleString()}
               </p>
-              <pre className="bg-muted whitespace-pre-wrap rounded-md p-3 text-sm">
+              <pre className="bg-muted max-h-[30dvh] overflow-y-auto whitespace-pre-wrap break-words rounded-md p-3 font-sans text-sm">
                 {detail.data.text}
               </pre>
-              <div className="flex gap-2 pt-2">
+              <div className="grid grid-cols-3 gap-2 pt-2 md:flex">
                 <Button
                   size="sm"
                   variant="outline"
@@ -125,7 +125,7 @@ export function BroadcastDetailSheet({ broadcastId, open }: Props) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 border-b px-6 py-2 text-xs">
+            <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b px-4 py-2 text-xs md:px-6">
               {(
                 [
                   "ALL",
@@ -144,7 +144,7 @@ export function BroadcastDetailSheet({ broadcastId, open }: Props) {
                   {k.toLowerCase()}
                 </Button>
               ))}
-              <span className="text-muted-foreground ml-auto">
+              <span className="text-muted-foreground ml-auto whitespace-nowrap">
                 {deliveries.length} shown
               </span>
             </div>
@@ -161,7 +161,7 @@ export function BroadcastDetailSheet({ broadcastId, open }: Props) {
             </div>
 
             {selected.size > 0 && (
-              <div className="bg-background flex items-center justify-between border-t px-6 py-3 text-sm">
+              <div className="bg-background flex items-center justify-between border-t px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-sm md:px-6">
                 <span>{selected.size} selected</span>
                 <div className="flex gap-2">
                   <Button

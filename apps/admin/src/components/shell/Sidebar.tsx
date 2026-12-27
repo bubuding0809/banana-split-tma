@@ -10,7 +10,7 @@ type Props = {
 
 export function Sidebar({ session, onLogout }: Props) {
   return (
-    <aside className="bg-background flex w-60 shrink-0 flex-col border-r">
+    <aside className="bg-background hidden w-60 shrink-0 flex-col border-r md:flex">
       <div className="flex items-center gap-2 px-4 py-4">
         <span className="text-xl">🍌</span>
         <span className="text-sm font-semibold tracking-tight">Admin</span>

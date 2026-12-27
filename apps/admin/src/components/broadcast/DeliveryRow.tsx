@@ -27,10 +27,10 @@ const BADGE: Record<Delivery["status"], { label: string; className: string }> =
 export function DeliveryRow({ delivery, selected, onToggle }: Props) {
   const badge = BADGE[delivery.status];
   return (
-    <div className="hover:bg-muted/50 flex items-center gap-3 border-b px-4 py-2 text-sm">
+    <label className="hover:bg-muted/50 flex items-center gap-3 border-b px-4 py-2 text-sm max-md:min-h-12 md:px-6">
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="text-muted-foreground">
+        <span className="text-muted-foreground truncate">
           {delivery.username ? `@${delivery.username}` : "(no username)"}
         </span>
         <span className="truncate">{delivery.firstName}</span>
@@ -38,6 +38,6 @@ export function DeliveryRow({ delivery, selected, onToggle }: Props) {
       <Badge variant="secondary" className={`font-normal ${badge.className}`}>
         {badge.label}
       </Badge>
-    </div>
+    </label>
   );
 }

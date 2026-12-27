@@ -109,6 +109,17 @@ model YearWrap {
   @@id([userId, year])
 }
 
+/// How many phones did something in Banana Wrapped, for the admin page. Only
+/// totals: whose phone it was is not kept anywhere.
+model WrapCount {
+  year  Int
+  event String // See countWrapped.ts in packages/trpc/src/routers/wrapped
+  count Int
+  since DateTime @default(now())
+
+  @@id([year, event])
+}
+
 enum SplitMode {
   EQUAL // Split evenly among participants
   PERCENTAGE // Each participant pays a specific percentage

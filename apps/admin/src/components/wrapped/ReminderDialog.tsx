@@ -95,7 +95,7 @@ export function ReminderDialog({ onClose }: { onClose: () => void }) {
               {data.text}
             </blockquote>
             {waiting.length > 0 && (
-              <label className="flex items-center gap-2 text-sm font-medium">
+              <label className="flex items-center gap-3 px-3 text-sm font-medium">
                 <Checkbox
                   checked={chosen.length === waiting.length}
                   disabled={locked}
@@ -110,10 +110,10 @@ export function ReminderDialog({ onClose }: { onClose: () => void }) {
                 Everybody not sent
               </label>
             )}
-            <ul className="max-h-64 overflow-auto rounded-md border text-sm">
+            <ul className="max-h-64 overflow-auto rounded-md border text-sm max-md:max-h-[36dvh]">
               {people.map((person) => (
                 <li key={person.userId.toString()}>
-                  <label className="flex items-center gap-2 px-3 py-1.5">
+                  <label className="flex items-center gap-3 px-3 py-1.5 max-md:min-h-11">
                     <Checkbox
                       checked={selected.has(person.userId)}
                       disabled={locked || person.message === "sent"}

@@ -8,9 +8,17 @@ import {
   useSignal,
   viewport,
 } from "@telegram-apps/sdk-react";
-import { useEffect } from "react";
+import type { inferRouterOutputs } from "@trpc/server";
+import { useEffect, useMemo, useState } from "react";
+import type { AppRouter } from "@dko/trpc";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import { Note, type Wrapped, WrappedDeck } from "@repo/wrapped";
+import {
+  type NewFeature,
+  Note,
+  storyOf,
+  type Wrapped,
+  WrappedDeck,
+} from "@repo/wrapped";
 import { TelegramScreen } from "@repo/ui/telegram";
 import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
@@ -19,9 +27,12 @@ import { useBackButton } from "@/hooks/useBackButton";
 import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
 import { SNAPSHOT_TITLES } from "../Snapshot/SnapshotParts";
-import FeatureMockup from "./FeatureMockup";
-import { type Feature, FEATURE_STEPS } from "./featureSteps";
+import { useConnectClaude } from "../Settings/useConnectClaude";
+import FeatureFilm from "./FeatureFilm";
+import FeatureSheet from "./FeatureSheet";
 import SquareNotes from "./SquareNotes";
+import { saveOpened } from "./opened";
+import { useWrappedCounts } from "./useWrappedCounts";
 
 /** Telegram then draws the clock and its own buttons in a color that suits. */
 const paintTelegram = (color: `#${string}`) => {
@@ -34,15 +45,15 @@ const paintTelegram = (color: `#${string}`) => {
   miniApp.setBottomBarColor.ifAvailable(color);
 };
 
+/** Also in what the bot says about itself on Telegram. */
+const SUPPORT_CHAT = "https://t.me/BananaSplitzSupport";
+
 const link = (import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK ?? "")
   .replace("https://", "")
   .replace(/\?.*$/, "");
 
-const DEMOS = {
-  spending: <FeatureMockup steps={FEATURE_STEPS.spending} />,
-  recurring: <FeatureMockup steps={FEATURE_STEPS.recurring} />,
-  claude: <FeatureMockup steps={FEATURE_STEPS.claude} />,
-};
+type Feature =
+  inferRouterOutputs<AppRouter>["wrapped"]["getNews"]["ideas"][number];
 const NO_IDEAS: Feature[] = [];
 
 const Story = ({ data }: { data: Wrapped }) => {
@@ -53,9 +64,18 @@ const Story = ({ data }: { data: Wrapped }) => {
   const userId = useSignal(initData.user)?.id ?? 0;
 
   // Here by the time they are through the facts. Without it, no such screens.
-  const { data: news } = trpc.wrapped.getNews.useQuery(undefined, {
-    staleTime: Infinity,
-  });
+  const { data: news, isPending: newsPending } = trpc.wrapped.getNews.useQuery(
+    undefined,
+    {
+      staleTime: Infinity,
+    }
+  );
+  const ideas = news?.ideas ?? NO_IDEAS;
+  const story = useMemo(
+    () => (newsPending ? undefined : storyOf(data, ideas)),
+    [newsPending, data, ideas]
+  );
+  const { onScene, onShare } = useWrappedCounts(data.year, story);
   // As they are now, not of the year.
   const { data: me } = trpc.user.getUser.useQuery(
     { userId },
@@ -66,6 +86,9 @@ const Story = ({ data }: { data: Wrapped }) => {
     { enabled: !!me }
   );
 
+  // Here and not on the card, because the bot's message opens it too.
+  useEffect(() => saveOpened(data.year), [data.year]);
+
   // Only on the way out. Between slides it would flash.
   useEffect(
     () => () => {
@@ -73,6 +96,20 @@ const Story = ({ data }: { data: Wrapped }) => {
     },
     [themeColor]
   );
+
+  const [feature, setFeature] = useState<NewFeature | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const claude = useConnectClaude(connecting, setConnecting);
+  const showFeature = (picked: NewFeature) => {
+    tap();
+    setFeature(picked);
+  };
+  const canConnect = Boolean(claude.sheet) && !claude.hasClaude;
+  const connectClaude = () => {
+    tap();
+    setFeature(null);
+    setConnecting(true);
+  };
 
   const tap = () => hapticFeedback.impactOccurred.ifAvailable("light");
   /** Where to try a feature. */
@@ -86,6 +123,7 @@ const Story = ({ data }: { data: Wrapped }) => {
 
   const share = async (picture: File) => {
     tap();
+    onShare();
     try {
       await navigator.share({ files: [picture] });
     } catch (error) {
@@ -100,8 +138,7 @@ const Story = ({ data }: { data: Wrapped }) => {
     <TelegramScreen>
       <WrappedDeck
         data={data}
-        ideas={news?.ideas ?? NO_IDEAS}
-        demos={DEMOS}
+        ideas={ideas}
         link={link}
         isSquare={balances.data?.counterparties.length === 0}
         notes={
@@ -123,10 +160,6 @@ const Story = ({ data }: { data: Wrapped }) => {
           )
         }
         actions={{
-          openMyPage: () => {
-            tap();
-            void navigate({ to: "/chat", search: { selectedTab: "personal" } });
-          },
           logFirst: () => {
             tap();
             addExpense(userId);
@@ -137,31 +170,40 @@ const Story = ({ data }: { data: Wrapped }) => {
               `${import.meta.env.VITE_TELEGRAM_BOT_DEEP_LINK}?startgroup=true`
             );
           },
+          openSupport: () => {
+            tap();
+            openTelegramLink(SUPPORT_CHAT);
+          },
+          showFeature,
           tryIdea: (idea) => {
+            if (idea === "claude")
+              return canConnect ? connectClaude() : showFeature(idea);
             tap();
             if (idea === "recurring") addExpense(chatId);
-            else if (idea === "spending")
+            else
               void navigate({
                 to: "/chat/$chatId/create-snapshot",
                 params: { chatId: String(chatId) },
                 search: { title: SNAPSHOT_TITLES.create },
               });
-            else
-              void navigate({
-                to: "/chat/$chatId/settings/apps",
-                params: { chatId: String(userId) },
-                search: { guide: "claude" },
-              });
           },
           share: (picture) => void share(picture),
+          renderDemo: (demo) => <FeatureFilm feature={demo} />,
         }}
         onColor={paintTelegram}
+        onScene={onScene}
         onStep={() => hapticFeedback.selectionChanged.ifAvailable()}
         className={cn(
           "fixed inset-0 z-30 pb-[env(safe-area-inset-bottom)]",
           isFullscreen ? "pt-26" : "pt-4"
         )}
       />
+      <FeatureSheet
+        feature={feature}
+        onClose={() => setFeature(null)}
+        onConnectClaude={canConnect ? connectClaude : undefined}
+      />
+      {claude.sheet}
     </TelegramScreen>
   );
 };

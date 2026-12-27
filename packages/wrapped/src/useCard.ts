@@ -26,8 +26,9 @@ export const useCard = (card: Card, link: string) => {
     };
   }, [card, link]);
 
-  const alt = [card.title, ...card.rows.map((row) => row.join(": "))].join(
-    ", "
-  );
+  const alt = [
+    [card.intro, card.title, card.quote].filter(Boolean).join(" "),
+    ...card.rows.map((row) => row.join(": ")),
+  ].join(", ");
   return { picture, failed, alt };
 };

@@ -143,6 +143,33 @@
   height: max(100%, 44px);
   translate: 0 -50%;
 }
+/* A line on the door frame, for one thing Banana learned. */
+.wr-mark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: calc(var(--u) * 0.8) solid #d7263d;
+  padding: 0 calc(var(--u) * 3) 0 calc(var(--u) * 6);
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+.wr-month {
+  display: inline-block;
+  width: calc(var(--u) * 13);
+  color: #d7263d;
+  font-size: calc(var(--u) * 5.6);
+}
+.wr-mark svg {
+  flex: none;
+  width: calc(var(--u) * 6);
+  fill: none;
+  stroke: #d7263d;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wr-mark:active,
 .wr-button:active,
 .wr-note:active {
   opacity: 0.8;

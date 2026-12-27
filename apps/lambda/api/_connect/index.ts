@@ -3,11 +3,11 @@ import { mcpAuthRouter } from "@modelcontextprotocol/sdk/server/auth/router.js";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import type { prisma } from "@dko/database";
 import { getRequestId, type Logger } from "@repo/logger";
+import { isWebsite } from "./app.js";
 import { createMcpHandler } from "./mcp.js";
 import { messagePage, returnPage } from "./page.js";
 import {
   createConnectProvider,
-  isClaudeCallback,
   PENDING_COOKIE,
   pendingCookie,
   pendingSchema,
@@ -18,6 +18,7 @@ import { createSealer } from "./seal.js";
 import type { TelegramLogin } from "@dko/trpc/telegramLogin";
 
 export const CALLBACK_PATH = "/connect/callback";
+const AGAIN = "Go back to your AI app and connect again.";
 
 interface ConnectOptions {
   db: Pick<typeof prisma, "connectedApp" | "user">;
@@ -39,7 +40,7 @@ const cookieFrom = (header: string | undefined, name: string) =>
     ?.slice(name.length + 1);
 
 /**
- * Lets people connect Claude: they paste `<publicUrl>/mcp` there, agree on our
+ * Lets people connect their AI app: they paste `<publicUrl>/mcp` there, agree on our
  * page and log in with Telegram. Mount at the root of the app.
  */
 export const createConnectRouter = ({
@@ -69,9 +70,21 @@ export const createConnectRouter = ({
   const router = Router();
 
   // The library counts requests per address and per copy of the server. Behind
-  // Vercel, and with all of Claude behind a few addresses, that would lock out
+  // Vercel, and with all of an AI app behind a few addresses, that would lock out
   // real users. Nothing here writes to the database before a Telegram login.
   const noLimit = { rateLimit: false as const };
+  // The library sends people on to the app when its request is wrong. Anybody
+  // can register an address, so that would make our links lead anywhere.
+  router.use("/authorize", (_req, res, next) => {
+    res.redirect = (...args: unknown[]) => {
+      const reason = new URL(String(args.at(-1))).searchParams.get(
+        "error_description"
+      );
+      log.warn({ reason }, "connect.authorize.refused");
+      messagePage(res, 400, "That didn't work", AGAIN);
+    };
+    next();
+  });
   router.use(
     mcpAuthRouter({
       provider,
@@ -85,12 +98,7 @@ export const createConnectRouter = ({
   );
 
   const expired: RequestHandler = (_req, res) =>
-    messagePage(
-      res,
-      400,
-      "That took too long",
-      "Go back to Claude and press Connect again."
-    );
+    messagePage(res, 400, "That took too long", AGAIN);
 
   router.post("/connect/telegram", (req, res, next) => {
     const pending = pendingFrom(req.headers.cookie);
@@ -121,8 +129,8 @@ export const createConnectRouter = ({
       if (pending.appState !== undefined) {
         url.searchParams.set("state", pending.appState);
       }
-      // Claude on a phone is another app. A program on a computer is not.
-      if ("code" in result && isClaudeCallback(pending.redirectUri)) {
+      // An AI app may be another app on a phone. A program on a computer is not.
+      if ("code" in result && isWebsite(pending.redirectUri)) {
         return returnPage(res, pending.name, url.href);
       }
       res.redirect(302, url.href);
@@ -150,12 +158,7 @@ export const createConnectRouter = ({
       backToApp({ code: await createCode(pending, user.id) });
     } catch (err) {
       log.error({ err, request_id: getRequestId() }, "connect.login.failed");
-      messagePage(
-        res,
-        502,
-        "Telegram login failed",
-        "Go back to Claude and press Connect again."
-      );
+      messagePage(res, 502, "Telegram login failed", AGAIN);
     }
   });
 
@@ -175,7 +178,7 @@ export const createConnectRouter = ({
       handleMcp(req, res).catch(next);
     }
   );
-  // Claude asks this way whether it has to log in, and whether we can push.
+  // Apps ask this way whether they have to log in, and whether we can push.
   router.all("/mcp", mustBeConnected, (_req, res) => {
     res.status(405).set("Allow", "POST").end();
   });

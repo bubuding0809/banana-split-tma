@@ -1,19 +1,24 @@
 import type { Card } from "./wrappedCopy";
 
 const WIDTH = 1080;
-const HEIGHT = 1440;
+const HEIGHT = 1620;
 const PAPER = { x: 110, width: 860 };
 const PADDING = 64;
-const BANANA = 480;
+const BANANA = 440;
 /** How far the paper covers the banana, whose lower edge is a cut. */
 const OVERLAP = 60;
 const TOOTH = 43;
 
-const TITLE = { line: 104, max: 104, lines: 2 };
-const ROW = 70;
-const BARCODE = 84;
+const TITLE = { line: 112, max: 112, lines: 2 };
+const ROW = 88;
+const INTRO = 76;
+const QUOTE = 100;
+const BARCODE = 72;
+/** The paper around the texts, and what is always on it. */
+const CHROME = 516;
 
 const INK = "#1c1606";
+const PEN = "#1240c4";
 const WHITE = "#fffdf3";
 const FAT = '"Bagel Fat One", sans-serif';
 const HAND = "Gaegu, cursive";
@@ -118,7 +123,12 @@ export const drawCard = async (card: Card, link: string): Promise<Blob> => {
     size -= 6;
   } while (title.length > TITLE.lines && size > 40);
 
-  const height = 430 + title.length * TITLE.line + card.rows.length * ROW;
+  const height =
+    CHROME +
+    title.length * TITLE.line +
+    card.rows.length * ROW +
+    (card.intro ? INTRO : 0) +
+    (card.quote ? QUOTE : 0);
   const paper = (HEIGHT - height - BANANA + OVERLAP) / 2 + BANANA - OVERLAP;
 
   ctx.fillStyle = card.color;
@@ -134,26 +144,42 @@ export const drawCard = async (card: Card, link: string): Promise<Blob> => {
 
   ctx.fillStyle = INK;
   ctx.textAlign = "center";
-  let y = paper + 50;
+  let y = paper + 64;
+  if (card.intro) {
+    const font = ctx.font;
+    ctx.font = `700 56px ${HAND}`;
+    y += INTRO;
+    ctx.fillText(card.intro, WIDTH / 2, y - 14);
+    ctx.font = font;
+  }
   for (const line of title) {
     y += TITLE.line;
     ctx.fillText(line, WIDTH / 2, y - 14);
   }
-  y += 40;
+  if (card.quote) {
+    ctx.fillStyle = PEN;
+    let quote = 56;
+    do ctx.font = `700 ${quote--}px ${HAND}`;
+    while (ctx.measureText(card.quote).width > right - left);
+    y += QUOTE;
+    ctx.fillText(card.quote, WIDTH / 2, y - 16);
+    ctx.fillStyle = INK;
+  }
+  y += 64;
   drawRule(ctx, y);
-  y += 10;
+  y += 28;
   for (const [label, value] of card.rows) {
     y += ROW;
-    ctx.font = `700 60px ${HAND}`;
+    ctx.font = `700 66px ${HAND}`;
     ctx.textAlign = "right";
     ctx.fillText(value, right, y - 14);
     const room = right - left - ctx.measureText(value).width - 40;
     ctx.textAlign = "left";
     ctx.fillText(fit(ctx, label, room), left, y - 14);
   }
-  y += 24;
+  y += 42;
   drawRule(ctx, y);
-  y += 40;
+  y += 44;
   drawBarcode(ctx, y);
   y += BARCODE + 48;
   ctx.textAlign = "center";

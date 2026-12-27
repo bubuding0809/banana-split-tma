@@ -7,6 +7,11 @@ import { Toaster } from "@/components/ui/sonner";
 import { useSession } from "./hooks/useSession";
 import { buildRouter } from "./routes";
 
+/** At the bottom of a phone are the buttons. */
+const TOASTS = window.matchMedia("(max-width: 767px)").matches
+  ? "top-center"
+  : "bottom-right";
+
 export function App() {
   const { state, refresh, logout } = useSession();
 
@@ -33,7 +38,7 @@ export function App() {
           telegramLogin={state.telegramLogin}
           onAuthenticated={refresh}
         />
-        <Toaster richColors closeButton position="bottom-right" />
+        <Toaster richColors closeButton position={TOASTS} />
       </>
     );
   }
@@ -42,7 +47,7 @@ export function App() {
     <trpcReact.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         {router && <RouterProvider router={router} />}
-        <Toaster richColors closeButton position="bottom-right" />
+        <Toaster richColors closeButton position={TOASTS} />
       </QueryClientProvider>
     </trpcReact.Provider>
   );

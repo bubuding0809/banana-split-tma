@@ -8,6 +8,7 @@ import {
   categoryCard,
   formatWhole,
   NEW_THIS_YEAR,
+  type NewFeature,
   type SceneId,
   waitParts,
   wrappedTexts,
@@ -20,18 +21,21 @@ const RED = "#d7263d";
 
 /** What only the app can do. The admin page leaves these out. */
 export interface WrappedActions {
-  openMyPage?: () => void;
   addToGroup?: () => void;
   logFirst?: () => void;
+  /** Where people can write to who makes this. */
+  openSupport?: () => void;
+  /** Tells more about it on top of the story, so nobody loses their place. */
+  showFeature?: (feature: NewFeature) => void;
   tryIdea?: (idea: "spending" | "recurring" | "claude") => void;
   share?: (picture: File) => void;
+  /** Shows how a feature works. Without it, its slide stays a picture. */
+  renderDemo?: (feature: NewFeature) => ReactNode;
 }
 
 export interface SceneProps {
   data: Wrapped;
   actions: WrappedActions;
-  /** The way to a feature, played after its picture. */
-  demos?: Partial<Record<SceneId, ReactNode>>;
   /** Open balances as they are now, as `Note`s. */
   notes: ReactNode;
   isSquare: boolean;
@@ -436,6 +440,52 @@ const Tally = ({ total }: { total: number }) => (
   </svg>
 );
 
+const split: Draw = ({ data }) => {
+  const { before, amount, after, line } = sure(wrappedTexts(data).split);
+  const money = (value: number) => formatWhole(value, data.baseCurrency);
+  const big = amount ? money(amount) : after;
+  return {
+    page: "#6cc4ff",
+    banana: "cash",
+    says: `${before} ${big} ${amount ? `${after} ` : ""}${line}`,
+    art: (
+      <>
+        <div style={at({ l: 7, r: 7, t: 16 })}>
+          <div className="wr-line wr-in" style={{ position: "static" }}>
+            {before}
+          </div>
+          <div
+            className="wr-fat wr-stamp"
+            style={{
+              ...at({ size: fitted(big, 30, 86), delay: 0.3 }),
+              position: "static",
+              margin: `${u(2)} 0`,
+            }}
+          >
+            {amount ? <CountUp value={amount} format={money} /> : after}
+          </div>
+          {amount && (
+            <div
+              className="wr-line wr-in"
+              style={{ ...at({ delay: 0.8 }), position: "static" }}
+            >
+              {after}
+            </div>
+          )}
+        </div>
+        <Banana name="cash" style={at({ l: 3, b: 34, w: 94, delay: 0.2 })} />
+        <Floor h={50} color="#1463b8" />
+        <div
+          className="wr-line wr-in"
+          style={at({ b: 22, delay: 1.5 }, { color: PAPER })}
+        >
+          {line}
+        </div>
+      </>
+    ),
+  };
+};
+
 const person: Draw = ({ data }) => {
   const { headline, line } = sure(wrappedTexts(data).person);
   const total = sure(data.people[0]).expenses;
@@ -562,12 +612,12 @@ const category: Draw = (props) => {
 
 // * Banana for just you =========================================================
 
-const grewUp: Draw = ({ data }) => {
+const grewUp: Draw = ({ data, actions }) => {
   const line = wrappedTexts(data).grewUp;
   return {
     page: "#14a39a",
     banana: "flexing",
-    says: `${line}: ${NEW_THIS_YEAR.map(([, what]) => what).join(", ")}.`,
+    says: `${line}: ${NEW_THIS_YEAR.map(({ name }) => name).join(", ")}.`,
     art: (
       <>
         <div
@@ -581,119 +631,67 @@ const grewUp: Draw = ({ data }) => {
         </div>
         <Banana
           name="flexing"
-          style={at({ l: 35, t: 86, w: 88, delay: 0.3 })}
+          style={at({ l: 47, t: 33, w: 50, delay: 0.3 })}
         />
         <Floor h={26} color="#0c5f5a" />
         {/* A door frame, with a mark for each time it was measured. */}
         <div
           className="wr-up"
           style={at(
-            { t: 46, delay: 0.15 },
+            { t: 70, delay: 0.15 },
             {
               left: "-100cqw",
-              width: `calc(100cqw + ${u(58)})`,
+              width: `calc(100cqw + ${u(92)})`,
               bottom: "-50cqh",
               background: PAPER,
             }
           )}
         />
-        {NEW_THIS_YEAR.map(([month, what], i) => (
-          <div
-            key={what}
-            className="wr-hand wr-in"
-            style={at(
-              {
-                l: 0,
-                w: 58,
-                b: 12 + i * 18.5,
-                size: 6.1,
-                delay: 0.4 + i * 0.28,
-              },
-              {
-                borderBottom: `${u(0.8)} solid ${RED}`,
-                padding: `0 0 ${u(1)} ${u(4)}`,
-                lineHeight: 1,
-                whiteSpace: "nowrap",
-              }
-            )}
-          >
-            <span style={{ display: "block", color: RED, fontSize: u(5.2) }}>
-              {month}
-            </span>
-            {what}
-          </div>
-        ))}
       </>
     ),
-  };
-};
-
-const justYou: Draw = ({ data, actions }) => {
-  const { justYou: line, justYouRows: rows } = wrappedTexts(data);
-  return {
-    page: "#6cc4ff",
-    banana: "sinking-in-bath",
-    says: `${line} Your own page is for what you don't split.`,
-    art: (
-      <>
-        <Banana name="sinking-in-bath" style={at({ l: 14, t: 9, w: 72 })} />
-        <Floor h={108} color="#1463b8" />
-        <div
-          className="wr-line wr-in"
-          style={at({ t: 89, delay: 0.2 }, { color: PAPER })}
-        >
-          {line}
-        </div>
-        <div
-          className="wr-hand wr-up"
-          style={at(
-            {
-              l: 9,
-              r: 9,
-              t: data.personal ? 121 : 115,
-              size: 8,
-              turn: -2,
-              delay: 0.4,
-            },
-            {
-              background: `repeating-linear-gradient(transparent 0 ${u(11.5)}, #bcd6ea ${u(11.5)} ${u(12)}) ${PAPER}`,
-              boxShadow: `0 ${u(2)} 0 #0b3f78`,
-              lineHeight: u(12),
-              padding: `0 ${u(6)}`,
-            }
-          )}
-        >
-          <span style={{ color: RED }}>Just me</span>
-          {rows.map(([label, value], i) => (
-            <div
-              key={label}
-              className="wr-in"
-              style={at(
-                { delay: 0.7 + i * 0.3 },
-                { display: "flex", justifyContent: "space-between" }
-              )}
-            >
-              <span>{label}</span>
-              <span>{value}</span>
-            </div>
-          ))}
-        </div>
-      </>
-    ),
-    controls: <Cta onClick={actions.openMyPage}>Open my page</Cta>,
+    controls: NEW_THIS_YEAR.map(({ month, id, name }, i) => (
+      <button
+        key={id}
+        type="button"
+        onClick={() => actions.showFeature?.(id)}
+        className="wr-hand wr-mark wr-in"
+        style={at({
+          l: 0,
+          w: 92,
+          h: 15.5,
+          b: 9 + i * 15.5,
+          size: 7.9,
+          delay: 0.4 + i * 0.28,
+        })}
+      >
+        <span>
+          <span className="wr-month">{month}</span>
+          {name}
+        </span>
+        <svg aria-hidden viewBox="0 0 24 24">
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+      </button>
+    )),
   };
 };
 
 /** Time to look at the picture before the demo takes its place. */
 const DEMO_AFTER_MS = 5500;
 /** A picture that says why, and after that a demo of how. */
-const Idea = ({ children, demo }: { children: ReactNode; demo: ReactNode }) => {
-  const [showsDemo, setShowsDemo] = useState(false);
+const Idea = ({
+  children,
+  demo,
+}: {
+  children: ReactNode;
+  demo?: ReactNode;
+}) => {
+  const [isLater, setIsLater] = useState(false);
   useEffect(() => {
-    if (!demo) return;
-    const timer = setTimeout(() => setShowsDemo(true), DEMO_AFTER_MS);
+    const timer = setTimeout(() => setIsLater(true), DEMO_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [demo]);
+  }, []);
+  const showsDemo = isLater && Boolean(demo);
 
   return (
     <>
@@ -703,10 +701,7 @@ const Idea = ({ children, demo }: { children: ReactNode; demo: ReactNode }) => {
       {showsDemo && (
         <div
           className="wr-in"
-          style={at(
-            { l: 8, r: 8, t: 6, b: 48, delay: 0.3 },
-            { display: "flex", flexDirection: "column" }
-          )}
+          style={at({ l: 5, r: 5, t: 22, h: 100, delay: 0.3 })}
         >
           {demo}
         </div>
@@ -717,7 +712,7 @@ const Idea = ({ children, demo }: { children: ReactNode; demo: ReactNode }) => {
 
 const SLICES = ["#ffe135", "#ffc61a", "#ff9f1a", "#ff6b4a", "#8b5a2b"];
 
-const spending: Draw = ({ data, actions, demos }) => {
+const spending: Draw = ({ data, actions }) => {
   const line = sure(wrappedTexts(data).spending);
   const rest = 100 - data.spending.reduce((sum, s) => sum + s.percent, 0);
   const slices = [
@@ -730,7 +725,7 @@ const spending: Draw = ({ data, actions, demos }) => {
     says: `${line} ${slices.map((s) => `${s.title}: ${s.percent}%`).join(", ")}.`,
     art: (
       <>
-        <Idea demo={demos?.spending}>
+        <Idea demo={actions.renderDemo?.("spending")}>
           <Banana name="questioning" style={at({ l: 17, t: 2, w: 66 })} />
           <div
             className="wr-up"
@@ -832,7 +827,7 @@ const spending: Draw = ({ data, actions, demos }) => {
 
 const BILLS = ["Rent", "Netflix", "Gym"];
 
-const recurring: Draw = ({ data, actions, demos }) => {
+const recurring: Draw = ({ data, actions }) => {
   const line = wrappedTexts(data).recurring;
   return {
     page: "#c9a7ff",
@@ -840,7 +835,7 @@ const recurring: Draw = ({ data, actions, demos }) => {
     says: `Same bill every month? ${line}`,
     art: (
       <>
-        <Idea demo={demos?.recurring}>
+        <Idea demo={actions.renderDemo?.("recurring")}>
           <Banana name="laughing" style={at({ l: 8, t: 6, w: 84 })} />
           {BILLS.map((bill, i) => (
             <Fragment key={bill}>
@@ -930,15 +925,15 @@ const Bubble = ({
   </div>
 );
 
-const claude: Draw = ({ data, actions, demos }) => {
+const claude: Draw = ({ data, actions }) => {
   const line = wrappedTexts(data).claude;
   return {
     page: "#2f6bff",
     banana: "loving-it",
-    says: `${line} It works with Claude and the command line now, and with more AI apps soon.`,
+    says: `${line} It works with Claude, the command line and other AI apps.`,
     art: (
       <>
-        <Idea demo={demos?.claude}>
+        <Idea demo={actions.renderDemo?.("claude")}>
           <Banana name="loving-it" style={at({ l: -8, t: 4, w: 66 })} />
           <Bubble mine t={24} delay={0.4}>
             <div
@@ -984,13 +979,12 @@ const claude: Draw = ({ data, actions, demos }) => {
               }
             )}
           >
-            {["Claude", "Command line", "More AI apps, soon"].map((app, i) => (
+            {["Claude", "Command line", "Other AI apps"].map((app) => (
               <span
                 key={app}
                 style={{
                   borderRadius: 99,
-                  border: `${u(0.5)} ${i === 2 ? "dashed" : "solid #0d2f99"}`,
-                  background: i === 2 ? undefined : "#0d2f99",
+                  background: "#0d2f99",
                   padding: `${u(1.6)} ${u(2.8)}`,
                 }}
               >
@@ -1073,7 +1067,7 @@ const Answer = ({ data, actions, link, peeled }: SceneProps) => {
     <>
       <div
         className="wr-reveal"
-        style={at({ l: 0, r: 0, t: 10, h: 133.4, size: 6 }, { color: INK })}
+        style={at({ l: 0, r: 0, t: 6, h: 150, size: 6 }, { color: INK })}
       >
         {picture && (
           <img
@@ -1088,7 +1082,7 @@ const Answer = ({ data, actions, link, peeled }: SceneProps) => {
             className="wr-line"
             style={at({ t: 60 }, { position: "absolute" })}
           >
-            {card.title}
+            {card.intro} {card.title}
           </p>
         )}
       </div>
@@ -1329,9 +1323,9 @@ const ownYear: Draw = ({ data, actions }) => {
             className="wr-hand"
             style={{ fontSize: u(6.4), lineHeight: 1.1 }}
           >
-            just you
+            Your next Wrapped
             <br />
-            don&apos;t open till Dec
+            Opens in December
           </div>
         </div>
         <div
@@ -1350,14 +1344,47 @@ const ownYear: Draw = ({ data, actions }) => {
   };
 };
 
+const thanks: Draw = ({ data, actions }) => {
+  const line = wrappedTexts(data).thanks;
+  return {
+    page: "#a5ead0",
+    banana: "hugging",
+    says: `${line}. From Ding.`,
+    art: (
+      <>
+        <Banana name="hugging" style={at({ l: 12, t: 8, w: 76 })} />
+        <div
+          className="wr-hand wr-up"
+          style={at(
+            { l: 9, r: 9, t: 78, size: 11, turn: -1.5, delay: 0.15 },
+            {
+              background: PAPER,
+              boxShadow: `0 ${u(2)} 0 #4fb592`,
+              padding: `${u(9)} ${u(8)} ${u(7)}`,
+              lineHeight: 1.1,
+              textWrap: "balance",
+            }
+          )}
+        >
+          {line}
+          <div style={{ marginTop: u(6), color: PEN, textAlign: "right" }}>
+            Ding
+          </div>
+        </div>
+      </>
+    ),
+    controls: <Cta onClick={actions.openSupport}>Drop me a note</Cta>,
+  };
+};
+
 export const SCENES: Record<SceneId, Draw> = {
   cover,
+  split,
   debtor,
   speed,
   person,
   category,
   "grew-up": grewUp,
-  "just-you": justYou,
   spending,
   recurring,
   claude,
@@ -1365,4 +1392,5 @@ export const SCENES: Record<SceneId, Draw> = {
   square,
   "next-group": nextGroup,
   "own-year": ownYear,
+  thanks,
 };

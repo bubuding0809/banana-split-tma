@@ -38,6 +38,8 @@ export default [
             "mobile-body",
             "mobile-wrap",
             "mobile-content",
+            // In film.css, for the walkthroughs in Wrapped.
+            "^film(-.*)?$",
           ],
         },
       ],

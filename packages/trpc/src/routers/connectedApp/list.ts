@@ -8,11 +8,11 @@ export const CONNECTION_IDLE_DAYS = 90;
 /** How long an app has to collect its code after the Telegram login. */
 export const CONNECT_CODE_MS = 5 * 60_000;
 
-/** What Claude is called here. Other programs say that they are on a computer. */
+/** What Claude is called here. Other apps also say where they are. */
 export const CLAUDE_NAME = "Claude";
 
 const outputSchema = z.object({
-  /** What people paste into Claude. Null while connecting is switched off. */
+  /** What people paste into their AI app. Null while connecting is switched off. */
   connectUrl: z.string().nullable(),
   /** Telegram said yes to Claude, but Claude has not come back for it yet. */
   finishing: z.boolean(),

@@ -63,6 +63,31 @@
   }
 }
 
+/* Safari zooms in on anything to type in that is smaller. */
+@media (max-width: 767px) {
+  .w-md-editor-text-input.w-md-editor-text-input,
+  .w-md-editor-text-pre > code,
+  .w-md-editor-text {
+    font-size: 16px !important;
+    line-height: 24px !important;
+  }
+  /* One row to swipe, without the views for wide screens. */
+  .w-md-editor-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .w-md-editor-toolbar ul {
+    white-space: nowrap;
+  }
+  .w-md-editor-toolbar ul:last-child {
+    display: none;
+  }
+  .w-md-editor-toolbar li > button {
+    height: 36px;
+    min-width: 36px;
+  }
+}
+
 .telegram-bubble p {
   margin: 0.75rem 0;
 }
