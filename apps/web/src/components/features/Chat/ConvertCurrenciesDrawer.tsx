@@ -1,19 +1,14 @@
 import "@repo/wrapped/hand.css";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { ArrowDown } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { ArrowRight, ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@repo/ui/components/button";
-import {
-  Cell,
-  CellAction,
-  CellChevron,
-  CellContent,
-  CellDescription,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
-import { Section, SectionContent } from "@repo/ui/components/section";
+import {
+  Section,
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { cn } from "@repo/ui/lib/utils";
@@ -58,9 +53,6 @@ const rateText = (from: string, to: string, rate: number) => {
     ? `1 ${from} = ${format(rate)} ${to}`
     : `1 ${to} = ${format(toNumber(toDecimal(1).div(rate)))} ${from}`;
 };
-
-const balanceText = (net: number) =>
-  net > 0 ? "You get back" : net < 0 ? "You owe" : "You are settled";
 
 const countText = (counts: [number, string][]) =>
   new Intl.ListFormat("en").format(
@@ -186,50 +178,67 @@ const ConvertCurrenciesDrawer = ({
       <DrawerBody>
         {/* Keeps its place under the coin, so that the drawer does not jump. */}
         <div className={cn(running && "invisible")} inert={!!running}>
-          <Section className="mb-0">
-            <SectionContent>
-              <CurrencyRow
-                label="From"
+          {/* The choice. What it does is in a section of its own below. */}
+          <Section>
+            <SectionContent className="relative grid grid-cols-2">
+              <CurrencyChoice
+                label="Change all"
                 currency={currency(from)}
-                net={net}
-                amount={formatCurrencyWithCode(net, from)}
                 onClick={foreign.length > 1 ? pick("from") : undefined}
               />
+              <CurrencyChoice
+                label="into"
+                currency={currency(to)}
+                onClick={pick("to")}
+              />
+              <ArrowRight
+                aria-hidden
+                className="text-muted-foreground pointer-events-none absolute left-1/2 top-[52px] size-6 -translate-x-1/2"
+              />
+              <p className="text-footnote text-muted-foreground col-span-2 flex justify-center pb-3 tabular-nums">
+                {rate ? (
+                  `${rateText(from, to, rate)} today`
+                ) : noRate ? (
+                  `No rate from ${from} to ${to} right now`
+                ) : (
+                  <Skeleton className="h-4 w-32" />
+                )}
+              </p>
             </SectionContent>
           </Section>
-          <div className="relative z-10 -my-2 flex items-center gap-2.5 px-8">
-            <span className="bg-primary text-primary-foreground ring-background grid size-8 flex-none place-items-center rounded-full ring-4">
-              <ArrowDown aria-hidden className="size-4" />
-            </span>
-            <span className="text-footnote text-muted-foreground py-4 tabular-nums">
-              {rate ? (
-                `${rateText(from, to, rate)} today`
-              ) : noRate ? (
-                `No rate from ${from} to ${to} right now`
-              ) : (
-                <Skeleton className="h-3.5 w-32" />
-              )}
-            </span>
-          </div>
-          <Section className="mb-3">
-            <SectionContent>
-              <CurrencyRow
-                label="To"
-                currency={currency(to)}
-                net={net}
-                amount={
-                  after !== undefined ? (
-                    formatCurrencyWithCode(after, to)
+          {net !== 0 && (
+            <Section className="mb-3">
+              <SectionHeader>
+                {net > 0 ? "What you get back" : "What you owe"}
+              </SectionHeader>
+              <SectionContent className="flex items-center justify-between gap-2 px-4 py-2.5 tabular-nums">
+                <span>
+                  <span className="text-caption text-muted-foreground block">
+                    Now
+                  </span>
+                  {formatCurrencyWithCode(net, from)}
+                </span>
+                <ArrowRight
+                  aria-hidden
+                  className="text-muted-foreground size-4 flex-none"
+                />
+                <span className="text-right">
+                  <span className="text-caption text-muted-foreground block">
+                    After
+                  </span>
+                  {after !== undefined ? (
+                    <span className={cn("font-semibold", balanceTone(net))}>
+                      {formatCurrencyWithCode(after, to)}
+                    </span>
                   ) : noRate ? (
                     "–"
                   ) : (
                     <Skeleton className="h-5 w-20" />
-                  )
-                }
-                onClick={pick("to")}
-              />
-            </SectionContent>
-          </Section>
+                  )}
+                </span>
+              </SectionContent>
+            </Section>
+          )}
           <p className="text-footnote text-muted-foreground mx-8 mb-1 text-balance">
             Changes every {from} expense, payment and transfer in this group,
             for everyone.
@@ -287,59 +296,33 @@ const ConvertCurrenciesDrawer = ({
   );
 };
 
-interface CurrencyRowProps {
+interface CurrencyChoiceProps {
   label: string;
   currency: CoinCurrency;
-  net: number;
-  amount: ReactNode;
+  /** Left out when there is nothing else to choose. */
   onClick?: () => void;
 }
 
-const CurrencyRow = ({
-  label,
-  currency,
-  net,
-  amount,
-  onClick,
-}: CurrencyRowProps) => (
-  <Cell
-    render={
-      onClick && (
-        <button
-          type="button"
-          aria-label={`${label} ${currency.name}`}
-          onClick={onClick}
-        />
-      )
-    }
+const CurrencyChoice = ({ label, currency, onClick }: CurrencyChoiceProps) => (
+  <button
+    type="button"
+    aria-label={`${label} ${currency.name}`}
+    disabled={!onClick}
+    onClick={onClick}
+    className="focus-visible:ring-primary/60 active:enabled:bg-foreground/5 rounded-card grid justify-items-center gap-1.5 px-3 pb-2 pt-3 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
   >
-    <CellMedia variant="avatar">
-      {/* A new flag flips in, so it is clear which one changed. */}
-      <span key={currency.code} className="motion-safe:animate-flip-in block">
-        <CurrencyFlag {...currency} />
-      </span>
-    </CellMedia>
-    <CellContent>
-      <CellTitle>{currency.code}</CellTitle>
-      <CellDescription>{currency.name}</CellDescription>
-    </CellContent>
-    <CellAction className="flex-col items-end gap-0">
-      <span className="text-caption text-muted-foreground">
-        {balanceText(net)}
-      </span>
-      {net !== 0 && (
-        <span
-          className={cn(
-            "text-body font-semibold tabular-nums",
-            balanceTone(net)
-          )}
-        >
-          {amount}
-        </span>
+    <span className="text-footnote text-muted-foreground">{label}</span>
+    {/* A new flag flips in, so it is clear which one changed. */}
+    <span key={currency.code} className="motion-safe:animate-flip-in block">
+      <CurrencyFlag {...currency} size={56} />
+    </span>
+    <span className="text-body flex items-center gap-1 font-semibold">
+      {currency.code}
+      {onClick && (
+        <ChevronDown aria-hidden className="text-muted-foreground size-4" />
       )}
-    </CellAction>
-    {onClick && <CellChevron />}
-  </Cell>
+    </span>
+  </button>
 );
 
 interface StageProps extends Conversion {

@@ -59,7 +59,7 @@ describe("ConvertCurrenciesCell", () => {
     show();
     openSheet();
     expect(await screen.findByText("1 SGD = 100 JPY today")).toBeDefined();
-    expect(screen.getAllByText("You owe")).toHaveLength(2);
+    expect(screen.getByText("What you owe")).toBeDefined();
     expect(screen.getByText(/2,500\.00/)).toBeDefined();
     expect(screen.getByText(/25\.00/)).toBeDefined();
     expect(mutation).not.toHaveBeenCalled();
