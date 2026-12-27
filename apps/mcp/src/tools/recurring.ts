@@ -100,7 +100,7 @@ const schedule = (t: Template) => {
 const templateId = z
   .string()
   .uuid()
-  .describe("The template UUID, from banana_list_recurring_expenses.");
+  .describe("The UUID of the recurring expense (its template ID).");
 
 export function registerRecurringTools(server: McpServer, trpc: TrpcClient) {
   const getTemplate = async (id: string) => {
@@ -124,8 +124,7 @@ export function registerRecurringTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "List Recurring Expenses",
       description:
-        "List a group's active recurring expenses, such as rent or subscriptions, with their schedule and template ID. " +
-        "To create one, use banana_create_expense with recurrence.",
+        "List a group's active recurring expenses, such as rent or subscriptions, with their schedule and template ID.",
       inputSchema: { chat_id: input.chatId },
       annotations: READ_ONLY,
     },
@@ -155,7 +154,7 @@ export function registerRecurringTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Get Recurring Expense Details",
       description:
-        "Get one recurring expense: amount, schedule, who shares it, status, and the latest expenses it created. Use it before changing or cancelling one.",
+        "Get one recurring expense: amount, schedule, who shares it, status, and the latest expenses it created.",
       inputSchema: { template_id: templateId },
       annotations: READ_ONLY,
     },
@@ -187,8 +186,8 @@ export function registerRecurringTools(server: McpServer, trpc: TrpcClient) {
       title: "Update Recurring Expense",
       description:
         "Change the amount, description or schedule of a recurring expense. Fields you leave out stay as they are. " +
-        "Only affects future expenses: use banana_update_expense for ones already created. " +
-        "To change the payer or the people who share it, cancel it and create a new one.",
+        "Only affects future expenses, not the ones already created. " +
+        "The payer and the people who share it cannot be changed.",
       inputSchema: {
         template_id: templateId,
         amount: input.amount("New total amount.").optional(),
@@ -264,8 +263,7 @@ export function registerRecurringTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Cancel Recurring Expense",
       description:
-        "Permanently stop a recurring expense. It cannot be started again, only created anew. Expenses it already created stay. " +
-        "Confirm with the user first.",
+        "Permanently stop a recurring expense. It cannot be started again, only created anew. Expenses it already created stay.",
       inputSchema: { template_id: templateId },
       annotations: DELETES,
     },

@@ -85,8 +85,8 @@ export function registerSettlementTools(server: McpServer, trpc: TrpcClient) {
       title: "Record a Settlement",
       description:
         "Record that one person paid another back, e.g. 'I paid Bob back 50'. It lowers the debt between them, it does not move any money. " +
-        "Check who owes whom with banana_get_net_share first. The bot announces it in the Telegram group unless the group turned that off. " +
-        `To clear several currencies at once, use banana_settle_all_debts. ${OWN_DEBTS_ONLY}`,
+        "The bot announces it in the Telegram group unless the group turned that off. " +
+        OWN_DEBTS_ONLY,
       inputSchema: {
         chat_id: input.chatId,
         sender_id: input.userId("Who paid"),
@@ -129,10 +129,10 @@ export function registerSettlementTools(server: McpServer, trpc: TrpcClient) {
       title: "Settle Everything Between Two People in a Group",
       description:
         "Record that one person has paid another everything they owe in ONE group, in every currency at once. " +
-        "Call it without confirm first: that only shows what would be settled. Show this to the user, and call it again with confirm: true only after they agree. " +
-        "Leave out balances to settle exactly what is owed now. " +
+        "Without confirm it saves nothing, and only shows what would be settled. " +
+        "Without balances it settles exactly what is owed now. " +
         "Only records that money changed hands, it does not move any. The bot announces each currency in the Telegram group unless the group turned that off. " +
-        `For all shared groups at once, use banana_settle_all_with. ${OWN_DEBTS_ONLY}`,
+        OWN_DEBTS_ONLY,
       inputSchema: {
         chat_id: input.chatId,
         sender_id: input.userId("Who owed the money and paid it"),
@@ -206,13 +206,12 @@ export function registerSettlementTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Delete Settlement",
       description:
-        "Permanently delete a recorded settlement, which brings the debt back, and remove the bot's message about it. This cannot be undone. " +
-        "Confirm the exact settlement with the user first.",
+        "Permanently delete a recorded settlement, which brings the debt back, and remove the bot's message about it. This cannot be undone.",
       inputSchema: {
         settlement_id: z
           .string()
           .min(1)
-          .describe("The settlement UUID, from banana_list_settlements."),
+          .describe("The UUID of the settlement."),
       },
       annotations: DELETES,
     },

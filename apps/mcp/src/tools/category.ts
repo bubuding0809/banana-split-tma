@@ -11,7 +11,7 @@ export function registerCategoryTools(server: McpServer, trpc: TrpcClient) {
       title: "List Categories",
       description:
         "List the expense categories a group can use, both the built-in ones and its own. " +
-        "Use it to get the category ID for creating, updating or filtering expenses.",
+        "Returns each category's ID, emoji and name.",
       inputSchema: { chat_id: input.chatId },
       annotations: READ_ONLY,
     },
