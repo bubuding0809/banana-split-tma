@@ -23,5 +23,6 @@ describe("public pages", () => {
   it("shows the link to paste into Claude", async () => {
     const res = await request(app).get("/docs/claude");
     expect(res.text).toContain("https://banana.test/mcp");
+    expect(res.text).toContain("https://claude.ai/directory/banana-splitz");
   });
 });

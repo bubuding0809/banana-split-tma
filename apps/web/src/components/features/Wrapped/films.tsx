@@ -1446,23 +1446,17 @@ const claude: Film = {
             </Button>
           </div>
         </Sheet>
-        {/* Claude's own dialog, with only what matters here. */}
+        {/* Our page in Claude's directory, with only what matters here. */}
         <Page shown={step === 3 || step === 4} title="Your Claude">
           <div className="bg-card rounded-card mx-4 mt-2 grid gap-3 p-5">
             <div className="flex items-center gap-3">
-              <AppLogo app="Claude" className="size-9" />
-              <p className="text-body font-semibold">Add custom connector</p>
+              <img src="/icon.svg" alt="" className="size-9 rounded-[10px]" />
+              <p className="text-body font-semibold">Banana Splitz</p>
             </div>
-            <p className="bg-muted text-body rounded-[12px] px-4 py-3">
-              Banana Splitz
+            <p className="text-body text-muted-foreground">
+              Split group expenses from your Telegram chats.
             </p>
-            <p className="bg-muted text-body text-muted-foreground truncate rounded-[12px] px-4 py-3">
-              Banana&apos;s link, filled in
-            </p>
-            <div className="flex justify-end gap-2 pt-1">
-              <Button size="sm" variant="ghost" tabIndex={-1}>
-                Cancel
-              </Button>
+            <div className="flex justify-end pt-1">
               <Button size="sm" data-at="add" tabIndex={-1}>
                 Add
               </Button>
