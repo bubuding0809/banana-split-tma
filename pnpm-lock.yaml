@@ -576,6 +576,12 @@ importers:
       "@dnd-kit/utilities":
         specifier: ^3.2.2
         version: 3.2.2(react@19.2.4)
+      "@fontsource-variable/figtree":
+        specifier: 5.3.1
+        version: 5.3.1
+      "@fontsource/bagel-fat-one":
+        specifier: 5.3.1
+        version: 5.3.1
       "@repo/categories":
         specifier: workspace:*
         version: link:../../packages/categories

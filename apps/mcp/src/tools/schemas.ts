@@ -5,11 +5,11 @@ export const chatId = z
   .int()
   .optional()
   .describe(
-    "The group's numeric chat ID, from banana_list_chats. Leave out only if banana_list_chats says that this connection covers one group."
+    "The group's numeric chat ID. Optional only for a connection that covers a single group."
   );
 
 export const userId = (description: string) =>
-  z.number().int().describe(`${description} (user ID, from banana_get_chat)`);
+  z.number().int().describe(`${description} (Telegram user ID)`);
 
 export const currency = (description: string) =>
   z
@@ -29,10 +29,7 @@ export const date = (description: string) =>
       `${description}. YYYY-MM-DD, read in the group's timezone, or a full ISO 8601 time with offset.`
     );
 
-export const expenseId = z
-  .string()
-  .min(1)
-  .describe("The expense UUID, from banana_list_expenses.");
+export const expenseId = z.string().min(1).describe("The UUID of the expense.");
 
 export const description = z
   .string()
@@ -67,7 +64,7 @@ export const category = (description: string) =>
       "Use a category ID from banana_list_categories, or 'none'"
     )
     .describe(
-      `${description} Category ID from banana_list_categories, e.g. 'base:food', or 'none' for no category.`
+      `${description} A category ID of the group, e.g. 'base:food', or 'none' for no category.`
     );
 
 /** "none" is how callers say "no category". The API wants null. */
