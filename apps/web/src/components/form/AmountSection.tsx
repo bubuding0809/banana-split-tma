@@ -19,6 +19,7 @@ import CurrencyDrawer from "@/components/ui/CurrencyDrawer";
 import CurrencyFlag from "@/components/ui/CurrencyFlag";
 import { useFocusFirstProblem } from "@/hooks/useFocusFirstProblem";
 import { trpc } from "@/utils/trpc";
+import BananaHeader from "./BananaHeader";
 import { FormErrors } from "./FormCells";
 
 interface AmountSectionProps {
@@ -32,6 +33,8 @@ interface AmountSectionProps {
   /** How often the user tried to go on. Each time focuses a wrong amount. */
   tries: number;
   autoFocus?: boolean;
+  /** Banana says what is wrong, in place of the red text. */
+  bananaErrors?: boolean;
   /** Below the amount. */
   children?: ReactNode;
 }
@@ -47,6 +50,7 @@ const AmountSection = ({
   error,
   tries,
   autoFocus = false,
+  bananaErrors = false,
   children,
 }: AmountSectionProps) => {
   const tUserData = useSignal(initData.user);
@@ -64,7 +68,18 @@ const AmountSection = ({
 
   return (
     <Section>
-      <SectionHeader>Amount</SectionHeader>
+      {bananaErrors && error ? (
+        <BananaHeader
+          banana={null}
+          error={error}
+          errorId={errorId}
+          tries={tries}
+        >
+          Amount
+        </BananaHeader>
+      ) : (
+        <SectionHeader>Amount</SectionHeader>
+      )}
       <SectionContent>
         <Cell
           render={<button type="button" onClick={() => setPicking(true)} />}
@@ -96,10 +111,15 @@ const AmountSection = ({
           currency={currency}
           onValueChange={onAmountChange}
           onBlur={onBlur}
+          className={
+            bananaErrors
+              ? "[&_input[aria-invalid]]:placeholder:text-muted-foreground/50 [&_input[aria-invalid]]:text-inherit"
+              : undefined
+          }
         />
         {children}
       </SectionContent>
-      <FormErrors id={errorId} list={[error]} />
+      {!bananaErrors && <FormErrors id={errorId} list={[error]} />}
       <CurrencyDrawer
         open={picking}
         onOpenChange={setPicking}

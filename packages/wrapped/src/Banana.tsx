@@ -8,6 +8,7 @@ export type BananaName =
   | "cash"
   | "chocolate-dipped"
   | "dancing"
+  | "evil-eggplant"
   | "flexing"
   | "hugging"
   | "laughing"
@@ -16,6 +17,7 @@ export type BananaName =
   | "questioning"
   | "sarcasm-sign"
   | "sparkly-eyes"
+  | "strawberry-kiss"
   | "wise-elder";
 
 /** Frames to play, where the rest does not suit the story. */

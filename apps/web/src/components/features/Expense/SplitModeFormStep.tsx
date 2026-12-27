@@ -1,28 +1,15 @@
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { useStore } from "@tanstack/react-form";
-import { DollarSign, Equal, Pizza } from "lucide-react";
-import { useId, useState } from "react";
-import {
-  OptionCard,
-  OptionCardDescription,
-  OptionCardGroup,
-  OptionCardTitle,
-} from "@repo/ui/components/option-card";
-import { Section, SectionHeader } from "@repo/ui/components/section";
+import { useState } from "react";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import { withForm } from "@/hooks";
 import { formOpts } from "./AddExpenseForm";
 import type { SplitModeType } from "./AddExpenseForm.type";
 import SplitEqualConfig from "./SplitEqualConfig";
 import SplitExactConfig from "./SplitExactConfig";
+import SplitModePicker from "./SplitModePicker";
 import { splitProblem } from "./splitProblem";
 import SplitShareConfig from "./SplitShareConfig";
-
-const MODES = [
-  { value: "EQUAL", title: "Equal", text: "Split equally", Icon: Equal },
-  { value: "SHARES", title: "Shares", text: "Split by shares", Icon: Pizza },
-  { value: "EXACT", title: "Exact", text: "Split precisely", Icon: DollarSign },
-] as const;
 
 const SPLIT_FIELDS = ["participants", "customSplits"] as const;
 
@@ -30,13 +17,12 @@ const SplitModeFormStep = withForm({
   ...formOpts,
   props: {
     chatId: 0,
-    /** The user tried to save, so say what is still missing. */
-    showProblem: false,
+    /** How often the user tried to save. Then say what is still missing. */
+    tries: 0,
     submitText: "",
     onSubmit: () => {},
   },
-  render: function Render({ form, chatId, showProblem, submitText, onSubmit }) {
-    const titleId = useId();
+  render: function Render({ form, chatId, tries, submitText, onSubmit }) {
     const values = useStore(form.store, (state) => state.values);
     const { splitMode } = values;
     const [asked, setAsked] = useState<SplitModeType>("EQUAL");
@@ -66,31 +52,17 @@ const SplitModeFormStep = withForm({
       setAsking(true);
     };
 
-    const config = {
-      form,
-      chatId,
-      error: showProblem ? splitProblem(values) : null,
-    };
+    const config = { form, chatId };
 
     return (
       // Leaves room for the summary bar.
       <div className="pb-20">
-        <Section>
-          <SectionHeader id={titleId}>Split by?</SectionHeader>
-          <OptionCardGroup
-            aria-labelledby={titleId}
-            value={splitMode}
-            onValueChange={(mode) => handleModeChange(mode as SplitModeType)}
-          >
-            {MODES.map(({ value, title, text, Icon }) => (
-              <OptionCard key={value} value={value}>
-                <Icon aria-hidden />
-                <OptionCardTitle>{title}</OptionCardTitle>
-                <OptionCardDescription>{text}</OptionCardDescription>
-              </OptionCard>
-            ))}
-          </OptionCardGroup>
-        </Section>
+        <SplitModePicker
+          value={splitMode}
+          onValueChange={handleModeChange}
+          error={tries > 0 && splitProblem(values)}
+          tries={tries}
+        />
         {splitMode === "EQUAL" && <SplitEqualConfig {...config} />}
         {splitMode === "SHARES" && <SplitShareConfig {...config} />}
         {splitMode === "EXACT" && (

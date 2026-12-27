@@ -133,8 +133,8 @@ describe("expense form", () => {
     showAdd();
     await tap(mainButton);
     expect(router.search.currentFormStep).toBe(0);
-    expect(screen.getByText("An amount is required")).toBeDefined();
-    expect(screen.getByText("A Description is required")).toBeDefined();
+    // One thing at a time, from the top.
+    expect(screen.getByRole("alert").textContent).toBe("How much was it?");
     expect(document.activeElement).toBe(screen.getByLabelText("Amount"));
     // Typing fixes the first problem, which must not move the cursor.
     type("Amount", "1");
@@ -201,7 +201,7 @@ describe("expense form", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
     await tap(mainButton);
-    expect(screen.getByText("At least one participant required")).toBeDefined();
+    expect(screen.getByText("Pick at least one person")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Add @robin" }));
     fireEvent.click(screen.getByRole("button", { name: "Add Alex Carter" }));
     fireEvent.click(
@@ -243,12 +243,10 @@ describe("expense form", () => {
     await waitFor(() => expect(mainButton.isVisible()).toBe(true));
 
     await tap(mainButton);
-    expect(
-      screen.getByText("Enter an amount for every participant")
-    ).toBeDefined();
+    expect(screen.getByText("Everyone needs an amount")).toBeDefined();
     type("Amount for @robin", "10.10");
     type("Amount for @sam", "10");
-    expect(screen.getByText(/^Amounts must add up to .*30/)).toBeDefined();
+    expect(screen.getByText(/^It should total .*30/)).toBeDefined();
     type("Amount for @sam", "19.90");
     expect(screen.getByText("Amounts balanced")).toBeDefined();
     await tap(mainButton);

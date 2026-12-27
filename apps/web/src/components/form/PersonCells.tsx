@@ -15,6 +15,8 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import MemberAvatar from "@/components/ui/MemberAvatar";
+import type { BananaName } from "@repo/wrapped/Banana";
+import BananaHeader from "./BananaHeader";
 
 export interface Person {
   id: number | bigint;
@@ -66,11 +68,14 @@ export const PersonRadioCell = ({
 
 export const PersonRadioSection = ({
   title,
+  banana,
   value,
   onValueChange,
   children,
 }: {
   title: string;
+  /** Asks the title. */
+  banana?: BananaName;
   /** A member id. */
   value: string;
   onValueChange: (value: string) => void;
@@ -79,7 +84,13 @@ export const PersonRadioSection = ({
   const titleId = useId();
   return (
     <Section>
-      <SectionHeader id={titleId}>{title}</SectionHeader>
+      {banana ? (
+        <BananaHeader id={titleId} banana={banana}>
+          {title}
+        </BananaHeader>
+      ) : (
+        <SectionHeader id={titleId}>{title}</SectionHeader>
+      )}
       <SectionContent>
         <RadioGroup
           aria-labelledby={titleId}

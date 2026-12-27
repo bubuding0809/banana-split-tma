@@ -36,7 +36,6 @@ import {
 import { useKeyboardHeight } from "@repo/ui/hooks/use-keyboard-height";
 import { cn } from "@repo/ui/lib/utils";
 import { assetUrls } from "@/assets/urls";
-import { FormErrors } from "@/components/form/FormCells";
 import { handleOf, type Person } from "@/components/form/PersonCells";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import MemberAvatar from "@/components/ui/MemberAvatar";
@@ -120,11 +119,10 @@ const SplitExactConfig = withForm({
   ...formOpts,
   props: {
     chatId: 0,
-    error: null as string | null,
     submitText: "",
     onSubmit: () => {},
   },
-  render: function Render({ form, chatId, error, submitText, onSubmit }) {
+  render: function Render({ form, chatId, submitText, onSubmit }) {
     const values = useStore(form.store, (state) => state.values);
     const { currency, customSplits, participants } = values;
     const [picking, setPicking] = useState(participants.length === 0);
@@ -276,7 +274,6 @@ const SplitExactConfig = withForm({
               );
             })}
           </SectionContent>
-          <FormErrors list={[error]} />
         </Section>
         {participants.length === 0 ? (
           <SummaryBar title="Exact amounts" text="No participants selected" />
