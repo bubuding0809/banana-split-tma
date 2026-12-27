@@ -295,14 +295,6 @@
   }
 }
 
-/* A new line on Banana's piece of paper. */
-@keyframes wr-says {
-  from {
-    transform: translateY(6px);
-    opacity: 0;
-  }
-}
-
 /* A cartoon cloud in the app. Bursts, and blows away. */
 .wr-puff,
 .wr-poof-bit {

@@ -118,17 +118,11 @@ export function formatCurrencyWithCode(
   }
 
   try {
-    const currency = currencyCode.toUpperCase();
-    // Yen and won have no cents, so only a split that is not whole shows any.
-    const { maximumFractionDigits: cents } = new Intl.NumberFormat("en", {
-      style: "currency",
-      currency,
-    }).resolvedOptions();
-    const whole = cents === 0 && Number.isInteger(amount);
+    // Use Intl.NumberFormat for proper currency formatting
     const formatter = new Intl.NumberFormat("en", {
       style: "currency",
-      currency,
-      minimumFractionDigits: whole ? 0 : 2,
+      currency: currencyCode.toUpperCase(),
+      minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
 
