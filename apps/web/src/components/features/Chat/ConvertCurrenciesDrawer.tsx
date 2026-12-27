@@ -1,8 +1,17 @@
 import "@repo/wrapped/hand.css";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { ArrowRight, ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@repo/ui/components/button";
+import {
+  Cell,
+  CellAction,
+  CellChevron,
+  CellContent,
+  CellLabel,
+  CellMedia,
+  CellTitle,
+} from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { Section, SectionContent } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
@@ -159,20 +168,16 @@ const ConvertCurrenciesDrawer = ({
         {/* Keeps its place under the coin, so that the drawer does not jump. */}
         <div className={cn(running && "invisible")} inert={!!running}>
           <Section className="mb-4">
-            <SectionContent className="relative grid grid-cols-2">
+            <SectionContent>
               <CurrencyChoice
-                label="Change all"
+                label="From"
                 currency={currency(from)}
                 onClick={currencies.length > 1 ? pick("from") : undefined}
               />
               <CurrencyChoice
-                label="into"
+                label="To"
                 currency={to ? currency(to) : undefined}
                 onClick={pick("to")}
-              />
-              <ArrowRight
-                aria-hidden
-                className="text-muted-foreground pointer-events-none absolute left-1/2 top-[52px] size-6 -translate-x-1/2"
               />
             </SectionContent>
           </Section>
@@ -246,31 +251,36 @@ interface CurrencyChoiceProps {
 }
 
 const CurrencyChoice = ({ label, currency, onClick }: CurrencyChoiceProps) => (
-  <button
-    type="button"
-    aria-label={`${label} ${currency?.name ?? "which currency?"}`}
-    disabled={!onClick}
-    onClick={onClick}
-    className="focus-visible:ring-primary/60 active:enabled:bg-foreground/5 rounded-card grid justify-items-center gap-1.5 px-3 pb-2 pt-3 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+  <Cell
+    render={
+      onClick && (
+        <button
+          type="button"
+          aria-label={`${label} ${currency?.name ?? "which currency?"}`}
+          onClick={onClick}
+        />
+      )
+    }
   >
-    <span className="text-footnote text-muted-foreground">{label}</span>
-    {/* A new flag flips in, so it is clear which one changed. */}
-    <span key={currency?.code} className="motion-safe:animate-flip-in block">
-      {currency ? (
-        <CurrencyFlag {...currency} size={56} />
-      ) : (
-        <span className="border-muted-foreground/40 text-muted-foreground grid size-14 place-items-center rounded-full border-2 border-dashed">
-          <Plus aria-hidden className="size-6" />
-        </span>
-      )}
-    </span>
-    <span className="text-body flex items-center gap-1 font-semibold">
-      {currency?.code ?? "Choose"}
-      {onClick && (
-        <ChevronDown aria-hidden className="text-muted-foreground size-4" />
-      )}
-    </span>
-  </button>
+    <CellMedia variant="avatar">
+      {/* A new flag flips in, so it is clear which one changed. */}
+      <span key={currency?.code} className="motion-safe:animate-flip-in block">
+        {currency ? (
+          <CurrencyFlag {...currency} />
+        ) : (
+          <span className="border-muted-foreground/40 text-muted-foreground grid size-10 place-items-center rounded-full border-2 border-dashed">
+            <Plus aria-hidden className="size-5" />
+          </span>
+        )}
+      </span>
+    </CellMedia>
+    <CellContent>
+      <CellLabel className="text-muted-foreground">{label}</CellLabel>
+      <CellTitle>{currency?.name ?? "Choose a currency"}</CellTitle>
+    </CellContent>
+    <CellAction>{currency?.code}</CellAction>
+    {onClick && <CellChevron />}
+  </Cell>
 );
 
 interface StageProps {
