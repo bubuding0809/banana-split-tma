@@ -105,12 +105,9 @@ export function registerTransferTools(server: McpServer, trpc: TrpcClient) {
       title: "Undo a Debt Transfer",
       description:
         "Permanently delete a debt transfer. The debt goes back to the group it came from and leaves the other one, so balances change in both. This cannot be undone. " +
-        "Confirm the exact transfer with the user first. Needs access to both groups.",
+        "Needs access to both groups.",
       inputSchema: {
-        transfer_id: z
-          .string()
-          .min(1)
-          .describe("The transfer UUID, from banana_list_transfers."),
+        transfer_id: z.string().min(1).describe("The UUID of the transfer."),
       },
       annotations: DELETES,
     },

@@ -9,8 +9,8 @@ export function registerCurrencyTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Get Exchange Rate",
       description:
-        "Get the current exchange rate between two currencies, as Banana Split uses it. " +
-        "Use it to compare or convert amounts. It does not change any expense.",
+        "Get the current exchange rate between two currencies, as Banana Splitz uses it. " +
+        "It does not change any expense.",
       inputSchema: {
         base_currency: input.currency("The currency to convert from"),
         target_currency: input.currency("The currency to convert to"),

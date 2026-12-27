@@ -34,7 +34,7 @@ const creatorId = z
   .number()
   .int()
   .optional()
-  .describe("Who recorded it. Leave out: it is the user.");
+  .describe("Who recorded it. Defaults to the user.");
 
 const newExpense = {
   payer_id: input.userId("Who paid"),
@@ -140,8 +140,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "List Expenses",
       description:
         "List a group's expenses, newest first, with amount, payer, date, category and ID. " +
-        "Use it to find an expense or see recent activity. For who owes what, use the balance and debt tools and do not add up expenses. " +
-        "For how one expense was split, use banana_get_expense.",
+        "Shows recent activity. It does not include how each expense was split, or payments that settled debts, so the amounts do not add up to what people owe.",
       inputSchema: {
         chat_id: input.chatId,
         currency: input.currency("Only expenses in this currency").optional(),
@@ -187,7 +186,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "Get Expense Details",
       description:
         "Get everything about one expense, including what each person owes for it. " +
-        "Use it before changing or deleting an expense.",
+        "Answers 'how was this dinner split?'.",
       inputSchema: { expense_id: input.expenseId },
       annotations: READ_ONLY,
     },
@@ -221,7 +220,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "Get Balance Between Two People",
       description:
         "Get what one person owes another in one group and one currency, counting expenses, settlements and transfers. " +
-        "Use it to check a debt before recording a settlement.",
+        "Answers 'how much do I owe Alice in this group?'.",
       inputSchema: {
         main_user_id: input.userId("The first person"),
         target_user_id: input.userId("The second person"),
@@ -261,7 +260,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "Get Total Borrowed and Lent",
       description:
         "Get everything one person ever borrowed and lent in a group, ignoring settlements. " +
-        "This is not what they owe now: use banana_get_chat_debts or banana_list_my_balances for that. " +
+        "This is not what they owe now. " +
         "Different currencies are added up as if they were the same, so it only makes sense for a group with one currency.",
       inputSchema: {
         user_id: input.userId("Whose totals to get"),
@@ -289,9 +288,9 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "Create Expense",
       description:
         "Record something one person paid for a group and split it between people. " +
-        "Use it for 'I paid 50 for dinner with Alice and Bob'. Get the user IDs from banana_get_chat first. " +
+        "For example 'I paid 50 for dinner with Alice and Bob'. " +
         "Add recurrence to also repeat it, e.g. rent every month. The bot announces it in the Telegram group unless the group turned that off. " +
-        "To record paying someone back, use banana_create_settlement. For many expenses at once, use banana_bulk_import_expenses.",
+        "Paying somebody back is a settlement, not an expense.",
       inputSchema: {
         chat_id: input.chatId,
         ...newExpense,
@@ -342,8 +341,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "Update Expense",
       description:
         "Change an existing expense, e.g. fix the amount, date, payer, category or split. Fields you leave out stay as they are. " +
-        "The old values are lost and balances change right away. The bot updates its message in the Telegram group and may announce the edit. " +
-        "For several expenses, use banana_bulk_update_expenses.",
+        "The old values are lost and balances change right away. The bot updates its message in the Telegram group and may announce the edit.",
       inputSchema: expenseChanges,
       annotations: { ...OVERWRITES, ...MESSAGES_PEOPLE },
     },
@@ -404,8 +402,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Delete Expense",
       description:
-        "Permanently delete an expense and its split, and remove the bot's message about it. This cannot be undone and changes everyone's balances. " +
-        "Confirm the exact expense with the user first. To fix a mistake, use banana_update_expense instead.",
+        "Permanently delete an expense and its split, and remove the bot's message about it. This cannot be undone and changes everyone's balances.",
       inputSchema: { expense_id: input.expenseId },
       annotations: DELETES,
     },
@@ -430,8 +427,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "Import Many Expenses",
       description:
         `Record up to ${MAX_BULK_ROWS} expenses in one group at once, e.g. from a spreadsheet, statement or list of receipts. ` +
-        "Each row works like banana_create_expense, without recurrence. Rows are saved one by one, so some can fail while others are saved: only send the failed ones again. " +
-        "Show the user the list before importing.",
+        "Expenses in it cannot repeat. Rows are saved one by one, so some can fail while others are saved. The result lists the failed ones. Sending a saved row again records it twice.",
       inputSchema: {
         chat_id: input.chatId,
         expenses: z
@@ -513,7 +509,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       description:
         `Change up to ${MAX_BULK_ROWS} expenses in one group at once, e.g. to set categories. Each row needs expense_id and only the fields to change. ` +
         "The old values are lost. Rows are saved one by one, so some can fail while others are saved. " +
-        "A row that changes only the date, the currency or custom_splits is not saved here: use banana_update_expense for those.",
+        "A row that changes only the date, the currency or custom_splits is not saved.",
       inputSchema: {
         chat_id: input.chatId,
         expenses: z

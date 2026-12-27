@@ -13,6 +13,18 @@ import { registerTransferTools } from "./transfer.js";
 
 /** Registers every tool, so that a new group of tools is added only here. */
 export function registerAllTools(server: McpServer, trpc: TrpcClient): void {
+  // Claude's directory reads the title from the annotations.
+  const registerTool = server.registerTool.bind(server);
+  server.registerTool = ((name, config, handler) =>
+    registerTool(
+      name,
+      {
+        ...config,
+        annotations: { title: config.title, ...config.annotations },
+      },
+      handler
+    )) as typeof server.registerTool;
+
   registerChatTools(server, trpc);
   registerMeTools(server, trpc);
   registerExpenseTools(server, trpc);
