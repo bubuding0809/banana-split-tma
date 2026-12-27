@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { tlv, crc16, generatePayNowQRString } from "../paynow-qr";
+import { tlv, crc16, generatePayNowQRString, toPayNowName } from "../paynow-qr";
 
 describe("tlv", () => {
   it("encodes a short value with zero-padded length", () => {
@@ -110,4 +110,61 @@ describe("generatePayNowQRString", () => {
     expect(result).not.toContain("null");
     expect(result).toMatch(/6304[0-9A-F]{4}$/);
   });
+});
+
+describe("toPayNowName", () => {
+  it.each([
+    ["Alice", "Alice"],
+    ["José", "Jose"],
+    ["Ben 🍌", "Ben"],
+    ["🍌 Ben 🍌 Lim", "Ben Lim"],
+    ["𝓐𝓵𝓲𝓬𝓮", "Alice"],
+    ["O’Neil", "ONeil"],
+    ["美玲", "NA"],
+    ["😀", "NA"],
+    ["   ", "NA"],
+    ["", "NA"],
+    ["A".repeat(24) + "😀", "A".repeat(24)],
+    ["A".repeat(24) + " Tan", "A".repeat(24)],
+    ["A".repeat(40), "A".repeat(25)],
+  ])("turns %j into %j", (name, expected) => {
+    expect(toPayNowName(name)).toBe(expected);
+  });
+});
+
+describe("what a bank app reads", () => {
+  /** Splits a payload into its fields, the way a scanner does. */
+  const parse = (payload: string) => {
+    const fields: Record<string, string> = {};
+    let i = 0;
+    while (i < payload.length) {
+      const id = payload.slice(i, i + 2);
+      const length = Number(payload.slice(i + 2, i + 4));
+      fields[id] = payload.slice(i + 4, i + 4 + length);
+      expect(fields[id]).toHaveLength(length);
+      i += 4 + length;
+    }
+    return fields;
+  };
+
+  it.each(["Alice", "José", "美玲", "Ben 🍌", "A".repeat(24) + "😀"])(
+    "is a valid payload for the name %j",
+    (merchantName) => {
+      const payload = generatePayNowQRString({
+        mobileNumber: "91234567",
+        amount: 12.5,
+        merchantName,
+      });
+      // A QR code holds UTF-8 bytes, and scanners check the CRC over those
+      const bytes = String.fromCharCode(...new TextEncoder().encode(payload));
+      expect(bytes.slice(-4)).toBe(crc16(bytes.slice(0, -4)));
+
+      const fields = parse(payload);
+      expect(Object.keys(fields).sort()).toEqual(
+        ["00", "01", "26", "52", "53", "54", "58", "59", "60", "63"].sort()
+      );
+      expect(fields["54"]).toBe("12.50");
+      expect(parse(fields["26"]!)["02"]).toBe("+6591234567");
+    }
+  );
 });
