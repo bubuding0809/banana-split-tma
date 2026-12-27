@@ -7,7 +7,7 @@ import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
-import { setLandingId } from "../Moments/landing";
+import { setRowMoment } from "../Moments/rowMoment";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
 import { presetToTemplate } from "./recurrencePresets";
@@ -52,7 +52,10 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         };
         const { recurrence } = value;
         if (recurrence.preset === "NONE")
-          setLandingId((await createExpense.mutateAsync(expense)).id);
+          setRowMoment({
+            id: (await createExpense.mutateAsync(expense)).id,
+            kind: "new",
+          });
         else {
           const { expenseId } = await createWithRecurrence.mutateAsync({
             expense,
@@ -67,7 +70,7 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
               timezone: chat?.timezone ?? "Asia/Singapore",
             },
           });
-          setLandingId(expenseId);
+          setRowMoment({ id: expenseId, kind: "new" });
         }
       } catch (error) {
         console.error("Failed to create expense", error);

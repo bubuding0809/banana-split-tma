@@ -16,7 +16,7 @@ import { useAppForm, useFormDraftCache } from "@/hooks";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
-import { setLandingId } from "../Moments/landing";
+import { setRowMoment } from "../Moments/rowMoment";
 import {
   isValidAmount,
   isValidDescription,
@@ -115,7 +115,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
             counterparty
           ),
         });
-        setLandingId(id);
+        setRowMoment({ id, kind: "new" });
       } catch (error) {
         console.error("Failed to record payment", error);
         hapticFeedback.notificationOccurred.ifAvailable("error");

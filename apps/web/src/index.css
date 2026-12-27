@@ -39,6 +39,16 @@
   --animate-hop: hop 0.4s 0.34s;
   --animate-land-calm: land-glow 1.1s ease-out;
   --animate-make-room: make-room 0.22s 0.2s var(--ease-ios) backwards;
+  /* An edited one: held down while the old text is struck out, let go with the new. */
+  --animate-press:
+    press 0.6s 0.2s backwards, land-glow 1s 0.2s ease-out backwards;
+  --animate-swap-out: swap-out 0.12s 0.56s ease-out both;
+  --animate-swap-in: swap-in 0.3s 0.6s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
+  /* A deleted one: works itself loose, then goes over the side. */
+  --animate-toss:
+    wobble 0.42s 0.2s ease-in-out, toss 0.34s 0.62s forwards,
+    toss-glow 0.7s 0.15s ease-out both;
+  --animate-toss-calm: settle-fade 0.25s 0.35s ease-out both;
   --animate-peek: peek 0.85s 0.34s both;
   --animate-rise: rise 0.3s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both;
   --animate-fleck: fleck 0.65s 0.2s cubic-bezier(0.15, 0.8, 0.4, 1) both;
@@ -54,6 +64,58 @@
     opacity: 1;
     transform: scale(0.965, 0.92);
     animation-timing-function: cubic-bezier(0.2, 1.8, 0.4, 1);
+  }
+}
+@keyframes press {
+  25%,
+  62% {
+    transform: scale(0.955);
+    animation-timing-function: cubic-bezier(0.2, 1.9, 0.4, 1);
+  }
+}
+@keyframes swap-out {
+  to {
+    opacity: 0;
+    transform: translateY(-40%);
+  }
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(35%) scale(0.8);
+  }
+}
+@keyframes wobble {
+  15% {
+    transform: translateX(-3px) rotate(-1.1deg);
+  }
+  35% {
+    transform: translateX(4px) rotate(1.3deg);
+  }
+  55% {
+    transform: translateX(-4px) rotate(-1.4deg);
+  }
+  75% {
+    transform: translateX(3px) rotate(1deg);
+  }
+}
+@keyframes toss {
+  /* Winds up first. */
+  35% {
+    transform: translateX(14px) rotate(1.5deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  to {
+    transform: translateX(-120%) translateY(24px) rotate(-10deg);
+  }
+}
+@keyframes toss-glow {
+  30%,
+  to {
+    border-radius: 14px;
+    box-shadow:
+      inset 0 0 0 100vmax --alpha(var(--destructive) / 0.14),
+      0 6px 20px rgb(0 0 0 / 0.14);
   }
 }
 @keyframes hop {
@@ -175,7 +237,7 @@
   /* Draws a line through each amount in it. */
   .struck [data-amount] {
     background: linear-gradient(currentColor) no-repeat 0 55% / 100% 1.5px;
-    animation: strike 0.3s 0.4s var(--ease-ios) backwards;
+    animation: strike 0.3s var(--strike-delay, 0.4s) var(--ease-ios) backwards;
   }
   @keyframes strike {
     from {
