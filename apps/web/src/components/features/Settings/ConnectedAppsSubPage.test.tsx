@@ -75,8 +75,7 @@ const showApps = (
 it("disconnects an app after asking", async () => {
   const disconnect = trpcMock.onMutation("connectedApp.disconnect");
   showApps([APP]);
-  fireEvent.click(screen.getByRole("button", { name: /^Claude/ }));
-  fireEvent.click(screen.getByRole("button", { name: /^Disconnect Claude/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
   expect(disconnect).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   await waitFor(() =>
@@ -92,8 +91,7 @@ it("says so when disconnecting fails", async () => {
     throw new Error("offline");
   };
   showApps([APP]);
-  fireEvent.click(screen.getByRole("button", { name: /^Claude/ }));
-  fireEvent.click(screen.getByRole("button", { name: /^Disconnect Claude/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   await waitFor(() =>
     expect(show).toHaveBeenCalledWith({
@@ -191,8 +189,10 @@ it("shows where another app is, and copies the link for more", async () => {
     "https://banana.test/mcp"
   );
   expect(screen.getByText("Helper")).toBeTruthy();
-  expect(screen.getByText("Connected · helper.test")).toBeTruthy();
-  expect(screen.queryByText("Disconnect")).toBeNull();
+  expect(screen.getByText("helper.test")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Disconnect Helper" })
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
   await waitFor(() =>
     expect(show).toHaveBeenCalledWith({
@@ -306,7 +306,7 @@ it("adds another Claude, and waits for the new one", () => {
   onGuideOpenChange.mockClear();
   trpcMock.queries["connectedApp.list"] = { apps: [APP], connectUrl };
   const { rerender } = render(page());
-  fireEvent.click(screen.getByRole("button", { name: /^Claude/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Manage Claude" }));
   fireEvent.click(screen.getByRole("button", { name: "Add another" }));
   expect(onGuideOpenChange).toHaveBeenLastCalledWith(true);
   expect(screen.getByText(/Switch to your other Claude account/)).toBeTruthy();
@@ -326,7 +326,7 @@ it("copies the link to add another of an app we do not know", async () => {
     [{ ...APP, name: "Helper (helper.test)" }],
     "https://banana.test/mcp"
   );
-  fireEvent.click(screen.getByRole("button", { name: /^Helper/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Manage Helper" }));
   fireEvent.click(screen.getByRole("button", { name: "Add another" }));
   await waitFor(() =>
     expect(writeText).toHaveBeenCalledWith("https://banana.test/mcp")

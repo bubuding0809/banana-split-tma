@@ -32,6 +32,7 @@ import {
 import AppConnectionsSheet from "./AppConnectionsSheet";
 import AppLogo from "./AppLogo";
 import ConnectAppSheet from "./ConnectAppSheet";
+import LastUsed from "./LastUsed";
 import SittingBanana from "./SittingBanana";
 import { useConnectClaude } from "./useConnectClaude";
 
@@ -163,28 +164,72 @@ export default function ConnectedAppsSubPage({
               </CellContent>
             </Cell>
           )}
-          {apps.map((app) => (
-            <Cell
-              key={app.key}
-              render={<button type="button" />}
-              onClick={() => showConnections(app)}
-            >
-              <CellMedia variant="avatar">
-                <AppLogo app={app.known} />
-              </CellMedia>
-              <CellContent>
-                <CellTitle className="font-semibold">{app.name}</CellTitle>
-                {/* Any app can call itself Grok, so its place is never cut off. */}
-                <CellCaption className="wrap-break-word">
-                  {app.connections.length > 1
-                    ? `${app.connections.length} connected`
-                    : "Connected"}
-                  {app.place && ` · ${app.place}`}
-                </CellCaption>
-              </CellContent>
-              <CellChevron />
-            </Cell>
-          ))}
+          {apps.map((app) =>
+            app.connections.length > 1 ? (
+              <Cell
+                key={app.key}
+                render={<button type="button" />}
+                onClick={() => showConnections(app)}
+              >
+                <CellMedia variant="avatar">
+                  <AppLogo app={app.known} />
+                </CellMedia>
+                <CellContent>
+                  <CellTitle className="font-semibold">{app.name}</CellTitle>
+                  <CellCaption className="flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className="bg-success size-2 flex-none rounded-full"
+                    />
+                    {app.connections.length} connected
+                  </CellCaption>
+                  {app.place && (
+                    <CellCaption className="break-all">{app.place}</CellCaption>
+                  )}
+                </CellContent>
+                <CellChevron />
+              </Cell>
+            ) : (
+              app.connections.map((connection) => (
+                <Cell key={app.key}>
+                  <CellMedia variant="avatar">
+                    <AppLogo app={app.known} />
+                  </CellMedia>
+                  {/* Reaches over the whole row, but not over Disconnect. */}
+                  <button
+                    type="button"
+                    aria-label={`Manage ${app.name}`}
+                    className="focus-visible:after:bg-press flex min-w-0 flex-1 flex-col text-left outline-none after:absolute after:inset-0"
+                    onClick={() => showConnections(app)}
+                  >
+                    <span className="flex max-w-full items-center">
+                      <CellTitle className="font-semibold">
+                        {app.name}
+                      </CellTitle>
+                      <CellChevron className="ml-2" />
+                    </span>
+                    <LastUsed at={connection.lastUsedAt} />
+                    {app.place && (
+                      <CellCaption className="break-all">
+                        {app.place}
+                      </CellCaption>
+                    )}
+                  </button>
+                  <CellAction className="relative">
+                    <Button
+                      size="sm"
+                      variant="glass"
+                      aria-label={`Disconnect ${app.name}`}
+                      disabled={disconnect.isPending}
+                      onClick={() => askToDisconnect(app, connection)}
+                    >
+                      Disconnect
+                    </Button>
+                  </CellAction>
+                </Cell>
+              ))
+            )
+          )}
           {offers.map(({ name, caption }) => (
             <Cell key={name}>
               <CellMedia variant="avatar">
