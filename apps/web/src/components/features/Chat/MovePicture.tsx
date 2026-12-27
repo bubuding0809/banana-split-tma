@@ -36,7 +36,7 @@ export const GroupAvatar = ({
 const Place = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex w-24 flex-col items-center gap-1.5">
     {children}
-    <span className="text-footnote line-clamp-2 min-h-9 text-balance text-center font-medium [overflow-wrap:anywhere]">
+    <span className="text-footnote wrap-anywhere line-clamp-2 min-h-9 text-balance text-center font-medium">
       {label}
     </span>
   </div>
