@@ -6,7 +6,6 @@ import { trpc } from "@/utils/trpc";
 import { formOpts } from "./AddExpenseForm";
 import CategorySection from "./CategorySection";
 import ConvertedAmountCell from "./ConvertedAmountCell";
-import RepeatAndEndDateSection from "./RepeatAndEndDateSection";
 
 export const DESCRIPTION_MAX = 60;
 
@@ -17,11 +16,14 @@ export interface AmountStepErrors {
   recurrence?: string;
 }
 
+/**
+ * The first step for a saved expense. It cannot get a schedule, because
+ * `updateExpense` has none.
+ */
 const AmountFormStep = withForm({
   ...formOpts,
   props: {
     chatId: 0,
-    isEditMode: false,
     errors: {} as AmountStepErrors,
     /** A new number moves the focus to the first field with an error. */
     tries: 0,
@@ -31,7 +33,6 @@ const AmountFormStep = withForm({
   render: function Render({
     form,
     chatId,
-    isEditMode,
     errors,
     tries,
     categoryPickerOpen,
@@ -79,21 +80,7 @@ const AmountFormStep = withForm({
           otherErrors={[errors.date, errors.recurrence]}
           tries={tries}
           problemAbove={Boolean(errors.amount)}
-        >
-          {/* A saved expense cannot get a schedule: updateExpense has none. */}
-          {!isEditMode && (
-            <RepeatAndEndDateSection
-              value={values.recurrence}
-              startDate={values.date}
-              onChange={({ preset, ...rest }) =>
-                form.setFieldValue(
-                  "recurrence",
-                  preset === "NONE" ? { preset } : { preset, ...rest }
-                )
-              }
-            />
-          )}
-        </DetailsSection>
+        />
         <CategorySection
           chatId={chatId}
           categoryId={values.categoryId}

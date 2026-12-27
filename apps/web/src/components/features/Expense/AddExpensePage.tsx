@@ -1,11 +1,12 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { initData, useSignal } from "@telegram-apps/sdk-react";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
+import { setLandingId } from "../Moments/landing";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
 import { presetToTemplate } from "./recurrencePresets";
@@ -50,9 +51,9 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         };
         const { recurrence } = value;
         if (recurrence.preset === "NONE")
-          await createExpense.mutateAsync(expense);
-        else
-          await createWithRecurrence.mutateAsync({
+          setLandingId((await createExpense.mutateAsync(expense)).id);
+        else {
+          const { expenseId } = await createWithRecurrence.mutateAsync({
             expense,
             recurrence: {
               ...presetToTemplate({
@@ -65,6 +66,8 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
               timezone: chat?.timezone ?? "Asia/Singapore",
             },
           });
+          setLandingId(expenseId);
+        }
       } catch (error) {
         console.error("Failed to create expense", error);
         show({
@@ -75,6 +78,7 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         return;
       }
       finishDraft();
+      hapticFeedback.notificationOccurred.ifAvailable("success");
       leave({ selectedTab: "transaction", selectedCurrency: value.currency });
     },
   });

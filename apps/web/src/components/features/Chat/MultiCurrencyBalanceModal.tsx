@@ -4,7 +4,6 @@ import { Button } from "@repo/ui/components/button";
 import {
   Cell,
   CellAside,
-  CellChevron,
   CellContent,
   CellLabel,
   CellMedia,
@@ -23,8 +22,10 @@ import MemberAvatar from "@/components/ui/MemberAvatar";
 import { useLastValue } from "@/hooks/useLastValue";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { useSettledRows } from "../Moments/useSettledRows";
 import BalanceAmount from "./BalanceAmount";
 import type { CurrencyMap, MemberWithBalances } from "./ChatBalanceCell";
+import { BalanceRow } from "./ChatPageParts";
 import CopyPhoneButton from "./CopyPhoneButton";
 import PayNowQR from "./PayNowQR";
 import SettleDebtDrawer from "./SettleDebtDrawer";
@@ -33,6 +34,8 @@ interface MultiCurrencyBalanceModalProps {
   chatId: number;
   modalOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Nothing is left. Closes this too. */
+  onSettled: (refreshed: Promise<unknown>) => void;
   member: MemberWithBalances;
   baseCurrency: string;
   currencyMap: CurrencyMap;
@@ -43,6 +46,7 @@ const MultiCurrencyBalanceModal = ({
   chatId,
   modalOpen,
   onOpenChange,
+  onSettled,
   member,
   baseCurrency,
   currencyMap,
@@ -66,6 +70,11 @@ const MultiCurrencyBalanceModal = ({
     ({ currency }) => currency === openedCurrency
   );
   const shownBalance = useLastValue(openedBalance);
+  const {
+    shown: rows,
+    isSettled,
+    settle,
+  } = useSettledRows(member.balances, ({ currency }) => currency);
 
   // Extract unique currencies that differ from base currency for conversion
   const uniqueForeignCurrencies = useMemo(() => {
@@ -131,14 +140,19 @@ const MultiCurrencyBalanceModal = ({
   // Settlement mutation
   const settleAllDebtsMutation = trpc.settlement.settleAllDebts.useMutation({
     onSuccess: () => {
-      trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
-      trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
-      trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
+      onSettled(
+        Promise.all([
+          trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId }),
+          trpcUtils.chat.getCreditorsMultiCurrency.invalidate({
+            chatId,
+            userId,
+          }),
+          trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+        ])
+      );
       trpcUtils.currency.getCurrentRate.invalidate();
       trpcUtils.currency.getMultipleRates.invalidate();
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      show({ title: `Settled all with ${member.firstName}` });
-      onOpenChange(false);
     },
     onError: (error) => {
       hapticFeedback.notificationOccurred.ifAvailable("error");
@@ -210,39 +224,29 @@ const MultiCurrencyBalanceModal = ({
         <Section>
           <SectionHeader>Breakdown</SectionHeader>
           <SectionContent>
-            {member.balances.map(({ currency, amount }) => {
+            {rows.map((balance) => {
+              const { currency, amount } = balance;
               const info = currencyMap.get(currency);
               const rate = multipleRatesData?.rates[currency]?.rate;
               return (
-                <Cell
+                <BalanceRow
                   key={currency}
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        hapticFeedback.impactOccurred.ifAvailable("light");
-                        setOpenedCurrency(currency);
-                      }}
-                    />
-                  }
+                  media="emoji"
+                  avatar={info?.flagEmoji ?? "🌍"}
+                  label={info?.name ?? currency}
+                  settled={isSettled(balance) && "Settled"}
+                  onClick={() => setOpenedCurrency(currency)}
                 >
-                  <CellMedia variant="emoji">
-                    {info?.flagEmoji ?? "🌍"}
-                  </CellMedia>
-                  <CellContent>
-                    <CellLabel className="text-muted-foreground">
-                      {info?.name ?? currency}
-                    </CellLabel>
-                    <BalanceAmount
-                      amount={amount}
-                      currency={currency}
-                      baseCurrency={baseCurrency}
-                      converted={rate && amount / rate}
-                      converting={multipleRatesStatus === "pending"}
-                    />
-                  </CellContent>
-                  <CellChevron />
-                </Cell>
+                  <BalanceAmount
+                    amount={amount}
+                    currency={currency}
+                    baseCurrency={baseCurrency}
+                    converted={rate && amount / rate}
+                    converting={
+                      multipleRatesStatus === "pending" && !isSettled(balance)
+                    }
+                  />
+                </BalanceRow>
               );
             })}
           </SectionContent>
@@ -263,6 +267,12 @@ const MultiCurrencyBalanceModal = ({
             chatId={chatId}
             member={member}
             balance={shownBalance}
+            onSettled={(refreshed) => {
+              setOpenedCurrency(null);
+              if (rows.every((row) => row === shownBalance || isSettled(row)))
+                onSettled(refreshed);
+              else settle(shownBalance, refreshed);
+            }}
           />
         )}
       </DrawerBody>

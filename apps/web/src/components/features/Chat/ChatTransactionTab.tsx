@@ -38,6 +38,7 @@ import type {
   TransactionSortOrder,
 } from "@/utils/transactionHelpers";
 import { trpc } from "@/utils/trpc";
+import { setLandingId, useLandingId } from "../Moments/landing";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
 import SettlementDetailsModal from "./SettlementDetailsModal";
 import TransactionFiltersBar, {
@@ -49,6 +50,8 @@ import TransactionList, { type TransactionListRef } from "./TransactionList";
 import TransferDetailsModal from "./TransferDetailsModal";
 
 const FLASH_MS = 2000;
+/** As long as the longest `animate-land` in index.css. */
+const LANDING_MS = 1200;
 const NO_FILTERS: string[] = [];
 
 export interface ChatTransactionTabRef {
@@ -119,6 +122,8 @@ const ChatTransactionTab = ({
     },
     [navigate]
   );
+
+  const landingId = useLandingId();
 
   // * Queries =====================================================================================
   const { data: expensesData, isLoading: isExpensesLoading } =
@@ -214,6 +219,26 @@ const ChatTransactionTab = ({
     listRef.current?.scrollToTransaction(linkedId);
   }, [linkedId, loading]);
 
+  // A new expense or payment, once the list has it. The list animates its row.
+  const landed =
+    !loading &&
+    !!landingId &&
+    [expenses, settlements].some((list) =>
+      list?.some(({ id }) => id === landingId)
+    );
+  useEffect(() => {
+    if (!landingId) return;
+    const stop = () => setLandingId(undefined);
+    if (landed) {
+      listRef.current?.scrollToTransaction(landingId);
+      const timer = setTimeout(stop, LANDING_MS);
+      return () => clearTimeout(timer);
+    }
+    // Someone who is already doing something else keeps their place.
+    document.addEventListener("pointerdown", stop);
+    return () => document.removeEventListener("pointerdown", stop);
+  }, [landingId, landed]);
+
   useEffect(() => {
     if (flashIds.length === 0) return;
     const timer = setTimeout(() => setFlashIds([]), FLASH_MS);
@@ -285,6 +310,7 @@ const ChatTransactionTab = ({
         chatRows={chatRows}
         selectedId={openedId}
         flashIds={flashIds}
+        landingId={landingId}
         onOpen={handleOpen}
         onVisibleMonthChange={onVisibleMonthChange}
         top={

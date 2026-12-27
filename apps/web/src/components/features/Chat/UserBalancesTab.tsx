@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Section, SectionContent } from "@repo/ui/components/section";
+import { preloadBanana } from "@repo/wrapped/Banana";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
+import { useSettledRows } from "../Moments/useSettledRows";
 import BalanceAmount from "./BalanceAmount";
 import BalanceSplitBar from "./BalanceSplitBar";
 import type { CurrencyMap } from "./ChatBalanceCell";
@@ -58,8 +60,14 @@ export default function UserBalancesTab({
   }, [autoOpenCounterpartyId, counterparties, q.data]);
   // totalBaseNet < 0 → user owes them → "Debts" section
   // totalBaseNet > 0 → they owe user → "Collectables" section
-  const debts = counterparties.filter((c) => c.totalBaseNet < 0);
-  const collectables = counterparties.filter((c) => c.totalBaseNet > 0);
+  const debts = useSettledRows(
+    counterparties.filter((c) => c.totalBaseNet < 0),
+    (c) => c.userId
+  );
+  const collectables = useSettledRows(
+    counterparties.filter((c) => c.totalBaseNet > 0),
+    (c) => c.userId
+  );
 
   const open =
     openUserId !== null
@@ -69,6 +77,11 @@ export default function UserBalancesTab({
   // Settling removes the person from the list. That closes the drawer, which
   // keeps showing them until it is gone.
   const shown = useLastValue(open);
+
+  const isOpen = open !== null;
+  useEffect(() => {
+    if (isOpen) preloadBanana("dancing");
+  }, [isOpen]);
 
   const renderRow = (c: (typeof counterparties)[number]) => {
     const fullName = [c.firstName, c.lastName].filter(Boolean).join(" ");
@@ -81,6 +94,10 @@ export default function UserBalancesTab({
         avatar={<MemberAvatar userId={c.userId} />}
         label={
           c.totalBaseNet < 0 ? `You owe ${fullName}` : `${fullName} owes you`
+        }
+        settled={
+          (debts.isSettled(c) || collectables.isSettled(c)) &&
+          `All square with ${fullName}`
         }
         onClick={() => setOpenUserId(c.userId)}
       >
@@ -115,14 +132,14 @@ export default function UserBalancesTab({
             empty="🔥 You are all settled"
             loading={q.isLoading}
           >
-            {debts.map(renderRow)}
+            {debts.shown.map(renderRow)}
           </BalanceSection>
           <BalanceSection
             title="🤑 Collectables"
             empty="💁 No one owes you"
             loading={q.isLoading}
           >
-            {collectables.map(renderRow)}
+            {collectables.shown.map(renderRow)}
           </BalanceSection>
         </>
       )}
@@ -130,12 +147,17 @@ export default function UserBalancesTab({
       {shown && (
         <CounterpartyBalanceSheet
           key={shown.userId}
-          open={open !== null}
+          open={isOpen}
           counterparty={shown}
           baseCurrency={q.data?.baseCurrency ?? initialBaseCurrency}
           currencyMap={currencyMap}
           onOpenChange={(o) => !o && setOpenUserId(null)}
           onAfterMutate={() => q.refetch()}
+          onSettled={() => {
+            const list = shown.totalBaseNet < 0 ? debts : collectables;
+            list.settle(shown, q.refetch());
+            setOpenUserId(null);
+          }}
         />
       )}
     </section>

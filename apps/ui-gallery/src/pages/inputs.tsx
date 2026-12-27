@@ -9,6 +9,7 @@ import {
 import { DateInput } from "@repo/ui/components/date-input";
 import { EmojiGrid } from "@repo/ui/components/emoji-grid";
 import { Input, SearchInput, Textarea } from "@repo/ui/components/input";
+import { NumberPad } from "@repo/ui/components/number-pad";
 import {
   Section,
   SectionContent,
@@ -239,5 +240,44 @@ export const EmojiDemo = () => {
         />
       </SectionContent>
     </Section>
+  );
+};
+
+export const NumberPadDemo = () => {
+  const [dollars, setDollars] = useState("");
+  const [yen, setYen] = useState("4800");
+  return (
+    <>
+      <Section>
+        <SectionContent className="mb-3">
+          <AmountInput
+            aria-label="Amount in dollars"
+            inputMode="none"
+            value={dollars}
+            onValueChange={setDollars}
+            currency="SGD"
+          />
+        </SectionContent>
+        <NumberPad value={dollars} onValueChange={setDollars} />
+      </Section>
+      <Section>
+        <SectionContent className="mb-3">
+          <AmountInput
+            aria-label="Amount in yen"
+            inputMode="none"
+            value={yen}
+            onValueChange={setYen}
+            currency="JPY"
+            decimals={0}
+          />
+        </SectionContent>
+        <NumberPad
+          aria-label="Number pad for yen"
+          value={yen}
+          onValueChange={setYen}
+          decimals={0}
+        />
+      </Section>
+    </>
   );
 };

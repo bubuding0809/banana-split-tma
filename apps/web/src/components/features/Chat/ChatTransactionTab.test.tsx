@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -16,6 +17,7 @@ import {
   vi,
 } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
+import { setLandingId } from "../Moments/landing";
 import ChatTransactionTab from "./ChatTransactionTab";
 
 const ME = 1;
@@ -349,5 +351,52 @@ describe("ChatTransactionTab", () => {
     fireEvent.click(await screen.findByText("Sat, Dec 5"));
     const row = document.querySelector('[data-transaction-id="ramen"] button');
     expect(row!.className).toContain("bg-primary/25");
+  });
+});
+
+describe("a new expense or payment", () => {
+  const showLanding = (id: string) => {
+    setLandingId(id);
+    render(
+      <SnackbarProvider>
+        <ChatTransactionTab chatId={-1} />
+      </SnackbarProvider>
+    );
+  };
+  const landing = () => document.querySelector(".animate-land");
+
+  beforeEach(() => {
+    mocks.search = {};
+    mocks.expenses = [ramen];
+    mocks.settlements = [payment];
+    mocks.transfers = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    setLandingId(undefined);
+  });
+
+  it.each([ramen, payment])("gets a short welcome, once", ({ id }) => {
+    showLanding(id);
+    expect(landing()?.getAttribute("data-transaction-id")).toBe(id);
+    act(() => vi.advanceTimersByTime(1200));
+    expect(landing()).toBeNull();
+  });
+
+  it("gets none when the user is busy before it is there", () => {
+    mocks.expenses = [];
+    showLanding("ramen");
+    act(() => vi.advanceTimersByTime(3000));
+    fireEvent.pointerDown(document.body);
+    cleanup();
+    mocks.expenses = [ramen];
+    render(
+      <SnackbarProvider>
+        <ChatTransactionTab chatId={-1} />
+      </SnackbarProvider>
+    );
+    expect(landing()).toBeNull();
   });
 });

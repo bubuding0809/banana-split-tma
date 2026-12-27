@@ -16,11 +16,13 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { cn } from "@repo/ui/lib/utils";
+import { Thump } from "@repo/wrapped/Poof";
 import type {
   CombinedTransaction,
   GroupedTransactions,
 } from "@/types/transaction.types";
 import { formatMonthKey } from "@/utils/date";
+import BananaPeek from "../Moments/BananaPeek";
 import ChatExpenseCell from "./ChatExpenseCell";
 import ChatSettlementCell from "./ChatSettlementCell";
 import ChatTransferCell from "./ChatTransferCell";
@@ -66,6 +68,8 @@ interface TransactionListProps {
   chatRows: ChatCategoryRow[];
   selectedId?: string;
   flashIds: string[];
+  /** A new expense or payment. Its row gets a small welcome. */
+  landingId?: string;
   /** Scrolls with the list, above it. */
   top?: ReactNode;
   empty: ReactNode;
@@ -83,6 +87,7 @@ const TransactionList = ({
   chatRows,
   selectedId,
   flashIds,
+  landingId,
   top,
   empty,
   onOpen,
@@ -197,6 +202,13 @@ const TransactionList = ({
     };
   }, [virtualizer, items, onVisibleMonthChange]);
 
+  const landingIndex = landingId
+    ? items.findIndex(
+        (item) =>
+          item.type === "transaction" && item.transaction.id === landingId
+      )
+    : -1;
+
   const renderItem = (item: ListItem) => {
     switch (item.type) {
       case "top":
@@ -230,6 +242,7 @@ const TransactionList = ({
             sortBy={sortBy}
             chatRows={chatRows}
             selected={item.transaction.id === selectedId}
+            landing={item.transaction.id === landingId}
             flash={flashIds.includes(item.transaction.id)}
             onOpen={onOpen}
           />
@@ -261,10 +274,36 @@ const TransactionList = ({
               key={row.key}
               ref={virtualizer.measureElement}
               data-index={row.index}
-              className="absolute inset-x-0 top-0 flow-root"
+              className={cn(
+                "absolute inset-x-0 top-0 flow-root",
+                row.index === landingIndex && "z-10",
+                // The rows below make room.
+                landingIndex !== -1 &&
+                  row.index > landingIndex &&
+                  "motion-safe:animate-make-room"
+              )}
               style={{ transform: `translateY(${row.start}px)` }}
             >
+              {row.index === landingIndex && item.type === "transaction" && (
+                <BananaPeek
+                  name={
+                    item.transaction.type === "expense" ? "loving-it" : "cash"
+                  }
+                  className="bottom-full right-8"
+                />
+              )}
               {renderItem(item)}
+              {row.index === landingIndex && item.type === "transaction" && (
+                <div
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-x-4 top-0 -z-10 motion-reduce:hidden",
+                    item.last ? "bottom-6" : "bottom-0"
+                  )}
+                >
+                  <Thump />
+                </div>
+              )}
             </div>
           );
         })}
@@ -282,6 +321,7 @@ interface TransactionItemProps {
   sortBy: "date" | "createdAt";
   chatRows: ChatCategoryRow[];
   selected: boolean;
+  landing: boolean;
   flash: boolean;
   onOpen: (transaction: CombinedTransaction) => void;
 }
@@ -294,6 +334,7 @@ const TransactionItem = memo(
     first,
     last,
     chatRows,
+    landing,
     onOpen,
     ...state
   }: TransactionItemProps) => {
@@ -308,7 +349,9 @@ const TransactionItem = memo(
         className={cn(
           "bg-card mx-4 overflow-hidden",
           first && "rounded-t-card",
-          last && "rounded-b-card mb-6"
+          last && "rounded-b-card mb-6",
+          landing &&
+            "animate-land motion-reduce:animate-land-calm motion-safe:**:data-[slot=cell-media]:animate-hop"
         )}
       >
         {transaction.type === "expense" && (

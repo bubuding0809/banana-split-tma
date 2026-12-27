@@ -58,6 +58,7 @@ const drawer = (currency: string, amount: number) =>
     <SettleDebtDrawer
       open
       onOpenChange={vi.fn()}
+      onSettled={vi.fn()}
       chatId={-1}
       member={alex}
       balance={{ currency, amount }}

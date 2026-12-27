@@ -62,7 +62,7 @@ For dark mode, put the class `dark` on `<html>`. Drawers and menus render into `
 
 ## Components
 
-`accordion`, `action-bar`, `alert-dialog`, `amount-input`, `avatar`, `badge`, `banner`, `bar-chart`, `button`, `cell`, `checkbox`, `chip-group`, `code-block`, `date-input`, `drawer`, `dropdown-menu`, `emoji-grid`, `emoji-tile`, `empty`, `floating-bar`, `icon-tile`, `input`, `option-card`, `page-header`, `popover`, `progress`, `quote`, `radio-group`, `screen`, `section`, `select`, `separator`, `skeleton`, `slider`, `snackbar`, `spinner`, `split-bar`, `stepper`, `steps`, `swipe-actions`, `switch`, `tabs`, `tile`, `timeline`.
+`accordion`, `action-bar`, `alert-dialog`, `amount-input`, `avatar`, `badge`, `banner`, `bar-chart`, `button`, `cell`, `checkbox`, `chip-group`, `code-block`, `date-input`, `drawer`, `dropdown-menu`, `emoji-grid`, `emoji-tile`, `empty`, `floating-bar`, `icon-tile`, `input`, `number-pad`, `option-card`, `page-header`, `popover`, `progress`, `quote`, `radio-group`, `screen`, `section`, `select`, `separator`, `skeleton`, `slider`, `snackbar`, `spinner`, `split-bar`, `stepper`, `steps`, `swipe-actions`, `switch`, `tabs`, `tile`, `timeline`.
 
 Every component has a live example with code to copy in the [docs](https://bubuding0809.github.io/banana-split-tma/).
 

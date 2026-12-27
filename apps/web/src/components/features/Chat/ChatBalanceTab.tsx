@@ -1,7 +1,9 @@
 import { initData, useSignal } from "@telegram-apps/sdk-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { preloadBanana } from "@repo/wrapped/Banana";
 import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
+import { useSettledRows } from "../Moments/useSettledRows";
 import ChatBalanceCell, {
   type CurrencyMap,
   type MemberWithBalances,
@@ -9,6 +11,8 @@ import ChatBalanceCell, {
 import { BalanceSection } from "./ChatPageParts";
 import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
 import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
+
+const idOf = ({ id }: MemberWithBalances) => id;
 
 interface ChatBalanceTabProps {
   chatId: number;
@@ -134,6 +138,16 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     );
   const shown = useLastValue(found);
 
+  const rows = {
+    debtor: useSettledRows<MemberWithBalances>(displayDebtors, idOf),
+    creditor: useSettledRows<MemberWithBalances>(displayCreditors, idOf),
+  };
+
+  const isOpen = !!found;
+  useEffect(() => {
+    if (isOpen) preloadBanana("dancing");
+  }, [isOpen]);
+
   const row = (type: "debtor" | "creditor") => (member: MemberWithBalances) => (
     <ChatBalanceCell
       key={member.id}
@@ -142,6 +156,7 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
       balanceType={type}
       baseCurrency={baseCurrency}
       currencyMap={currencyMap}
+      settled={rows[type].isSettled(member)}
       onClick={() => setSelected({ id: member.id, type })}
     />
   );
@@ -154,22 +169,26 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
         empty="🔥 You are all settled"
         loading={displayCreditorStatus === "pending"}
       >
-        {displayCreditors.map(row("creditor"))}
+        {rows.creditor.shown.map(row("creditor"))}
       </BalanceSection>
       <BalanceSection
         title="🤑 Collectables"
         empty="💁 No one owes you"
         loading={displayDebtorStatus === "pending"}
       >
-        {displayDebtors.map(row("debtor"))}
+        {rows.debtor.shown.map(row("debtor"))}
       </BalanceSection>
 
       {shown && (
         <MultiCurrencyBalanceModal
           key={shown.id}
           chatId={chatId}
-          modalOpen={!!found}
+          modalOpen={isOpen}
           onOpenChange={(open) => !open && setSelected(null)}
+          onSettled={(refreshed) => {
+            if (selected) rows[selected.type].settle(shown, refreshed);
+            setSelected(null);
+          }}
           member={shown}
           baseCurrency={baseCurrency}
           currencyMap={currencyMap}

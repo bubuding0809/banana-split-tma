@@ -31,7 +31,7 @@ const BalanceAmount = ({
 }: BalanceAmountProps) => (
   <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
     {flag && <span>{flag}</span>}
-    <span className={cn("font-medium", balanceTone(amount))}>
+    <span data-amount className={cn("font-medium", balanceTone(amount))}>
       {formatCurrencyWithCode(amount, currency)}
     </span>
     {currency !== baseCurrency &&

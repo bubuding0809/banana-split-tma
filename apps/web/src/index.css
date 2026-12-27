@@ -29,7 +29,164 @@
   height: calc(100% + 1px);
 }
 
+/*
+ * A new expense, stamped onto the list. Waits a little for the page to be in
+ * place, and takes about a second.
+ */
+@theme {
+  --animate-land:
+    land 0.36s 0.2s backwards, land-glow 1s 0.2s ease-out backwards;
+  --animate-hop: hop 0.4s 0.34s;
+  --animate-land-calm: land-glow 1.1s ease-out;
+  --animate-make-room: make-room 0.22s 0.2s var(--ease-ios) backwards;
+  --animate-peek: peek 0.85s 0.34s both;
+  --animate-rise: rise 0.3s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  --animate-fleck: fleck 0.65s 0.2s cubic-bezier(0.15, 0.8, 0.4, 1) both;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(1.07);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  /* Hits the list here, which is when the dust, the hop and Banana start. */
+  40% {
+    opacity: 1;
+    transform: scale(0.965, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 1.8, 0.4, 1);
+  }
+}
+@keyframes hop {
+  40% {
+    transform: translateY(-5px) scale(1.22) rotate(-9deg);
+  }
+  70% {
+    transform: scale(0.95) rotate(3deg);
+  }
+}
+@keyframes land-glow {
+  from,
+  25% {
+    box-shadow: inset 0 0 0 100vmax rgb(255 214 10 / 0.28);
+  }
+  to {
+    box-shadow: inset 0 0 0 100vmax rgb(255 214 10 / 0);
+  }
+}
+/* Not `transform`, which is where the list puts a row. */
+@keyframes make-room {
+  from {
+    translate: 0 -66px;
+  }
+}
+/* Up from behind the row, a look around, and down again. */
+@keyframes peek {
+  from {
+    transform: translateY(100%);
+    animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  30%,
+  72% {
+    transform: translateY(12%);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(12%);
+  }
+}
+@keyframes fleck {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 14px)) rotate(var(--r));
+  }
+}
+
+/* A debt that is settled. Waits a little for the drawer to go. */
+@theme {
+  --animate-settle: settle-glow 1.3s ease-out;
+  /* From the moment the cloud bursts. The glow goes on. */
+  --animate-settle-poof:
+    settle-glow 1.3s ease-out, vanish 0.14s both,
+    fold 0.24s 0.2s var(--ease-ios) both;
+  /* The last one leaves its place to "all settled". */
+  --animate-settle-poof-only: settle-glow 1.3s ease-out, vanish 0.14s both;
+  --animate-settle-calm:
+    settle-glow 1.3s ease-out, settle-fade 0.2s 1.1s ease-out both;
+  --animate-tick: tick 0.35s 0.25s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+@keyframes settle-glow {
+  from,
+  40% {
+    background-color: --alpha(var(--success) / 0.16);
+  }
+}
+@keyframes fold {
+  from {
+    height: var(--row-height);
+  }
+  to {
+    height: 0;
+    min-height: 0;
+    padding-block: 0;
+  }
+}
+/* Pulled into the cloud while that bursts. */
+@keyframes vanish {
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+@keyframes settle-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes tick {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
 @layer utilities {
+  /* Draws a line through each amount in it. */
+  .struck [data-amount] {
+    background: linear-gradient(currentColor) no-repeat 0 55% / 100% 1.5px;
+    animation: strike 0.3s 0.4s var(--ease-ios) backwards;
+  }
+  @keyframes strike {
+    from {
+      background-size: 0 1.5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .struck [data-amount] {
+      animation: none;
+    }
+  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
