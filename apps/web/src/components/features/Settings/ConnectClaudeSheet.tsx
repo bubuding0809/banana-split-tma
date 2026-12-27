@@ -10,10 +10,18 @@ import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import type { KnownApp } from "./aiApps";
 import AppLogo from "./AppLogo";
 
-/** Opens Claude's "Add custom connector" with everything filled in. */
+/** The server that our page in Claude's directory connects to. */
+const LISTED_URL = "https://banana-split-tma-lambda.vercel.app/mcp";
+
+/**
+ * Our page in Claude's directory. Any other server, like the one for testing,
+ * is not in there and gets "Add custom connector" with everything filled in.
+ */
 const addToClaudeUrl = (connectUrl: string) =>
-  "https://claude.ai/customize/connectors?modal=add-custom-connector" +
-  `&connectorName=Banana%20Splitz&connectorUrl=${encodeURIComponent(connectUrl)}`;
+  connectUrl === LISTED_URL
+    ? "https://claude.ai/directory/banana-splitz"
+    : "https://claude.ai/customize/connectors?modal=add-custom-connector" +
+      `&connectorName=Banana%20Splitz&connectorUrl=${encodeURIComponent(connectUrl)}`;
 
 /** Claude's phone app opens links to this page itself. */
 const BACK_TO_CLAUDE = "https://claude.ai/settings/connectors";

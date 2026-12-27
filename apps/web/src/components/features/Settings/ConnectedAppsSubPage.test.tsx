@@ -133,7 +133,16 @@ it("does not offer Claude again once it is connected", () => {
   expect(screen.queryByRole("button", { name: "Connect Claude" })).toBeNull();
 });
 
-it("opens Claude with everything filled in", () => {
+it("opens our page in Claude's directory", () => {
+  showApps([], "https://banana-split-tma-lambda.vercel.app/mcp", true);
+  fireEvent.click(screen.getByRole("button", { name: "Add to Claude" }));
+  expect(openLink).toHaveBeenCalledWith(
+    "https://claude.ai/directory/banana-splitz"
+  );
+});
+
+// The directory only has the live one, so a test bot must not send people there.
+it("fills in the link for a server that is not in the directory", () => {
   showApps([], "https://banana.test/mcp", true);
   fireEvent.click(screen.getByRole("button", { name: "Add to Claude" }));
   expect(openLink).toHaveBeenCalledWith(

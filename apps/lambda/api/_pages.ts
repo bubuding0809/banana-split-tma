@@ -99,16 +99,16 @@ const claudePage = (
 ) => `<p>Connect Claude to Banana Splitz and you can ask about your shared expenses, or add them, in your own words.</p>
 
 <h2>Before you start</h2>
-<p>You need a Telegram account that has opened <a href="https://t.me/BananaSplitzBot">the Banana Splitz bot</a> at least once, and a Claude account that can add custom connectors.</p>
+<p>You need a Telegram account that has opened <a href="https://t.me/BananaSplitzBot">the Banana Splitz bot</a> at least once, and a Claude account.</p>
 
 <h2>Connect</h2>
 <ol>
 <li>In Banana Splitz, open <a href="https://t.me/BananaSplitzBot?startapp=apps">Connected apps</a> in Settings. Tap Connect next to Claude, then Add to Claude.</li>
-<li>Claude opens with the details filled in. Add the connector and press Connect.</li>
+<li>Our page in Claude's directory opens. Add Banana Splitz there and press Connect.</li>
 <li>A Banana Splitz page opens. Log in with Telegram there and allow it.</li>
 <li>Go back to Claude to finish. The Banana Splitz bot sends you a message once Claude is connected.</li>
 </ol>
-<p>You can also start in Claude: open <a href="https://claude.ai/customize/connectors">Connectors</a>, press Add, then Add custom connector, and paste this link: <code>${connectUrl}</code></p>
+<p>You can also start from <a href="https://claude.ai/directory/banana-splitz">our page in Claude's directory</a>. To add it by hand instead, open <a href="https://claude.ai/customize/connectors">Connectors</a> in Claude, press Add, then Add custom connector, and paste this link: <code>${connectUrl}</code></p>
 
 <h2>Things to ask</h2>
 <ul>
