@@ -93,12 +93,25 @@ describe("every tool", () => {
         "idempotentHint",
         "openWorldHint",
         "readOnlyHint",
+        "title",
       ]);
+      expect(tool.annotations?.title, tool.name).toBe(tool.title);
       for (const [key, schema] of Object.entries(
         tool.inputSchema.properties ?? {}
       )) {
         expect(schema, `${tool.name}.${key}`).toHaveProperty("description");
       }
+    }
+  });
+
+  // Claude's directory does not accept these in descriptions.
+  it("does not name other tools or tell the model what to do", async () => {
+    const { client } = await connect({});
+    const { tools } = await client.listTools();
+    for (const { name, description, inputSchema } of tools) {
+      expect(JSON.stringify({ description, inputSchema }), name).not.toMatch(
+        /banana_|the user first|only after they|use it (to|for|before)|start here|call it/i
+      );
     }
   });
 
@@ -483,7 +496,7 @@ describe("errors", () => {
   it("says so when the API cannot be reached", async () => {
     const { TRPCClientError } = await import("@trpc/client");
     expect(await failing(new TRPCClientError("fetch failed"))).toContain(
-      "Could not reach Banana Split"
+      "Could not reach Banana Splitz"
     );
   });
 });

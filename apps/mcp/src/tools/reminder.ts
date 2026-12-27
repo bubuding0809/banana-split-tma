@@ -13,8 +13,7 @@ export function registerReminderTools(server: McpServer, trpc: TrpcClient) {
       title: "Remind the Whole Group",
       description:
         "Send a message to the Telegram group now that lists all outstanding debts and tags everyone who owes money. " +
-        "Everyone in the group sees it and it cannot be taken back, so only send it when the user clearly asks, and only once. " +
-        "To remind one person, use banana_send_debt_reminder.",
+        "Everyone in the group sees it and it cannot be taken back. Each call sends another message.",
       inputSchema: { chat_id: input.chatId },
       annotations: { ...ADDS, ...MESSAGES_PEOPLE },
     },
@@ -39,7 +38,7 @@ export function registerReminderTools(server: McpServer, trpc: TrpcClient) {
       title: "Remind One Person",
       description:
         "Send a message to the Telegram group now that tags one person and says how much they still owe the user. " +
-        "The whole group sees it and it cannot be taken back, so only send it when the user clearly asks, and only once. " +
+        "The whole group sees it and it cannot be taken back. Each call sends another message. " +
         "The amount is always what they really owe now.",
       inputSchema: {
         chat_id: input.chatId,

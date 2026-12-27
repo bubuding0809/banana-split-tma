@@ -6,10 +6,7 @@ import { resolveChatId, resolveCreatorId } from "../scope.js";
 import { formatDate, fullName, money, timezoneOf } from "./format.js";
 import * as input from "./schemas.js";
 
-const snapshotId = z
-  .string()
-  .uuid()
-  .describe("The snapshot UUID, from banana_list_snapshots.");
+const snapshotId = z.string().uuid().describe("The UUID of the snapshot.");
 const title = z
   .string()
   .min(1)
@@ -18,7 +15,7 @@ const title = z
 const expenseIds = z
   .array(z.string().uuid())
   .min(1)
-  .describe("UUIDs of the expenses in it, from banana_list_expenses.");
+  .describe("UUIDs of the expenses in it.");
 
 export function registerSnapshotTools(server: McpServer, trpc: TrpcClient) {
   server.registerTool(
@@ -53,7 +50,7 @@ export function registerSnapshotTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Get Snapshot Details",
       description:
-        "Get one snapshot with all the expenses in it, their amounts and payers. Use it for 'what did the Japan trip cost?'.",
+        "Get one snapshot with all the expenses in it, their amounts and payers. Answers 'what did the Japan trip cost?'.",
       inputSchema: { snapshot_id: snapshotId },
       annotations: READ_ONLY,
     },
@@ -91,7 +88,7 @@ export function registerSnapshotTools(server: McpServer, trpc: TrpcClient) {
           .number()
           .int()
           .optional()
-          .describe("Who creates it. Leave out: it is the user."),
+          .describe("Who creates it. Defaults to the user."),
       },
       annotations: ADDS,
     },
@@ -119,7 +116,7 @@ export function registerSnapshotTools(server: McpServer, trpc: TrpcClient) {
       title: "Update Snapshot",
       description:
         "Rename a snapshot or change which expenses are in it. What you leave out stays as it is. " +
-        "expense_ids replaces the whole list, so to add one expense, give all the current ones from banana_get_snapshot as well.",
+        "expense_ids replaces the whole list, so adding one expense takes the current ones as well.",
       inputSchema: {
         snapshot_id: snapshotId,
         title: title.optional(),
@@ -152,7 +149,7 @@ export function registerSnapshotTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Delete Snapshot",
       description:
-        "Permanently delete a snapshot. The expenses in it are kept. Confirm the exact snapshot with the user first.",
+        "Permanently delete a snapshot. The expenses in it are kept.",
       inputSchema: { snapshot_id: snapshotId },
       annotations: DELETES,
     },
