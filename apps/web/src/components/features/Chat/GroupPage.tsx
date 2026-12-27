@@ -32,6 +32,7 @@ import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
 } from "./ChatTransactionTab";
+import SimplifyDebtsDrawer from "./SimplifyDebtsDrawer";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId");
 
@@ -50,9 +51,7 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   const tStartParams = useStartParams();
   const isMobile = useIsMobile();
   const { show } = useSnackbar();
-  const [askingSimplify, setAskingSimplify] = useState(false);
-  // The dialog keeps its text while it fades out after a change.
-  const [disabling, setDisabling] = useState(false);
+  const [asking, setAsking] = useState<"simplify" | "undo" | null>(null);
 
   // * Variables ===================================================================================
   const isSimplified = chatData?.debtSimplificationEnabled ?? false;
@@ -85,14 +84,13 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
 
   // * Handlers ====================================================================================
   const handleSimplificationToggle = () => {
-    setDisabling(isSimplified);
-    setAskingSimplify(true);
+    setAsking(isSimplified ? "undo" : "simplify");
   };
 
   const handleSimplificationConfirm = () => {
     updateChatMutation.mutate({
       chatId,
-      debtSimplificationEnabled: !disabling,
+      debtSimplificationEnabled: !isSimplified,
     });
     hapticFeedback.notificationOccurred("success");
   };
@@ -373,19 +371,16 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
           onCategoryFiltersChange={handleCategoryFiltersChange}
         />
       )}
+      <SimplifyDebtsDrawer
+        open={asking === "simplify"}
+        onOpenChange={(open) => !open && setAsking(null)}
+        onConfirm={handleSimplificationConfirm}
+      />
       <ConfirmDialog
-        open={askingSimplify}
-        onOpenChange={setAskingSimplify}
-        title={
-          disabling
-            ? "⚠️ Disable debt simplification?"
-            : "🪄 Enable debt simplification?"
-        }
-        description={
-          disabling
-            ? "Reverting to individual debts might complicate the group's balances, make sure to have consulted with the group before proceeding."
-            : "We will perform some magic to reduce the number of payments you have to make, while ensuring the net balances remain the same."
-        }
+        open={asking === "undo"}
+        onOpenChange={(open) => !open && setAsking(null)}
+        title="⚠️ Disable debt simplification?"
+        description="Reverting to individual debts might complicate the group's balances, make sure to have consulted with the group before proceeding."
         action="OK"
         onConfirm={handleSimplificationConfirm}
       />
