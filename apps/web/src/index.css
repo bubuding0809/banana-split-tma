@@ -50,6 +50,8 @@
     toss-glow 0.7s 0.15s ease-out both;
   --animate-toss-calm: settle-fade 0.25s 0.35s ease-out both;
   --animate-peek: peek 0.85s 0.34s both;
+  /* Banana holds up what is still missing. */
+  --animate-tag: tag 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
   --animate-rise: rise 0.3s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both;
   --animate-fleck: fleck 0.65s 0.2s cubic-bezier(0.15, 0.8, 0.4, 1) both;
 }
@@ -77,6 +79,19 @@
   to {
     opacity: 0;
     transform: translateY(-40%);
+  }
+}
+@keyframes tag {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.8) rotate(-6deg);
+  }
+  45% {
+    opacity: 1;
+    transform: rotate(3deg);
+  }
+  70% {
+    transform: rotate(-1.5deg);
   }
 }
 @keyframes swap-in {

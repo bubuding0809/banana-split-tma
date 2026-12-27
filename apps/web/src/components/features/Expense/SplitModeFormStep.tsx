@@ -17,12 +17,12 @@ const SplitModeFormStep = withForm({
   ...formOpts,
   props: {
     chatId: 0,
-    /** The user tried to save, so say what is still missing. */
-    showProblem: false,
+    /** How often the user tried to save. Then say what is still missing. */
+    tries: 0,
     submitText: "",
     onSubmit: () => {},
   },
-  render: function Render({ form, chatId, showProblem, submitText, onSubmit }) {
+  render: function Render({ form, chatId, tries, submitText, onSubmit }) {
     const values = useStore(form.store, (state) => state.values);
     const { splitMode } = values;
     const [asked, setAsked] = useState<SplitModeType>("EQUAL");
@@ -52,16 +52,17 @@ const SplitModeFormStep = withForm({
       setAsking(true);
     };
 
-    const config = {
-      form,
-      chatId,
-      error: showProblem ? splitProblem(values) : null,
-    };
+    const config = { form, chatId };
 
     return (
       // Leaves room for the summary bar.
       <div className="pb-20">
-        <SplitModePicker value={splitMode} onValueChange={handleModeChange} />
+        <SplitModePicker
+          value={splitMode}
+          onValueChange={handleModeChange}
+          error={tries > 0 && splitProblem(values)}
+          tries={tries}
+        />
         {splitMode === "EQUAL" && <SplitEqualConfig {...config} />}
         {splitMode === "SHARES" && <SplitShareConfig {...config} />}
         {splitMode === "EXACT" && (

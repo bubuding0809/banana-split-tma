@@ -19,7 +19,6 @@ import {
 } from "@repo/ui/components/section";
 import { SplitBar } from "@repo/ui/components/split-bar";
 import { Stepper } from "@repo/ui/components/stepper";
-import { FormErrors } from "@/components/form/FormCells";
 import {
   handleOf,
   type Person,
@@ -101,8 +100,8 @@ const SharesCell = ({
 
 const SplitShareConfig = withForm({
   ...formOpts,
-  props: { chatId: 0, error: null as string | null },
-  render: function Render({ form, chatId, error }) {
+  props: { chatId: 0 },
+  render: function Render({ form, chatId }) {
     const { amount, currency, customSplits, participants, payee } = useStore(
       form.store,
       (state) => state.values
@@ -167,7 +166,6 @@ const SplitShareConfig = withForm({
               );
             })}
           </SectionContent>
-          <FormErrors list={[error]} />
         </Section>
         <SummaryBar
           title="Split by shares"

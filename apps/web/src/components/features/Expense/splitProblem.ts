@@ -40,13 +40,11 @@ export const exactProgress = ({
 
 /** Why the split cannot be saved yet, or null when it can. */
 export const splitProblem = (values: SplitValues): string | null => {
-  if (values.participants.length === 0)
-    return "At least one participant required";
+  if (values.participants.length === 0) return "Pick at least one person";
   if (values.splitMode !== "EXACT") return null;
   const { ready, difference } = exactProgress(values);
-  if (ready < values.participants.length)
-    return "Enter an amount for every participant";
+  if (ready < values.participants.length) return "Everyone needs an amount";
   if (difference.isZero()) return null;
   const total = formatCurrencyWithCode(Number(values.amount), values.currency);
-  return `Amounts must add up to ${total}`;
+  return `It should total ${total}`;
 };

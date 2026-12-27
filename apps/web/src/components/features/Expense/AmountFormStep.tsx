@@ -4,7 +4,8 @@ import { IconTile } from "@repo/ui/components/icon-tile";
 import { Section, SectionContent } from "@repo/ui/components/section";
 import { Separator } from "@repo/ui/components/separator";
 import AmountSection from "@/components/form/AmountSection";
-import { DateCell, FormErrors } from "@/components/form/FormCells";
+import BananaHeader from "@/components/form/BananaHeader";
+import { DateCell } from "@/components/form/FormCells";
 import { withForm } from "@/hooks";
 import { formatDateKey } from "@/utils/date";
 import { trpc } from "@/utils/trpc";
@@ -48,10 +49,13 @@ const AmountFormStep = withForm({
     const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
     const baseCurrency = chat?.baseCurrency || "SGD";
 
+    const dateError = errors.date ?? errors.recurrence;
+
     return (
       <>
         <AmountSection
           autoFocus
+          bananaErrors
           chatId={chatId}
           amount={amount}
           currency={currency}
@@ -79,6 +83,9 @@ const AmountFormStep = withForm({
           error={errors.description}
           tries={tries}
           problemAbove={Boolean(errors.amount)}
+          bananaAway={Boolean(
+            errors.amount || (!errors.description && dateError)
+          )}
         >
           <Separator className="mx-4" />
           <CategoryRow
@@ -92,6 +99,11 @@ const AmountFormStep = withForm({
           />
         </DescriptionSection>
         <Section>
+          {dateError && !errors.amount && !errors.description && (
+            <BananaHeader banana={null} error={dateError} tries={tries}>
+              Date
+            </BananaHeader>
+          )}
           <SectionContent>
             <DateCell
               icon={
@@ -119,7 +131,6 @@ const AmountFormStep = withForm({
               />
             )}
           </SectionContent>
-          <FormErrors list={[errors.date, errors.recurrence]} />
         </Section>
       </>
     );

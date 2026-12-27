@@ -101,16 +101,29 @@ const MODES: {
 interface SplitModePickerProps {
   value: SplitModeType;
   onValueChange: (mode: SplitModeType) => void;
+  /** What is still missing in the split. */
+  error?: string | false | null;
+  tries: number;
 }
 
 /** Each way to split, with a picture of what it does to the bill. */
-const SplitModePicker = ({ value, onValueChange }: SplitModePickerProps) => {
+const SplitModePicker = ({
+  value,
+  onValueChange,
+  error,
+  tries,
+}: SplitModePickerProps) => {
   const titleId = useId();
   const picked = MODES.findIndex((mode) => mode.value === value);
 
   return (
     <Section>
-      <BananaHeader id={titleId} banana={MODES[picked]?.banana ?? "hugging"}>
+      <BananaHeader
+        id={titleId}
+        banana={MODES[picked]?.banana ?? "hugging"}
+        error={error}
+        tries={tries}
+      >
         How do we split it?
       </BananaHeader>
       <SectionContent className="p-1.5">
