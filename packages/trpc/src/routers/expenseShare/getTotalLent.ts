@@ -8,9 +8,14 @@ const inputSchema = z.object({
   chatId: z.number(),
 });
 
-const getTotalLent = async (input: z.infer<typeof inputSchema>, db: Db) => {
+export const getTotalLent = async (
+  input: z.infer<typeof inputSchema>,
+  db: Db
+) => {
   const lent = await db.expenseShare.findMany({
     where: {
+      // Their own share is not lent to anybody.
+      userId: { not: input.userId },
       expense: {
         chatId: input.chatId,
         payerId: input.userId, // FIXED: Use payerId to find expenses this user paid for

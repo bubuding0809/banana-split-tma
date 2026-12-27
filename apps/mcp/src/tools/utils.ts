@@ -14,7 +14,7 @@ export const textResult = (text: string, isError = false): ToolResult => ({
 
 /**
  * Tool annotations. `openWorldHint` marks tools that reach people or services
- * outside Banana Split, which here mostly means posting to Telegram.
+ * outside Banana Splitz, which here mostly means posting to Telegram.
  */
 export const READ_ONLY = {
   readOnlyHint: true,
@@ -69,7 +69,7 @@ export function readableMessage(message: string): string {
   }
   // Database errors quote source code and file paths.
   if (/prisma|\n\s+at /i.test(message)) {
-    return "Banana Split could not complete this. Please try again.";
+    return "Banana Splitz could not complete this. Please try again.";
   }
   return message;
 }
@@ -84,7 +84,7 @@ export function readableError(error: unknown): string {
     .safeParse(error.data);
   // Without data the reply never came from the API's own error handling.
   if (!error.data) {
-    return "Could not reach Banana Split. Please try again in a moment.";
+    return "Could not reach Banana Splitz. Please try again in a moment.";
   }
   const text = readableMessage(error.message);
   return parsed.data?.code === "INTERNAL_SERVER_ERROR" && parsed.data.requestId

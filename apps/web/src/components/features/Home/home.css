@@ -1,0 +1,94 @@
+/* The public homepage. Its own look, so nothing here follows Telegram's theme. */
+.home {
+  --ink: #3b2208;
+  --banana: #ffd93b;
+  --cream: #fff8e6;
+  color-scheme: light;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: "Figtree Variable", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.home-loud {
+  font-family: "Bagel Fat One", system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.home a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Three phones in a row. The bottom of the yellow part cuts them off. */
+.home-phones {
+  display: flex;
+  justify-content: center;
+  height: clamp(350px, 92vw, 520px);
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+.home-phone {
+  flex: none;
+  align-self: flex-start;
+  width: clamp(230px, 62vw, 300px);
+  padding: 8px;
+  border-radius: 46px;
+  background: var(--ink);
+}
+.home-phone img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 38px;
+}
+.home-phone:first-child,
+.home-phone:last-child {
+  margin-top: clamp(48px, 13vw, 84px);
+}
+.home-phone:first-child {
+  margin-right: -34px;
+}
+.home-phone:last-child {
+  margin-left: -34px;
+}
+.home-phone:nth-child(2) {
+  z-index: 1;
+  box-shadow: 0 0 0 6px var(--banana);
+}
+
+/* The torn edge of a receipt. */
+.home-torn {
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath d='M0 14 12 0l12 14z' fill='%233b2208'/%3E%3C/svg%3E")
+    0 100% / 24px 14px repeat-x;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-phone,
+  .home-bubble {
+    animation: home-up 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+  }
+  .home-phone:first-child,
+  .home-phone:last-child {
+    animation-delay: 0.1s;
+  }
+  @supports (animation-timeline: view()) {
+    .home-bubble {
+      animation: home-up linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+@keyframes home-up {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}

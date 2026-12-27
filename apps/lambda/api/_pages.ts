@@ -1,27 +1,40 @@
 import { Router } from "express";
 
 const SUPPORT = `<a href="https://t.me/BananaSplitzSupport">Banana Splitz Support</a>`;
+const EMAIL = `<a href="mailto:bananasplitzsg@gmail.com">bananasplitzsg@gmail.com</a>`;
 const UPDATED = "27 December 2026";
 
-const STYLE = `
-:root{color-scheme:light dark;--bg:#efeff4;--card:#fff;--text:#000;--muted:#707579;--link:#2481cc;--code:#f4f4f7}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#fff;--muted:#98989e;--link:#62b0ff;--code:#2c2c2e}}
-*{box-sizing:border-box}
-body{margin:0;padding:24px 16px;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-main,nav{max-width:720px;margin:0 auto}
-main{padding:24px;border-radius:24px;background:var(--card)}
-nav{display:flex;flex-wrap:wrap;gap:4px 20px;padding:0 24px 16px}
-h1{margin:0 0 8px;font-size:30px;line-height:1.2}
-h2{margin:32px 0 8px;font-size:21px;line-height:1.3}
-p,ul,ol{margin:0 0 12px}
-ul,ol{padding-left:24px}
-li+li{margin-top:6px}
-a{color:var(--link)}
-code{padding:2px 6px;border-radius:6px;background:var(--code);font-size:15px;overflow-wrap:anywhere}
-.muted{color:var(--muted)}`;
+// The same look as the homepage, apps/web/src/components/features/Home
+const HOMEPAGE = "https://banana-split-tma-web.vercel.app/";
 
-const PRIVACY = `<h1>Privacy policy</h1>
-<p class="muted">Last updated ${UPDATED}</p>
+const STYLE = `
+@font-face{font-family:Bagel;src:url(/fonts/bagel.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;src:url(/fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light;--ink:#3b2208;--banana:#ffd93b;--cream:#fff8e6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font:18px/1.6 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header{padding:16px 0 40px;background:var(--banana)}
+.wide{max-width:720px;margin:0 auto;padding:0 20px}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:16px;font-weight:600}
+nav a{color:inherit;text-decoration:none}
+nav a:hover{text-decoration:underline}
+.home{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:18px;font-weight:700}
+.home img{width:36px;height:36px;border-radius:10px}
+h1{margin:48px 0 0;font:400 clamp(40px,10vw,64px)/1.05 Bagel,system-ui,sans-serif;text-wrap:balance}
+h2{margin:44px 0 10px;font-size:24px;font-weight:800;line-height:1.25}
+main.wide{padding-top:32px;padding-bottom:72px}
+p,ul,ol{margin:0 0 14px}
+ul,ol{padding-left:24px}
+li+li{margin-top:8px}
+main a{color:inherit;font-weight:600;text-decoration-thickness:2px;text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+code{padding:2px 8px;border-radius:8px;background:#f6e7bf;font-size:16px;overflow-wrap:anywhere}
+.muted{color:#7a5f3a}
+footer{padding:36px 0;background:var(--ink);color:#fff1c9}
+footer a{color:inherit;font-weight:700}
+@media(max-width:480px){.home{flex-basis:100%}}`;
+
+const PRIVACY = `<p class="muted">Last updated ${UPDATED}</p>
 <p>Banana Splitz is a Telegram bot and mini app for splitting expenses. This page says what we store, who else handles it and how to get it deleted. It also covers connecting Claude or another AI app.</p>
 
 <h2>What we store</h2>
@@ -59,17 +72,16 @@ const PRIVACY = `<h1>Privacy policy</h1>
 
 <h2>How long we keep it, and deletion</h2>
 <p>We keep your account and your groups' records until you ask us to delete them. Removing the bot from a group does not delete that group's records.</p>
-<p>To get a copy of your data, correct it or have it deleted, contact ${SUPPORT}. We will answer within 30 days. Expenses are shared, so deleting your account can also change the records and balances of people you split with. We will tell you what is affected first.</p>
+<p>To get a copy of your data, correct it or have it deleted, email ${EMAIL}. We will answer within 30 days. Expenses are shared, so deleting your account can also change the records and balances of people you split with. We will tell you what is affected first.</p>
 
 <h2>Security</h2>
 <p>Data is encrypted on its way to and from our servers. A connected app's access is limited to your account, lasts an hour at a time and is then renewed.</p>
 
 <h2>Changes and contact</h2>
-<p>If we change this policy, we will update this page and its date. For questions, contact ${SUPPORT}. That is a public group, so please don't post private details there. Send a direct message to a contact listed in the group's description instead.</p>`;
+<p>If we change this policy, we will update this page and its date. For questions, email ${EMAIL}.</p>`;
 
-const SUPPORT_PAGE = `<h1>Support</h1>
-<p>Ask in the ${SUPPORT} group on Telegram. You can report a bug, suggest something or get help with connecting Claude or another AI app.</p>
-<p>The group is public. For anything private, such as deleting your data, send a direct message to a contact listed in its description.</p>
+const SUPPORT_PAGE = `<p>Ask in the ${SUPPORT} group on Telegram. You can report a bug, suggest something or get help with connecting Claude or another AI app.</p>
+<p>The group is public. For anything private, such as deleting your data, email ${EMAIL}.</p>
 
 <h2>What to include</h2>
 <ul>
@@ -84,8 +96,7 @@ const SUPPORT_PAGE = `<h1>Support</h1>
 
 const claudePage = (
   connectUrl: string
-) => `<h1>Use Banana Splitz with Claude</h1>
-<p>Connect Claude to Banana Splitz and you can ask about your shared expenses, or add them, in your own words.</p>
+) => `<p>Connect Claude to Banana Splitz and you can ask about your shared expenses, or add them, in your own words.</p>
 
 <h2>Before you start</h2>
 <p>You need a Telegram account that has opened <a href="https://t.me/BananaSplitzBot">the Banana Splitz bot</a> at least once, and a Claude account that can add custom connectors.</p>
@@ -134,7 +145,7 @@ const claudePage = (
 <p>Still stuck? See <a href="/support">Support</a>. Our <a href="/privacy">privacy policy</a> says what Claude can see.</p>`;
 
 const page = (title: string, body: string) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Banana Splitz</title><style>${STYLE}</style></head><body><nav><span>🍌 Banana Splitz</span><a href="/docs/claude">Claude guide</a><a href="/support">Support</a><a href="/privacy">Privacy</a></nav><main>${body}</main></body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Banana Splitz</title><link rel="icon" href="/favicon.ico"><style>${STYLE}</style></head><body><header><div class="wide"><nav><a class="home" href="${HOMEPAGE}"><img src="/favicon.ico" alt="">Banana Splitz</a><a href="/docs/claude">Claude guide</a><a href="/support">Support</a><a href="/privacy">Privacy</a></nav><h1>${title}</h1></div></header><main class="wide">${body}</main><footer><div class="wide">${EMAIL}</div></footer></body></html>`;
 
 /** The public pages that Claude's directory asks for. Mount at the root. */
 export const createPagesRouter = (publicUrl: string): Router => {
@@ -143,7 +154,7 @@ export const createPagesRouter = (publicUrl: string): Router => {
     "/privacy": page("Privacy policy", PRIVACY),
     "/support": page("Support", SUPPORT_PAGE),
     "/docs/claude": page(
-      "Use with Claude",
+      "Use Banana Splitz with Claude",
       claudePage(new URL("/mcp", publicUrl).href)
     ),
   };
@@ -153,7 +164,7 @@ export const createPagesRouter = (publicUrl: string): Router => {
         .set({
           "Cache-Control": "public, max-age=300",
           "Content-Security-Policy":
-            "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+            "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
           "X-Content-Type-Options": "nosniff",
         })
         .type("html")

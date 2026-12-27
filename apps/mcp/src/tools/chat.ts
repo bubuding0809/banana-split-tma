@@ -23,8 +23,8 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "List Groups",
       description:
-        "List the user's Banana Split groups, with chat ID, title, type and base currency, and who the user is. " +
-        "Start here: nearly every other tool needs a chat ID, and 'I' or 'me' needs the user's own ID.",
+        "List the user's Banana Splitz groups, with chat ID, title, type and base currency, and who the user is. " +
+        "Answers 'which groups am I in?'.",
       inputSchema: {
         exclude_types: z
           .array(
@@ -69,7 +69,7 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
       title: "Get Group Details",
       description:
         "Get one group's members and settings: base currency, timezone, debt simplification and notifications. " +
-        "Use it to turn people's names into the user IDs that other tools need.",
+        "Members come with their names and user IDs.",
       inputSchema: { chat_id: input.chatId },
       annotations: READ_ONLY,
     },
@@ -103,8 +103,7 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
       title: "Get Group Debts",
       description:
         "Get who owes whom in one group, for every pair of people and every currency. " +
-        "If debt simplification is on for the group, the app shows the shorter list from banana_get_simplified_debts instead. " +
-        "For the user's own balances in all groups, use banana_list_my_balances.",
+        "These are the debts before simplification, so the app shows a shorter list for a group with debt simplification on.",
       inputSchema: {
         chat_id: input.chatId,
         currencies: z
@@ -146,7 +145,7 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
       title: "Get Simplified Debts",
       description:
         "Get the fewest payments that would settle a whole group in one currency. " +
-        "Use it to answer 'what is the easiest way to settle up?', or for any group that has debt simplification on.",
+        "Answers 'what is the easiest way to settle up?'. It matches what the app shows for a group with debt simplification on.",
       inputSchema: {
         chat_id: input.chatId,
         currency: input.currency("The currency to settle"),
@@ -240,8 +239,8 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
     {
       title: "Add Group Member",
       description:
-        "Add someone who already uses Banana Split to a group, by Telegram username. " +
-        "They will be able to see and change all of the group's expenses, and there is no tool to remove them, so confirm the person with the user first. " +
+        "Add someone who already uses Banana Splitz to a group, by Telegram username. " +
+        "They will be able to see and change all of the group's expenses, and this connection cannot remove them again. " +
         "Someone who has never opened the bot or mini app has to do that before they can be added.",
       inputSchema: {
         chat_id: input.chatId,
