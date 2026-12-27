@@ -189,7 +189,7 @@ export function registerChatTools(server: McpServer, trpc: TrpcClient) {
           .boolean()
           .optional()
           .describe(
-            "Whether the group's debts are reduced to the fewest payments."
+            "Whether the group's debts are reduced to the fewest payments. The group gets a message when this changes."
           ),
         base_currency: input.currency("New default currency").optional(),
         notify_on_expense: z

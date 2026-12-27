@@ -2,7 +2,10 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Logger } from "@repo/logger";
 import { Db, trpcLogger } from "../../trpc.js";
+import { Decimal } from "decimal.js";
 import type { Api } from "grammy";
+import { sendGroupNotice } from "../../services/groupNotice.js";
+import { getAllCurrencies } from "../../utils/currencyApi.js";
 import { mentionMarkdown, escapeMarkdown } from "../../utils/telegram.js";
 
 const inputSchema = z.object({
@@ -21,6 +24,27 @@ const inputSchema = z.object({
   // can short-circuit, but the flag keeps the contract explicit).
   force: z.boolean().default(false),
 });
+
+const countOf = (count: number, noun: string) =>
+  count > 0 ? `${count} ${noun}${count === 1 ? "" : "s"}` : undefined;
+
+const listOf = (parts: string[]) =>
+  parts.length > 1
+    ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`
+    : parts.join("");
+
+/** Four decimals, or two digits for a rate too small for those. */
+const formatRate = (rate: number) => {
+  const value = new Decimal(rate);
+  return (
+    value.lt(0.001) ? value.toSignificantDigits(2) : value.toDecimalPlaces(4)
+  ).toFixed();
+};
+
+const currency = (code: string) => {
+  const flag = getAllCurrencies().find((c) => c.code === code)?.flag;
+  return `${flag ? `${flag} ` : ""}*${escapeMarkdown(code, 2)}*`;
+};
 
 /**
  * Posts a "currency converted" announcement in the chat after a bulk
@@ -64,57 +88,31 @@ export const sendCurrencyConversionNotificationMessageHandler = async (
     return null;
   }
 
-  let actorMention: string;
-  try {
-    actorMention = mentionMarkdown(input.actorUserId, input.actorName, 2);
-  } catch {
-    actorMention = escapeMarkdown(input.actorName, 2);
-  }
-
-  const fromCode = escapeMarkdown(input.fromCurrency, 2);
-  const toCode = escapeMarkdown(input.toCurrency, 2);
-  const rateStr = escapeMarkdown(input.rate.toFixed(4), 2);
-
-  const expensesLine =
-    input.convertedExpenses === 1
-      ? `${input.convertedExpenses} expense`
-      : `${input.convertedExpenses} expenses`;
-  const settlementsLine =
-    input.convertedSettlements === 1
-      ? `${input.convertedSettlements} settlement`
-      : `${input.convertedSettlements} settlements`;
-  const transfersLine =
-    input.convertedTransfers === 1
-      ? `${input.convertedTransfers} transfer`
-      : `${input.convertedTransfers} transfers`;
-  // Only mention segments that actually changed — mirrors the TMA snackbar
-  // (ConvertCurrenciesCell.tsx). Before per-leg transfers existed, expenses
-  // and settlements were always shown because the handler never fired
-  // unless one of them was non-zero; a transfers-only conversion now makes
-  // that zero-zero case reachable, so it must be filtered here too.
-  const breakdownParts = [
-    input.convertedExpenses > 0 && expensesLine,
-    input.convertedSettlements > 0 && settlementsLine,
-    input.convertedTransfers > 0 && transfersLine,
-  ].filter((part): part is string => Boolean(part));
-  const breakdown = escapeMarkdown(
-    breakdownParts.length > 0 ? breakdownParts.join(", ") : "nothing converted",
-    2
-  );
-
-  const message =
-    `💱 *Currency converted*\n\n` +
-    `> 👤 • ${actorMention}\n` +
-    `> 🌐 • ${fromCode} → ${toCode}\n` +
-    `> 📊 • ${breakdown}\n` +
-    `> 💱 • 1 ${fromCode} ≈ ${rateStr} ${toCode}`;
+  const converted = [
+    countOf(input.convertedExpenses, "expense"),
+    countOf(input.convertedSettlements, "payment"),
+    countOf(input.convertedTransfers, "transfer"),
+  ].filter((part) => part !== undefined);
+  const rate = `1 ${input.fromCurrency} ≈ ${formatRate(input.rate)} ${input.toCurrency}`;
+  const details = converted.length
+    ? `${listOf(converted)}, at ${rate}.`
+    : `${rate}.`;
+  const actor = mentionMarkdown(input.actorUserId, input.actorName, 2);
+  const caption =
+    `${actor} converted ${currency(input.fromCurrency)} to ${currency(input.toCurrency)}\\.\n` +
+    escapeMarkdown(details, 2);
 
   try {
-    const sentMessage = await teleBot.sendMessage(input.chatId, message, {
-      parse_mode: "MarkdownV2",
-      message_thread_id: input.threadId,
-    });
-    return sentMessage.message_id;
+    return await sendGroupNotice(
+      {
+        chatId: input.chatId,
+        threadId: input.threadId,
+        clip: "notice-currency.mp4",
+        caption,
+      },
+      teleBot,
+      log
+    );
   } catch (error) {
     log.error(
       { err: error },
