@@ -53,15 +53,18 @@ describe("RecordPaymentPage", () => {
     const create = trpcMock.onMutation("settlement.createSettlement");
     show();
     await tapMain();
-    expect(screen.getByText("An amount is required")).toBeDefined();
-    expect(screen.getByText("A Description is required")).toBeDefined();
+    // One thing at a time, from the top.
+    expect(screen.getByRole("alert").textContent).toBe("How much was it?");
     type("Amount", "25.50");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Give me a word or two!"
+    );
     type("Description", "Tickets");
     await tapMain();
 
     expect(screen.getByText("Paid to?")).toBeDefined();
     await tapMain();
-    expect(await screen.findByText("Pick a member first")).toBeDefined();
+    expect(await screen.findByText("Pick someone first!")).toBeDefined();
     expect(create).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("tab", { name: "I received" }));

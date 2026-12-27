@@ -4,9 +4,11 @@ const URL_BASE =
   "https://orodqkvkgttuahfmlajx.supabase.co/storage/v1/object/public/assets/lottie";
 
 export type BananaName =
+  | "blowing-bubblegum"
   | "blushing"
   | "cash"
   | "chocolate-dipped"
+  | "confetti"
   | "dancing"
   | "evil-eggplant"
   | "flexing"
@@ -18,6 +20,7 @@ export type BananaName =
   | "sarcasm-sign"
   | "sparkly-eyes"
   | "strawberry-kiss"
+  | "this-is-fine"
   | "wise-elder";
 
 /** Frames to play, where the rest does not suit the story. */

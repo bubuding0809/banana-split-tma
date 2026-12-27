@@ -2,19 +2,27 @@ import { type ReactNode, useId, useRef } from "react";
 import { Cell } from "@repo/ui/components/cell";
 import { Textarea } from "@repo/ui/components/input";
 import { Section, SectionContent } from "@repo/ui/components/section";
-import BananaHeader from "@/components/form/BananaHeader";
+import type { BananaName } from "@repo/wrapped/Banana";
 import { useFocusFirstProblem } from "@/hooks/useFocusFirstProblem";
+import BananaHeader from "./BananaHeader";
 
 interface DescriptionSectionProps {
   value: string;
   maxLength: number;
+  placeholder: string;
   onChange: (description: string) => void;
   error?: string | false;
+  /** What is wrong in the other rows. Comes after `error`. */
+  otherError?: string | false;
   /** How often the user tried to go on. */
   tries: number;
   /** Each try focuses a wrong description, unless something above it is wrong. */
   problemAbove: boolean;
-  /** Banana is busy with a problem in another section. */
+  /** How Banana looks once there is a description or a category. */
+  mood?: BananaName;
+  /** What Banana says about the picked category. */
+  remark?: { text: string; id: number };
+  /** Banana is busy in another section. */
   bananaAway: boolean;
   /** More rows, below the description. */
   children?: ReactNode;
@@ -24,10 +32,14 @@ interface DescriptionSectionProps {
 const DescriptionSection = ({
   value,
   maxLength,
+  placeholder,
   onChange,
   error,
+  otherError,
   tries,
   problemAbove,
+  mood,
+  remark,
   bananaAway,
   children,
 }: DescriptionSectionProps) => {
@@ -41,9 +53,14 @@ const DescriptionSection = ({
     <Section>
       <BananaHeader
         // There is one Banana, and it goes to where the first problem is.
-        banana={bananaAway ? null : value.trim() ? "loving-it" : "questioning"}
+        banana={
+          bananaAway
+            ? null
+            : (mood ?? (value.trim() ? "loving-it" : "questioning"))
+        }
+        remark={remark}
         aside={`${value.length} / ${maxLength}`}
-        error={problem}
+        error={problem || (!problemAbove && otherError)}
         errorId={errorId}
         tries={tries}
       >
@@ -57,7 +74,7 @@ const DescriptionSection = ({
             aria-label="Description"
             aria-invalid={Boolean(problem)}
             aria-describedby={problem ? errorId : undefined}
-            placeholder="e.g. Supper at Paradise Biryani"
+            placeholder={placeholder}
             maxLength={maxLength}
             value={value}
             onChange={(event) => onChange(event.target.value)}
