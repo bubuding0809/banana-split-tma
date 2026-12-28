@@ -8,6 +8,9 @@ function Tabs({ className, ...props }: PartProps<typeof TabsPrimitive.Root>) {
   );
 }
 
+const androidLens =
+  "android:[--lens:color-mix(in_srgb,var(--primary)_12%,transparent)]";
+
 /** Telegram's pill-shaped segmented control. */
 function TabsList({
   className,
@@ -27,9 +30,9 @@ function TabsList({
       className={cn(
         "group/tabs text-foreground relative isolate flex h-10 rounded-full p-[3px]",
         {
-          glass: "glass",
+          glass: `glass ${androidLens}`,
           muted: "bg-muted [--lens:var(--card)]",
-          solid: "glass-popover",
+          solid: `glass-popover ${androidLens}`,
         }[variant],
         className
       )}
@@ -38,7 +41,7 @@ function TabsList({
       {children}
       <TabsPrimitive.Indicator
         data-slot="tabs-indicator"
-        className="bg-lens ease-press -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) duration-473 absolute left-0 top-[3px] h-[34px] rounded-full transition-[translate,width,scale] group-active/tabs:scale-x-[1.03] group-active/tabs:scale-y-110"
+        className="bg-lens ease-press -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) duration-473 android:group-active/tabs:scale-100 absolute left-0 top-[3px] h-[34px] rounded-full transition-[translate,width,scale] group-active/tabs:scale-x-[1.03] group-active/tabs:scale-y-110"
       />
     </TabsPrimitive.List>
   );
@@ -52,7 +55,7 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "text-callout focus-visible:ring-primary/60 data-disabled:opacity-40 relative h-[34px] min-w-0 flex-auto cursor-pointer select-none whitespace-nowrap rounded-full px-3 text-center font-medium outline-none [-webkit-tap-highlight-color:transparent] before:absolute before:-inset-y-[5px] before:inset-x-0 focus-visible:ring-[3px]",
+        "android:data-active:text-section-label text-callout focus-visible:ring-primary/60 data-disabled:opacity-40 relative h-[34px] min-w-0 flex-auto cursor-pointer select-none whitespace-nowrap rounded-full px-3 text-center font-medium outline-none [-webkit-tap-highlight-color:transparent] before:absolute before:-inset-y-[5px] before:inset-x-0 focus-visible:ring-[3px]",
         className
       )}
       {...props}

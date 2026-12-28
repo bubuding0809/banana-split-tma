@@ -44,7 +44,7 @@ const ExpenseSchedule = ({ templateId, chatId }: ExpenseScheduleProps) => {
   const template = toRecurringTemplate(raw);
   if (raw.status === "ENDED")
     return (
-      <p className="text-caption text-section-label mx-8 mb-3">
+      <p className="text-caption text-note mx-8 mb-3">
         From a recurring schedule that ended on{" "}
         {template.endDate
           ? formatExpenseDate(template.endDate)

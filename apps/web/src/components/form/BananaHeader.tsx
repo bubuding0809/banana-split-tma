@@ -78,9 +78,7 @@ const BananaHeader = ({
             {tag}
           </span>
         ) : (
-          aside && (
-            <span className="text-section-label tabular-nums">{aside}</span>
-          )
+          aside && <span className="text-note tabular-nums">{aside}</span>
         )}
       </SectionHeader>
     </div>

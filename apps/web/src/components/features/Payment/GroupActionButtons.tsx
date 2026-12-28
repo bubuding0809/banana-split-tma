@@ -14,8 +14,9 @@ const GroupActionButtons = ({
   chatId,
   selectedTab,
 }: GroupActionButtonsProps) => (
-  <div className="mx-4 mb-4 grid grid-cols-2 gap-2.5">
+  <div className="mx-(--page-x) mb-4 grid grid-cols-2 gap-2.5">
     <Link
+      data-slot="button"
       className={buttonVariants({ variant: "secondary" })}
       onClick={() => hapticFeedback.impactOccurred("light")}
       to="/chat/$chatId/record-payment"
@@ -30,6 +31,7 @@ const GroupActionButtons = ({
       Pay
     </Link>
     <Link
+      data-slot="button"
       className={buttonVariants()}
       onClick={() => hapticFeedback.impactOccurred("light")}
       to="/chat/$chatId/add-expense"

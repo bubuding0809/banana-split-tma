@@ -219,7 +219,7 @@ const Breakdown = ({
       }}
     >
       {/* Sticks below Telegram's own buttons. Hides the rows that go under it. */}
-      <div className="bg-background sticky top-[calc(var(--inset-top,0px)-16px)] z-20 -mt-4 mb-1 px-4 pb-3 pt-6">
+      <div className="bg-background px-(--page-x) sticky top-[calc(var(--inset-top,0px)-16px)] z-20 -mt-4 mb-1 pb-3 pt-6">
         <TabsList aria-label="Group by">
           <TabsTrigger value="cat" className="flex-1">
             Category
@@ -371,7 +371,7 @@ const Actions = ({
   };
 
   return (
-    <div className="mx-4 mb-4 grid grid-cols-2 gap-2">
+    <div className="mx-(--page-x) mb-4 grid grid-cols-2 gap-2">
       <Button
         variant="secondary"
         onClick={() => {
@@ -473,7 +473,7 @@ export const SnapshotFullPage = ({
       </PageHeader>
       <Actions chatId={chatId} snapshotId={snapshotId} />
       <Breakdown chatId={chatId} aggregations={aggregations} />
-      <div className="mx-4 mb-4 grid">
+      <div className="mx-(--page-x) mb-4 grid">
         <DeleteTransactionButton
           title="Delete Snapshot?"
           description="This only removes the snapshot. Its expenses stay."

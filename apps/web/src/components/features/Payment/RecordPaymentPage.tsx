@@ -239,7 +239,10 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
               form.setFieldValue("direction", next as PaymentDirection);
             }}
           >
-            <TabsList className="mx-4 mb-6" aria-label="Direction">
+            <TabsList
+              className="mx-(--page-x) mb-(--section-gap)"
+              aria-label="Direction"
+            >
               {Object.entries(DIRECTIONS).map(([direction, { tab }]) => (
                 <TabsTrigger key={direction} value={direction}>
                   {tab}

@@ -41,7 +41,7 @@ function SnackbarList({ dismissLabel }: { dismissLabel: string }) {
       toast={toast}
       swipeDirection={["down", "left", "right"]}
       data-slot="snackbar"
-      className="glass-popover rounded-card text-foreground translate-x-(--toast-swipe-movement-x,0px) translate-y-(--toast-swipe-movement-y,0px) duration-400 data-ending-style:translate-y-5 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:translate-y-[30px] data-starting-style:scale-[0.94] data-starting-style:opacity-0 data-swiping:transition-none pointer-events-auto absolute inset-x-0 transition-[translate,scale,opacity] ease-[cubic-bezier(0.2,1.1,0.4,1)]"
+      className="glass-popover android:bg-card android:backdrop-filter-none rounded-card text-foreground translate-x-(--toast-swipe-movement-x,0px) translate-y-(--toast-swipe-movement-y,0px) duration-400 data-ending-style:translate-y-5 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:translate-y-[30px] data-starting-style:scale-[0.94] data-starting-style:opacity-0 data-swiping:transition-none pointer-events-auto absolute inset-x-0 transition-[translate,scale,opacity] ease-[cubic-bezier(0.2,1.1,0.4,1)]"
     >
       <Toast.Content className="min-h-13 flex items-center gap-1 py-1 pl-[18px] pr-1">
         <div className="text-callout min-w-0 flex-1 py-1.5">
@@ -88,7 +88,7 @@ function SnackbarProvider({
         <Toast.Viewport
           data-slot="snackbar-viewport"
           className={cn(
-            "z-80 pointer-events-none fixed inset-x-4 mx-auto max-w-[608px] outline-none",
+            "z-80 inset-x-(--page-x) pointer-events-none fixed mx-auto max-w-[608px] outline-none",
             className
           )}
         >

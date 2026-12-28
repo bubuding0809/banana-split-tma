@@ -112,7 +112,7 @@ export const TransactionRowSkeleton = ({
 }: {
   separator: boolean;
 }) => (
-  <Cell aria-hidden separator={separator} className="h-[66px]">
+  <Cell aria-hidden separator={separator} className="android:h-[65px] h-[66px]">
     <CellMedia variant="avatar">
       <Skeleton className="size-10 rounded-full" />
     </CellMedia>

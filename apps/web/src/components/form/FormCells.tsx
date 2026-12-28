@@ -119,7 +119,7 @@ export const DateCell = ({
   onChange: (value: string) => void;
   onClear?: () => void;
 }) => (
-  <Cell>
+  <Cell className="android:[--row-value:var(--section-label)]">
     <CellMedia>{icon}</CellMedia>
     <CellContent>
       <CellTitle>{label}</CellTitle>

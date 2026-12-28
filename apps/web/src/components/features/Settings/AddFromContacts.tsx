@@ -38,7 +38,7 @@ export default function AddFromContacts({
   return (
     <>
       <DrawerBody>
-        <Quote className="mx-4 mb-[22px]">
+        <Quote className="mx-(--page-x) mb-[22px]">
           Wanna bring those friends who refuse to open the mini app?
         </Quote>
         <Timeline className="pb-3">

@@ -132,7 +132,7 @@ export const CurrencyPicker = ({ params, close }: DrawerProps) => {
       {/* Keeps the drawer from jumping while the list is filtered. */}
       <div className="min-h-[560px]">
         <SearchInput
-          className="mx-4 mb-6"
+          className="mx-(--page-x) mb-6"
           placeholder="Search"
           aria-label="Search currencies"
           enterKeyHint="search"
@@ -221,7 +221,9 @@ export const CategoryPicker = ({ params, close }: DrawerProps) => {
       <DrawerBody>
         {params.includeNone === true && (
           <>
-            <SectionHeader className="mx-4">Uncategorized</SectionHeader>
+            <SectionHeader className="mx-(--page-x)">
+              Uncategorized
+            </SectionHeader>
             <TileGrid className="px-4 pb-5 pt-0">
               {tile({ id: "none", emoji: "❓", title: "Uncategorized" })}
             </TileGrid>

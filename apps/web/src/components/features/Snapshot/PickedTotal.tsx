@@ -68,7 +68,7 @@ const PickedTotal = ({
 
   return (
     // Sticks below Telegram's own buttons, and hides the rows under it.
-    <div className="bg-background after:from-background after:bg-linear-to-b sticky top-[calc(var(--inset-top,0px)-16px)] z-20 mb-2 px-4 pt-4 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:to-transparent">
+    <div className="bg-background after:from-background after:bg-linear-to-b px-(--page-x) sticky top-[calc(var(--inset-top,0px)-16px)] z-20 mb-2 pt-4 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:to-transparent">
       <div className="bg-card rounded-card px-4 py-3">
         <div className="flex items-baseline justify-between gap-3">
           {ready ? (

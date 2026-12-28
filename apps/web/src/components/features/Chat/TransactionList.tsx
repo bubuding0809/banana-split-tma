@@ -16,6 +16,7 @@ import {
   SectionContent,
   SectionHeader,
 } from "@repo/ui/components/section";
+import { getLook } from "@repo/ui/lib/platform";
 import { cn } from "@repo/ui/lib/utils";
 import { prefersCalm } from "@repo/wrapped/Banana";
 import { Thump } from "@repo/wrapped/Poof";
@@ -56,16 +57,18 @@ type ListItem =
       sameDay: boolean;
     };
 
-const ROW_HEIGHT = 66;
 /** What the spending bar and a snackbar cover at the bottom of the screen. */
 const COVERED = 140;
-const SIZES: Record<ListItem["type"], number> = {
-  loading: 6 * ROW_HEIGHT,
+/** First guesses. Every row is measured once it is on the page. */
+const sizes = (rowHeight: number): Record<ListItem["type"], number> => ({
+  loading: 6 * rowHeight,
   empty: 240,
   header: 31,
-  transaction: ROW_HEIGHT,
+  transaction: rowHeight,
   end: 120,
-};
+});
+/** The row height is also in TransactionRowSkeleton and `make-room`. */
+const SIZES = { ios: sizes(66), android: sizes(65) };
 
 interface TransactionListProps {
   ref?: Ref<TransactionListRef>;
@@ -129,7 +132,8 @@ const TransactionList = ({
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: (index) => SIZES[items[index]?.type ?? "transaction"],
+    estimateSize: (index) =>
+      SIZES[getLook()][items[index]?.type ?? "transaction"],
     overscan: 5,
     getItemKey: (index) => items[index]?.key ?? index,
     // React 19 warns about flushSync when the scroll observer reports during a
@@ -274,7 +278,7 @@ const TransactionList = ({
           <SectionHeader
             variant="title"
             className={cn(
-              "mx-4",
+              "mx-(--page-x)",
               // Goes with the only row of its month.
               isLeaving &&
                 groupedTransactions[item.monthKey].every(
@@ -361,8 +365,8 @@ const TransactionList = ({
                   <div
                     aria-hidden
                     className={cn(
-                      "pointer-events-none absolute inset-x-4 top-0 -z-10 motion-reduce:hidden",
-                      item.last ? "bottom-6" : "bottom-0"
+                      "inset-x-(--page-x) pointer-events-none absolute top-0 -z-10 motion-reduce:hidden",
+                      item.last ? "bottom-(--section-gap)" : "bottom-0"
                     )}
                   >
                     <Thump />
@@ -413,9 +417,9 @@ const TransactionItem = memo(
         data-transaction-id={transaction.id}
         inert={kind === "deleted"}
         className={cn(
-          "bg-card mx-4 overflow-hidden",
+          "bg-card mx-(--page-x) overflow-hidden",
           first && "rounded-t-card",
-          last && "rounded-b-card mb-6",
+          last && "rounded-b-card mb-(--section-gap)",
           kind === "new" &&
             "animate-land motion-reduce:animate-land-calm motion-safe:**:data-[slot=cell-media]:animate-hop",
           kind === "edited" && "animate-press motion-reduce:animate-land-calm",

@@ -65,6 +65,7 @@ export default function AppConnectionsSheet({
                     <Button
                       size="sm"
                       variant="glass"
+                      className="android:bg-muted"
                       aria-label={`Disconnect ${app.name}, ${added}`}
                       disabled={disconnecting}
                       onClick={() => onDisconnect(connection)}

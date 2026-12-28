@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@repo/ui/lib/utils";
 
 const cellVariants = cva(
-  "text-body relative flex min-h-13 w-full items-center text-left outline-none focus-visible:bg-press disabled:opacity-40 py-(--cell-py,15px) pr-4 pl-(--cell-pl,16px) data-selected:bg-primary/10",
+  "text-body relative flex min-h-(--cell-min-h,52px) w-full items-center text-left outline-none focus-visible:bg-press disabled:opacity-40 py-(--cell-py,15px) pr-(--cell-pr,16px) pl-(--cell-pl,16px) data-selected:bg-primary/10",
   {
     variants: {
       tone: {
@@ -66,12 +66,12 @@ function CellMedia({
         "flex flex-none",
         {
           avatar:
-            "w-[51px] self-start [&>svg]:mx-2 [&>svg]:my-2 [&>svg]:size-6",
+            "android:w-[54px] w-[51px] self-start [&>svg]:mx-2 [&>svg]:my-2 [&>svg]:size-6",
           // For a 52px avatar.
-          "avatar-lg": "w-16",
+          "avatar-lg": "android:w-[66px] w-16",
           emoji:
-            "-my-1 w-[45px] justify-center pr-[15px] text-[26px] leading-[30px]",
-          icon: "-my-1 w-[45px] [&>svg]:mx-[3px] [&>svg]:size-6",
+            "android:w-[47px] android:pr-[17px] -my-1 w-[45px] justify-center pr-[15px] text-[26px] leading-[30px]",
+          icon: "android:w-[47px] [&>svg]:mx-(--cell-icon-x,3px) -my-1 w-[45px] [&>svg]:size-6",
         }[variant],
         className
       )}
@@ -130,7 +130,10 @@ function CellDescription({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       data-slot="cell-description"
-      className={cn("text-callout text-muted-foreground", className)}
+      className={cn(
+        "text-callout text-muted-foreground android:text-footnote",
+        className
+      )}
       {...props}
     />
   );
@@ -166,7 +169,7 @@ function CellAction({ className, ...props }: ComponentProps<"span">) {
     <span
       data-slot="cell-action"
       className={cn(
-        "text-muted-foreground ml-3 flex min-w-0 max-w-[70%] flex-none items-center gap-1.5",
+        "text-row-value ml-3 flex min-w-0 max-w-[70%] flex-none items-center gap-1.5",
         className
       )}
       {...props}
@@ -183,7 +186,10 @@ function CellChevron({ className, ...props }: ComponentProps<"svg">) {
       height="12"
       viewBox="0 0 7 12"
       fill="none"
-      className={cn("text-chevron -mr-px ml-[13px] flex-none", className)}
+      className={cn(
+        "text-chevron android:hidden -mr-px ml-[13px] flex-none",
+        className
+      )}
       {...props}
     >
       <path

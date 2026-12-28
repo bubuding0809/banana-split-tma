@@ -84,7 +84,7 @@ const SnapshotPage = ({ chatId }: { chatId: number }) => {
           <div
             key={index}
             aria-busy
-            className="bg-card rounded-card mx-4 mb-3 p-4"
+            className="bg-card rounded-card mx-(--page-x) mb-3 p-4"
           >
             <Skeleton className="h-5 w-40" />
             <Skeleton className="mt-2 h-4 w-28" />

@@ -55,7 +55,7 @@ function AccordionContent({
     >
       <div
         className={cn(
-          "text-callout text-muted-foreground px-4 pb-[15px]",
+          "text-callout text-muted-foreground px-(--card-pad,16px) pb-[15px]",
           className
         )}
       >

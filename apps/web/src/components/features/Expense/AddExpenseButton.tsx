@@ -9,8 +9,9 @@ interface AddExpenseButtonProps {
 }
 
 const AddExpenseButton = ({ chatId, selectedTab }: AddExpenseButtonProps) => (
-  <div className="mx-4 mb-4 grid">
+  <div className="mx-(--page-x) mb-4 grid">
     <Link
+      data-slot="button"
       className={buttonVariants()}
       onClick={() => hapticFeedback.impactOccurred("light")}
       to="/chat/$chatId/add-expense"

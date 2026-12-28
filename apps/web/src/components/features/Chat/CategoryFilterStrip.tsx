@@ -65,7 +65,7 @@ const CategoryFilterStrip = ({
   });
 
   return (
-    <div className="mx-4 -mt-2 mb-3 flex items-center">
+    <div className="mx-(--page-x) -mt-2 mb-3 flex items-center">
       {selectedIds.length === 0 && (
         <Badge variant="muted" size="label" className="mr-1.5">
           All

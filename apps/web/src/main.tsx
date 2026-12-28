@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import { applyLook } from "./utils/look";
 import "./index.css";
 
 // Initialize eruda (mobile debugger) in development mode
@@ -11,6 +12,8 @@ if (process.env.NODE_ENV === "development") {
   };
   initEruda();
 }
+
+applyLook();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

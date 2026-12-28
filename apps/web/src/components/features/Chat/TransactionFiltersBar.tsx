@@ -53,7 +53,7 @@ const TransactionFiltersBar = ({
         scroll
         multiple
         aria-label="Filters"
-        className="px-4 pb-3 pt-0"
+        className="px-(--page-x) pb-3 pt-0"
         value={[
           ...(relatedOnly ? ["mine"] : []),
           ...(showPayments ? ["payments"] : []),

@@ -107,7 +107,7 @@ const AmountSection = ({
           </CellContent>
           <CellChevron />
         </Cell>
-        <Separator className="mx-4" />
+        <Separator className="android:ml-[21px] android:mr-0 mx-4" />
         <AmountInput
           ref={input}
           autoFocus={autoFocus}

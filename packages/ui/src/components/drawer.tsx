@@ -36,7 +36,7 @@ function Handle() {
     <div
       ref={ref}
       aria-hidden
-      className="bg-chevron mx-auto mt-[5px] h-[5px] w-9 flex-none rounded-full"
+      className="bg-chevron android:mt-2.5 android:h-1 mx-auto mt-[5px] h-[5px] w-9 flex-none rounded-full"
     />
   );
 }
@@ -57,7 +57,7 @@ function DrawerContent({
         <DrawerPrimitive.Popup
           data-slot="drawer-content"
           className={cn(
-            "bg-drawer text-foreground rounded-t-sheet ease-ios translate-y-(--drawer-swipe-movement-y,0px) duration-450 data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:duration-0 flex max-h-[88dvh] w-full max-w-[640px] flex-col overflow-hidden outline-none transition-[translate]",
+            "bg-drawer text-foreground rounded-t-sheet ease-ios android:ease-[cubic-bezier(0.23,1,0.32,1)] android:duration-400 android:data-swiping:duration-0 translate-y-(--drawer-swipe-movement-y,0px) duration-450 data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:duration-0 flex max-h-[88dvh] w-full max-w-[640px] flex-col overflow-hidden outline-none transition-[translate]",
             className
           )}
           {...props}
@@ -70,7 +70,10 @@ function DrawerContent({
   );
 }
 
-/** Title in the middle, close button on the left, optional action on the right. */
+/**
+ * Title in the middle, close button on the left, optional action on the right.
+ * On Android the title is on the left and the close button comes last.
+ */
 function DrawerHeader({
   className,
   children,
@@ -85,17 +88,24 @@ function DrawerHeader({
     <div
       data-slot="drawer-header"
       className={cn(
-        "grid flex-none grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 pb-4 pt-1.5",
+        "android:grid-cols-[minmax(0,1fr)_auto_auto] android:pl-[21px] android:pr-3 android:pt-2 android:pb-3 grid flex-none grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 pb-4 pt-1.5",
         className
       )}
       {...props}
     >
       <DrawerPrimitive.Close
-        render={<Button variant="glass" size="icon" aria-label={closeLabel} />}
+        render={
+          <Button
+            variant="glass"
+            size="icon"
+            aria-label={closeLabel}
+            className="android:order-last android:bg-transparent android:text-muted-foreground"
+          />
+        }
       >
         <XIcon className="size-[22px]" />
       </DrawerPrimitive.Close>
-      <div className="min-w-0 text-center">{children}</div>
+      <div className="android:text-left min-w-0 text-center">{children}</div>
       <div className="flex justify-end">{action}</div>
     </div>
   );
@@ -108,7 +118,10 @@ function DrawerTitle({
   return (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
-      className={cn("text-body truncate font-semibold", className)}
+      className={cn(
+        "text-body android:text-heading truncate font-semibold",
+        className
+      )}
       {...props}
     />
   );
@@ -150,7 +163,7 @@ function DrawerFooter({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="drawer-footer"
       className={cn(
-        "grid flex-none gap-2.5 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3",
+        "px-(--page-x) grid flex-none gap-2.5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3",
         className
       )}
       {...props}

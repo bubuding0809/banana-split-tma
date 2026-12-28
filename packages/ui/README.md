@@ -1,6 +1,6 @@
 # @repo/ui
 
-Components that look like native Telegram for iOS. shadcn-style: small parts you compose, Base UI for behavior, Tailwind v4 for styling.
+Components that look like native Telegram for iOS or Android. shadcn-style: small parts you compose, Base UI for behavior, Tailwind v4 for styling.
 
 `pnpm --filter ui-gallery dev` opens the docs site (http://127.0.0.1:5180) and the gallery (`/gallery.html`). Merging to main puts both on https://bubuding0809.github.io/banana-split-tma/ through `docs.yml`.
 
@@ -43,6 +43,12 @@ import { Section, SectionContent } from "@repo/ui/components/section";
   </SectionContent>
 </Section>;
 ```
+
+## The two looks
+
+`setLook("android")` from `lib/platform` puts `data-platform="android"` on `<html>`. Without it, everything has the iOS look. Android sizes are tokens in `globals.css` where a screen may override them, and `android:` classes in the component otherwise. Every new component needs both: add the Android numbers to `apps/ui-gallery/e2e/android.spec.ts`, and check them in the gallery with the phone button or `?platform=android`.
+
+The numbers come from reading Telegram's Android source. It is GPL, so take measurements only, never code, icons or images.
 
 ## Coming from telegram-ui
 

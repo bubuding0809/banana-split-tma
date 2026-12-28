@@ -39,7 +39,7 @@ export default function SwitchRow({
       </CellContent>
       <CellAction>
         {loading ? (
-          <Skeleton className="-my-[3px] h-7 w-[63px] rounded-full" />
+          <Skeleton className="android:my-0 android:h-5 android:w-[37px] -my-[3px] h-7 w-[63px] rounded-full" />
         ) : (
           <Switch
             checked={checked}

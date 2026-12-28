@@ -2,6 +2,11 @@
 @import "@repo/ui/globals.css";
 @source "../../../packages/wrapped/src";
 
+/* A transaction row. TransactionList has the same number. */
+[data-platform="android"] {
+  --row-height: 65px;
+}
+
 .mobile-body {
   overflow: hidden;
   height: 100vh;
@@ -161,7 +166,7 @@
 /* Not `transform`, which is where the list puts a row. */
 @keyframes make-room {
   from {
-    translate: 0 -66px;
+    translate: 0 calc(-1 * var(--row-height, 66px));
   }
 }
 /* Up from behind the row, a look around, and down again. */

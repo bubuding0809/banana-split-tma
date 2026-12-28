@@ -40,7 +40,7 @@ export const Summary = ({
   amount?: string;
   caption: string;
 }) => (
-  <div className="mx-4 mb-5 flex flex-col items-center text-center">
+  <div className="mx-(--page-x) mb-5 flex flex-col items-center text-center">
     {picture}
     <h2 className="text-heading wrap-anywhere mt-3 font-semibold">{title}</h2>
     {amount && (

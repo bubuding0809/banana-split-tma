@@ -219,7 +219,7 @@ function BlockedState({
     <>
       <DrawerBody>
         <MemberHero member={member} />
-        <Quote variant="destructive" className="mx-4 mb-4">
+        <Quote variant="destructive" className="mx-(--page-x) mb-4">
           {subject} {verbHas} outstanding balances in this group. Settle up
           before {isYou ? "leaving" : "removing them"}.
         </Quote>
@@ -281,7 +281,7 @@ function ClearState({
     <>
       <DrawerBody>
         <MemberHero member={member} />
-        <Quote className="mx-4 mb-[22px]">
+        <Quote className="mx-(--page-x) mb-[22px]">
           {isYou
             ? "Here's what happens when you leave the group."
             : "Here's what happens when you remove them."}

@@ -205,7 +205,7 @@ const ViewTabs = ({
       <TabsList
         aria-label="View"
         variant="solid"
-        className="sticky top-2 z-10 mx-4 mb-5"
+        className="mx-(--page-x) sticky top-2 z-10 mb-5"
       >
         {tabs.map(({ value, label }) => (
           <TabsTrigger key={value} value={value} className="flex-1">
@@ -256,7 +256,7 @@ export const Home = () => {
           <SnapshotsRow id="me" />
         </SectionContent>
       </Section>
-      <div className="mx-4 mb-5 grid">
+      <div className="mx-(--page-x) mb-5 grid">
         <Button onClick={() => push("add-expense", { id: "me" })}>
           <PlusIcon className="size-[22px]" strokeWidth={2.4} />
           Add expense
@@ -403,7 +403,7 @@ const ConvertCurrencies = () => {
               </Section>
             ) : (
               <>
-                <Quote className="mx-4 mb-5">
+                <Quote className="mx-(--page-x) mb-5">
                   Select a foreign currency to convert, then choose which
                   currency to convert it to
                 </Quote>
@@ -537,7 +537,7 @@ export const Group = () => {
           </Cell>
         </SectionContent>
       </Section>
-      <div className="mx-4 mb-5 grid grid-cols-2 gap-2.5">
+      <div className="mx-(--page-x) mb-5 grid grid-cols-2 gap-2.5">
         <Button
           variant="secondary"
           onClick={() => push("record-payment", { group: GROUP.id })}

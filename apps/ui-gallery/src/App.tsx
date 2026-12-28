@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { ChevronLeftIcon, MoonIcon, SunIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  MoonIcon,
+  SmartphoneIcon,
+  SunIcon,
+} from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
@@ -14,6 +19,7 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
+import { getLook, setLook } from "@repo/ui/lib/platform";
 import { AREAS } from "./blocks";
 import { BlockApp } from "./blocks/shell";
 import { GROUPS } from "./pages";
@@ -48,6 +54,9 @@ const App = () => {
   const [dark, setDark] = useState(
     () => new URLSearchParams(location.search).get("theme") !== "light"
   );
+
+  const [look, setLookState] = useState(getLook);
+  const otherLook = look === "ios" ? "android" : "ios";
 
   useEffect(() => {
     const onHashChange = () => {
@@ -105,7 +114,17 @@ const App = () => {
               <ChevronLeftIcon className="size-[26px]" />
             </Button>
           ) : (
-            <span />
+            <Button
+              variant="glass"
+              size="icon"
+              aria-label={`Use ${otherLook === "ios" ? "iOS" : "Android"} look`}
+              onClick={() => {
+                setLook(otherLook);
+                setLookState(otherLook);
+              }}
+            >
+              <SmartphoneIcon className="size-[22px]" />
+            </Button>
           )}
           <h1 className="text-body truncate text-center font-semibold">
             {demo?.title ?? "UI gallery"}

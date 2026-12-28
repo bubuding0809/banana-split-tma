@@ -19,11 +19,18 @@ const iconTileVariants = cva(
       },
       size: {
         sm: "size-6 [&>svg]:size-3.5",
-        default: "size-[30px] [&>svg]:size-[19px]",
+        default: "size-(--icon-tile,30px) [&>svg]:size-[19px]",
         lg: "size-10 [&>svg]:size-6",
       },
       shape: { square: "rounded-[8px]", round: "rounded-full" },
     },
+    compoundVariants: [
+      {
+        size: "default",
+        shape: "square",
+        className: "rounded-(--icon-tile-radius,8px)",
+      },
+    ],
     defaultVariants: { color: "blue", size: "default", shape: "square" },
   }
 );
@@ -43,6 +50,7 @@ function IconTile({
   return (
     <span
       data-slot="icon-tile"
+      data-shape={shape ?? "square"}
       className={cn(iconTileVariants({ color, size, shape }), className)}
       {...props}
     />

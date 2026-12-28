@@ -1,3 +1,5 @@
+import type { Look } from "./platform";
+
 /**
  * The colors Telegram gives a Mini App. Accepts `themeParams.state` from
  * `@telegram-apps/sdk-react`, without depending on the SDK.
@@ -40,7 +42,8 @@ export const isDarkColor = (hex: string) =>
  * native default from globals.css applies.
  */
 export const telegramThemeVars = (
-  colors: TelegramThemeColors
+  colors: TelegramThemeColors,
+  look: Look = "ios"
 ): Record<string, string> => {
   const vars: Record<string, string> = {};
   const set = (name: string, ...candidates: (string | undefined)[]) => {
@@ -70,7 +73,12 @@ export const telegramThemeVars = (
   set("--primary-foreground", colors.buttonTextColor);
   set("--destructive", colors.destructiveTextColor);
   set("--border", colors.sectionSeparatorColor);
-  set("--section-label", colors.sectionHeaderTextColor, colors.hintColor);
+  set(
+    "--section-label",
+    colors.sectionHeaderTextColor,
+    look === "android" ? colors.accentTextColor : undefined,
+    colors.hintColor
+  );
 
   if (vars["--background"]) vars["--drawer"] = vars["--background"];
   const surface = vars["--card"];
