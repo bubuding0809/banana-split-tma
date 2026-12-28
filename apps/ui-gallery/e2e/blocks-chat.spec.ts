@@ -112,7 +112,9 @@ test("transactions: delete an expense", async ({ page }) => {
   await openTransactions(page);
   await button(page, /Ramen dinner/).click();
   const drawer = page.getByRole("dialog", { name: "Expense" });
-  await expect(drawer.getByText("You owe $24.50")).toBeVisible();
+  await expect(drawer.getByText("Your share")).toBeVisible();
+  // Your share, and one for each person.
+  await expect(drawer.getByText("$24.50")).toHaveCount(5);
   await drawer.getByRole("button", { name: "Delete" }).click();
   await page
     .getByRole("alertdialog")

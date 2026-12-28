@@ -9,16 +9,13 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
   CellAction,
   CellAside,
   CellContent,
-  CellDescription,
   CellMedia,
-  CellTitle,
 } from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { EmojiTile } from "@repo/ui/components/emoji-tile";
@@ -31,9 +28,17 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import { cn } from "@repo/ui/lib/utils";
 import { category, fmt, MEMBERS, person } from "./data";
-import { Errors, Face, RepeatCells, ScheduleCells } from "./expense-fields";
+import {
+  BigEmoji,
+  HalvesCard,
+  PersonHalf,
+  ScheduleCard,
+  SplitList,
+  StakeHalf,
+  Summary,
+} from "./details-parts";
+import { Errors, RepeatCells } from "./expense-fields";
 import {
   allocate,
   currencyOf,
@@ -42,17 +47,16 @@ import {
   fromKey,
   longDate,
   nextUpcoming,
-  PRESET_LABEL,
   type Recurrence,
   recurrenceError,
   removeTemplate,
+  repeatLabel,
   shortDate,
   sortDays,
   type Template,
   templates,
   toMinor,
   toSchedule,
-  UNIT,
   useStore,
 } from "./expense-lib";
 import { NativeButtons, type Params, useNav } from "./shell";
@@ -140,7 +144,7 @@ export const RecurringList = () => {
           <NothingHere title="No recurring expenses yet." />
         )}
         {list.map((template) => {
-          const { id, anchor, endDate, frequency, interval } = template;
+          const { id, anchor, endDate } = template;
           const next = nextUpcoming(fromKey(anchor), template);
           const ended = endDate && next > new Date(`${endDate}T23:59:59`);
           return (
@@ -157,9 +161,7 @@ export const RecurringList = () => {
                   >
                     <RepeatIcon strokeWidth={2.8} />
                   </IconTile>
-                  {interval === 1
-                    ? PRESET_LABEL[frequency]
-                    : `Every ${interval} ${UNIT[frequency]}s`}
+                  {repeatLabel(template)}
                 </span>
                 <span className="text-muted-foreground">
                   {ended
@@ -200,112 +202,42 @@ export const RecurringDetails = ({
       </DrawerBody>
     );
 
-  const { amount, currency, payer, splitMode } = template;
+  const { amount, currency, payer, splitMode, splits } = template;
   const { emoji, title: categoryTitle } = category(template.cat);
-  const repeat =
-    template.interval === 1 ? PRESET_LABEL[template.frequency] : "Custom";
   const people = MEMBERS.filter(({ id }) => template.participants.includes(id));
   const parts = allocate(
     toMinor(amount, currency),
-    people.map(() => 1)
+    people.map(({ id }) => (splitMode === "EQUAL" ? 1 : (splits?.[id] ?? 0)))
   );
+  const start = fromKey(template.anchor);
   return (
     <>
       <DrawerBody>
-        <div className="mb-3.5 text-center">
-          <Badge variant="info" size="label">
-            ↻ {repeat}
-          </Badge>
-        </div>
-        <Section>
-          <SectionHeader>What was this for?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <EmojiTile>{emoji}</EmojiTile>
-              </CellMedia>
-              <CellContent>
-                <CellTitle className="whitespace-normal">
-                  {template.title}
-                </CellTitle>
-                <CellDescription>{categoryTitle}</CellDescription>
-              </CellContent>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Who paid for this?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <Face person={person(payer)} />
-              </CellMedia>
-              <CellContent>
-                <CellTitle>
-                  <Spender template={template} />
-                </CellTitle>
-                <CellDescription>
-                  Started {longDate(fromKey(template.anchor))}
-                </CellDescription>
-              </CellContent>
-              <CellAside>
-                <span className="font-semibold">{fmt(amount, currency)}</span>
-                <span className="text-footnote text-muted-foreground">
-                  Each time
-                </span>
-              </CellAside>
-            </Cell>
-          </SectionContent>
-        </Section>
-        {splitMode === "EQUAL" && (
-          <Section>
-            <SectionHeader>Split amounts</SectionHeader>
-            <SectionContent>
-              {people.map((member, index) => {
-                const isMe = member.id === "me";
-                return (
-                  <Cell key={member.id}>
-                    <CellMedia variant="avatar">
-                      <Face person={member} size={32} />
-                    </CellMedia>
-                    <CellContent className={cn(isMe && "text-primary")}>
-                      <CellTitle>{member.name}</CellTitle>
-                    </CellContent>
-                    <CellAside
-                      className={cn(
-                        "font-semibold",
-                        isMe && payer !== "me" && "text-destructive"
-                      )}
-                    >
-                      {fmtMinor(parts[index] ?? 0, currency)}
-                    </CellAside>
-                  </Cell>
-                );
-              })}
-            </SectionContent>
-          </Section>
-        )}
-        <Section>
-          <SectionHeader>How is this expense split?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellContent>
-                <CellTitle>Split Method</CellTitle>
-              </CellContent>
-              <CellAction>{SPLIT_METHOD[splitMode]}</CellAction>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Schedule</SectionHeader>
-          <SectionContent>
-            <ScheduleCells
-              schedule={template}
-              label={repeat}
-              endDate={template.endDate}
-            />
-          </SectionContent>
-        </Section>
+        <Summary
+          picture={<BigEmoji>{emoji}</BigEmoji>}
+          title={template.title}
+          amount={fmt(amount, currency)}
+          caption={`${categoryTitle} · ${start > new Date() ? "Starts" : "Since"} ${longDate(start)}`}
+        />
+        <ScheduleCard schedule={template} />
+        <HalvesCard>
+          <PersonHalf label="Paid by" id={payer} />
+          <StakeHalf
+            repeats
+            payer={payer}
+            shares={Object.fromEntries(
+              people.map(({ id }, index) => [id, parts[index] ?? 0])
+            )}
+            format={(minor) => fmtMinor(minor, currency)}
+          />
+        </HalvesCard>
+        <SplitList
+          mode={splitMode}
+          people={people.map(({ id }, index) => ({
+            id,
+            amount: fmtMinor(parts[index] ?? 0, currency),
+          }))}
+        />
       </DrawerBody>
       <DrawerFooter className="grid-cols-2">
         <Button variant="destructive-secondary" onClick={() => setAsking(true)}>
@@ -333,7 +265,6 @@ export const RecurringDetails = ({
   );
 };
 
-const SPLIT_LABEL = { ...SPLIT_METHOD, EQUAL: "Equal split" };
 const recurrenceOf = (template: Template): Recurrence => ({
   preset: template.interval === 1 ? template.frequency : "CUSTOM",
   customFrequency: template.frequency,
@@ -385,7 +316,7 @@ export const EditRecurring = ({ params }: { params: Params }) => {
         <SectionContent>
           <TemplateCell template={template}>
             <CellAction className="text-footnote">
-              {SPLIT_LABEL[template.splitMode]}
+              {SPLIT_METHOD[template.splitMode]}
             </CellAction>
           </TemplateCell>
         </SectionContent>

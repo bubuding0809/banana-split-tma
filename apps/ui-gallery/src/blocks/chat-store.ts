@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { SplitMode } from "./expense-lib";
 import { CURRENCIES, EXPENSES, fmt, GROUPS, MEMBERS } from "./data";
 
 /** In-memory ledger. Every balance is derived from it, so totals always add up. */
@@ -16,7 +17,7 @@ export interface ExpenseTx extends Entry {
   cat: string | null;
   payer: string;
   shares: Record<string, number>;
-  split: string;
+  split: SplitMode;
   recurring?: boolean;
 }
 export interface SettlementTx extends Entry {
@@ -88,10 +89,10 @@ const round = (amount: number, currency = BASE) =>
   currency === "JPY" ? Math.round(amount) : Math.round(amount * 100) / 100;
 
 const TODAY = "2026-12-14";
-const SPLIT: Record<string, string> = {
-  Equally: "Split equally",
-  Shares: "Split by shares",
-  Exact: "Split exactly",
+const SPLIT: Record<string, SplitMode> = {
+  Equally: "EQUAL",
+  Shares: "SHARES",
+  Exact: "EXACT",
 };
 const equal = (amount: number, who = MEMBERS.map(({ id }) => id)) =>
   Object.fromEntries(who.map((id) => [id, amount / who.length]));
@@ -115,7 +116,7 @@ const makeExpense = (
 ): ExpenseTx => ({
   type: "expense",
   created: fields.date,
-  split: "Split equally",
+  split: "EQUAL",
   ...fields,
 });
 const personal = (
@@ -614,15 +615,12 @@ export const monthShort = (key: string) =>
   formatDate(`${key}-01`, { month: "short", year: "numeric" });
 export const dayJump = (date: string) =>
   formatDate(date, { weekday: "short", month: "short", day: "numeric" });
-export const dayFull = (date: string) =>
-  `${at(date).getDate()} ${monthShort(date.slice(0, 7))}`;
 export const dayShort = (date: string) => {
   const day = at(date).getDate();
   const suffix =
     day > 10 && day < 14 ? "th" : (["th", "st", "nd", "rd"][day % 10] ?? "th");
   return `${day}${suffix} ${formatDate(date, { month: "short" })}`;
 };
-export const weekday = (date: string) => formatDate(date, { weekday: "long" });
 export const orBase = (amount: number, currency: string) =>
   `or ${fmt(toBase(amount, currency))}`;
 

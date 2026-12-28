@@ -12,7 +12,6 @@ import {
   DollarSignIcon,
   LinkIcon,
   PencilIcon,
-  RepeatIcon,
 } from "lucide-react";
 import {
   Accordion,
@@ -30,7 +29,6 @@ import {
   CellChevron,
   CellContent,
   CellCaption,
-  CellLabel,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
@@ -68,7 +66,6 @@ import {
   chatName,
   counterparties,
   currencyName,
-  dayFull,
   dayJump,
   type Filters,
   flag,
@@ -87,9 +84,20 @@ import {
   update,
   useChat,
   visibleMonths,
-  weekday,
 } from "./chat-store";
 import { fmt, person } from "./data";
+import {
+  BigEmoji,
+  HalvesCard,
+  MovePicture,
+  NoteCard,
+  PersonHalf,
+  SplitList,
+  StakeHalf,
+  Summary,
+  ScheduleCard,
+} from "./details-parts";
+import { findTemplate, fromKey, longDate } from "./expense-lib";
 import { type Params, useNav } from "./shell";
 
 interface DrawerProps {
@@ -658,87 +666,6 @@ const DeleteButton = ({
   );
 };
 
-const StatusPill = ({
-  variant = "muted",
-  children,
-}: {
-  variant?: "muted" | "destructive" | "success";
-  children: ReactNode;
-}) => (
-  <div className="mx-4 mb-[18px] flex justify-center">
-    <Badge variant={variant} size="lg">
-      {children}
-    </Badge>
-  </div>
-);
-
-const TextSection = ({
-  title,
-  children,
-}: {
-  title: string;
-  children: string;
-}) => (
-  <Section>
-    <SectionHeader>{title}</SectionHeader>
-    <SectionContent>
-      <Cell>
-        <CellContent>
-          <CellTitle wrap>{children}</CellTitle>
-        </CellContent>
-      </Cell>
-    </SectionContent>
-  </Section>
-);
-
-const InfoCell = ({
-  icon,
-  title,
-  value,
-  muted,
-}: {
-  icon?: ReactNode;
-  title: string;
-  value: string;
-  muted?: boolean;
-}) => (
-  <Cell>
-    {icon !== undefined && (
-      <CellMedia className="text-primary">{icon}</CellMedia>
-    )}
-    <CellContent>
-      <CellTitle className={cn(muted && "text-muted-foreground")}>
-        {title}
-      </CellTitle>
-    </CellContent>
-    <CellAction>{value}</CellAction>
-  </Cell>
-);
-
-const PersonAmount = ({
-  id,
-  amount,
-  className,
-}: {
-  id: string;
-  amount: string;
-  className?: string;
-}) => (
-  <Cell>
-    <CellMedia>
-      <Face id={id} size={30} />
-    </CellMedia>
-    <CellContent>
-      <CellTitle className={cn(id === "me" && "text-primary font-semibold")}>
-        {person(id).name}
-      </CellTitle>
-    </CellContent>
-    <CellAside>
-      <span className={cn("font-semibold", className)}>{amount}</span>
-    </CellAside>
-  </Cell>
-);
-
 const NotFound = ({ children }: { children: string }) => (
   <DrawerBody>
     <Nothing>{children}</Nothing>
@@ -750,110 +677,40 @@ export const ExpenseDetails = ({ params, close }: DrawerProps) => {
   const expense = useTransaction(params, "expense", "e1");
   if (!expense) return <NotFound>Expense not found</NotFound>;
 
-  const { payer, shares, currency, date } = expense;
-  const mine = shares.me;
-  const lent = Object.entries(shares).reduce(
-    (sum, [who, share]) => (who === "me" ? sum : sum + share),
-    0
-  );
+  const { payer, shares, currency } = expense;
   const { emoji, title: categoryTitle } = categoryOf(expense.cat);
+  const schedule = expense.recurring && findTemplate(expense.id);
   return (
     <>
       <DrawerBody>
-        {payer === "me" ? (
-          lent < 0.01 ? (
-            <StatusPill>✅ Even</StatusPill>
-          ) : (
-            <StatusPill variant="success">
-              💸 You&apos;re owed {fmt(lent, currency)}
-            </StatusPill>
-          )
-        ) : mine === undefined ? (
-          <StatusPill>🤷‍♂️ Not involved</StatusPill>
-        ) : (
-          <StatusPill variant="destructive">
-            🚨 You owe {fmt(mine, currency)}
-          </StatusPill>
-        )}
-        <Section>
-          <SectionHeader>What was this for?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <EmojiTile>{emoji}</EmojiTile>
-              </CellMedia>
-              <CellContent>
-                <CellTitle wrap>{expense.title}</CellTitle>
-                <CellCaption>{categoryTitle}</CellCaption>
-              </CellContent>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Who paid for this?</SectionHeader>
-          <SectionContent>
-            <PersonRow
-              media={<Face id={payer} />}
-              top={dayFull(date)}
-              title={
-                <span className={cn(payer === "me" && "text-primary")}>
-                  {person(payer).name} spent
-                </span>
-              }
-              aside={<Total>{fmt(expense.amount, currency)}</Total>}
-            />
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Split amounts</SectionHeader>
-          <SectionContent>
-            {Object.entries(shares)
-              .sort(([a], [b]) => Number(b === "me") - Number(a === "me"))
-              .map(([who, share]) => (
-                <PersonAmount
-                  key={who}
-                  id={who}
-                  amount={fmt(share, currency)}
-                  className={cn(who === "me" && "text-destructive")}
-                />
-              ))}
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>How was this expense split?</SectionHeader>
-          <SectionContent>
-            <InfoCell title="Split Method" value={expense.split} />
-          </SectionContent>
-        </Section>
-        {expense.recurring && (
-          <Section>
-            <SectionHeader>Schedule</SectionHeader>
-            <SectionContent>
-              <InfoCell
-                icon={<RepeatIcon strokeWidth={1.8} />}
-                title="Repeat"
-                value="Weekly"
-              />
-              <InfoCell icon={null} title="Every" value={weekday(date)} muted />
-              <InfoCell
-                icon={<CalendarIcon strokeWidth={1.8} />}
-                title="End Date"
-                value="Never"
-              />
-              <Cell
-                tone="primary"
-                render={tap(() => {
-                  close();
-                  push("edit-recurring", { id: expense.id });
-                })}
-              >
-                <CellContent>
-                  <CellTitle>Manage schedule</CellTitle>
-                </CellContent>
-                <CellChevron />
-              </Cell>
-            </SectionContent>
-          </Section>
+        <Summary
+          picture={<BigEmoji>{emoji}</BigEmoji>}
+          title={expense.title}
+          amount={fmt(expense.amount, currency)}
+          caption={`${categoryTitle} · ${longDate(fromKey(expense.date))}`}
+        />
+        <HalvesCard>
+          <PersonHalf label="Paid by" id={payer} />
+          <StakeHalf
+            payer={payer}
+            shares={shares}
+            format={(amount) => fmt(amount, currency)}
+          />
+        </HalvesCard>
+        <SplitList
+          mode={expense.split}
+          people={Object.entries(shares)
+            .sort(([a], [b]) => Number(b === "me") - Number(a === "me"))
+            .map(([id, share]) => ({ id, amount: fmt(share, currency) }))}
+        />
+        {schedule && (
+          <ScheduleCard
+            schedule={schedule}
+            onManage={() => {
+              close();
+              push("edit-recurring", { id: expense.id });
+            }}
+          />
         )}
       </DrawerBody>
       <DrawerFooter className="grid-cols-2">
@@ -881,43 +738,25 @@ export const SettlementDetails = ({ params, close }: DrawerProps) => {
   if (!payment) return <NotFound>Payment not found</NotFound>;
 
   const { from, to, note } = payment;
-  const amount = fmt(payment.amount, payment.currency);
   return (
     <>
       <DrawerBody>
-        {from === "me" ? (
-          <StatusPill variant="destructive">📤 You sent {amount}</StatusPill>
-        ) : to === "me" ? (
-          <StatusPill variant="success">📥 You received {amount}</StatusPill>
-        ) : (
-          <StatusPill>🤷 Not involved</StatusPill>
-        )}
-        {note && (
-          <TextSection title="What was this settlement for?">
-            {note}
-          </TextSection>
-        )}
-        <Section>
-          <SectionHeader>Who paid?</SectionHeader>
-          <SectionContent>
-            <PersonRow
-              media={<Face id={from} />}
-              top={dayFull(payment.created)}
-              title={
-                <span className={cn(from === "me" && "text-primary")}>
-                  {person(from).name} paid
-                </span>
-              }
-              aside={<Total>{amount}</Total>}
-            />
-          </SectionContent>
-        </Section>
-        <Section className="mb-3">
-          <SectionHeader>Who received?</SectionHeader>
-          <SectionContent>
-            <PersonAmount id={to} amount={amount} className="text-success" />
-          </SectionContent>
-        </Section>
+        <Summary
+          picture={
+            <div className="flex items-center gap-4">
+              <Face id={from} size={64} />
+              <ArrowRightIcon
+                aria-hidden
+                className="text-muted-foreground size-6"
+              />
+              <Face id={to} size={64} />
+            </div>
+          }
+          title={`${firstName(from)} paid ${to === "me" ? "you" : firstName(to)}`}
+          amount={fmt(payment.amount, payment.currency)}
+          caption={longDate(fromKey(payment.date))}
+        />
+        {note && <NoteCard>{note}</NoteCard>}
       </DrawerBody>
       <DrawerFooter>
         <DeleteButton
@@ -943,65 +782,22 @@ export const TransferDetails = ({ params, close }: DrawerProps) => {
   return (
     <>
       <DrawerBody>
-        <StatusPill>
-          {debtor === "me"
-            ? "🫵 Your debt was moved"
-            : creditor === "me"
-              ? "🫰 Owed to you, moved"
-              : direction === "out"
-                ? "📤 Transferred out"
-                : "📥 Transferred in"}
-        </StatusPill>
-        {note && (
-          <TextSection title="What was this transfer for?">{note}</TextSection>
-        )}
-        <Section>
-          <SectionHeader>Movement</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellContent>
-                <CellLabel>From</CellLabel>
-                <CellTitle>{chatName(source)}</CellTitle>
-              </CellContent>
-              <CellAction className="text-success">− debt removed</CellAction>
-            </Cell>
-            <Cell>
-              <CellContent>
-                <CellLabel>To</CellLabel>
-                <CellTitle>{chatName(target)}</CellTitle>
-              </CellContent>
-              <CellAction className="text-destructive">+ debt added</CellAction>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Who owes whom</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <Face id={debtor} />
-              </CellMedia>
-              <CellContent>
-                <CellTitle className="font-semibold">
-                  {person(debtor).name}
-                </CellTitle>
-                <CellCaption className="flex items-center gap-1">
-                  <ArrowRightIcon aria-label="owes" className="size-3.5" />
-                  {creditor === "me" ? "you" : person(creditor).name}
-                </CellCaption>
-              </CellContent>
-              <Total label="Amount">
-                {fmt(transfer.amount, transfer.currency)}
-              </Total>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section className="mb-3">
-          <SectionHeader>Details</SectionHeader>
-          <SectionContent>
-            <InfoCell title="Date" value={dayFull(transfer.date)} />
-          </SectionContent>
-        </Section>
+        <Summary
+          picture={
+            <MovePicture
+              from={source}
+              to={target}
+              amount={fmt(transfer.amount, transfer.currency)}
+            />
+          }
+          title={`Moved to ${chatName(target)}`}
+          caption={longDate(fromKey(transfer.date))}
+        />
+        <HalvesCard>
+          <PersonHalf label="Owed by" id={debtor} />
+          <PersonHalf label="Owed to" id={creditor} />
+        </HalvesCard>
+        {note && <NoteCard>{note}</NoteCard>}
       </DrawerBody>
       <DrawerFooter>
         <DeleteButton
