@@ -21,6 +21,7 @@ function makeCtx(update: Record<string, unknown>, extra = {}) {
     me: { id: 999, username: "testbot", is_bot: true },
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     trpc: {
+      user: { setBotCanMessage: vi.fn().mockResolvedValue(undefined) },
       chat: {
         getChat: vi.fn(),
         createChat: vi.fn().mockResolvedValue({}),
@@ -84,6 +85,31 @@ function reAddCtx(currentTitle: string, storedTitle: string) {
 describe("bot_events", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    ["kicked", false],
+    ["member", true],
+  ])("remembers a block and an unblock: %s", async (status, can) => {
+    const chat = { id: 7, type: "private", first_name: "A" };
+    const myChatMember = {
+      chat,
+      from: { id: 7, is_bot: false, first_name: "A" },
+      date: 0,
+      old_chat_member: { status: "left", user: { id: 999 } },
+      new_chat_member: { status, user: { id: 999 } },
+    };
+    const ctx = makeCtx(
+      { my_chat_member: myChatMember },
+      { chat, myChatMember }
+    );
+    await botEventsFeature.middleware()(ctx, async () => {});
+    expect(ctx.trpc.user.setBotCanMessage).toHaveBeenCalledWith({
+      userId: 7,
+      can,
+    });
+    expect(ctx.reply).not.toHaveBeenCalled();
+    expect(ctx.trpc.chat.createChat).not.toHaveBeenCalled();
   });
 
   describe("new_chat_title", () => {

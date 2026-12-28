@@ -96,6 +96,7 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
             updatedAt: new Date(),
             phoneNumber: null,
             phoneNumberRequested: false,
+            botCanMessage: null,
           });
         }
       } else if (debt.fromUserId === userId) {
@@ -113,6 +114,7 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
             updatedAt: new Date(),
             phoneNumber: null,
             phoneNumberRequested: false,
+            botCanMessage: null,
           });
         }
       }

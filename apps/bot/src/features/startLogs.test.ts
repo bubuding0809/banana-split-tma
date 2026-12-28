@@ -13,10 +13,10 @@ vi.mock("../env.js", () => ({
 const { userFeature } = await import("./user.js");
 
 /** Somebody sends /start with something after it. Returns what was logged. */
-async function start(arg: string) {
+async function start(arg: string, { type = "private", known = true } = {}) {
   const text = `/start ${arg}`;
   const from = { id: 7, is_bot: false, first_name: "A" };
-  const chat = { id: 7, type: "private", first_name: "A" };
+  const chat = { id: type === "private" ? 7 : -5, type, first_name: "A" };
   const message = {
     message_id: 1,
     date: 0,
@@ -36,7 +36,15 @@ async function start(arg: string) {
     session: {} as { addMemberGroupId?: string },
     log,
     entities: () => [{ ...message.entities[0], text: "/start" }],
-    trpc: { user: { getUser: vi.fn().mockResolvedValue({}) } },
+    trpc: {
+      user: {
+        getUser: known
+          ? vi.fn().mockResolvedValue({})
+          : vi.fn().mockRejectedValue({ code: "NOT_FOUND" }),
+        createUser: vi.fn().mockResolvedValue({}),
+        setBotCanMessage: vi.fn().mockResolvedValue(undefined),
+      },
+    },
     api: {
       getChat: vi.fn().mockResolvedValue({ title: "Trip" }),
       editMessageText: vi.fn().mockResolvedValue(true),
@@ -52,6 +60,7 @@ async function start(arg: string) {
     begin: begin?.[0],
     all: JSON.stringify(Object.values(log).map((fn) => fn.mock.calls)),
     session: ctx.session,
+    user: ctx.trpc.user,
   };
 }
 
@@ -70,5 +79,30 @@ describe("logs of /start", () => {
     const { begin, session } = await start("ADD_MEMBER-100123");
     expect(begin).toEqual({ start_arg: "ADD_MEMBER", group_id: "-100123" });
     expect(session.addMemberGroupId).toBe("-100123");
+  });
+});
+
+describe("/start remembers that the bot can message them", () => {
+  it.each(["", "register", "ADD_MEMBER-100123"])(
+    "when they are saved already: %s",
+    async (arg) => {
+      const { user } = await start(arg);
+      expect(user.setBotCanMessage).toHaveBeenCalledWith({
+        userId: 7,
+        can: true,
+      });
+    }
+  );
+
+  it("when they are new", async () => {
+    const { user } = await start("register", { known: false });
+    expect(user.createUser.mock.calls[0]![0].botCanMessage).toBe(true);
+  });
+
+  it("but not in a group", async () => {
+    const saved = await start("", { type: "group" });
+    expect(saved.user.setBotCanMessage).not.toHaveBeenCalled();
+    const { user } = await start("", { type: "group", known: false });
+    expect(user.createUser.mock.calls[0]?.[0].botCanMessage).not.toBe(true);
   });
 });

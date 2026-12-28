@@ -60,7 +60,12 @@ describe("getMyCounterpartyBalancesHandler", () => {
     (mockDb.nudge.findMany as any).mockResolvedValue([]);
     (mockDb.user.findMany as any).mockResolvedValue([
       { id: BigInt(200), firstName: "Sean", lastName: null },
-      { id: BigInt(300), firstName: "Bob", lastName: null },
+      {
+        id: BigInt(300),
+        firstName: "Bob",
+        lastName: null,
+        botCanMessage: false,
+      },
     ]);
     (mockDb.chat.findUnique as any).mockImplementation(
       async ({ where: { id } }: any) => {
@@ -87,6 +92,8 @@ describe("getMyCounterpartyBalancesHandler", () => {
 
     const bob = result.counterparties.find((c) => c.userId === 300)!;
     expect(bob.totalBaseNet).toBeCloseTo(50, 6);
+    // Sean's answer is not known, so a nudge may try. Bob's is no.
+    expect(bob.hasStartedBot).toBe(false);
   });
 
   it("sorts counterparties by |totalBaseNet| desc", async () => {

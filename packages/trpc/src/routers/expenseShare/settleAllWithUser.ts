@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createSendDm } from "../../utils/botMessages.js";
 import { TRPCError } from "@trpc/server";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { assertNotChatScoped } from "../../middleware/chatScope.js";
@@ -152,17 +153,6 @@ export default protectedProcedure
       });
     }
     const callerId = Number(ctx.session.user.id);
-    const sendDm = async (
-      userId: number,
-      caption: string,
-      replyMarkup?: InlineKb
-    ) => {
-      await ctx.teleBot.sendMessage(userId, caption, {
-        parse_mode: "MarkdownV2",
-        link_preview_options: { is_disabled: true },
-        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
-      });
-    };
     let cachedBotUsername: string | undefined;
     const getBotUsername = async () => {
       if (cachedBotUsername) return cachedBotUsername;
@@ -178,7 +168,7 @@ export default protectedProcedure
       ctx.db,
       {
         getCounterpartyBalances: getMyCounterpartyBalancesHandler,
-        sendDm,
+        sendDm: createSendDm(ctx),
         getBotUsername,
       }
     );

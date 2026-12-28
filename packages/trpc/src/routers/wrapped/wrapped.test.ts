@@ -51,7 +51,6 @@ const mockDb = () => ({
     updateMany: vi.fn(),
   },
   user: { findMany: vi.fn() },
-  chat: { findMany: vi.fn() },
   broadcastDelivery: { findMany: vi.fn() },
 });
 let db = mockDb();
@@ -178,8 +177,8 @@ describe("sending", () => {
         user: { firstName: `Friend ${userId}` },
       }))
     );
-    // 3 never started the bot, 1 already has the message, 4 failed before.
-    db.chat.findMany.mockResolvedValue([{ id: 1n }, { id: 2n }, { id: 4n }]);
+    // The bot can't message 3, 1 already has the message, 4 failed before.
+    db.user.findMany.mockResolvedValue([{ id: 1n }, { id: 2n }, { id: 4n }]);
     db.broadcastDelivery.findMany.mockResolvedValue([
       { userId: 1n, status: "SENT" },
       { userId: 1n, status: "FAILED" },

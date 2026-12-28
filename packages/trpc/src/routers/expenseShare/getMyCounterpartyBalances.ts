@@ -8,7 +8,6 @@ import {
   fetchExchangeRates,
 } from "../../utils/currencyApi.js";
 import { convertNativeToBase } from "../../utils/currencyConversion.js";
-import { hasUserStartedBot } from "../../utils/hasUserStartedBot.js";
 import { FINANCIAL_THRESHOLDS } from "../../utils/financial.js";
 import { getNudgeCooldowns } from "../../utils/nudgeCooldown.js";
 
@@ -142,20 +141,11 @@ export async function getMyCounterpartyBalancesHandler(
   const userIds = Array.from(byUser.keys());
   const users = await db.user.findMany({
     where: { id: { in: userIds.map((n) => BigInt(n)) } },
-    select: { id: true, firstName: true, lastName: true },
+    select: { id: true, firstName: true, lastName: true, botCanMessage: true },
   });
   const userMap = new Map(users.map((u) => [Number(u.id), u]));
 
-  // Resolve hasStartedBot in parallel + nudge cooldowns in one batch
-  const [hasBotPairs, nudgeCooldownMap] = await Promise.all([
-    Promise.all(
-      userIds.map(
-        async (uid) => [uid, await hasUserStartedBot(uid, db)] as const
-      )
-    ),
-    getNudgeCooldowns(db, args.callerId, userIds),
-  ]);
-  const hasBotMap = new Map(hasBotPairs);
+  const nudgeCooldownMap = await getNudgeCooldowns(db, args.callerId, userIds);
 
   // Drop any uid that has no matching User row (deleted between the
   // cross-chat fetch and findMany). Settle/nudge downstream would otherwise
@@ -170,7 +160,8 @@ export async function getMyCounterpartyBalancesHandler(
           userId: uid,
           firstName: u.firstName,
           lastName: u.lastName,
-          hasStartedBot: hasBotMap.get(uid) ?? false,
+          // When it is not known, a nudge finds out.
+          hasStartedBot: u.botCanMessage !== false,
           nudgeCooldownUntil: nudgeCooldownMap.get(uid) ?? null,
           totalBaseNet: entry.total,
           groups: entry.groups,

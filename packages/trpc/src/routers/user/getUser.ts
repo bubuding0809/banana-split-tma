@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Db, protectedProcedure } from "../../trpc.js";
+import { setBotCanMessage } from "../../utils/botMessages.js";
 import { canSeeUser } from "../../middleware/chatScope.js";
 
 export const inputSchema = z.object({
@@ -14,6 +15,7 @@ export const outputSchema = z.object({
   phoneNumber: z.string().nullable(),
   phoneNumberRequested: z.boolean(),
   baseCurrency: z.string(),
+  botCanMessage: z.boolean().nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });
@@ -67,5 +69,17 @@ export default protectedProcedure
       // The same answer as for an unknown id, so nobody can probe who is here.
       throw userNotFound(input.userId);
     }
-    return getUserHandler(input, ctx.db);
+    const user = await getUserHandler(input, ctx.db);
+    // Telegram signs this when the app is opened, so nobody has to be asked.
+    // It is left out when it is not so, or when Telegram does not say.
+    const { user: caller } = ctx.session;
+    if (
+      !user.botCanMessage &&
+      caller?.allows_write_to_pm === true &&
+      BigInt(caller.id) === user.id
+    ) {
+      await setBotCanMessage(ctx.db, [user.id], true);
+      return { ...user, botCanMessage: true };
+    }
+    return user;
   });

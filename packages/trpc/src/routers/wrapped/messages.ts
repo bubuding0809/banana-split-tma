@@ -35,14 +35,17 @@ export async function messageStates(
   return states;
 }
 
-/** People the bot can write to: /start makes a private chat with their id. */
+/** People the bot can write to, or where that is not known yet. */
 export async function whoStartedBot(
   db: Db,
   userIds: bigint[]
 ): Promise<Set<bigint>> {
-  const chats = await db.chat.findMany({
-    where: { id: { in: userIds }, type: "private" },
+  const users = await db.user.findMany({
+    where: {
+      id: { in: userIds },
+      OR: [{ botCanMessage: null }, { botCanMessage: true }],
+    },
     select: { id: true },
   });
-  return new Set(chats.map((chat) => chat.id));
+  return new Set(users.map((user) => user.id));
 }
