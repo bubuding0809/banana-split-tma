@@ -15,6 +15,23 @@ const FLECKS = Array.from({ length: 9 }, (_, i) => {
   };
 });
 
+/** One throw of confetti, from the bottom of the element that it is in. */
+export const Flecks = () =>
+  FLECKS.map(({ x, y, turn, color }, i) => (
+    <span
+      key={i}
+      className="animate-fleck absolute bottom-3 left-1/2 h-1.5 w-1 rounded-[1px]"
+      style={
+        {
+          background: color,
+          "--x": `${x}px`,
+          "--y": `${y}px`,
+          "--r": `${turn}deg`,
+        } as CSSProperties
+      }
+    />
+  ));
+
 /**
  * Banana comes up from behind an edge and goes again. Only decoration, and
  * never in the way of a tap. `className` says where, with `bottom` as the edge.
@@ -36,21 +53,7 @@ const BananaPeek = ({
       className
     )}
   >
-    {stays &&
-      FLECKS.map(({ x, y, turn, color }, i) => (
-        <span
-          key={i}
-          className="animate-fleck absolute bottom-3 left-1/2 h-1.5 w-1 rounded-[1px]"
-          style={
-            {
-              background: color,
-              "--x": `${x}px`,
-              "--y": `${y}px`,
-              "--r": `${turn}deg`,
-            } as CSSProperties
-          }
-        />
-      ))}
+    {stays && <Flecks />}
     <div className="absolute inset-0 overflow-hidden">
       <Banana
         name={name}

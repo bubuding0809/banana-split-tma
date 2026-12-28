@@ -3,6 +3,7 @@ import { hapticFeedback } from "@telegram-apps/sdk-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@dko/trpc";
 import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
@@ -14,11 +15,7 @@ import {
 } from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/components/radio-group";
-import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
+import { Section, SectionContent } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { cn } from "@repo/ui/lib/utils";
@@ -35,8 +32,8 @@ import { balanceTone } from "./BalanceAmount";
 import type { MoveParams } from "./deriveMoveParams";
 import MovePicture, { GroupAvatar, type MoveGroup } from "./MovePicture";
 
-/** The amount needs this long to get there. */
-const LANDS_MS = 500;
+/** Banana needs this long to walk there. */
+const LANDS_MS = 900;
 /** Then there is time to read, and it closes itself. A tap is faster. */
 const CLOSES_MS = 1500;
 
@@ -44,45 +41,58 @@ type Target =
   inferRouterOutputs<AppRouter>["expenseShare"]["getEligibleTransferTargets"][number];
 type Net = NonNullable<Target["now"]>[number];
 
-/** `net` is negative when you owe them. */
-const describe = (net: number, currency: string, name: string) => {
-  const amount = (
-    <span className={cn("font-semibold", balanceTone(net))}>
-      {formatCurrencyWithCode(Math.abs(net), currency)}
-    </span>
+/**
+ * What there is between you and them in the currency of the debt, and with the
+ * debt in it. Simplifying the debts of a group can give it to someone else.
+ */
+const balancesOf = (
+  { now = [], after = [] }: Target,
+  currency: string,
+  counterpartyUserId: number
+) => {
+  const inCurrency = (nets: Net[]) =>
+    nets.filter((other) => other.currency === currency);
+  const before = new Map(
+    inCurrency(now).map(({ userId, net }) => [userId, net])
   );
-  if (!isSignificantAmount(net)) return <>all square with {name}</>;
-  return net < 0 ? (
-    <>
-      you owe {name} {amount}
-    </>
-  ) : (
-    <>
-      {name} owes you {amount}
-    </>
-  );
+  return {
+    now: before.get(counterpartyUserId),
+    after: inCurrency(after).filter(
+      ({ userId, net }) =>
+        userId === counterpartyUserId ||
+        isSignificantAmount(
+          toDecimal(net)
+            .minus(before.get(userId) ?? 0)
+            .toNumber()
+        )
+    ),
+  };
 };
 
-/** Whose balance with you gets different, and what it becomes. */
-const changesOf = ({ now = [], after = [] }: Target, currency: string) => {
-  const inCurrency = (nets: Net[]) =>
-    new Map(
-      nets
-        .filter((other) => other.currency === currency)
-        .map((other) => [other.userId, other])
-    );
-  const [before, then] = [inCurrency(now), inCurrency(after)];
-  return [...new Map([...before, ...then]).values()]
-    .map(({ userId, name }) => ({
-      userId,
-      name,
-      net: then.get(userId)?.net ?? 0,
-      by: toDecimal(then.get(userId)?.net ?? 0)
-        .minus(before.get(userId)?.net ?? 0)
-        .toNumber(),
-    }))
-    .filter(({ by }) => isSignificantAmount(by));
-};
+/** Red with a minus is yours to pay. */
+const Net = ({
+  net,
+  currency,
+  name,
+}: {
+  net: number;
+  currency: string;
+  /** Only read out. */
+  name: string;
+}) => (
+  <span
+    className={cn(
+      "whitespace-nowrap font-semibold tabular-nums",
+      balanceTone(net)
+    )}
+  >
+    <span className="sr-only">
+      {net < 0 ? `You owe ${name}` : `${name} owes you`}
+    </span>{" "}
+    <span aria-hidden>{net < 0 ? "− " : "+ "}</span>
+    {formatCurrencyWithCode(Math.abs(net), currency)}
+  </span>
+);
 
 interface MoveDebtSheetProps {
   open: boolean;
@@ -146,7 +156,7 @@ export function MoveDebtSheet({
   const landed = !!running && arrived && createTransfer.isSuccess;
 
   useEffect(() => {
-    if (open) preloadBanana("loving-it");
+    if (open) preloadBanana("dancing");
   }, [open]);
 
   useEffect(() => {
@@ -198,28 +208,38 @@ export function MoveDebtSheet({
 
   if (!move) return null;
 
-  /** What is between you and them in a group. */
-  const nowIn = ({ now = [] }: Target) => {
-    const nets = now.filter(({ userId }) => userId === counterpartyUserId);
-    return nets.length
-      ? nets.map(({ currency, net }) => (
-          <span key={currency} className="block first-letter:uppercase">
-            {describe(net, currency, counterpartyName)}
+  const { currency } = move;
+  const amount = formatCurrencyWithCode(move.amount, currency);
+
+  /** Now, and for the chosen group also what it becomes. */
+  const captionOf = (group: Target) => {
+    const { now, after } = balancesOf(group, currency, counterpartyUserId);
+    const chosen = group.chatId === target?.chatId && !!group.after;
+    if (now === undefined && !chosen) return null;
+    return (
+      <CellCaption className="flex flex-wrap items-center gap-x-1.5">
+        {now !== undefined && (
+          <Net net={now} currency={currency} name={counterpartyName} />
+        )}
+        {chosen && (
+          <span className="motion-safe:animate-becomes flex flex-wrap items-center gap-x-1.5">
+            <ArrowRight aria-label="becomes" className="size-3.5" />
+            {after.length === 0 && "All square"}
+            {after.map(({ userId, name, net }) => (
+              <span key={userId}>
+                {userId !== counterpartyUserId && (
+                  <span aria-hidden className="text-foreground">
+                    {name}{" "}
+                  </span>
+                )}
+                <Net net={net} currency={currency} name={name} />
+              </span>
+            ))}
           </span>
-        ))
-      : `All square with ${counterpartyName}`;
+        )}
+      </CellCaption>
+    );
   };
-
-  /** Simplifying the debts of a group can give this one to someone else. */
-  const changes = target ? changesOf(target, move.currency) : [];
-  const shuffled =
-    changes.length > 1 ||
-    changes.some(({ userId }) => userId !== counterpartyUserId);
-
-  const amount = formatCurrencyWithCode(move.amount, move.currency);
-  const [now, then] = move.callerOwes
-    ? [`You owe ${counterpartyName}`, `You’ll owe ${counterpartyName}`]
-    : [`${counterpartyName} owes you`, `${counterpartyName} will owe you`];
 
   return (
     <TelegramDrawer
@@ -236,7 +256,7 @@ export function MoveDebtSheet({
     >
       <DrawerBody onClick={landed ? close : undefined}>
         <Section className="mb-5">
-          <SectionContent className="px-4 pb-4 pt-5">
+          <SectionContent className="px-4 pb-3 pt-5">
             <MovePicture
               from={{
                 chatId: move.sourceChatId,
@@ -245,33 +265,8 @@ export function MoveDebtSheet({
               to={target}
               amount={amount}
               phase={landed ? "landed" : running ? "sent" : "start"}
-              banana="loving-it"
+              carried
             />
-            {/* As high as two lines, so that nothing below it jumps. */}
-            <p
-              role="status"
-              className="text-callout mt-2 grid min-h-11 place-items-center text-balance text-center"
-            >
-              {landed ? (
-                <span className="motion-safe:animate-tag font-[Gaegu,'Comic_Sans_MS',cursive] text-[26px]/8 font-bold">
-                  Moved, safe and sound!
-                </span>
-              ) : target ? (
-                <span>
-                  {shuffled ? "It moves to" : `${then} in`}{" "}
-                  <b className="font-semibold">{target.chatTitle}</b>
-                  {shuffled
-                    ? ", which simplifies its debts. Your total stays the same."
-                    : " instead. The total between you stays the same."}
-                </span>
-              ) : (
-                <span>
-                  {now} {amount}.
-                  <br />
-                  Which group should it go to?
-                </span>
-              )}
-            </p>
           </SectionContent>
         </Section>
 
@@ -283,7 +278,6 @@ export function MoveDebtSheet({
             running && "opacity-40"
           )}
         >
-          <SectionHeader>Move to</SectionHeader>
           <SectionContent>
             {targetsQuery.isLoading ? (
               <Cell aria-hidden>
@@ -318,38 +312,7 @@ export function MoveDebtSheet({
                     </CellMedia>
                     <CellContent>
                       <CellTitle>{group.chatTitle}</CellTitle>
-                      {group.now && <CellCaption>{nowIn(group)}</CellCaption>}
-                      {/* Opens below it, so that both can be read. */}
-                      {group.after && (
-                        <CellCaption
-                          inert={group.chatId !== target?.chatId}
-                          className={cn(
-                            "grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none",
-                            group.chatId === target?.chatId &&
-                              "grid-rows-[1fr] opacity-100"
-                          )}
-                        >
-                          <span className="overflow-hidden">
-                            {changesOf(group, move.currency).map(
-                              ({ userId, name, net }) => (
-                                <span
-                                  key={userId}
-                                  className="text-foreground block pt-0.5"
-                                >
-                                  After:{" "}
-                                  {describe(
-                                    net,
-                                    move.currency,
-                                    userId === counterpartyUserId
-                                      ? counterpartyName
-                                      : name
-                                  )}
-                                </span>
-                              )
-                            )}
-                          </span>
-                        </CellCaption>
-                      )}
+                      {captionOf(group)}
                     </CellContent>
                     <CellAction>
                       <RadioGroupItem value={group.chatId} />
@@ -361,17 +324,26 @@ export function MoveDebtSheet({
           </SectionContent>
         </Section>
       </DrawerBody>
-      <DrawerFooter>
+      <DrawerFooter className="relative">
         <Button
           disabled={!target}
           loading={!!running && !landed}
           className={cn(landed && "invisible")}
           onClick={handleMove}
         >
-          <span className="truncate">
-            {target ? `Move to ${target.chatTitle}` : "Choose a group"}
-          </span>
+          Move
         </Button>
+        {/* In the place of the button, which has done its work. */}
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-0 grid place-items-center"
+        >
+          {landed && (
+            <span className="motion-safe:animate-tag font-[Gaegu,'Comic_Sans_MS',cursive] text-[28px]/8 font-bold">
+              Moved!
+            </span>
+          )}
+        </p>
       </DrawerFooter>
     </TelegramDrawer>
   );

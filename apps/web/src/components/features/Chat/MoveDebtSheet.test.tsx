@@ -138,10 +138,10 @@ afterEach(() => {
 describe("MoveDebtSheet", () => {
   it("moves the debt to the chosen group", () => {
     render(sheet());
-    expect(screen.getByText("Choose a group")).toBeDefined();
+    expect(screen.getByText("Which group?")).toBeDefined();
     pick(/Ski 2026/);
     expect(mutate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Move to Ski 2026"));
+    fireEvent.click(screen.getByText("Move"));
     expect(mutate).toHaveBeenCalledWith({
       sourceChatId: 100,
       targetChatId: 300,
@@ -155,37 +155,36 @@ describe("MoveDebtSheet", () => {
   it("needs no choice when there is one group", () => {
     state.targets = [ski];
     render(sheet());
-    expect(screen.getByText("Move to Ski 2026")).toBeDefined();
+    expect(screen.getByText("Move")).toBeDefined();
   });
 
-  it("says what is open there, and what it becomes", () => {
+  const row = () =>
+    screen.getByRole("radio", { checked: true }).closest("label")?.textContent;
+
+  it("shows what is open there, and what it becomes", () => {
     state.targets = [
-      { ...lads, now: [net(2, "Sean Tan", -20)], after: [net(2, "", -91.79)] },
-      { ...ski, now: [net(2, "Sean Tan", 71.79)], after: [] },
+      { ...lads, now: [net(2, "Sean", -20)], after: [net(2, "Sean", -91.79)] },
+      { ...ski, now: [net(2, "Sean", 71.79)], after: [] },
     ];
     render(sheet());
-    expect(screen.getByText(/^you owe Sean/).textContent).toMatch(/20\.00$/);
+    expect(screen.queryByText(/91\.79/)).toBeNull();
     pick(/LADS 2026/);
-    const row = () =>
-      screen.getByRole("radio", { checked: true }).closest("label");
-    expect(row()?.textContent).toMatch(/After: you owe Sean .*91\.79$/);
-    expect(screen.getByText(/You’ll owe Sean in/)).toBeDefined();
+    expect(row()).toMatch(/You owe Sean − .*20\.00You owe Sean − .*91\.79$/);
     pick(/Ski 2026/);
-    expect(row()?.textContent).toMatch(/After: all square with Sean$/);
+    expect(row()).toMatch(/Sean owes you \+ .*71\.79All square$/);
   });
 
-  it("says who has the debt in a group that simplifies", () => {
+  it("shows who has the debt in a group that simplifies", () => {
     state.targets = [
       {
         ...lads,
-        now: [net(2, "Sean Tan", 60)],
-        after: [net(3, "Alex", -11.79)],
+        now: [net(2, "Sean", 60), net(4, "Kim", -5)],
+        after: [net(3, "Alex", -11.79), net(4, "Kim", -5)],
       },
     ];
     render(sheet());
-    expect(screen.getByText(/all square with Sean/)).toBeDefined();
-    expect(screen.getByText(/you owe Alex/).textContent).toMatch(/11\.79$/);
-    expect(screen.getByText(/simplifies its debts/)).toBeDefined();
+    expect(row()).toMatch(/60\.00Alex You owe Alex − .*11\.79$/);
+    expect(screen.queryByText(/Kim/)).toBeNull();
   });
 
   it("says when there is no other group", () => {
@@ -199,14 +198,14 @@ describe("MoveDebtSheet", () => {
   it("closes only once it has moved", () => {
     const { rerender } = render(sheet());
     pick(/Ski 2026/);
-    fireEvent.click(screen.getByText("Move to Ski 2026"));
+    fireEvent.click(screen.getByText("Move"));
     act(() => void vi.advanceTimersByTime(5000));
     fireEvent.click(screen.getByText("Close"));
     expect(onOpenChange).not.toHaveBeenCalled();
 
     state.isSuccess = true;
     rerender(sheet());
-    expect(screen.getByText("Moved, safe and sound!")).toBeDefined();
+    expect(screen.getByText("Moved!")).toBeDefined();
     act(() => void vi.advanceTimersByTime(1500));
     expect(onMoved).toHaveBeenCalledWith(ski);
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -215,10 +214,10 @@ describe("MoveDebtSheet", () => {
   it("comes back when it fails", () => {
     render(sheet());
     pick(/Ski 2026/);
-    fireEvent.click(screen.getByText("Move to Ski 2026"));
+    fireEvent.click(screen.getByText("Move"));
     act(() => state.options.onError({ message: "Debt is gone" }));
     expect(show).toHaveBeenCalledWith({ title: "Debt is gone" });
-    fireEvent.click(screen.getByText("Move to Ski 2026"));
+    fireEvent.click(screen.getByText("Move"));
     expect(mutate).toHaveBeenCalledTimes(2);
     expect(onMoved).not.toHaveBeenCalled();
   });

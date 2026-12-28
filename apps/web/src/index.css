@@ -290,16 +290,30 @@
     opacity: 0.55;
   }
 }
-/* A debt that goes to another group: its amount in the picture, then its row. */
+/* A debt that goes to another group: Banana walks there with the amount and
+ * tosses it over, then the row leaves. */
 @theme {
-  --animate-carry: carry 0.5s ease-in-out;
+  --animate-walk: walk 0.3s ease-in-out 3;
+  --animate-toss: toss 0.32s ease-in-out;
+  --animate-becomes: becomes 0.2s var(--ease-ios);
   --animate-moved:
     moved 0.32s 0.55s cubic-bezier(0.6, 0, 0.8, 0.4) both,
     moved-room 0.24s 0.8s var(--ease-ios) both;
 }
-@keyframes carry {
+@keyframes walk {
   50% {
-    transform: translateY(-10px) rotate(-3deg);
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+@keyframes toss {
+  45% {
+    transform: translateY(-14px) rotate(-6deg);
+  }
+}
+@keyframes becomes {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
   }
 }
 @keyframes moved {
