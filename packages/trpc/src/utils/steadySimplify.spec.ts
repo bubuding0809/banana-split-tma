@@ -6,12 +6,7 @@ import {
   computeChatPairwiseBalances,
 } from "./chatBalances.js";
 import type { SimplifiedDebt } from "./debtSimplification.js";
-import {
-  coveredIn,
-  personBetween,
-  simplify,
-  steadySimplify,
-} from "./steadySimplify.js";
+import { coveredIn, simplify, steadySimplify } from "./steadySimplify.js";
 
 /**
  * Random groups with expenses, payments and debts that move in and out. Set
@@ -198,20 +193,6 @@ describe("steadySimplify, on random groups", () => {
       };
       expect(stateOf(turned).debts).toEqual(stateOf(world).debts);
     }));
-
-  it("names only somebody who really is between the two", () =>
-    holds((world) => {
-      const { debts, covered, direct } = stateOf(world);
-      for (const debt of debts) {
-        const via = personBetween(debt, covered, direct);
-        if (via === undefined) continue;
-        expect(covered.has(`${debt.fromUserId}>${debt.toUserId}`)).toBe(false);
-        const owes = (from: number, to: number) =>
-          direct.some((d) => d.debtorId === from && d.creditorId === to);
-        expect(owes(debt.fromUserId, via)).toBe(true);
-        expect(owes(via, debt.toUserId)).toBe(true);
-      }
-    }));
 });
 
 describe("steadySimplify", () => {
@@ -230,24 +211,6 @@ describe("steadySimplify", () => {
       entries: [spend(ANN, CAT, 10), spend(ANN, DAN, 30), spend(BEN, CAT, 20)],
     });
     expect(text(debts)).toBe("1>3 1000, 1>4 3000, 2>3 2000");
-  });
-
-  it("names who is between two that never paid for each other", () => {
-    const { debts, covered, direct } = stateOf({
-      people,
-      entries: [spend(ANN, BEN, 10), spend(BEN, CAT, 10)],
-    });
-    expect(text(debts)).toBe("1>3 1000");
-    expect(personBetween(debts[0]!, covered, direct)).toBe(BEN);
-  });
-
-  it("names nobody when it takes more people to explain", () => {
-    const { debts, covered, direct } = stateOf({
-      people,
-      entries: [spend(ANN, BEN, 10), spend(BEN, CAT, 10), spend(CAT, DAN, 10)],
-    });
-    expect(text(debts)).toBe("1>4 1000");
-    expect(personBetween(debts[0]!, covered, direct)).toBeUndefined();
   });
 
   it("goes back to the order from before without what was covered", () => {

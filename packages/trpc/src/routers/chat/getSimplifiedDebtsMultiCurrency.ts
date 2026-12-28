@@ -5,17 +5,10 @@ import {
   loadBalanceChats,
   rowsByCurrency,
 } from "../expenseShare/getMyBalancesAcrossChats.js";
-import {
-  buildUserBalanceMap,
-  computeChatPairwiseBalances,
-} from "../../utils/chatBalances.js";
+import { buildUserBalanceMap } from "../../utils/chatBalances.js";
 import { calculateTransactionReduction } from "../../utils/debtSimplification.js";
 import { FINANCIAL_THRESHOLDS } from "../../utils/financial.js";
-import {
-  coveredIn,
-  personBetween,
-  simplify,
-} from "../../utils/steadySimplify.js";
+import { coveredIn, simplify } from "../../utils/steadySimplify.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
 
 const inputSchema = z.object({
@@ -31,8 +24,6 @@ const outputSchema = z.object({
         z.object({
           currency: z.string(),
           amount: z.number(),
-          /** The first owed them, and they owed the second. */
-          viaUserId: z.number().optional(),
         })
       ),
     })
@@ -83,13 +74,9 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
         ? coveredIn(shares, transfers, chatId)
         : undefined;
       const debts = simplify(balances, covered);
-      const direct = covered ? computeChatPairwiseBalances(...rows) : [];
       return {
         currency,
-        simplifiedDebts: debts.map((debt) => ({
-          ...debt,
-          viaUserId: covered && personBetween(debt, covered, direct),
-        })),
+        simplifiedDebts: debts,
         transactionReduction: calculateTransactionReduction(
           [...balances.values()].filter(
             (balance) => Math.abs(balance) > FINANCIAL_THRESHOLDS.DISPLAY
@@ -104,10 +91,7 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
   }
 
   // Combine simplified debts across currencies
-  const debtMap = new Map<
-    string,
-    { currency: string; amount: number; viaUserId?: number }[]
-  >();
+  const debtMap = new Map<string, { currency: string; amount: number }[]>();
 
   // Group debts by user pairs
   for (const currencyResult of currencyResults) {
@@ -123,7 +107,6 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
       debtMap.get(key)!.push({
         currency,
         amount: debt.amount,
-        viaUserId: debt.viaUserId,
       });
     }
   }

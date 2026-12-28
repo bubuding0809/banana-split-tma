@@ -92,29 +92,3 @@ export function steadySimplify(
 /** Without `covered` it is the order from before, see `usesSteadyOrder`. */
 export const simplify = (balances: Map<number, number>, covered?: Covered) =>
   covered ? steadySimplify(balances, covered) : simplifyDebts(balances);
-
-/**
- * Who is between two people of whom one never covered anything for the other:
- * the first owes them, and they owe the second. Nobody when it takes more people
- * to explain.
- */
-export function personBetween(
-  { fromUserId, toUserId }: SimplifiedDebt,
-  covered: Covered,
-  /** Who owes whom without simplifying. */
-  direct: { debtorId: number; creditorId: number; amount: number }[]
-): number | undefined {
-  if (covered.get(keyOf(fromUserId, toUserId))) return undefined;
-  const out = direct.filter(({ debtorId }) => debtorId === fromUserId);
-  const into = new Map(
-    direct
-      .filter(({ creditorId }) => creditorId === toUserId)
-      .map(({ debtorId, amount }) => [debtorId, amount])
-  );
-  const size = (debt: (typeof direct)[number]) =>
-    Math.min(debt.amount, into.get(debt.creditorId) ?? 0);
-  const [best] = out
-    .filter(({ creditorId }) => into.has(creditorId))
-    .sort((a, b) => size(b) - size(a) || a.creditorId - b.creditorId);
-  return best?.creditorId;
-}

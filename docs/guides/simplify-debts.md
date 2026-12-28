@@ -23,8 +23,8 @@ It counts in cents. A debt of one cent is not shown, but it does count.
   moving it to another group: the pairs keep their order, and the pair that paid
   just has less open. Paying more than the debt, a new expense, or paying
   somebody who is not on your list can still change other debts.
-- **You mostly pay people who paid for you.** When you don't, the group page says
-  who was between you, if that was one person.
+- **You mostly pay people who paid for you.** Not always: when Alex owes Sam and
+  Sam owes Kim the same, Alex pays Kim.
 - **Few payments.** Always fewer than there are people with a balance. That is not
   always the fewest possible, and neither was the order from before.
 

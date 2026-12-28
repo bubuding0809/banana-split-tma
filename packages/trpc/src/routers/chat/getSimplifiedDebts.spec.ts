@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "../../trpc.js";
 import { getMyBalancesAcrossChatsHandler } from "../expenseShare/getMyBalancesAcrossChats.js";
 import { getSimplifiedDebtsHandler } from "./getSimplifiedDebts.js";
-import { getSimplifiedDebtsMultiCurrencyHandler } from "./getSimplifiedDebtsMultiCurrency.js";
 
 const chatId = -10;
 const [ANN, BEN, CAT, DAN] = [1, 2, 3, 4];
@@ -83,22 +82,6 @@ describe("simplified debts of a group", () => {
       }
     }
   );
-
-  it("says who is between two people, only in the steady order", async () => {
-    const chain: typeof shares = [
-      [ANN, BEN, 10],
-      [BEN, CAT, 10],
-    ];
-    const of = async (order?: string) =>
-      (
-        await getSimplifiedDebtsMultiCurrencyHandler(
-          { chatId },
-          makeDb(chain, order)
-        )
-      ).simplifiedDebts[0]!.balances[0]!.viaUserId;
-    expect(await of()).toBe(BEN);
-    expect(await of("old")).toBeUndefined();
-  });
 
   it("keeps currencies apart, and is empty for one that is not used", async () => {
     const db = makeDb([...shares, [CAT, ANN, 7, "JPY"]]);

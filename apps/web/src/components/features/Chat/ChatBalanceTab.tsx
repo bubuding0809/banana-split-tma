@@ -19,10 +19,6 @@ const idOf = ({ id }: MemberWithBalances) => id;
 const hasBalance = ({ balances }: MemberWithBalances, code: string) =>
   balances.some(({ currency }) => currency === code);
 
-/** Between these two is somebody who simplifying left out. */
-const whyOwing = (name: string) => `You owed ${name}, and ${name} owed them`;
-const whyOwed = (name: string) => `They owed ${name}, and ${name} owed you`;
-
 interface ChatBalanceTabProps {
   chatId: number;
   isSimplified: boolean;
@@ -84,10 +80,8 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     const { simplifiedDebts, chatMembers } = simplifiedDebtsData;
     const memberMap = new Map(chatMembers.map((member) => [member.id, member]));
 
-    const nameOf = (id: number) => memberMap.get(id)?.firstName || "Someone";
-
-    const transformedDebtors: MemberWithBalances[] = [];
-    const transformedCreditors: MemberWithBalances[] = [];
+    const transformedDebtors: Array<NonNullable<typeof debtors>[0]> = [];
+    const transformedCreditors: Array<NonNullable<typeof creditors>[0]> = [];
 
     for (const debt of simplifiedDebts) {
       if (debt.toUserId === userId) {
@@ -97,13 +91,7 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
           transformedDebtors.push({
             ...debtorMember,
             firstName: debtorMember.firstName || "Unknown",
-            balances: debt.balances.map(({ viaUserId, ...balance }) => ({
-              ...balance,
-              why:
-                viaUserId === undefined
-                  ? undefined
-                  : whyOwed(nameOf(viaUserId)),
-            })),
+            balances: debt.balances, // Array of currency balances
             createdAt: new Date(),
             updatedAt: new Date(),
             phoneNumber: null,
@@ -117,13 +105,9 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
           transformedCreditors.push({
             ...creditorMember,
             firstName: creditorMember.firstName || "Unknown",
-            balances: debt.balances.map(({ viaUserId, ...balance }) => ({
+            balances: debt.balances.map((balance) => ({
               ...balance,
               amount: -balance.amount, // Negative balance = money current user owes
-              why:
-                viaUserId === undefined
-                  ? undefined
-                  : whyOwing(nameOf(viaUserId)),
             })),
             createdAt: new Date(),
             updatedAt: new Date(),
