@@ -5,9 +5,9 @@ import { sendGroupNotice } from "./groupNotice.js";
 
 const log = { warn: vi.fn(), error: vi.fn() } as unknown as Logger;
 const bot = { getMe: vi.fn(), sendAnimation: vi.fn(), sendMessage: vi.fn() };
-const send = () =>
+const send = (chatId = -100) =>
   sendGroupNotice(
-    { chatId: -100, threadId: 7, clip: "clip.mp4", caption: "Hi" },
+    { chatId, threadId: 7, clip: "clip.mp4", caption: "Hi" },
     bot as unknown as Api,
     log
   );
@@ -41,6 +41,14 @@ describe("sendGroupNotice", () => {
       chat_id: "-100",
       chat_type: "g",
     });
+  });
+
+  it("links to the personal page from a private chat", async () => {
+    await send(286);
+    const [, , options] = bot.sendAnimation.mock.calls[0]!;
+    const [[button]] = options.reply_markup.inline_keyboard;
+    const param = new URL(button.url).searchParams.get("startapp")!;
+    expect(JSON.parse(atob(param))).toEqual({ chat_id: "286", chat_type: "p" });
   });
 
   it("sends text when there is no clip, or the group takes text only", async () => {

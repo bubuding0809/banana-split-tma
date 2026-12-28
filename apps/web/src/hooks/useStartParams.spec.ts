@@ -87,4 +87,32 @@ describe("Frontend Deep Link Parser", () => {
       entity_id: "123e4567-e89b-12d3-a456-426614174000",
     });
   });
+
+  const legacy = (params: object) =>
+    parseRawParams(btoa(JSON.stringify(params)));
+
+  it("keeps personal links personal", () => {
+    expect(legacy({ chat_id: 286, chat_type: "p" })).toEqual({
+      chat_id: 286,
+      chat_type: "p",
+    });
+  });
+
+  it("reads the old word for a private chat, from before March 2026", () => {
+    expect(legacy({ chat_id: 286, chat_type: "private" }).chat_type).toBe("p");
+    expect(legacy({ chat_type: "private" }).chat_type).toBe("p");
+  });
+
+  it("knows a private chat by its id when the link says group", () => {
+    expect(legacy({ chat_id: "286", chat_type: "g" })).toEqual({
+      chat_id: 286,
+      chat_type: "p",
+    });
+  });
+
+  it("keeps old names for groups as they are", () => {
+    expect(legacy({ chat_id: -100, chat_type: "supergroup" }).chat_type).toBe(
+      "supergroup"
+    );
+  });
 });

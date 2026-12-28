@@ -54,7 +54,10 @@ const balancesButton = async (chatId: number, teleBot: Api, log: Logger) => {
   try {
     const { username } = await teleBot.getMe();
     const context = toBase64Url(
-      JSON.stringify({ chat_id: String(chatId), chat_type: "g" })
+      JSON.stringify({
+        chat_id: String(chatId),
+        chat_type: chatId < 0 ? "g" : "p",
+      })
     );
     return inlineKeyboard([
       {
