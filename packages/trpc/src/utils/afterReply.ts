@@ -6,7 +6,8 @@ import type { Db } from "../trpc.js";
 
 /**
  * Runs work that the caller does not have to wait for, such as Telegram
- * messages. Failures are logged as `failedEvent` and never thrown.
+ * messages. Failures are logged as `failedEvent` and never thrown. Returns
+ * when it is done, for the few callers that do wait.
  */
 export const afterReply = (
   work: () => Promise<unknown>,
@@ -20,6 +21,7 @@ export const afterReply = (
     .catch(() => undefined);
   // Keeps Vercel from freezing the server first. Does nothing elsewhere.
   waitUntil(done);
+  return done;
 };
 
 /**
@@ -46,22 +48,33 @@ export const storeMessageId = async (
 const SENDING_MS = 10_000;
 const CHECK_EVERY_MS = 300;
 
+interface NotifiedExpense {
+  id: string;
+  createdAt: Date;
+  telegramMessageId: bigint | null;
+}
+
+/** Whether the message about a new expense may still be on its way. */
+export const mayBeSending = (expense: NotifiedExpense) =>
+  !expense.telegramMessageId &&
+  Date.now() - expense.createdAt.getTime() < SENDING_MS;
+
 /**
- * The message id of an expense. A new expense may still be sending its
- * message, so this waits for it until the expense is ten seconds old.
+ * The message id of an expense, after waiting for one that may be on its way.
+ * Null when there is no message, undefined when the expense is gone.
  */
 export const findMessageId = async (
   db: Db,
-  expense: { id: string; createdAt: Date; telegramMessageId: bigint | null }
-): Promise<bigint | null> => {
+  expense: NotifiedExpense
+): Promise<bigint | null | undefined> => {
   let messageId = expense.telegramMessageId;
-  while (!messageId && Date.now() - expense.createdAt.getTime() < SENDING_MS) {
+  while (mayBeSending({ ...expense, telegramMessageId: messageId })) {
     await new Promise((resolve) => setTimeout(resolve, CHECK_EVERY_MS));
     const current = await db.expense.findUnique({
       where: { id: expense.id },
       select: { telegramMessageId: true },
     });
-    if (!current) return null;
+    if (!current) return undefined;
     messageId = current.telegramMessageId;
   }
   return messageId;

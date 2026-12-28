@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   sendExpense: vi.fn(),
   sendSettlement: vi.fn(),
   editExpense: vi.fn(),
+  sendStandalone: vi.fn(),
   waitUntil: vi.fn(),
 }));
 vi.mock("./telegram/sendExpenseNotificationMessage.js", () => ({
@@ -23,6 +24,7 @@ vi.mock(
   async (importOriginal) => ({
     ...(await importOriginal<object>()),
     editExpenseMessageHandler: mocks.editExpense,
+    sendExpenseUpdateStandaloneHandler: mocks.sendStandalone,
   })
 );
 vi.mock("../utils/chatValidation.js", () => ({
@@ -69,6 +71,7 @@ const db = {
   expense: {
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
     findUnique: vi.fn(),
   },
@@ -282,6 +285,7 @@ describe("editing an expense whose message is still being sent", () => {
       .mockResolvedValueOnce({ telegramMessageId: null })
       .mockResolvedValueOnce({ telegramMessageId: 777n });
     await edit();
+    await backgroundWork();
     expect(mocks.editExpense.mock.calls[0]![0]).toMatchObject({
       messageId: 777,
       expenseDescription: "Dinner",
@@ -295,5 +299,44 @@ describe("editing an expense whose message is still being sent", () => {
     await edit();
     expect(db.expense.findUnique).toHaveBeenCalledOnce();
     expect(mocks.editExpense).not.toHaveBeenCalled();
+  });
+
+  const wantsBump = {
+    type: "group",
+    baseCurrency: "SGD",
+    notifyOnExpense: true,
+    notifyOnExpenseUpdate: true,
+  };
+
+  it("answers at once when the message never comes", async () => {
+    db.expense.findUnique
+      .mockResolvedValueOnce(existing({}))
+      .mockResolvedValue({ telegramMessageId: null });
+    const started = Date.now();
+    await edit();
+    expect(Date.now() - started).toBeLessThan(200);
+  });
+
+  it("posts nothing when the expense is deleted during the wait", async () => {
+    db.expense.findUnique
+      .mockResolvedValueOnce(existing({ chat: wantsBump }))
+      .mockResolvedValue(null);
+    await edit();
+    await backgroundWork();
+    expect(mocks.editExpense).not.toHaveBeenCalled();
+    expect(mocks.sendStandalone).not.toHaveBeenCalled();
+  });
+
+  it("removes its own message when the expense is deleted just after", async () => {
+    db.expense.findUnique.mockResolvedValueOnce(
+      existing({ telegramMessageId: 555n, chat: wantsBump })
+    );
+    mocks.editExpense.mockRejectedValue(new Error("message is gone"));
+    mocks.sendStandalone.mockResolvedValue(888);
+    db.expense.update
+      .mockResolvedValueOnce(row)
+      .mockRejectedValueOnce(rowIsGone);
+    await edit();
+    expect(teleBot.deleteMessage).toHaveBeenCalledWith(-100, 888);
   });
 });
