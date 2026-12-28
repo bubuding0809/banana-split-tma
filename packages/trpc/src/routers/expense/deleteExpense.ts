@@ -4,6 +4,7 @@ import { Prisma } from "@dko/database";
 import { type Logger } from "@repo/logger";
 import { Db, protectedProcedure, trpcLogger } from "../../trpc.js";
 import { deleteExpenseMessagesHandler } from "../telegram/deleteExpenseNotificationMessage.js";
+import { afterReply } from "../../utils/afterReply.js";
 import type { Api } from "grammy";
 import { assertChatAccess } from "../../middleware/chatScope.js";
 
@@ -27,17 +28,9 @@ export const deleteExpenseHandler = async (
   log: Logger = trpcLogger
 ) => {
   try {
-    // First, fetch the expense to get Telegram message IDs
     const expense = await db.expense.findUnique({
       where: { id: input.expenseId },
-      select: {
-        id: true,
-        description: true,
-        amount: true,
-        chatId: true,
-        telegramMessageId: true,
-        telegramUpdateBumpMessageIds: true,
-      },
+      select: { chatId: true },
     });
 
     if (!expense) {
@@ -49,30 +42,28 @@ export const deleteExpenseHandler = async (
 
     await assertChatAccess(session, db, expense.chatId);
 
-    // Attempt to delete Telegram messages (best effort - don't fail if this fails)
-    try {
-      await deleteExpenseMessagesHandler(
-        {
-          chatId: Number(expense.chatId),
-          telegramMessageId: expense.telegramMessageId,
-          telegramUpdateBumpMessageIds: expense.telegramUpdateBumpMessageIds,
-        },
-        teleBot,
-        log
-      );
-    } catch (telegramError) {
-      // Log the error but continue with database deletion
-      log.error(
-        { err: telegramError, expense_id: input.expenseId },
-        "telegram.expenseMessage.delete.failed"
-      );
-    }
-
-    await db.expense.delete({
+    // The deleted row has the latest message ids. A message still on its way
+    // finds the row gone and is removed by its sender.
+    const deleted = await db.expense.delete({
       where: {
         id: input.expenseId,
       },
     });
+
+    afterReply(
+      () =>
+        deleteExpenseMessagesHandler(
+          {
+            chatId: Number(deleted.chatId),
+            telegramMessageId: deleted.telegramMessageId,
+            telegramUpdateBumpMessageIds: deleted.telegramUpdateBumpMessageIds,
+          },
+          teleBot,
+          log
+        ),
+      log,
+      "telegram.expenseMessage.delete.failed"
+    );
 
     return {
       success: true,

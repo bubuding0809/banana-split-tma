@@ -11,6 +11,7 @@ import {
 import { validateCurrency } from "../../utils/currencyApi.js";
 import { assertUsersInChat } from "../../utils/chatValidation.js";
 import { sendSettlementNotificationMessageHandler } from "../telegram/sendSettlementNotificationMessage.js";
+import { afterReply, storeMessageId } from "../../utils/afterReply.js";
 import type { Api } from "grammy";
 
 export const inputSchema = z.object({
@@ -108,18 +109,19 @@ export const createSettlementHandler = async (
     });
 
     // Send notification if requested (handler gates on chat.notifyOnSettlement)
-    if (input.sendNotification && input.creditorName && input.debtorName) {
-      try {
+    const { creditorName, debtorName } = input;
+    if (input.sendNotification && creditorName && debtorName) {
+      const notify = async () => {
         const messageId = await sendSettlementNotificationMessageHandler(
           {
             chatId: Number(input.chatId),
             creditorUserId: Number(input.receiverId), // creditor receives the money
-            creditorName: input.creditorName,
+            creditorName,
             creditorUsername: input.creditorUsername,
-            debtorName: input.debtorName,
+            debtorName,
             debtorUserId: Number(input.senderId),
             amount: input.amount,
-            currency: currency,
+            currency: settlement.currency,
             description:
               input.notificationKind === "payment"
                 ? input.description
@@ -143,18 +145,19 @@ export const createSettlementHandler = async (
         // Persist the Telegram message ID so deleteSettlement can clean
         // up the notification when this settlement is later deleted.
         if (messageId) {
-          await db.settlement.update({
-            where: { id: settlement.id },
-            data: { telegramMessageId: BigInt(messageId) },
-          });
+          await storeMessageId(
+            () =>
+              db.settlement.update({
+                where: { id: settlement.id },
+                data: { telegramMessageId: BigInt(messageId) },
+              }),
+            teleBot,
+            Number(input.chatId),
+            messageId
+          );
         }
-      } catch (notificationError) {
-        log.error(
-          { err: notificationError },
-          "telegram.settlementNotification.failed"
-        );
-        // Don't throw - settlement succeeded, notification failure is non-critical
-      }
+      };
+      afterReply(notify, log, "telegram.settlementNotification.failed");
     }
 
     return {

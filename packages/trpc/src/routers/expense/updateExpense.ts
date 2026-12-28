@@ -19,6 +19,7 @@ import {
   sendExpenseUpdateBumpHandler,
   sendExpenseUpdateStandaloneHandler,
 } from "../telegram/editExpenseNotificationMessage.js";
+import { findMessageId } from "../../utils/afterReply.js";
 import type { Api } from "grammy";
 
 // Diff pre- vs post-update state to decide which fields the edited
@@ -581,8 +582,13 @@ export const updateExpenseHandler = async (
 
           const wantsBump = existingExpense.chat.notifyOnExpenseUpdate;
 
+          // Without notifications there is no message to wait for.
+          const messageId = existingExpense.chat.notifyOnExpense
+            ? await findMessageId(db, existingExpense)
+            : existingExpense.telegramMessageId;
+
           // If we have the original message ID, edit it instead of sending a new one
-          if (existingExpense.telegramMessageId) {
+          if (messageId) {
             try {
               // Edit the original expense message with updated details.
               // Always runs — keeps the bubble accurate even when the
@@ -592,7 +598,7 @@ export const updateExpenseHandler = async (
                   chatId: Number(input.chatId),
                   chatType: existingExpense.chat.type,
                   expenseId: input.expenseId,
-                  messageId: Number(existingExpense.telegramMessageId),
+                  messageId: Number(messageId),
                   payerId: Number(input.payerId),
                   payerName: payer.firstName,
                   expenseDescription: input.description,
@@ -617,7 +623,7 @@ export const updateExpenseHandler = async (
                 const bumpMessageId = await sendExpenseUpdateBumpHandler(
                   {
                     chatId: Number(input.chatId),
-                    replyToMessageId: Number(existingExpense.telegramMessageId),
+                    replyToMessageId: Number(messageId),
                     updaterUserId: Number(input.creatorId),
                     updaterName: creator.firstName,
                     threadId,

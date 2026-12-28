@@ -134,6 +134,20 @@ function methodsSince(stepName: string): Record<string, number> {
   return counts;
 }
 
+/** These answer before their Telegram messages are sent. */
+const ANSWERS_FIRST =
+  /^(expense|settlement)\.(create|delete)(Expense|Settlement)\b/;
+const QUIET_MS = 1500;
+
+/** Waits until no Bot API call has been recorded for a while. */
+async function telegramQuiet(): Promise<void> {
+  let count = -1;
+  while (readLogSafely().length !== count) {
+    count = readLogSafely().length;
+    await new Promise((r) => setTimeout(r, QUIET_MS));
+  }
+}
+
 class AssertionError extends Error {}
 
 function assert(cond: unknown, message: string): asserts cond {
@@ -148,12 +162,14 @@ async function step<T>(
   const started = Date.now();
   try {
     const result = await fn();
+    const ms = Date.now() - started;
+    if (ANSWERS_FIRST.test(name)) await telegramQuiet();
     const botMethods = methodsSince(name);
     summary.push({
       group: currentGroup,
       step: name,
       ok: true,
-      ms: Date.now() - started,
+      ms,
       note: note?.(result),
       botMethods,
     });
