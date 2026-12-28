@@ -29,15 +29,13 @@ import { IconTile } from "@repo/ui/components/icon-tile";
 import { Section, SectionContent } from "@repo/ui/components/section";
 import { useLastValue } from "@/hooks/useLastValue";
 import { useTransactionGrouping } from "@/hooks/useTransactionGrouping";
-import type {
-  CombinedTransaction,
-  ExpenseTransaction,
-} from "@/types/transaction.types";
+import type { CombinedTransaction } from "@/types/transaction.types";
 import type {
   TransactionSortBy,
   TransactionSortOrder,
 } from "@/utils/transactionHelpers";
 import { trpc } from "@/utils/trpc";
+import { useChatExpenses } from "../Expense/pendingExpenses";
 import { setRowMoment, useRowMoment } from "../Moments/rowMoment";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
 import SettlementDetailsModal from "./SettlementDetailsModal";
@@ -126,12 +124,7 @@ const ChatTransactionTab = ({
   const moment = useRowMoment();
 
   // * Queries =====================================================================================
-  const {
-    data: expensesData,
-    isLoading: isExpensesLoading,
-    isFetching: isExpensesFetching,
-  } = trpc.expense.getAllExpensesByChat.useQuery({ chatId });
-  const expenses = expensesData as ExpenseTransaction[] | undefined;
+  const { expenses, isLoading: isExpensesLoading } = useChatExpenses(chatId);
   const { data: settlements, isLoading: isSettlementsLoading } =
     trpc.settlement.getAllSettlementsByChat.useQuery({ chatId });
   const { data: transfers, isLoading: isTransfersLoading } =
@@ -222,12 +215,11 @@ const ChatTransactionTab = ({
     listRef.current?.scrollToTransaction(linkedId);
   }, [linkedId, loading]);
 
-  // A new expense or payment once the list has it, or an edited one once the
-  // list has the changes. A deleted one is still there. The list does the rest.
+  // A new or edited one once the list has it. A deleted one is still there. The
+  // list does the rest.
   const { id: momentId, kind: momentKind } = moment ?? {};
   const momentReady =
     !loading &&
-    !(momentKind === "edited" && isExpensesFetching) &&
     [expenses, settlements, transfers].some((list) =>
       list?.some(({ id }) => id === momentId)
     );

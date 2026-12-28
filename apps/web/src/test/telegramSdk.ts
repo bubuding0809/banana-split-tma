@@ -64,6 +64,12 @@ export const hapticFeedback = {
   notificationOccurred: nothing(),
   selectionChanged: nothing(),
 };
+export const closingBehavior = {
+  isMounted: () => true,
+  mount: nothing(),
+  enableConfirmation: nothing(),
+  disableConfirmation: nothing(),
+};
 export const swipeBehavior = {
   isMounted: () => true,
   mount: nothing(),

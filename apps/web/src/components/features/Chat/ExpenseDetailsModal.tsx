@@ -13,7 +13,8 @@ import type { ExpenseTransaction } from "@/types/transaction.types";
 import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import { tossRow } from "../Moments/rowMoment";
+import { useIsExpenseSaving } from "../Expense/pendingExpenses";
+import { useSaveExpense } from "../Expense/useSaveExpense";
 import { expenseStake } from "./expenseStake";
 import {
   DeleteTransactionButton,
@@ -22,7 +23,6 @@ import {
   PersonHalf,
   SplitList,
   StakeHalf,
-  useInvalidateChatBalances,
 } from "./TransactionDetailsParts";
 
 interface ExpenseScheduleProps {
@@ -93,20 +93,9 @@ const ExpenseDetailsModal = ({
     (a, b) => Number(b.userId === userId) - Number(a.userId === userId)
   );
 
-  const utils = trpc.useUtils();
-  const invalidateBalances = useInvalidateChatBalances(chatId);
-  const deleteMutation = trpc.expense.deleteExpense.useMutation({
-    onSuccess: (_, { expenseId }) => {
-      invalidateBalances();
-      const { getAllExpensesByChat } = utils.expense;
-      void tossRow(expenseId).then(() => {
-        getAllExpensesByChat.setData({ chatId }, (all?: ExpenseTransaction[]) =>
-          all?.filter(({ id }) => id !== expenseId)
-        );
-        void getAllExpensesByChat.invalidate({ chatId });
-      });
-    },
-  });
+  const { remove } = useSaveExpense(chatId);
+  // Another change has to wait until the server knows this one.
+  const saving = useIsExpenseSaving(expense.id);
 
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Expense">
@@ -147,11 +136,13 @@ const ExpenseDetailsModal = ({
           title="Delete Expense?"
           done="Expense deleted"
           failed="Could not delete the expense. Please try again later."
-          pending={deleteMutation.isPending}
-          onDelete={() => deleteMutation.mutateAsync({ expenseId: expense.id })}
-          onDeleted={() => onOpenChange(false)}
+          disabled={saving}
+          onDelete={() => {
+            onOpenChange(false);
+            return remove({ ...expense, type: "expense" });
+          }}
         />
-        <Button disabled={deleteMutation.isPending} onClick={onEdit}>
+        <Button disabled={saving} onClick={onEdit}>
           Edit
         </Button>
       </DrawerFooter>

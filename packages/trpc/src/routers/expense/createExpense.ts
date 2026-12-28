@@ -17,6 +17,8 @@ import { sendExpenseNotificationMessageHandler } from "../telegram/sendExpenseNo
 import type { Api } from "grammy";
 
 export const inputSchema = z.object({
+  // Chosen by a client that shows the expense before it is saved.
+  id: z.string().uuid().optional(),
   chatId: z.number().transform((val) => BigInt(val)),
   creatorId: z.number().transform((val) => BigInt(val)),
   payerId: z.number().transform((val) => BigInt(val)),
@@ -335,6 +337,7 @@ export const createExpenseHandler = async (
     const expense = await db.$transaction(async (tx) => {
       const newExpense = await tx.expense.create({
         data: {
+          id: input.id,
           chatId: input.chatId,
           creatorId: input.creatorId,
           payerId: input.payerId,

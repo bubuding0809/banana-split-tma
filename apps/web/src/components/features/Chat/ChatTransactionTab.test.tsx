@@ -55,20 +55,21 @@ vi.mock("@/utils/trpc", () => {
               invalidate: () =>
                 mocks.invalidate(`${String(router)}.${String(procedure)}`),
               setData: vi.fn(),
+              cancel: vi.fn(),
+              reset: vi.fn(),
             }),
           }
         ),
     }
   );
   const mutation = (run: (input: unknown) => Promise<unknown>) => ({
-    useMutation: ({
-      onSuccess,
-    }: {
-      onSuccess: (result: unknown, input: unknown) => void;
+    useMutation: (options?: {
+      onSuccess?: (result: unknown, input: unknown) => void;
     }) => ({
       isPending: false,
       mutateAsync: async (input: unknown) => {
-        onSuccess(await run(input), input);
+        const result = await run(input);
+        options?.onSuccess?.(result, input);
       },
     }),
   });
@@ -78,6 +79,8 @@ vi.mock("@/utils/trpc", () => {
       expense: {
         getAllExpensesByChat: query(() => mocks.expenses),
         recurring: { list: query(() => []) },
+        createExpense: mutation(vi.fn()),
+        updateExpense: mutation(vi.fn()),
         deleteExpense: mutation(mocks.deleteExpense),
       },
       settlement: {
@@ -212,6 +215,10 @@ describe("ChatTransactionTab", () => {
   });
 
   it("asks before it deletes, then updates the balances", async () => {
+    let answer = () => {};
+    mocks.deleteExpense.mockReturnValue(
+      new Promise<void>((resolve) => (answer = resolve))
+    );
     tab();
     fireEvent.click(screen.getByText("Ramen"));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
@@ -226,14 +233,17 @@ describe("ChatTransactionTab", () => {
     await waitFor(() =>
       expect(mocks.deleteExpense).toHaveBeenCalledWith({ expenseId: "ramen" })
     );
-    expect(await screen.findByText("Expense deleted")).toBeTruthy();
-    expect(mocks.invalidate).toHaveBeenCalledWith(
-      "chat.getDebtorsMultiCurrency"
-    );
-    // Its row stays until it is thrown off the list, and cannot be tapped.
+    // Thrown off the list before the server answers, and cannot be tapped.
     const row = document.querySelector('[data-transaction-id="ramen"]')!;
     expect(row.className).toContain("animate-toss");
     expect(row.hasAttribute("inert")).toBe(true);
+    expect(lastSearch().selectedExpense).toBeUndefined();
+    const balances = "chat.getDebtorsMultiCurrency";
+    expect(mocks.invalidate).not.toHaveBeenCalledWith(balances);
+
+    answer();
+    expect(await screen.findByText("Expense deleted")).toBeTruthy();
+    expect(mocks.invalidate).toHaveBeenCalledWith(balances);
     const refreshed = "expense.getAllExpensesByChat";
     expect(mocks.invalidate).not.toHaveBeenCalledWith(refreshed);
     await waitFor(
@@ -243,7 +253,7 @@ describe("ChatTransactionTab", () => {
     expect(lastSearch().selectedExpense).toBeUndefined();
   });
 
-  it("keeps the details open when deleting fails", async () => {
+  it("puts the row back when deleting fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.deleteExpense.mockRejectedValue(new Error("offline"));
     mocks.search = { selectedExpense: "ramen" };
@@ -256,7 +266,9 @@ describe("ChatTransactionTab", () => {
       )!
     );
     expect(await screen.findByText(/Could not delete/)).toBeTruthy();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    const row = document.querySelector('[data-transaction-id="ramen"]')!;
+    expect(row.className).not.toContain("animate-toss");
+    expect(row.hasAttribute("inert")).toBe(false);
   });
 
   it("shows what you borrowed or lent", () => {

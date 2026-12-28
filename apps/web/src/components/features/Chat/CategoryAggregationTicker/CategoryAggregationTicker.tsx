@@ -22,10 +22,10 @@ import {
 import { Separator } from "@repo/ui/components/separator";
 import { cn } from "@repo/ui/lib/utils";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
-import type { ExpenseTransaction } from "@/types/transaction.types";
 import { formatDateKey, formatMonthKey } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { useChatExpenses } from "../../Expense/pendingExpenses";
 import CategoryFilterStrip from "../CategoryFilterStrip";
 import {
   type CategoryAggregate,
@@ -57,11 +57,7 @@ const CategoryAggregationTicker = ({
 
   // * Queries =====================================================================================
   const enabled = chatId !== 0;
-  const { data: expensesData } = trpc.expense.getAllExpensesByChat.useQuery(
-    { chatId },
-    { enabled }
-  );
-  const expenses = expensesData as ExpenseTransaction[] | undefined;
+  const { expenses } = useChatExpenses(chatId, { enabled });
   const { data: chatData } = trpc.chat.getChat.useQuery(
     { chatId },
     { enabled }
