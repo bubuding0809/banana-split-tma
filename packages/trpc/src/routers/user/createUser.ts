@@ -10,6 +10,8 @@ export const inputSchema = z.object({
   lastName: z.string().nullable(),
   userName: z.string().nullable(),
   phoneNumber: z.string().nullable().optional(),
+  /** True when they started the bot, false when someone else added them. */
+  botCanMessage: z.boolean().optional(),
 });
 
 export const outputSchema = z.object({
@@ -47,6 +49,7 @@ export const createUserHandler = async (
         lastName: input.lastName,
         username: input.userName,
         phoneNumber: input.phoneNumber,
+        botCanMessage: input.botCanMessage,
       },
     });
 

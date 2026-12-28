@@ -17,6 +17,7 @@ import {
   withCreateTRPCContext,
   openApiDocument,
   createBroadcast,
+  noteBotCanMessage,
   type BroadcastMedia,
 } from "@dko/trpc";
 import { createOpenApiExpressMiddleware } from "trpc-to-openapi";
@@ -269,7 +270,10 @@ if (publicUrl && clientId && clientSecret) {
         clientSecret,
         redirectUri: new URL(CALLBACK_PATH, publicUrl).href,
       }),
-      onConnected: createConnectedMessage(createTelegramClient()),
+      onConnected: createConnectedMessage(
+        createTelegramClient(),
+        (userId, can) => noteBotCanMessage(prisma, [userId], can, log)
+      ),
       env,
       log,
     })

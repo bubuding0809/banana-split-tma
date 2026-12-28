@@ -13,6 +13,18 @@ export const botEventsFeature = new Composer<BotContext>();
 botEventsFeature.on("my_chat_member", async (ctx, next) => {
   const chat = ctx.myChatMember.chat;
 
+  // Telegram tells this when someone blocks the bot, or unblocks it.
+  if (chat.type === "private") {
+    const can = ctx.myChatMember.new_chat_member.status === "member";
+    try {
+      await ctx.trpc.user.setBotCanMessage({ userId: chat.id, can });
+      ctx.log.info({ can }, "bot_events.user.block.end");
+    } catch (err) {
+      ctx.log.warn({ err }, "bot_events.user.block.failed");
+    }
+    return next();
+  }
+
   if (chat.type !== "group" && chat.type !== "supergroup") {
     return next();
   }

@@ -2,6 +2,7 @@ import telegramifyMarkdown from "telegramify-markdown";
 import { InputFile, type Api } from "grammy";
 import { type Logger } from "@repo/logger";
 import { type Db } from "../trpc.js";
+import { isRefused, noteBotCanMessage } from "../utils/botMessages.js";
 import { withRateLimit } from "./withRateLimit.js";
 import {
   createBroadcastRows,
@@ -99,6 +100,7 @@ export async function createBroadcast(
   let cachedFileId: string | undefined;
   const successes: BroadcastSuccess[] = [];
   const failures: BroadcastFailure[] = [];
+  const refused: number[] = [];
 
   const serial = withRateLimit(RATE_LIMIT_DELAY_MS);
   const sendOne = serial(async (r: (typeof recipients)[number]) => {
@@ -165,6 +167,7 @@ export async function createBroadcast(
       await markDeliverySent(ctx.db, deliveryId, BigInt(sentMessageId));
       successes.push(recipient);
     } catch (error) {
+      if (isRefused(error)) refused.push(userId);
       const msg = error instanceof Error ? error.message : "Unknown error";
       ctx.log.error(
         { err: error, user_id: userId.toString() },
@@ -176,6 +179,10 @@ export async function createBroadcast(
   });
 
   await Promise.all(recipients.map(sendOne));
+
+  const reached = successes.map(({ userId }) => userId);
+  await noteBotCanMessage(ctx.db, reached, true, ctx.log);
+  await noteBotCanMessage(ctx.db, refused, false, ctx.log);
 
   await finalizeBroadcast(ctx.db, broadcastId, {
     successCount: successes.length,

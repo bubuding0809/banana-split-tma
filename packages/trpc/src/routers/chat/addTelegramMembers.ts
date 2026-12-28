@@ -44,6 +44,7 @@ export const connectPeople = async (
           firstName: person.firstName,
           lastName: person.lastName,
           userName: person.username,
+          botCanMessage: false,
         },
         db,
         log

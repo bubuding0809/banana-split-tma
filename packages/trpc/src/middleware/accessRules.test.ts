@@ -38,6 +38,7 @@ function setup(auth: Auth = "telegram") {
     username: null,
     phoneNumber: "+6500000000",
     phoneNumberRequested: true,
+    botCanMessage: true,
     baseCurrency: "SGD",
     createdAt: new Date(),
     updatedAt: new Date(),

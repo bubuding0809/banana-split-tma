@@ -36,6 +36,7 @@ export type {
   CreateBroadcastOptions,
 } from "./services/broadcast.js";
 
+export { isRefused, noteBotCanMessage } from "./utils/botMessages.js";
 export { callForConnectedApp } from "./utils/callForConnectedApp.js";
 export {
   CLAUDE_NAME,

@@ -5,7 +5,16 @@ import { escapeMarkdownV2 } from "../utils/markdown.js";
 import { ChatUtils } from "../utils/chat.js";
 import { env } from "../env.js";
 import { Decimal } from "decimal.js";
-import { encodeV1DeepLink, formatDateLabel } from "@dko/trpc";
+import { encodeV1DeepLink, formatDateLabel, isRefused } from "@dko/trpc";
+
+/** The message counts, so this never fails. */
+async function noteReached(ctx: BotContext, userId: number, can: boolean) {
+  try {
+    await ctx.trpc.user.setBotCanMessage({ userId, can });
+  } catch (err) {
+    ctx.log.warn({ err }, "expenses.chase.note.failed");
+  }
+}
 
 interface LeanExpense {
   id: number;
@@ -54,6 +63,7 @@ expensesFeature.on("message:users_shared", async (ctx) => {
 
     try {
       await ctx.api.sendMessage(sharedUser.user_id, chaseMessage);
+      await noteReached(ctx, sharedUser.user_id, true);
 
       const username =
         sharedUser.username ||
@@ -67,7 +77,8 @@ expensesFeature.on("message:users_shared", async (ctx) => {
       await ctx.reply(successMessage, {
         reply_markup: { remove_keyboard: true },
       });
-    } catch {
+    } catch (err) {
+      if (isRefused(err)) await noteReached(ctx, sharedUser.user_id, false);
       await ctx.reply(
         `⚠️ Failed to send message to ${sharedUser.username || sharedUser.first_name || String(sharedUser.user_id)} as they do not have conversation yet.`,
         {

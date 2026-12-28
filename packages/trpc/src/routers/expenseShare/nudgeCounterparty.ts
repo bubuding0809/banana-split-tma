@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createSendDm, isRefused } from "../../utils/botMessages.js";
 import { TRPCError } from "@trpc/server";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { assertNotChatScoped } from "../../middleware/chatScope.js";
@@ -41,6 +42,9 @@ export interface Deps {
   getBotUsername: () => Promise<string>;
 }
 
+const cannotNudge = (name: string) =>
+  `${name} has not started the bot yet, so it can't message them`;
+
 export async function nudgeCounterpartyHandler(
   args: { callerId: number; counterpartyUserId: number },
   db: Db,
@@ -72,7 +76,7 @@ export async function nudgeCounterpartyHandler(
   if (!cp.hasStartedBot) {
     throw new TRPCError({
       code: "BAD_REQUEST",
-      message: "Counterparty has not started the bot",
+      message: cannotNudge(cp.firstName),
     });
   }
 
@@ -127,7 +131,16 @@ export async function nudgeCounterpartyHandler(
     // than re-throw and waste the rate-limit token.
   }
 
-  await deps.sendDm(args.counterpartyUserId, caption, replyMarkup);
+  try {
+    await deps.sendDm(args.counterpartyUserId, caption, replyMarkup);
+  } catch (error) {
+    if (!isRefused(error)) throw error;
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: cannotNudge(cp.firstName),
+      cause: error,
+    });
+  }
   // Persist the cooldown so it survives serverless container restarts.
   // Inserts AFTER the DM ships so a Telegram delivery failure doesn't
   // burn the user's 24h window. (Race window: if the DM somehow
@@ -149,17 +162,6 @@ export default protectedProcedure
       });
     }
     const callerId = Number(ctx.session.user.id);
-    const sendDm = async (
-      userId: number,
-      caption: string,
-      replyMarkup?: InlineKb
-    ) => {
-      await ctx.teleBot.sendMessage(userId, caption, {
-        parse_mode: "MarkdownV2",
-        link_preview_options: { is_disabled: true },
-        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
-      });
-    };
     let cachedBotUsername: string | undefined;
     const getBotUsername = async () => {
       if (cachedBotUsername) return cachedBotUsername;
@@ -175,7 +177,7 @@ export default protectedProcedure
       ctx.db,
       {
         getCounterpartyBalances: getMyCounterpartyBalancesHandler,
-        sendDm,
+        sendDm: createSendDm(ctx),
         getReceiverCooldownUntil: async (receiverId) => {
           const m = await getNudgeCooldowns(ctx.db, callerId, [receiverId]);
           return m.get(receiverId) ?? null;

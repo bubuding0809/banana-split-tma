@@ -69,8 +69,14 @@ function ChatIndexRoute() {
     return <LoadingScreen>Preparing bananas</LoadingScreen>;
 
   if (getUserDataStatus === "success") {
+    // Others can add people who never started the bot, and people can block it.
+    // An API from before this does not say, and then nobody is sent away.
+    const { botCanMessage } = userData;
+    if (botCanMessage === false || botCanMessage === null)
+      return <NewUserPage returning={userData.phoneNumberRequested} />;
+
     // Check if user has phoneNumber populated and hasn't been asked before
-    if (userData && !userData.phoneNumber && !userData.phoneNumberRequested) {
+    if (!userData.phoneNumber && !userData.phoneNumberRequested) {
       return <RequestPhoneNumberPage />;
     }
 

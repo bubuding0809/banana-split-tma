@@ -24,6 +24,16 @@ function treeLines(leaves: string[]): string {
     .join("\n");
 }
 
+/** From now on the bot can message them. Someone else may have added them. */
+async function noteStarted(ctx: BotContext): Promise<void> {
+  if (!ctx.from || ctx.chat?.type !== "private") return;
+  try {
+    await ctx.trpc.user.setBotCanMessage({ userId: ctx.from.id, can: true });
+  } catch (err) {
+    ctx.log.warn({ err }, "user.start.note.failed");
+  }
+}
+
 export const userFeature = new Composer<BotContext>();
 
 userFeature.command("start", async (ctx, next) => {
@@ -33,6 +43,7 @@ userFeature.command("start", async (ctx, next) => {
 
   const groupIdStr = /^ADD_MEMBER(-?\d+)$/.exec(startArg)?.[1];
   if (groupIdStr) {
+    await noteStarted(ctx);
     ctx.session.addMemberGroupId = groupIdStr;
 
     const runStart = Date.now();
@@ -107,6 +118,8 @@ userFeature.command("start", async (ctx, next) => {
     }
 
     if (exists) {
+      // Before the answer, which sends them back to the app.
+      await noteStarted(ctx);
       if (startArg === "register") {
         await ctx.api.editMessageText(
           ctx.chat.id,
@@ -156,6 +169,8 @@ userFeature.command("start", async (ctx, next) => {
       lastName: ctx.from.last_name || null,
       userName: ctx.from.username || null,
       phoneNumber: null,
+      // In a group it says nothing about private messages.
+      botCanMessage: ctx.chat.type === "private",
     });
 
     if (startArg === "register") {
@@ -356,6 +371,7 @@ userFeature.on("message:users_shared", async (ctx, next) => {
           lastName: user.last_name || null,
           userName: user.username || null,
           phoneNumber: null,
+          botCanMessage: false,
         });
       } catch (err: unknown) {
         if ((err as any)?.code !== "CONFLICT") {
