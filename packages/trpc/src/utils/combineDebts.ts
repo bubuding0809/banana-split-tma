@@ -22,7 +22,7 @@ export interface Move extends SimplifiedDebt {
   targetChatId: number;
 }
 
-/** More than this in one currency is not tried in every combination. */
+/** With more than this to move, not every combination is tried. */
 const MAX_DEBTS = 8;
 
 export const debtsIn = (ledger: Ledger) =>
@@ -88,6 +88,24 @@ const subsets = <T>(items: T[]): T[][] =>
   );
 
 /**
+ * Every combination, as long as those are few. All debts with one person are
+ * always one of them, which is what it takes to bring those together.
+ */
+const choicesOf = (movable: Move[], callerId: number): Move[][] => {
+  const some = subsets(movable.slice(0, MAX_DEBTS)).slice(1);
+  if (movable.length <= MAX_DEBTS) return some;
+  const people = new Set(
+    movable.map(({ fromUserId, toUserId }) =>
+      fromUserId === callerId ? toUserId : fromUserId
+    )
+  );
+  return [
+    ...some,
+    ...[...people].map((id) => movable.filter((move) => has(move, id))),
+  ];
+};
+
+/**
  * The moves between groups that leave someone with the fewest open debts.
  *
  * It only moves debts of the caller, and only to a group that they still use,
@@ -95,6 +113,16 @@ const subsets = <T>(items: T[]): T[][] =>
  * So what someone gets or pays in total never changes. In a group that
  * simplifies, a debt can go to someone else, like with any new expense there,
  * but nobody may end up with more debts than before.
+ *
+ * Why this is the fewest where groups do not simplify: a move takes a debt from
+ * one group and adds it to another, so what two people owe each other over all
+ * groups stays the same. When that is not zero, at least one debt has to stay.
+ * All debts of these two in one group are one debt, or none when it is zero, and
+ * that touches nobody else. As long as they have two, bringing them together is
+ * a gain that is always tried, so it does not stop before.
+ *
+ * Where groups simplify, this is a search: every step is a gain, but there can
+ * be a better plan that needs a step without one.
  */
 export function planCombine(
   callerId: number,
@@ -135,11 +163,9 @@ export function planCombine(
                 sourceChatId: source.chatId,
                 targetChatId: target.chatId,
               }))
-          )
-          .slice(0, MAX_DEBTS);
+          );
 
-        for (const moves of subsets(movable)) {
-          if (moves.length === 0) continue;
+        for (const moves of choicesOf(movable, callerId)) {
           const next = ledgers.map((ledger) =>
             moves.reduce((changed, move) => {
               if (ledger.chatId === move.targetChatId)
