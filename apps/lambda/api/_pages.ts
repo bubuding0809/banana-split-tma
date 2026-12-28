@@ -2,7 +2,7 @@ import { Router } from "express";
 
 const SUPPORT = `<a href="https://t.me/BananaSplitzSupport">Banana Splitz Support</a>`;
 const EMAIL = `<a href="mailto:bananasplitzsg@gmail.com">bananasplitzsg@gmail.com</a>`;
-const UPDATED = "27 December 2026";
+const UPDATED = "28 December 2026";
 
 // The same look as the homepage, apps/web/src/components/features/Home
 const HOMEPAGE = "https://banana-split-tma-web.vercel.app/";
@@ -49,7 +49,7 @@ const PRIVACY = `<p class="muted">Last updated ${UPDATED}</p>
 <p>Banana Splitz does not move money, and we never ask for bank or card details. A "payment" in the app is a note that somebody paid.</p>
 
 <h2>Messages and logs</h2>
-<p>We keep technical logs to find and fix faults. They include Telegram user and group IDs, usernames, and which command or button was used. We do not log the messages you send. An error report can sometimes include details of the expense that caused it. Logs are deleted after 30 days.</p>
+<p>We keep technical logs to find and fix faults. They include Telegram user and group IDs, usernames, which command or button was used, and which Telegram app you use, for example iPhone or Android. We do not log the messages you send. An error report can sometimes include details of the expense that caused it. Logs are deleted after 30 days.</p>
 
 <h2>What we use it for</h2>
 <p>We use your data to run Banana Splitz: to work out balances, send updates and reminders in Telegram, and fix problems. We may also message you about the app. We do not sell your data or show ads.</p>

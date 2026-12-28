@@ -90,6 +90,15 @@ Replace `$AXIOM_DATASET` with the dataset name configured on the Vercel project 
 | sort by p95 desc
 ```
 
+**Active users by Telegram app** (`platform` is what the client says it is, so use it for counts only):
+
+```apl
+['$AXIOM_DATASET']
+| where _time > ago(30d)
+| where ['msg'] == "auth.telegram.ok"
+| summarize users = dcount(['user_id']) by ['platform']
+```
+
 ### Reference id flow
 
 When a user reports "Something went wrong" in the TMA, the screen shows `Reference: <request_id>` below the error. Paste that id into the canonical timeline query above; the result tells the full story including `err.type` (e.g. `ExpiredError`), the procedure that failed, and any auth-middleware warns from the same request.

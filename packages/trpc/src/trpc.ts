@@ -3,6 +3,7 @@ import { prisma } from "@dko/database";
 import superjson from "superjson";
 import type { OpenApiMeta } from "trpc-to-openapi";
 import { createTelegramApi } from "./utils/telegramClient.js";
+import { telegramPlatform } from "./utils/telegramPlatform.js";
 import {
   validate as validateInitData,
   parse as parseInitData,
@@ -400,6 +401,7 @@ export const protectedProcedure = t.procedure.use(
           request_id: getRequestId(),
           user_id: user?.id?.toString(),
           username: user?.username,
+          platform: telegramPlatform(headers["x-telegram-platform"]),
         },
         "auth.telegram.ok"
       );
