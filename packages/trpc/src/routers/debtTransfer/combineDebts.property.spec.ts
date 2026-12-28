@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Db } from "../../trpc.js";
 import { simplifyDebts } from "../../utils/debtSimplification.js";
@@ -9,7 +10,8 @@ import {
 } from "./combineDebts.js";
 
 /**
- * Random groups through the real handlers, with a database in memory. What must
+ * Random groups through the real handlers, with a database in memory. A failure
+ * prints the smallest world that shows it, and a seed to run it again. What must
  * hold is worked out here from the bare rows, in whole cents, and not with the
  * code that it checks.
  */
@@ -38,52 +40,61 @@ interface World {
   payments: Entry[];
 }
 
-const seeded = (seed: number) => {
-  let state = seed * 7919 + 1;
-  return (below: number) =>
-    (state = (state * 48271) % 2147483647) % Math.max(1, below);
-};
-
-function makeWorld(
-  seed: number,
-  { simplify = true, step = 1, people = 6, chats: most = 5 } = {}
-): World {
-  const random = seeded(seed);
-  const everybody = Array.from(
-    { length: 2 + random(people - 1) },
-    (_, i) => i + 1
-  );
-  const chats = Array.from({ length: 2 + random(most - 1) }, (_, i): Chat => {
+/**
+ * Groups with some of the people, and what they paid for each other. With
+ * `step` 10 every debt is at least ten cents, so none is too small to count.
+ */
+function worldArb({ simplify = true, step = 1 } = {}): fc.Arbitrary<World> {
+  const chatArb = fc.record({
+    simplified: simplify ? fc.boolean() : fc.constant(false),
     // Not everybody is in every group, and sometimes ME is not either.
-    const members = everybody.filter((id) =>
-      id === ME ? random(8) > 0 : random(4) > 0
-    );
-    return {
-      id: -10 * (i + 1),
-      simplified: simplify && random(2) === 0,
-      members: members.length > 1 ? members : [1, 2],
-      uses: random(4),
-    };
+    members: fc.oneof(
+      {
+        weight: 7,
+        arbitrary: fc
+          .uniqueArray(fc.integer({ min: 2, max: 6 }), { minLength: 1 })
+          .map((others) => [ME, ...others]),
+      },
+      {
+        weight: 1,
+        arbitrary: fc.uniqueArray(fc.integer({ min: 2, max: 6 }), {
+          minLength: 2,
+        }),
+      }
+    ),
+    uses: fc.nat(3),
   });
-  const entries = (count: number, max: number) =>
-    Array.from({ length: count }, (): Entry => {
-      const chat = chats[random(chats.length)]!;
-      const from = random(chat.members.length);
-      const to =
-        (from + 1 + random(chat.members.length - 1)) % chat.members.length;
-      return {
-        chatId: chat.id,
-        currency: ["SGD", "SGD", "JPY", "USD"][random(4)]!,
-        from: chat.members[from]!,
-        to: chat.members[to]!,
-        cents: step * (1 + random(max / step)),
-      };
+  return fc.array(chatArb, { minLength: 2, maxLength: 5 }).chain((list) => {
+    const chats = list.map((chat, i): Chat => ({ ...chat, id: -10 * (i + 1) }));
+    const entryArb = (max: number): fc.Arbitrary<Entry> =>
+      fc.constantFrom(...chats).chain(({ id, members }) =>
+        fc
+          .record({
+            people: fc.shuffledSubarray(members, {
+              minLength: 2,
+              maxLength: 2,
+            }),
+            currency: fc.constantFrom("SGD", "SGD", "JPY", "USD"),
+            steps: fc.integer({ min: 1, max: max / step }),
+          })
+          .map(({ people, currency, steps }) => ({
+            chatId: id,
+            currency,
+            from: people[0]!,
+            to: people[1]!,
+            cents: steps * step,
+          }))
+      );
+    return fc.record({
+      chats: fc.constant(chats),
+      shares: fc.array(entryArb(9000), {
+        minLength: 4,
+        maxLength: 34,
+        size: "max",
+      }),
+      payments: fc.array(entryArb(4000), { maxLength: 5 }),
     });
-  return {
-    chats,
-    shares: entries(4 + random(30), 9000),
-    payments: entries(random(6), 4000),
-  };
+  });
 }
 
 interface Row {
@@ -293,30 +304,35 @@ function debtsOf({ chats }: World, pairs: Pairs) {
 const countFor = (debts: ReturnType<typeof debtsOf>, userId: number) =>
   debts.filter(({ people }) => people.includes(userId)).length;
 
-const CASES = 1500;
+/** Each time other worlds. `FC_RUNS=5000` for a long look. */
+const RUNS = Number(process.env.FC_RUNS ?? 300);
 
-describe("combining debts, on random groups", () => {
-  it(`keeps every promise in ${CASES} cases, and undo puts it all back`, async () => {
-    let combined = 0;
-    for (let seed = 1; seed <= CASES; seed++) {
-      const world = makeWorld(seed);
-      const { db, transfers } = makeDb(world);
-      const before = pairsOf(world, transfers);
-      const { moves } = await getCombinePlanHandler({ callerId: ME }, db);
-      if (moves.length === 0) continue;
-      combined++;
-      const { batchId } = await combineDebtsHandler(
-        { callerId: ME, moves },
-        db
-      );
-      const after = pairsOf(world, transfers);
-      const at = `seed ${seed}`;
+/** Combines what it can. Skips a world where there is nothing to combine. */
+async function combine(world: World) {
+  const { db, transfers } = makeDb(world);
+  const before = pairsOf(world, transfers);
+  const { moves } = await getCombinePlanHandler({ callerId: ME }, db);
+  fc.pre(moves.length > 0);
+  const { batchId } = await combineDebtsHandler({ callerId: ME, moves }, db);
+  const after = pairsOf(world, transfers);
+  return { db, transfers, moves, batchId, before, after };
+}
 
-      // 1. What each person gets or pays in total is the same, in each currency.
-      expect(inTotal(after), at).toEqual(inTotal(before));
+/** Holds for `RUNS` worlds where something is combined. */
+const always = (check: (world: World) => Promise<void>, runs = RUNS) =>
+  fc.assert(fc.asyncProperty(worldArb(), check), { numRuns: runs });
 
-      // 2. In each group, nobody else's balance changed.
-      const others = (nets: Map<string, number>) =>
+describe("combining debts, on random groups", { timeout: 120_000 }, () => {
+  it("1. never changes what anybody gets or pays in total, per currency", () =>
+    always(async (world) => {
+      const { before, after } = await combine(world);
+      expect(inTotal(after)).toEqual(inTotal(before));
+    }));
+
+  it("2. never changes the balance of a bystander in any group", () =>
+    always(async (world) => {
+      const { before, after, moves } = await combine(world);
+      const bystanders = (nets: Map<string, number>) =>
         [...nets].filter(([key]) => {
           const [chatId, currency, id] = key.split("|");
           return !moves.some(
@@ -326,132 +342,114 @@ describe("combining debts, on random groups", () => {
               [m.fromUserId, m.toUserId].includes(Number(id))
           );
         });
-      expect(others(inGroups(after)), at).toEqual(others(inGroups(before)));
+      expect(bystanders(inGroups(after))).toEqual(bystanders(inGroups(before)));
+    }));
 
-      // 3. Fewer debts for ME, more for nobody, and so fewer in total.
+  it("3. never gives anybody more debts, and leaves fewer in total", () =>
+    always(async (world) => {
+      const { before, after } = await combine(world);
       const [had, has] = [debtsOf(world, before), debtsOf(world, after)];
-      expect(countFor(has, ME), at).toBeLessThan(countFor(had, ME));
+      expect(countFor(has, ME)).toBeLessThan(countFor(had, ME));
       for (const id of [2, 3, 4, 5, 6])
-        expect(countFor(has, id), at).toBeLessThanOrEqual(countFor(had, id));
-      expect(has.length, at).toBeLessThan(had.length);
+        expect(countFor(has, id)).toBeLessThanOrEqual(countFor(had, id));
+      expect(has.length).toBeLessThan(had.length);
+    }));
 
-      // Only own debts, to groups in use, where both people are.
+  it("4. is undone to exactly what there was, once", () =>
+    always(async (world) => {
+      const { db, transfers, moves, batchId, before } = await combine(world);
+      const undo = () => undoCombineHandler({ callerId: ME, batchId }, db);
+      await undo();
+      expect(transfers).toEqual([]);
+      expect(pairsOf(world, transfers)).toEqual(before);
+      const again = await getCombinePlanHandler({ callerId: ME }, db);
+      expect(again.moves).toEqual(moves);
+      await expect(undo()).rejects.toMatchObject({ code: "NOT_FOUND" });
+    }));
+
+  it("moves only own debts, to groups in use where both are, until done", () =>
+    always(async (world) => {
+      const { db, moves } = await combine(world);
       for (const move of moves) {
         const target = world.chats.find(({ id }) => id === move.targetChatId)!;
-        expect([move.fromUserId, move.toUserId], at).toContain(ME);
-        expect(target.uses, at).toBeGreaterThan(0);
-        expect(target.members, at).toEqual(
-          expect.arrayContaining([move.fromUserId, move.toUserId])
-        );
+        const people = [move.fromUserId, move.toUserId];
+        expect(people).toContain(ME);
+        expect(target.uses).toBeGreaterThan(0);
+        expect(target.members).toEqual(expect.arrayContaining(people));
       }
+      const next = await getCombinePlanHandler({ callerId: ME }, db);
+      expect(next.moves).toEqual([]);
+    }));
 
-      // It is done: there is nothing left to gain.
-      expect(
-        (await getCombinePlanHandler({ callerId: ME }, db)).moves,
-        at
-      ).toEqual([]);
-
-      // 4. Undo leaves exactly what there was.
-      await undoCombineHandler({ callerId: ME, batchId }, db);
-      expect(transfers, at).toEqual([]);
-      expect(pairsOf(world, transfers), at).toEqual(before);
-      expect(
-        (await getCombinePlanHandler({ callerId: ME }, db)).moves,
-        at
-      ).toEqual(moves);
-    }
-    expect(combined).toBeGreaterThan(CASES / 4);
-  }, 120_000);
-
-  it("leaves the fewest debts there can be, when no group simplifies", async () => {
-    for (let seed = 1; seed <= CASES; seed++) {
-      // Whole tens of cents, so that nothing is too small to be a debt.
-      const world = makeWorld(seed, { simplify: false, step: 10 });
-      const { db, transfers } = makeDb(world);
-      const before = pairsOf(world, transfers);
-      const { moves } = await getCombinePlanHandler({ callerId: ME }, db);
-      if (moves.length) await combineDebtsHandler({ callerId: ME, moves }, db);
-      const after = debtsOf(world, pairsOf(world, transfers));
-
-      for (const other of [2, 3, 4, 5, 6]) {
-        const shared = world.chats.some(
-          ({ members, uses }) =>
-            uses > 0 && members.includes(ME) && members.includes(other)
-        );
-        for (const currency of ["SGD", "JPY", "USD"]) {
-          const mine = before.filter(
-            (p) => p.currency === currency && p.low === ME && p.high === other
-          );
-          const net = mine.reduce((sum, { cents }) => sum + cents, 0);
-          const fewest = !shared
-            ? mine.length
-            : net === 0
-              ? 0
-              : Math.min(1, mine.length);
-          const left = after.filter(
-            (d) =>
-              d.currency === currency &&
-              d.people.includes(ME) &&
-              d.people.includes(other)
-          ).length;
-          expect(left, `seed ${seed}, ${currency} with ${other}`).toBe(fewest);
-        }
-      }
-    }
-  }, 120_000);
-
-  it("moves nothing when the balances changed in between", async () => {
-    let tried = 0;
-    for (let seed = 1; seed <= 200; seed++) {
-      const world = makeWorld(seed);
-      const { db, transfers } = makeDb(world);
-      const { moves } = await getCombinePlanHandler({ callerId: ME }, db);
-      const [first] = moves;
-      if (!first) continue;
-      tried++;
-      const spend = () =>
-        world.shares.push({
-          chatId: first.targetChatId,
-          currency: first.currency,
-          from: first.fromUserId,
-          to: first.toUserId,
-          cents: 1234,
-        });
-      const at = `seed ${seed}`;
-
-      const { batchId } = await combineDebtsHandler(
-        { callerId: ME, moves },
-        db
-      );
-      spend();
+  it("writes nothing when the balances changed since", () =>
+    always(async (world) => {
+      const { db, transfers, moves, batchId } = await combine(world);
+      const [first] = moves as [(typeof moves)[number]];
+      world.shares.push({
+        chatId: first.targetChatId,
+        currency: first.currency,
+        from: first.fromUserId,
+        to: first.toUserId,
+        cents: 1234,
+      });
       const now = [...transfers];
       await expect(
-        undoCombineHandler({ callerId: ME, batchId }, db),
-        at
+        undoCombineHandler({ callerId: ME, batchId }, db)
       ).rejects.toMatchObject({ code: "CONFLICT" });
-      expect(transfers, at).toEqual(now);
+      expect(transfers).toEqual(now);
 
-      // Without that expense it is possible, and then not a second time.
+      // Without that expense it can be undone. Then a plan that is not the one
+      // of now is refused as a whole.
       world.shares.pop();
       await undoCombineHandler({ callerId: ME, batchId }, db);
-      expect(transfers, at).toEqual([]);
+      const other = [{ ...first, amount: first.amount + 1 }, ...moves.slice(1)];
       await expect(
-        undoCombineHandler({ callerId: ME, batchId }, db),
-        at
-      ).rejects.toMatchObject({ code: "NOT_FOUND" });
-
-      // A plan that is not the one of now is refused as a whole.
-      await expect(
-        combineDebtsHandler(
-          { callerId: ME, moves: [{ ...first, amount: first.amount + 1 }] },
-          db
-        ),
-        at
+        combineDebtsHandler({ callerId: ME, moves: other }, db)
       ).rejects.toMatchObject({ code: "CONFLICT" });
-      expect(transfers, at).toEqual([]);
-    }
-    expect(tried).toBeGreaterThan(50);
-  });
+      expect(transfers).toEqual([]);
+    }));
+
+  it("leaves the fewest debts there can be, when no group simplifies", () =>
+    fc.assert(
+      fc.asyncProperty(
+        worldArb({ simplify: false, step: 10 }),
+        async (world) => {
+          const { db, transfers } = makeDb(world);
+          const before = pairsOf(world, transfers);
+          const { moves } = await getCombinePlanHandler({ callerId: ME }, db);
+          if (moves.length)
+            await combineDebtsHandler({ callerId: ME, moves }, db);
+          const after = debtsOf(world, pairsOf(world, transfers));
+
+          for (const other of [2, 3, 4, 5, 6]) {
+            const shared = world.chats.some(
+              ({ members, uses }) =>
+                uses > 0 && members.includes(ME) && members.includes(other)
+            );
+            for (const currency of ["SGD", "JPY", "USD"]) {
+              const mine = before.filter(
+                (p) =>
+                  p.currency === currency && p.low === ME && p.high === other
+              );
+              const net = mine.reduce((sum, { cents }) => sum + cents, 0);
+              const fewest = !shared
+                ? mine.length
+                : net === 0
+                  ? 0
+                  : Math.min(1, mine.length);
+              const left = after.filter(
+                ({ currency: c, people }) =>
+                  c === currency &&
+                  people.includes(ME) &&
+                  people.includes(other)
+              );
+              expect(left.length, `${currency} with ${other}`).toBe(fewest);
+            }
+          }
+        }
+      ),
+      { numRuns: RUNS }
+    ));
 
   it("finds them among many debts too", async () => {
     // Nine people with one debt each come first, then one with two.

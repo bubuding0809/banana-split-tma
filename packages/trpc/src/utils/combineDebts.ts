@@ -114,15 +114,7 @@ const choicesOf = (movable: Move[], callerId: number): Move[][] => {
  * simplifies, a debt can go to someone else, like with any new expense there,
  * but nobody may end up with more debts than before.
  *
- * Why this is the fewest where groups do not simplify: a move takes a debt from
- * one group and adds it to another, so what two people owe each other over all
- * groups stays the same. When that is not zero, at least one debt has to stay.
- * All debts of these two in one group are one debt, or none when it is zero, and
- * that touches nobody else. As long as they have two, bringing them together is
- * a gain that is always tried, so it does not stop before.
- *
- * Where groups simplify, this is a search: every step is a gain, but there can
- * be a better plan that needs a step without one.
+ * Why that is right, and when it is the best: docs/guides/combine-debts.md
  */
 export function planCombine(
   callerId: number,

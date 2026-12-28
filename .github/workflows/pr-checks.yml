@@ -178,3 +178,10 @@ jobs:
         run: pnpm --filter @dko/database exec prisma migrate deploy
       - name: Assert schema matches migrations
         run: pnpm --filter @dko/database exec prisma migrate status
+      # It has a real Postgres anyway: double taps and expenses in the middle.
+      - name: Combine debts at the same time as other things
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          pnpm --filter "@dko/trpc^..." build
+          pnpm --filter @dko/trpc exec vitest run combineDebts.db
