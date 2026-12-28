@@ -4,7 +4,7 @@ import { createTRPCReact } from "@trpc/react-query";
 import { TRPCClientError } from "@trpc/client";
 import superjson from "superjson";
 import type { AppRouter } from "@dko/trpc";
-import { initDataRaw } from "@telegram-apps/sdk-react";
+import { initDataRaw, retrieveLaunchParams } from "@telegram-apps/sdk-react";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +24,17 @@ export const queryClient = new QueryClient({
   },
 });
 
+// Which Telegram app this is, for usage counts. Left out when there is none.
+function platformHeader(): Record<string, string> {
+  try {
+    const { platform } = retrieveLaunchParams();
+    // fetch throws on some characters, so only send a plain word
+    return /^\w+$/.test(platform) ? { "x-telegram-platform": platform } : {};
+  } catch {
+    return {};
+  }
+}
+
 export const trpc = createTRPCReact<AppRouter>({});
 export const trpcClient = trpc.createClient({
   links: [
@@ -33,6 +44,7 @@ export const trpcClient = trpc.createClient({
       async headers() {
         return {
           Authorization: `tma ${initDataRaw()}`,
+          ...platformHeader(),
         };
       },
     }),

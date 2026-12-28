@@ -134,6 +134,45 @@ describe("tRPC observability", () => {
     }
   });
 
+  it("logs which Telegram app the caller says it is on", async () => {
+    validateMock.mockImplementation(() => undefined);
+    parseMock.mockImplementation(() => ({
+      user: { id: 42, first_name: "Test" },
+    }));
+    const infoSpy = vi.spyOn(trpcLogger, "info");
+
+    try {
+      const router = createTRPCRouter({
+        ping: protectedProcedure
+          .input(z.object({}))
+          .query(() => ({ ok: true })),
+      });
+      const app = express();
+      app.use(
+        "/trpc",
+        trpcExpress.createExpressMiddleware({
+          router,
+          createContext: withCreateTRPCContext({
+            TELEGRAM_BOT_TOKEN: "tok",
+          } as Record<string, string>),
+        })
+      );
+
+      await request(app)
+        .get("/trpc/ping?input=%7B%22json%22%3A%7B%7D%7D")
+        .set("authorization", "tma OK")
+        .set("x-telegram-platform", "android")
+        .expect(200);
+
+      expect(infoSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ user_id: "42", platform: "android" }),
+        "auth.telegram.ok"
+      );
+    } finally {
+      infoSpy.mockRestore();
+    }
+  });
+
   it("logs trpc.procedure.error for INTERNAL_SERVER_ERROR via ctx.log (request-scoped child)", async () => {
     // The errorFormatter prefers ctx.log (built by createTRPCContext with a
     // request_id child binding) over the module-level trpcLogger so the
