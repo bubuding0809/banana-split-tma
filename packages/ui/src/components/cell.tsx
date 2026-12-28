@@ -71,7 +71,7 @@ function CellMedia({
           "avatar-lg": "android:w-[66px] w-16",
           emoji:
             "android:w-[47px] android:pr-[17px] -my-1 w-[45px] justify-center pr-[15px] text-[26px] leading-[30px]",
-          icon: "android:w-[47px] android:[&>svg]:mx-0.5 -my-1 w-[45px] [&>svg]:mx-[3px] [&>svg]:size-6",
+          icon: "android:w-[47px] [&>svg]:mx-(--cell-icon-x,3px) -my-1 w-[45px] [&>svg]:size-6",
         }[variant],
         className
       )}

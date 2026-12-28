@@ -28,7 +28,7 @@ const iconTileVariants = cva(
       {
         size: "default",
         shape: "square",
-        className: "android:rounded-[10px]",
+        className: "rounded-(--icon-tile-radius,8px)",
       },
     ],
     defaultVariants: { color: "blue", size: "default", shape: "square" },

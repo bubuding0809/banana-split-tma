@@ -160,6 +160,25 @@ test.describe("Android sizes", () => {
     expect((await box(button)).x).toBe((await box(card)).x);
   });
 
+  test("a class from the caller still wins", async ({ page }) => {
+    await open(page, "accordion");
+    // `pl-[61px]` on the content of an accordion with an icon.
+    await page.getByRole("button", { name: "Recurring rent" }).click();
+    await expect(
+      page.locator('[data-slot="accordion-content"] > .pl-\\[61px\\]').first()
+    ).toHaveCSS("padding-left", "61px");
+
+    // `size-5 rounded-full` on an icon tile.
+    await open(page, "blocks/group");
+    await page.getByRole("tab", { name: "Transactions" }).click();
+    const tile = page.locator('[data-slot="icon-tile"].size-5').first();
+    expect(await box(tile)).toMatchObject({ width: 20, height: 20 });
+    const radius = await tile.evaluate((el) =>
+      parseFloat(getComputedStyle(el).borderRadius)
+    );
+    expect(radius).toBeGreaterThan(20);
+  });
+
   test("dialog", async ({ page }) => {
     await open(page, "alert-dialog");
     await page.getByRole("button", { name: "Delete expense" }).click();

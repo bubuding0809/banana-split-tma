@@ -96,6 +96,9 @@
   --page-x: 12px;
   --section-gap: 12px;
   --icon-tile: 28px;
+  --icon-tile-radius: 10px;
+  --cell-icon-x: 2px;
+  --card-pad: 21px;
   --note: var(--muted-foreground);
   --switch-off: color-mix(in srgb, var(--muted-foreground) 70%, var(--card));
   --ripple: color-mix(in srgb, var(--foreground) 9%, transparent);
