@@ -49,6 +49,15 @@ export const parseRawParams = (raw: string): StartParams => {
       }
     }
 
+    // Links from before March 2026 say "private", and some say "g" for a private
+    // chat. Only private chats have an ID above 0.
+    if (
+      parsedParams.chat_type === "private" ||
+      Number(parsedParams.chat_id) > 0
+    ) {
+      parsedParams.chat_type = "p";
+    }
+
     return parsedParams as StartParams;
   } catch (err) {
     if (err instanceof Error) {
