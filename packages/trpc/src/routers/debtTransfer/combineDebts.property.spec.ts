@@ -5,6 +5,7 @@ import type { Db } from "../../trpc.js";
 import { simplifyDebts } from "../../utils/debtSimplification.js";
 import {
   combineDebtsHandler,
+  getCombinedHandler,
   getCombinePlanHandler,
   undoCombineHandler,
 } from "./combineDebts.js";
@@ -477,5 +478,51 @@ describe("combining debts, on random groups", { timeout: 120_000 }, () => {
     expect(moves).toMatchObject([
       { toUserId: 12, amount: 7, targetChatId: -20 },
     ]);
+  });
+});
+
+describe("after combining, a new expense", () => {
+  const [CHAS, SAM] = [2, 3];
+  const [TRIP, FOOD, HOME] = [-10, -20, -30];
+  const owe = (chatId: number, from: number, to: number, cents = 500) => ({
+    chatId,
+    currency: "SGD",
+    from,
+    to,
+    cents,
+  });
+
+  /** ME owes CHAS in two groups, and combined that into TRIP. */
+  const after = async (expense: Entry, simplified = false) => {
+    const world: World = {
+      chats: [TRIP, FOOD, HOME].map((id) => ({
+        id,
+        simplified,
+        members: [ME, CHAS, SAM],
+        uses: id === TRIP ? 9 : 1,
+      })),
+      shares: [owe(TRIP, ME, CHAS, 3000), owe(FOOD, ME, CHAS, 800)],
+      payments: [],
+    };
+    const { db } = makeDb(world);
+    const { moves } = await getCombinePlanHandler({ callerId: ME }, db);
+    expect(moves).toMatchObject([{ sourceChatId: FOOD, targetChatId: TRIP }]);
+    const { batchId } = await combineDebtsHandler({ callerId: ME, moves }, db);
+    world.shares.push(expense);
+    const plan = await getCombinePlanHandler({ callerId: ME }, db);
+    const undo = await getCombinedHandler({ callerId: ME, batchId }, db);
+    return { suggests: plan.moves.length > 0, canUndo: undo!.canUndo };
+  };
+
+  it.each([
+    ["in the same group", owe(TRIP, ME, CHAS), false, false, false],
+    ["in the group it came from", owe(FOOD, ME, CHAS), false, true, false],
+    ["in a third group", owe(HOME, ME, CHAS), false, true, true],
+    ["with somebody else", owe(TRIP, ME, SAM), false, false, true],
+    ["of two others", owe(TRIP, SAM, CHAS), false, false, true],
+    // There, everything that changes the balance of one of the two counts.
+    ["of two others, simplified", owe(TRIP, SAM, CHAS), true, false, false],
+  ])("%s", async (_, expense, simplified, suggests, canUndo) => {
+    expect(await after(expense, simplified)).toEqual({ suggests, canUndo });
   });
 });
