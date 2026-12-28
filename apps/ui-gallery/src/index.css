@@ -6,3 +6,14 @@ body,
 #root {
   min-height: 100dvh;
 }
+
+/* The split picture in the details drawers, as in apps/web. */
+@theme {
+  --animate-come-apart: come-apart 0.5s 0.45s cubic-bezier(0.2, 1.7, 0.4, 1)
+    backwards;
+}
+@keyframes come-apart {
+  from {
+    translate: 0 0;
+  }
+}

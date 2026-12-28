@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { sumDecimals, toDecimal } from "@/utils/financial";
 import type { RecurrenceValue } from "./RecurrencePickerSheet";
 import {
   type CanonicalFrequency,
@@ -17,6 +18,8 @@ export interface RecurringTemplate {
   currency: string;
   splitMode: "EQUAL" | "PERCENTAGE" | "EXACT" | "SHARES";
   participantIds: number[];
+  /** One for each person: money, a percentage, or a number of shares. */
+  customSplits?: { userId: number; amount: number }[] | null;
   categoryId: string | null;
   frequency: CanonicalFrequency;
   interval: number;
@@ -28,12 +31,19 @@ export interface RecurringTemplate {
 
 export type RawTemplate = Omit<
   RecurringTemplate,
-  "chatId" | "payerId" | "amount" | "participantIds" | "anchorDate" | "endDate"
+  | "chatId"
+  | "payerId"
+  | "amount"
+  | "participantIds"
+  | "customSplits"
+  | "anchorDate"
+  | "endDate"
 > & {
   // Telegram ids arrive as bigint, which breaks query keys.
   chatId: number | bigint;
   payerId: number | bigint;
   participantIds: (number | bigint)[];
+  customSplits?: { userId: number | string; amount: number }[] | null;
   amount: number | string;
   anchorDate: Date | string;
   endDate: Date | string | null;
@@ -44,10 +54,43 @@ export const toRecurringTemplate = (raw: RawTemplate): RecurringTemplate => ({
   chatId: Number(raw.chatId),
   payerId: Number(raw.payerId),
   participantIds: raw.participantIds.map(Number),
+  customSplits: raw.customSplits?.map(({ userId, amount }) => ({
+    userId: Number(userId),
+    amount: Number(amount),
+  })),
   amount: Number(raw.amount),
   anchorDate: new Date(raw.anchorDate),
   endDate: raw.endDate ? new Date(raw.endDate) : null,
 });
+
+/** What each person pays every time, or null when that is not known. */
+export const amountsEachTime = ({
+  amount,
+  splitMode,
+  participantIds,
+  customSplits,
+}: RecurringTemplate): Map<number, number> | null => {
+  const parts =
+    splitMode === "EQUAL"
+      ? participantIds.map((userId) => ({ userId, amount: 1 }))
+      : (customSplits ?? []);
+  const known = new Set(parts.map(({ userId }) => userId));
+  if (!participantIds.every((id) => known.has(id))) return null;
+  if (splitMode === "EXACT")
+    return new Map(parts.map((part) => [part.userId, part.amount]));
+
+  const whole =
+    splitMode === "PERCENTAGE"
+      ? toDecimal(100)
+      : sumDecimals(parts.map((part) => part.amount));
+  if (whole.lessThanOrEqualTo(0)) return null;
+  return new Map(
+    parts.map((part) => [
+      part.userId,
+      toDecimal(part.amount).dividedBy(whole).times(amount).toNumber(),
+    ])
+  );
+};
 
 export const toRecurrenceValue = ({
   frequency,

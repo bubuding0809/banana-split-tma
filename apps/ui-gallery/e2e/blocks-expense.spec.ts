@@ -359,6 +359,13 @@ test("edit and delete a recurring expense", async ({ page }) => {
   await expect(page.getByText("Schedule updated")).toBeVisible();
   await expect(button(page, /Shared photo storage.*Daily/)).toBeVisible();
 
+  await button(page, /Convenience store/).click();
+  await expect(details.getByText("Split by shares")).toBeVisible();
+  // 3 of the 6 shares of ¥2,400.
+  await expect(details.getByText("¥1,200")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+
   await button(page, /Luggage lockers/).click();
   await details.getByRole("button", { name: "Delete" }).click();
   await page

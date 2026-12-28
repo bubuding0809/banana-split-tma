@@ -213,6 +213,10 @@ export const nextUpcoming = (
     date = nextAfter(date, schedule);
   return date;
 };
+export const repeatLabel = ({ frequency, interval }: Schedule) =>
+  interval === 1
+    ? PRESET_LABEL[frequency]
+    : `Every ${interval} ${UNIT[frequency]}s`;
 /** Second line under "Repeat". Null when the short label says it all. */
 export const scheduleSummary = ({
   frequency,
@@ -274,6 +278,8 @@ export interface Template extends Schedule {
   cat: string;
   splitMode: SplitMode;
   participants: string[];
+  /** Shares or money for each person, when the split is not equal. */
+  splits?: Record<string, number>;
   anchor: string;
   endDate?: string;
 }
@@ -319,6 +325,7 @@ export const templates = createStore<{ list: Template[] }>({
       cat: "food",
       splitMode: "SHARES",
       participants: EVERYONE,
+      splits: { me: 1, alex: 1, sam: 1, jamie: 3 },
       frequency: "WEEKLY",
       interval: 2,
       weekdays: ["MON", "THU"],
@@ -334,6 +341,7 @@ export const templates = createStore<{ list: Template[] }>({
       cat: "other",
       splitMode: "EXACT",
       participants: EVERYONE,
+      splits: { me: 100, alex: 300, sam: 200, jamie: 200 },
       frequency: "DAILY",
       interval: 1,
       weekdays: [],

@@ -375,40 +375,6 @@ export const RepeatCells = ({
 };
 
 /** The same rows, read only. */
-export const ScheduleCells = ({
-  schedule,
-  label,
-  endDate,
-}: {
-  schedule: Schedule;
-  label: string;
-  endDate?: string;
-}) => (
-  <>
-    <Cell>
-      <CellMedia>
-        <RepeatIconTile />
-      </CellMedia>
-      <CellContent>
-        <CellTitle>Repeat</CellTitle>
-      </CellContent>
-      <CellAction>{label}</CellAction>
-    </Cell>
-    <ScheduleSummaryCell schedule={schedule} />
-    <Cell>
-      <CellMedia>
-        <IconTile color="red">
-          <CalendarIcon />
-        </IconTile>
-      </CellMedia>
-      <CellContent>
-        <CellTitle>End Date</CellTitle>
-      </CellContent>
-      <CellAction>{endDate ? longDate(fromKey(endDate)) : "Never"}</CellAction>
-    </Cell>
-  </>
-);
-
 export const DetailsSection = ({
   description,
   date,

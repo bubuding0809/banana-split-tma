@@ -13,8 +13,8 @@ import {
 } from "@/components/features/Chat/TransactionDetailsParts";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { formatExpenseDate } from "@/utils/date";
-import { formatCurrencyWithCode, toDecimal } from "@/utils/financial";
-import type { RecurringTemplate } from "./recurringTemplate";
+import { formatCurrencyWithCode } from "@/utils/financial";
+import { amountsEachTime, type RecurringTemplate } from "./recurringTemplate";
 import ScheduleCard from "./ScheduleCard";
 import { DELETE_RECURRING, useDeleteRecurring } from "./useDeleteRecurring";
 
@@ -44,22 +44,20 @@ const RecurringExpenseDetailsModal = ({
   const people = [...template.participantIds].sort(
     (a, b) => Number(b === userId) - Number(a === userId)
   );
-  // Only an equal split can be worked out here.
-  const each =
-    template.splitMode === "EQUAL" && people.length > 0
-      ? toDecimal(amount).dividedBy(people.length).toNumber()
-      : null;
+  const amounts = amountsEachTime(template);
   const stake =
-    each === null
-      ? null
-      : expenseStake(
-          {
-            payerId,
-            amount,
-            shares: people.map((id) => ({ userId: id, amount: each })),
-          },
-          userId
-        );
+    amounts &&
+    expenseStake(
+      {
+        payerId,
+        amount,
+        shares: [...amounts].map(([id, share]) => ({
+          userId: id,
+          amount: share,
+        })),
+      },
+      userId
+    );
 
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Recurring">
@@ -85,10 +83,9 @@ const RecurringExpenseDetailsModal = ({
             mode={template.splitMode}
             people={people.map((id) => ({
               userId: id,
-              amount:
-                each === null
-                  ? undefined
-                  : formatCurrencyWithCode(each, currency),
+              amount: amounts
+                ? formatCurrencyWithCode(amounts.get(id) ?? 0, currency)
+                : undefined,
             }))}
           />
         )}
