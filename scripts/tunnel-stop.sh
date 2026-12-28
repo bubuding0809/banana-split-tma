@@ -24,6 +24,6 @@ fi
 echo -e "${BLUE}Stopping Tailscale Funnels...${NC}"
 # Stop each funnel we started in scripts/tunnel.sh. Silence stderr so the
 # "handler does not exist" message doesn't leak out on repeated teardown.
-"$TAILSCALE" funnel --https=8081 off 2>/dev/null || true
+"$TAILSCALE" funnel --https=10000 off 2>/dev/null || true
 "$TAILSCALE" funnel --https=8443 off 2>/dev/null || true
 echo -e "${GREEN}Done!${NC}"
