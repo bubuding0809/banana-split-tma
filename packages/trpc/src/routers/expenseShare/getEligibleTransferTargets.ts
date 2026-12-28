@@ -43,6 +43,45 @@ const outputSchema = z.array(
   })
 );
 
+const RECENT_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * How much someone uses each group: the expenses that they added, paid or have
+ * a share in, and the payments that they made or got.
+ */
+const countUses = async (
+  db: Db,
+  userId: bigint,
+  chatIds: bigint[],
+  since?: Date
+) => {
+  const where = { chatId: { in: chatIds }, createdAt: { gte: since } };
+  const [expenses, payments] = await Promise.all([
+    db.expense.groupBy({
+      by: ["chatId"],
+      where: {
+        ...where,
+        OR: [
+          { creatorId: userId },
+          { payerId: userId },
+          { shares: { some: { userId } } },
+        ],
+      },
+      _count: { _all: true },
+    }),
+    db.settlement.groupBy({
+      by: ["chatId"],
+      where: { ...where, OR: [{ senderId: userId }, { receiverId: userId }] },
+      _count: { _all: true },
+    }),
+  ]);
+  const uses = new Map<bigint, number>();
+  for (const { chatId, _count } of [...expenses, ...payments]) {
+    uses.set(chatId, (uses.get(chatId) ?? 0) + _count._all);
+  }
+  return (chatId: bigint) => uses.get(chatId) ?? 0;
+};
+
 export async function getEligibleTransferTargetsHandler(
   input: z.infer<typeof inputSchema> & { callerId: number },
   db: Db
@@ -61,6 +100,20 @@ export async function getEligibleTransferTargetsHandler(
     select: { id: true, title: true, _count: { select: { members: true } } },
     orderBy: { title: "asc" },
   });
+
+  // The groups that the caller uses most now come first, then those that they
+  // used most before, then by title.
+  if (chats.length > 1) {
+    const ids = chats.map(({ id }) => id);
+    const caller = BigInt(input.callerId);
+    const [lately, ever] = await Promise.all([
+      countUses(db, caller, ids, new Date(Date.now() - RECENT_MS)),
+      countUses(db, caller, ids),
+    ]);
+    chats.sort(
+      (a, b) => lately(b.id) - lately(a.id) || ever(b.id) - ever(a.id)
+    );
+  }
 
   const targets = chats.map((c) => ({
     chatId: Number(c.id),
