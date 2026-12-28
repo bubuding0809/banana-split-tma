@@ -92,7 +92,7 @@ const MovePicture = ({
             "absolute left-4 top-11 z-0 size-16 transition-[translate,opacity] motion-reduce:hidden",
             WAY,
             // It is all there before it can be seen.
-            "[transition-duration:900ms,120ms]",
+            "duration-[900ms,120ms]",
             phase === "start" ? "opacity-0" : "translate-x-27"
           )}
         >
