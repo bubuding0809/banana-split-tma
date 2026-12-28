@@ -34,6 +34,15 @@ describe("recurring template", () => {
     });
   });
 
+  it("reads the saved split, where ids are text", () => {
+    const { customSplits } = toRecurringTemplate({
+      ...template,
+      splitMode: "SHARES",
+      customSplits: [{ userId: "9000000001", amount: 2 }],
+    });
+    expect(customSplits).toEqual([{ userId: 9000000001, amount: 2 }]);
+  });
+
   it("finds no changes in the saved schedule, whichever preset it uses", () => {
     expect(recurrenceChanges(template, value)).toBeNull();
     expect(

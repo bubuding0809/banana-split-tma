@@ -55,7 +55,7 @@ If the schedule has ended, the line "From a recurring schedule that ended on ...
 
 "Repeats" uses the labels the list already has: "Monthly", or "Every 2 weeks". Chosen weekdays go under it in grey. If there is an end date, it gets its own "Ends" row; otherwise there is no row. When no date is left before the end, "Next" is replaced by "Ends", as in the list.
 
-For an uneven split, the app has no amounts per person here. The "Paid by" card then has one half only, and the list shows names without amounts.
+For an uneven split, the amounts come from the split that is saved with the schedule (added after the first version). Only when that is missing, the "Paid by" card has one half and the list shows names without amounts.
 
 ### Payment
 

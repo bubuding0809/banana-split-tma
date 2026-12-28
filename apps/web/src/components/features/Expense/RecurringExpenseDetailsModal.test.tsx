@@ -74,6 +74,40 @@ describe("RecurringExpenseDetailsModal", () => {
       .toMatch(/100\.00$/);
   });
 
+  it.each([
+    // 3 parts of 200 for Alex, and 1 for you.
+    ["SHARES", 3, 1, "150.00", "50.00"],
+    ["EXACT", 120, 80, "120.00", "80.00"],
+    ["PERCENTAGE", 90, 10, "180.00", "20.00"],
+  ] as const)(
+    "shows the amounts of a split by %s",
+    async (splitMode, theirs, yours, theirAmount, yourAmount) => {
+      show({
+        splitMode,
+        customSplits: [
+          { userId: 200, amount: theirs },
+          { userId: 1, amount: yours },
+        ],
+      });
+      expect(
+        (await screen.findByText("Your share")).parentElement!.textContent
+      ).toContain(yourAmount);
+      // Your share, and your row.
+      expect(screen.getAllByText(new RegExp(`\\D${yourAmount}$`))).toHaveLength(
+        2
+      );
+      expect(
+        screen.getAllByText(new RegExp(`\\D${theirAmount}$`))
+      ).toHaveLength(1);
+    }
+  );
+
+  it("shows names only when someone's part is missing", async () => {
+    show({ splitMode: "SHARES", customSplits: [{ userId: 200, amount: 3 }] });
+    expect(await screen.findByText("Split by shares")).toBeDefined();
+    expect(screen.queryByText("Your share")).toBeNull();
+  });
+
   it("names the people of a split it cannot work out", async () => {
     show({ splitMode: "SHARES" });
     expect(await screen.findByText("Split by shares")).toBeDefined();
