@@ -41,10 +41,13 @@ const BananaPeek = ({
   name,
   className,
   stays = false,
+  throws = stays,
 }: {
   name: BananaName;
   className: string;
   stays?: boolean;
+  /** To hold the confetti back at first. */
+  throws?: boolean;
 }) => (
   <div
     aria-hidden
@@ -53,7 +56,7 @@ const BananaPeek = ({
       className
     )}
   >
-    {stays && <Flecks />}
+    {throws && <Flecks />}
     <div className="absolute inset-0 overflow-hidden">
       <Banana
         name={name}

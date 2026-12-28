@@ -43,13 +43,13 @@ const outputSchema = z.array(
   })
 );
 
-const RECENT_MS = 90 * 24 * 60 * 60 * 1000;
+export const RECENT_MS = 90 * 24 * 60 * 60 * 1000;
 
 /**
  * How much someone uses each group: the expenses that they added, paid or have
  * a share in, and the payments that they made or got.
  */
-const countUses = async (
+export const countUses = async (
   db: Db,
   userId: bigint,
   chatIds: bigint[],
