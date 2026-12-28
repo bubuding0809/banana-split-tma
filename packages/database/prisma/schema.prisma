@@ -498,3 +498,10 @@ model TelegramSignIn {
   lockedBy    String?
   lockedUntil DateTime?
 }
+
+/// Settings of the whole app that change without a deploy. See
+/// packages/trpc/src/services/appSettings.ts
+model AppSetting {
+  key   String @id
+  value String
+}

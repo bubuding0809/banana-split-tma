@@ -3,6 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Db } from "../../trpc.js";
 import { simplifyDebts } from "../../utils/debtSimplification.js";
+import { steadySimplify } from "../../utils/steadySimplify.js";
 import {
   combineDebtsHandler,
   combinePlanHandler,
@@ -35,6 +36,8 @@ interface Entry {
   cents: number;
 }
 interface World {
+  /** The app is switched back to the order from before. */
+  oldOrder?: boolean;
   chats: Chat[];
   /** `from` has a share in what `to` paid. */
   shares: Entry[];
@@ -88,6 +91,7 @@ function worldArb({ simplify = true, step = 1 } = {}): fc.Arbitrary<World> {
           }))
       );
     return fc.record({
+      oldOrder: fc.boolean(),
       chats: fc.constant(chats),
       shares: fc.array(entryArb(9000), {
         minLength: 4,
@@ -112,7 +116,7 @@ interface Row {
   targetChatId: bigint;
 }
 
-function makeDb({ chats, shares, payments }: World) {
+function makeDb({ chats, shares, payments, oldOrder }: World) {
   const transfers: Row[] = [];
   const batches: Record<string, unknown>[] = [];
   const money = (cents: number) => new Decimal(cents).div(100);
@@ -129,6 +133,9 @@ function makeDb({ chats, shares, payments }: World) {
             debtSimplificationEnabled: chat.simplified,
             members: chat.members.map((id) => ({ id: BigInt(id) })),
           })),
+    },
+    appSetting: {
+      findUnique: async () => (oldOrder ? { value: "old" } : null),
     },
     user: {
       findMany: async () =>
@@ -279,7 +286,11 @@ const inTotal = (pairs: Pairs) =>
   netsOf(pairs, ({ currency }, id) => `${currency}|${id}`);
 
 /** The debts that people see: a cent is nothing, and simplified where it is. */
-function debtsOf({ chats }: World, pairs: Pairs) {
+function debtsOf(
+  { chats, shares, oldOrder }: World,
+  pairs: Pairs,
+  transfers: Row[]
+) {
   const seen: { chatId: number; currency: string; people: number[] }[] = [];
   for (const { id: chatId, simplified } of chats) {
     if (!simplified) {
@@ -297,7 +308,25 @@ function debtsOf({ chats }: World, pairs: Pairs) {
       const balances = new Map(
         [...nets].map(([id, c]) => [Number(id), c / 100])
       );
-      for (const d of simplifyDebts(balances))
+      const covered = new Map<string, number>();
+      const cover = (from: number, to: number, cents: number) =>
+        covered.set(
+          `${from}>${to}`,
+          (covered.get(`${from}>${to}`) ?? 0) + cents
+        );
+      for (const s of shares)
+        if (s.chatId === chatId && s.currency === currency)
+          cover(s.from, s.to, s.cents);
+      for (const t of transfers)
+        if (Number(t.targetChatId) === chatId && t.targetCurrency === currency)
+          cover(
+            Number(t.debtorId),
+            Number(t.creditorId),
+            t.targetAmount.times(100).toNumber()
+          );
+      for (const d of oldOrder
+        ? simplifyDebts(balances)
+        : steadySimplify(balances, covered))
         seen.push({ chatId, currency, people: [d.fromUserId, d.toUserId] });
     }
   }
@@ -351,8 +380,11 @@ describe("combining debts, on random groups", { timeout: 120_000 }, () => {
 
   it("3. never gives anybody more debts, and leaves fewer in total", () =>
     always(async (world) => {
-      const { before, after } = await combine(world);
-      const [had, has] = [debtsOf(world, before), debtsOf(world, after)];
+      const { before, after, transfers } = await combine(world);
+      const [had, has] = [
+        debtsOf(world, before, []),
+        debtsOf(world, after, transfers),
+      ];
       expect(countFor(has, ME)).toBeLessThan(countFor(had, ME));
       for (const id of [2, 3, 4, 5, 6])
         expect(countFor(has, id)).toBeLessThanOrEqual(countFor(had, id));
@@ -455,7 +487,7 @@ describe("combining debts, on random groups", { timeout: 120_000 }, () => {
           const { moves } = await getCombinePlanHandler({ callerId: ME }, db);
           if (moves.length)
             await combineDebtsHandler({ callerId: ME, moves }, db);
-          const after = debtsOf(world, pairsOf(world, transfers));
+          const after = debtsOf(world, pairsOf(world, transfers), transfers);
 
           for (const other of [2, 3, 4, 5, 6]) {
             const shared = world.chats.some(

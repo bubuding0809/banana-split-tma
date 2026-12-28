@@ -14,6 +14,7 @@ const deps = (now: Date) => ({
 
 /** 1 paid 20 for 1 and 2, and 3 and 4 share a group where all is settled. */
 const db = {
+  appSetting: { findUnique: async () => null },
   chat: {
     findMany: vi.fn(async ({ where }) =>
       where.type === "private"

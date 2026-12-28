@@ -1,5 +1,6 @@
-import { simplifyDebts, type SimplifiedDebt } from "./debtSimplification.js";
+import type { SimplifiedDebt } from "./debtSimplification.js";
 import { FINANCIAL_THRESHOLDS, toDecimal, toNumber } from "./financial.js";
+import { simplify, withCovered, type Covered } from "./steadySimplify.js";
 
 /** All that is open in one group, in one currency. */
 export interface Ledger {
@@ -10,6 +11,8 @@ export interface Ledger {
   members: Set<number>;
   /** When it simplifies: how much each person is owed, negative when they owe. */
   balances: Map<number, number>;
+  /** When it simplifies: who covered how much for whom, for the order. */
+  covered?: Covered;
   /** When it does not: who owes whom. */
   debts: SimplifiedDebt[];
   /** How much the caller used the group lately. Nothing moves to an unused one. */
@@ -42,7 +45,7 @@ export const debtsIn = (ledger: Ledger): SimplifiedDebt[] => {
   if (!ledger.simplified) return ledger.debts;
   const known = simplifiedDebts.get(ledger);
   if (known) return known;
-  const debts = simplifyDebts(ledger.balances);
+  const debts = simplify(ledger.balances, ledger.covered);
   simplifiedDebts.set(ledger, debts);
   return debts;
 };
@@ -64,7 +67,12 @@ const withDebt = (
       );
     add(fromUserId, -amount);
     add(toUserId, amount);
-    return { ...ledger, balances };
+    // One that moves in counts as covered, one that moves out stays covered.
+    const covered =
+      ledger.covered && amount > 0
+        ? withCovered(ledger.covered, { fromUserId, toUserId, amount })
+        : ledger.covered;
+    return { ...ledger, balances, covered };
   }
   // One balance for each two people, whichever way it goes.
   const same = (debt: SimplifiedDebt) =>

@@ -22,6 +22,7 @@ import {
   toNumber,
 } from "../../utils/financial.js";
 import { escapeMarkdown, mentionMarkdown } from "../../utils/telegram.js";
+import { coveredIn } from "../../utils/steadySimplify.js";
 import { legFor } from "../../utils/transferLegs.js";
 import {
   displayName,
@@ -114,6 +115,10 @@ async function loadLedgers(callerId: number, db: Db) {
           simplified,
           members: new Set(memberIds),
           balances: simplified ? buildUserBalanceMap(...rows) : new Map(),
+          covered:
+            simplified && loaded.steady
+              ? coveredIn(rows[1], rows[3], chatId)
+              : undefined,
           debts: simplified
             ? []
             : computeChatPairwiseBalances(...rows).map((debt) => ({

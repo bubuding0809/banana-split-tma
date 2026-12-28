@@ -7,7 +7,8 @@ import {
   buildUserBalanceMap,
   computeChatPairwiseBalances,
 } from "../../utils/chatBalances.js";
-import { simplifyDebts } from "../../utils/debtSimplification.js";
+import { usesSteadyOrder } from "../../services/appSettings.js";
+import { coveredIn, simplify } from "../../utils/steadySimplify.js";
 import { FINANCIAL_THRESHOLDS } from "../../utils/financial.js";
 import { legFor } from "../../utils/transferLegs.js";
 
@@ -126,64 +127,58 @@ export async function loadBalanceChats(db: Db, where: Prisma.ChatWhereInput) {
     }
   }
 
-  return { chats, sharesByChat, settlementsByChat, transfersByChat };
+  const steady = await usesSteadyOrder(db);
+  return { chats, sharesByChat, settlementsByChat, transfersByChat, steady };
+}
+type LoadedChats = Awaited<ReturnType<typeof loadBalanceChats>>;
+
+/** What a group's balances are made of, by currency. */
+export function rowsByCurrency(chatId: number, loaded: LoadedChats) {
+  const rows = new Map<
+    string,
+    {
+      shares: ReturnType<typeof loaded.sharesByChat.get> & object;
+      settlements: ReturnType<typeof loaded.settlementsByChat.get> & object;
+      transfers: ReturnType<typeof loaded.transfersByChat.get> & object;
+    }
+  >();
+  const of = (currency: string) => {
+    const known = rows.get(currency) ?? {
+      shares: [],
+      settlements: [],
+      transfers: [],
+    };
+    rows.set(currency, known);
+    return known;
+  };
+  for (const share of loaded.sharesByChat.get(chatId) ?? [])
+    of(share.expense.currency).shares.push(share);
+  for (const payment of loaded.settlementsByChat.get(chatId) ?? [])
+    of(payment.currency).settlements.push(payment);
+  for (const transfer of loaded.transfersByChat.get(chatId) ?? []) {
+    const leg = legFor(transfer, chatId);
+    if (leg) of(leg.currency).transfers.push(transfer);
+  }
+  return rows;
 }
 
 /** What the caller owes and is owed in each of the chats. Names are empty. */
 export function balancesIn(
   callerId: number,
-  {
-    chats,
-    sharesByChat,
-    settlementsByChat,
-    transfersByChat,
-  }: Awaited<ReturnType<typeof loadBalanceChats>>
+  loaded: LoadedChats
 ): Output["balances"] {
   const balances: Output["balances"] = [];
 
-  for (const chat of chats) {
+  for (const chat of loaded.chats) {
     const chatIdNum = Number(chat.id);
     const memberIds = chat.members.map((m) => Number(m.id));
     if (!memberIds.includes(callerId)) continue;
 
-    const chatShares = sharesByChat.get(chatIdNum) ?? [];
-    const chatSettlements = settlementsByChat.get(chatIdNum) ?? [];
-    const chatTransfers = transfersByChat.get(chatIdNum) ?? [];
-
-    const sharesByCurrency = new Map<string, typeof chatShares>();
-    for (const s of chatShares) {
-      const cur = s.expense.currency;
-      if (!sharesByCurrency.has(cur)) sharesByCurrency.set(cur, []);
-      sharesByCurrency.get(cur)!.push(s);
-    }
-    const settlementsByCurrency = new Map<string, typeof chatSettlements>();
-    for (const s of chatSettlements) {
-      if (!settlementsByCurrency.has(s.currency))
-        settlementsByCurrency.set(s.currency, []);
-      settlementsByCurrency.get(s.currency)!.push(s);
-    }
-    const transfersByCurrency = new Map<string, typeof chatTransfers>();
-    for (const t of chatTransfers) {
-      const leg = legFor(t, chatIdNum);
-      if (!leg) continue;
-      if (!transfersByCurrency.has(leg.currency))
-        transfersByCurrency.set(leg.currency, []);
-      transfersByCurrency.get(leg.currency)!.push(t);
-    }
-
-    const allCurrencies = new Set([
-      ...sharesByCurrency.keys(),
-      ...settlementsByCurrency.keys(),
-      ...transfersByCurrency.keys(),
-    ]);
-
     const currencyRows: Output["balances"][number]["currencies"] = [];
     const counterpartyRows: Output["balances"][number]["counterparties"] = [];
 
-    for (const currency of allCurrencies) {
-      const shares = sharesByCurrency.get(currency) ?? [];
-      const settlements = settlementsByCurrency.get(currency) ?? [];
-      const transfers = transfersByCurrency.get(currency) ?? [];
+    for (const [currency, rows] of rowsByCurrency(chatIdNum, loaded)) {
+      const { shares, settlements, transfers } = rows;
 
       const balanceMap = buildUserBalanceMap(
         memberIds,
@@ -198,7 +193,10 @@ export function balancesIn(
       currencyRows.push({ currency, net: callerNet });
 
       if (chat.debtSimplificationEnabled) {
-        const simplified = simplifyDebts(balanceMap);
+        const simplified = simplify(
+          balanceMap,
+          loaded.steady ? coveredIn(shares, transfers, chatIdNum) : undefined
+        );
         for (const edge of simplified) {
           if (edge.fromUserId === callerId) {
             counterpartyRows.push({

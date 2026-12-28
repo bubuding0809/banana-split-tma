@@ -31,7 +31,8 @@ Without one, their debts stay where they are. A debt of one cent counts as none.
 
 ## It is safe, but not always the best, when groups simplify
 
-There, who owes whom follows from everybody's balance in the group, so moving one
+There, who owes whom follows from everybody's balance in the group (see
+[Simplify debts](./simplify-debts.md)), so moving one
 debt can change others, and point 3 does not hold. The planner takes the best
 step each time. A better plan can need a step that gains nothing first. In 1200
 small random cases it left one debt more than possible in about one of five.
