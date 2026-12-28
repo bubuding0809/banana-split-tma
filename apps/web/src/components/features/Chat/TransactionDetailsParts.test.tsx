@@ -1,7 +1,13 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { trpcMock } from "@/test/trpcMock";
-import { HalvesCard, PersonHalf, SplitList } from "./TransactionDetailsParts";
+import {
+  DetailsSummary,
+  HalvesCard,
+  PersonHalf,
+  SplitList,
+  StakeHalf,
+} from "./TransactionDetailsParts";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
@@ -61,5 +67,25 @@ describe("transaction details parts", () => {
     expect(screen.getByText("You")).toBeTruthy();
     expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(1);
     expect(document.body.textContent).not.toContain("User 2");
+  });
+
+  it("makes a long amount smaller, so that it stays on one line", () => {
+    const amount = (text: string) => {
+      render(
+        <DetailsSummary picture={null} title="" amount={text} caption="" />
+      );
+      return screen.getByText(text).className;
+    };
+    expect(amount("SGD 1,234.56")).toContain("text-hero");
+    expect(amount("IDR 128,450,000.00")).toContain("text-title");
+  });
+
+  it("breaks a long share after the currency, not inside the number", () => {
+    const stake = { label: "Your share", amount: 64225000 } as const;
+    render(<StakeHalf stake={stake} currency="IDR" />);
+    // A normal space. The one from the formatter does not break.
+    expect(screen.getByText("IDR 64,225,000.00").textContent).toBe(
+      "IDR 64,225,000.00"
+    );
   });
 });

@@ -195,19 +195,19 @@ describe("ChatTransactionTab", () => {
     expect(screen.getByText("Lex")).toBeTruthy();
   });
 
-  it("shows what you owe in the currency of the expense", async () => {
+  it("shows your share in the currency of the expense", async () => {
     tab();
     fireEvent.click(screen.getByText("Ramen"));
-    const pill = await screen.findByText(/You owe/);
-    expect(pill.textContent).toMatch(/JP¥|¥|JPY/);
-    expect(pill.textContent).not.toContain("$");
+    const share = (await screen.findByText("Your share")).parentElement!;
+    expect(share.textContent).toMatch(/JP¥|¥|JPY/);
+    expect(share.textContent).not.toContain("$");
     expect(lastSearch()).toMatchObject({ selectedExpense: "ramen" });
   });
 
   it("opens a linked expense that the filters hide", async () => {
     mocks.search = { selectedExpense: "ramen", categoryFilters: ["food"] };
     tab();
-    expect(await screen.findByText(/You owe/)).toBeTruthy();
+    expect(await screen.findByText("Your share")).toBeTruthy();
     expect(screen.getByText("No matching transactions")).toBeTruthy();
   });
 
@@ -436,6 +436,6 @@ describe("a row that something just happened to", () => {
     mocks.search = { categoryFilters: ["food"] };
     showMoment({ id: "ramen", kind: "edited", before });
     act(() => vi.advanceTimersByTime(100));
-    expect(screen.getByText(/You owe/)).toBeTruthy();
+    expect(screen.getByText("Your share")).toBeTruthy();
   });
 });

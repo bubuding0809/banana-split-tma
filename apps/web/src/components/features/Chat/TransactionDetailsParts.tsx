@@ -1,6 +1,5 @@
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { type ReactNode, useState } from "react";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
@@ -11,128 +10,25 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
+import { Section, SectionContent } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { cn } from "@repo/ui/lib/utils";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { useMemberName } from "@/hooks/useMemberName";
+import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import type { SplitModeType } from "../Expense/AddExpenseForm.type";
 import { SPLIT_LABEL } from "../Expense/splitModes";
 import SplitPicture from "../Expense/SplitPicture";
+import type { Stake } from "./expenseStake";
 
 /** Parts shared by the expense, payment and transfer details. */
 
-export const StatusPill = ({
-  variant = "muted",
-  children,
-}: {
-  variant?: "muted" | "destructive" | "success";
-  children: ReactNode;
-}) => (
-  <div className="mx-4 mb-[18px] flex justify-center">
-    <Badge variant={variant} size="lg">
-      {children}
-    </Badge>
-  </div>
-);
-
-export const TextSection = ({
-  title,
-  children,
-}: {
-  title: string;
-  children: string;
-}) => (
-  <Section>
-    <SectionHeader>{title}</SectionHeader>
-    <SectionContent>
-      <Cell>
-        <CellContent>
-          <CellTitle wrap>{children}</CellTitle>
-        </CellContent>
-      </Cell>
-    </SectionContent>
-  </Section>
-);
-
-export const InfoCell = ({
-  icon,
-  title,
-  value,
-  muted = false,
-}: {
-  /** `null` keeps the space, to line up with a row above. */
-  icon?: ReactNode;
-  title: string;
-  value: string;
-  muted?: boolean;
-}) => (
-  <Cell>
-    {icon !== undefined && (
-      <CellMedia className="text-primary">{icon}</CellMedia>
-    )}
-    <CellContent>
-      <CellTitle className={cn(muted && "text-muted-foreground")}>
-        {title}
-      </CellTitle>
-    </CellContent>
-    <CellAction className="text-right">{value}</CellAction>
-  </Cell>
-);
-
-export const Total = ({
-  children,
-  label = "Total",
-}: {
-  children: ReactNode;
-  label?: string;
-}) => (
-  <CellAside>
-    <span className="font-semibold">{children}</span>
-    <span className="text-caption text-muted-foreground">{label}</span>
-  </CellAside>
-);
-
-export const MemberAmountCell = ({
-  chatId,
-  userId,
-  amount,
-  className,
-}: {
-  chatId: number;
-  userId: number;
-  amount: string;
-  /** For the amount. */
-  className?: string;
-}) => {
-  const { isYou, name, loading } = useMemberName(chatId, userId);
-  return (
-    <Cell>
-      <CellMedia>
-        <MemberAvatar userId={userId} size={30} />
-      </CellMedia>
-      <CellContent>
-        <CellTitle className={cn(isYou && "text-primary font-semibold")}>
-          {loading ? <Skeleton className="w-28" /> : name}
-        </CellTitle>
-      </CellContent>
-      <CellAside>
-        <span className={cn("font-semibold", className)}>{amount}</span>
-      </CellAside>
-    </Cell>
-  );
-};
-
 interface DetailsSummaryProps {
   picture: ReactNode;
-  title: string;
+  title: ReactNode;
   /** Left out when the picture already shows it. */
   amount?: string;
   /** The smaller facts, like the date. */
@@ -150,7 +46,15 @@ export const DetailsSummary = ({
     {picture}
     <h2 className="text-heading wrap-anywhere mt-3 font-semibold">{title}</h2>
     {amount && (
-      <p className="text-hero wrap-anywhere font-bold tabular-nums">{amount}</p>
+      <p
+        className={cn(
+          "wrap-anywhere font-bold tabular-nums",
+          // Millions do not fit on one line of a phone.
+          amount.length > 12 ? "text-title mt-1" : "text-hero"
+        )}
+      >
+        {amount}
+      </p>
     )}
     <p className="text-callout text-muted-foreground mt-1">{caption}</p>
   </div>
@@ -178,8 +82,14 @@ interface HalfProps {
 }
 
 export const Half = ({ label, media, children }: HalfProps) => (
-  <div className="flex min-w-0 items-center gap-2.5 px-4">
-    {media}
+  <div
+    className={cn(
+      "flex min-w-0 gap-2.5 px-4",
+      // Labels line up, also when only one half has a third line.
+      label ? "items-start" : "items-center"
+    )}
+  >
+    {media && <div className="mt-0.5">{media}</div>}
     <div className="min-w-0 flex-1">
       {label && (
         <div className="text-footnote text-muted-foreground">{label}</div>
@@ -188,6 +98,30 @@ export const Half = ({ label, media, children }: HalfProps) => (
     </div>
   </div>
 );
+
+interface StakeHalfProps {
+  stake: Stake;
+  currency: string;
+  /** About every time, instead of one that is over. */
+  repeats?: boolean;
+}
+
+export const StakeHalf = ({ stake, currency, repeats }: StakeHalfProps) => {
+  if (!("amount" in stake))
+    return (
+      <Half>
+        <span className="text-muted-foreground">{stake.label}</span>
+      </Half>
+    );
+  return (
+    <Half
+      label={repeats && stake.label === "You lent" ? "You lend" : stake.label}
+    >
+      {/* A long one breaks after the currency, not inside the number. */}
+      {formatCurrencyWithCode(stake.amount, currency).replace(/\u00a0/g, " ")}
+    </Half>
+  );
+};
 
 interface PersonProps {
   chatId: number;

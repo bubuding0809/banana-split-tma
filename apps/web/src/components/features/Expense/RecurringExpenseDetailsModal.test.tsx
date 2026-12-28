@@ -42,8 +42,8 @@ const show = (changes: Partial<RecurringTemplate> = {}) =>
       />
     </SnackbarProvider>
   );
-const headings = () =>
-  screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent);
+/** The text next to a label in a card. */
+const under = (label: string) => screen.getByText(label).parentElement!;
 
 describe("RecurringExpenseDetailsModal", () => {
   beforeEach(() => {
@@ -57,26 +57,40 @@ describe("RecurringExpenseDetailsModal", () => {
     trpcMock.reset();
   });
 
-  it("shows the expense, the split and the schedule", async () => {
+  it("shows the schedule, who pays, and an equal split", async () => {
     show();
     expect(await screen.findByText("Cleaner bill")).toBeDefined();
-    for (const title of [
-      "What was this for?",
-      "Who paid for this?",
-      "Split amounts",
-      "How is this expense split?",
-      "Schedule",
-    ])
-      expect(headings()).toContain(title);
-    expect(screen.getAllByText(/100\.00/)).toHaveLength(2);
-    expect(screen.getByText("Mon, Fri")).toBeDefined();
-    expect(screen.getByText("Never")).toBeDefined();
+    expect(under("Repeats").textContent).toBe("RepeatsWeeklyMon, Fri");
+    expect(under("Paid by").textContent).toBe("Paid byAlex Carter");
+    expect(under("Your share").textContent).toMatch(/100\.00$/);
+    // Your share, and one for each person.
+    expect(screen.getAllByText(/100\.00/)).toHaveLength(3);
   });
 
-  it("leaves out amounts it cannot work out", async () => {
+  it("shows what you lend each time when you pay", async () => {
+    show({ payerId: 1 });
+    expect((await screen.findByText("You lend")).parentElement!.textContent)
+      // Not all 200, because half is yours.
+      .toMatch(/100\.00$/);
+  });
+
+  it("names the people of a split it cannot work out", async () => {
     show({ splitMode: "SHARES" });
     expect(await screen.findByText("Split by shares")).toBeDefined();
-    expect(headings()).not.toContain("Split amounts");
+    expect(screen.getByText("2 people")).toBeDefined();
+    expect(screen.getByText("You")).toBeDefined();
+    expect(screen.queryByText("Your share")).toBeNull();
+    expect(document.body.textContent!.match(/\d\.\d\d/g)).toHaveLength(1);
+  });
+
+  it("tells a schedule that runs from one that is still to start", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 28), toFake: ["Date"] });
+    show();
+    expect(await screen.findByText(/Since 25 Apr 2026/)).toBeDefined();
+    cleanup();
+    show({ anchorDate: new Date(2027, 0, 27) });
+    expect(await screen.findByText(/Starts 27 Jan 2027/)).toBeDefined();
+    vi.useRealTimers();
   });
 
   it("edits, and deletes after asking", async () => {

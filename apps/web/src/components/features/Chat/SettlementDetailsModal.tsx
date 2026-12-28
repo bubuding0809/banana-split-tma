@@ -1,17 +1,6 @@
-import {
-  Cell,
-  CellContent,
-  CellLabel,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
+import { ArrowRight } from "lucide-react";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
-import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
-import { cn } from "@repo/ui/lib/utils";
+import { Skeleton } from "@repo/ui/components/skeleton";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { useMemberName } from "@/hooks/useMemberName";
@@ -22,10 +11,8 @@ import { trpc } from "@/utils/trpc";
 import { tossRow } from "../Moments/rowMoment";
 import {
   DeleteTransactionButton,
-  MemberAmountCell,
-  StatusPill,
-  TextSection,
-  Total,
+  DetailsSummary,
+  NoteCard,
   useInvalidateChatBalances,
 } from "./TransactionDetailsParts";
 
@@ -41,7 +28,6 @@ const SettlementDetailsModal = ({
   settlement,
 }: SettlementDetailsModalProps) => {
   const { chatId, senderId, receiverId, description } = settlement;
-  const amount = formatCurrencyWithCode(settlement.amount, settlement.currency);
   const sender = useMemberName(chatId, senderId);
   const receiver = useMemberName(chatId, receiverId);
 
@@ -63,48 +49,31 @@ const SettlementDetailsModal = ({
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Payment">
       <DrawerBody>
-        {sender.isYou ? (
-          <StatusPill variant="destructive">📤 You sent {amount}</StatusPill>
-        ) : receiver.isYou ? (
-          <StatusPill variant="success">📥 You received {amount}</StatusPill>
-        ) : (
-          <StatusPill>🤷 Not involved</StatusPill>
-        )}
-        {description && (
-          <TextSection title="What was this settlement for?">
-            {description}
-          </TextSection>
-        )}
-        <Section>
-          <SectionHeader>Who paid?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <MemberAvatar userId={senderId} />
-              </CellMedia>
-              <CellContent>
-                <CellLabel className="text-muted-foreground">
-                  {formatExpenseDate(new Date(settlement.date))}
-                </CellLabel>
-                <CellTitle className={cn(sender.isYou && "text-primary")}>
-                  {sender.name} paid
-                </CellTitle>
-              </CellContent>
-              <Total>{amount}</Total>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section className="mb-3">
-          <SectionHeader>Who received?</SectionHeader>
-          <SectionContent>
-            <MemberAmountCell
-              chatId={chatId}
-              userId={receiverId}
-              amount={amount}
-              className="text-success"
-            />
-          </SectionContent>
-        </Section>
+        <DetailsSummary
+          picture={
+            <div className="flex items-center gap-4">
+              <MemberAvatar userId={senderId} size={64} />
+              <ArrowRight
+                aria-hidden
+                className="text-muted-foreground size-6"
+              />
+              <MemberAvatar userId={receiverId} size={64} />
+            </div>
+          }
+          title={
+            sender.loading || receiver.loading ? (
+              <Skeleton className="w-40" />
+            ) : (
+              `${sender.firstName} paid ${receiver.isYou ? "you" : receiver.firstName}`
+            )
+          }
+          amount={formatCurrencyWithCode(
+            settlement.amount,
+            settlement.currency
+          )}
+          caption={formatExpenseDate(new Date(settlement.date))}
+        />
+        {description && <NoteCard>{description}</NoteCard>}
       </DrawerBody>
       <DrawerFooter>
         <DeleteTransactionButton
