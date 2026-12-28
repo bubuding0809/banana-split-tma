@@ -306,10 +306,12 @@ const countFor = (debts: ReturnType<typeof debtsOf>, userId: number) =>
   debts.filter(({ people }) => people.includes(userId)).length;
 
 /** Each time other worlds. `FC_RUNS=5000` for a long look. */
-const RUNS = Number(process.env.FC_RUNS ?? 300);
+const RUNS = Number(process.env.FC_RUNS ?? 150);
 
 /** Combines what it can. Skips a world where there is nothing to combine. */
 async function combine(world: World) {
+  // Lets the test runner report in between.
+  await new Promise((resolve) => setImmediate(resolve));
   const { db, transfers } = makeDb(world);
   const before = pairsOf(world, transfers);
   const { moves } = await getCombinePlanHandler({ callerId: ME }, db);

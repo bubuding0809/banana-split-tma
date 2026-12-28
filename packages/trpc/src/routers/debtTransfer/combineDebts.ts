@@ -76,7 +76,9 @@ async function loadLedgers(callerId: number, db: Db) {
     loaded.chats.map(({ id }) => id),
     new Date(Date.now() - RECENT_MS)
   );
-  const all = loaded.chats.map((chat) => {
+  // Always in the same order, so that a second look makes the same choices.
+  const chats = [...loaded.chats].sort((a, b) => Number(a.id) - Number(b.id));
+  const all = chats.map((chat) => {
     const chatId = Number(chat.id);
     const shares = loaded.sharesByChat.get(chatId) ?? [];
     const settlements = loaded.settlementsByChat.get(chatId) ?? [];
@@ -93,7 +95,7 @@ async function loadLedgers(callerId: number, db: Db) {
 
   const ledgers = all.flatMap(
     ({ chat, chatId, shares, settlements, transfers }) =>
-      [...currencies].map((currency): Ledger => {
+      [...currencies].sort().map((currency): Ledger => {
         const memberIds = chat.members.map(({ id }) => Number(id));
         const rows = [
           memberIds,

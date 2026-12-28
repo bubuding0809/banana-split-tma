@@ -36,6 +36,10 @@ debt can change others, and point 3 does not hold. The planner takes the best
 step each time. A better plan can need a step that gains nothing first. In 1200
 small random cases it left one debt more than possible in about one of five.
 
+Trying everything takes too long, so there is a limit on how much it tries. With
+dozens of such groups it can stop early. What it found until then is right, and it
+suggests the rest the next time.
+
 ## Two things at the same time
 
 Combine and undo each run in one database transaction. It first takes a lock on

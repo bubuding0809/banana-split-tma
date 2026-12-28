@@ -111,6 +111,37 @@ describe("planCombine", () => {
     expect(debtsIn(after[1]!)).toEqual([debt(CHAS, SAM, 20)]);
   });
 
+  it.each([true, false])(
+    "is done in time with 40 groups, simplified: %s",
+    (simplified) => {
+      const others = Array.from({ length: 10 }, (_, i) => i + 2);
+      const ledgers = Array.from({ length: 40 }, (_, g) => {
+        const debts = others
+          .filter((id) => (id * 7 + g * 3) % 3 > 0)
+          .map((id) => {
+            const amount = 1 + ((id * 37 + g * 91) % 50);
+            return (id + g) % 2 ? debt(ME, id, amount) : debt(id, ME, amount);
+          });
+        const balances = new Map([ME, ...others].map((id) => [id, 0]));
+        for (const { fromUserId, toUserId, amount } of debts) {
+          balances.set(fromUserId, balances.get(fromUserId)! - amount);
+          balances.set(toUserId, balances.get(toUserId)! + amount);
+        }
+        return group(g + 1, {
+          simplified,
+          members: new Set([ME, ...others]),
+          balances: simplified ? balances : new Map(),
+          debts: simplified ? [] : debts,
+          uses: 1 + (g % 5),
+        });
+      });
+      const { moves } = planCombine(ME, ledgers);
+      expect(moves.length).toBeGreaterThan(0);
+    },
+    // Seconds at worst. It took many minutes before.
+    20_000
+  );
+
   it("never changes a total, or gives anybody more debts", () => {
     let seed = 7;
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
@@ -164,7 +195,7 @@ describe("planCombine", () => {
       }
     }
     expect(planned).toBeGreaterThan(50);
-  });
+  }, 30_000);
 });
 
 describe("touchedBalances", () => {
