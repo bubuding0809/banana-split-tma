@@ -158,3 +158,62 @@ describe("transfer commands (create)", () => {
     });
   });
 });
+
+describe("combine debts", () => {
+  const command = (name: string) =>
+    transferCommands.find((c) => c.name === name)!;
+  const last = { batchId: "b1", count: 2, canUndo: true };
+  const make = () => {
+    const calls = {
+      getCombinePlan: vi.fn().mockResolvedValue({ planId: "p", parts: [] }),
+      getCombined: vi.fn().mockResolvedValue(last),
+      combineDebts: vi.fn().mockResolvedValue({ batchId: "b1", count: 2 }),
+      undoCombine: vi.fn().mockResolvedValue({ undone: 2 }),
+    };
+    const trpc = {
+      debtTransfer: {
+        getCombinePlan: { query: calls.getCombinePlan },
+        getCombined: { query: calls.getCombined },
+        combineDebts: { mutate: calls.combineDebts },
+        undoCombine: { mutate: calls.undoCombine },
+      },
+    } as any;
+    return { calls, trpc };
+  };
+
+  it("only reads for a plan, and has what was combined last", async () => {
+    const { calls, trpc } = make();
+    expect(await command("get-combine-plan").execute({}, trpc)).toEqual({
+      planId: "p",
+      parts: [],
+      lastCombine: last,
+    });
+    await command("get-combine-plan").execute({ user: "7" }, trpc);
+    expect(calls.getCombinePlan).toHaveBeenLastCalledWith({
+      counterpartyUserId: 7,
+    });
+    expect(calls.combineDebts).not.toHaveBeenCalled();
+    expect(
+      await command("get-combine-plan").execute({ user: "sam" }, trpc)
+    ).toMatchObject({ code: "invalid_option" });
+  });
+
+  it("combines nothing without a plan", async () => {
+    const { calls, trpc } = make();
+    expect(await command("combine-debts").execute({}, trpc)).toMatchObject({
+      code: "missing_option",
+    });
+    expect(calls.combineDebts).not.toHaveBeenCalled();
+    await command("combine-debts").execute({ "plan-id": "all-1" }, trpc);
+    expect(calls.combineDebts).toHaveBeenCalledWith({ planId: "all-1" });
+  });
+
+  it("undoes one batch", async () => {
+    const { calls, trpc } = make();
+    expect(await command("undo-combine-debts").execute({}, trpc)).toMatchObject(
+      { code: "missing_option" }
+    );
+    await command("undo-combine-debts").execute({ "batch-id": "b1" }, trpc);
+    expect(calls.undoCombine).toHaveBeenCalledWith({ batchId: "b1" });
+  });
+});

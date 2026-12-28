@@ -7,7 +7,7 @@ description: >
   expense splitting, shared costs, or bill splitting.
 metadata:
   author: banananasplitz
-  version: "0.18.1"
+  version: "0.19.0"
 ---
 
 # Banana Split CLI
@@ -95,6 +95,9 @@ os.remove("temp.json")
 | `create-transfer`               | `--from-chat`, `--to-chat`, `--debtor`, `--creditor`, `--amount` (all required); `--currency`, `--description`                                                                                                                                                                                                    | Relocate a debt from one chat to another without logging consumption spending — clears it in the source chat, adds it in the target. User-level API key only; debtor must already owe the creditor in the source chat.   |
 | `list-transfers`                | `--chat-id`                                                                                                                                                                                                                                                                                                       | List debt transfers touching a chat; each row has `direction` (out/in) + counterpart group. Use to find a transfer id.                                                                                                   |
 | `delete-transfer`               | `--transfer-id` (required)                                                                                                                                                                                                                                                                                        | Delete a transfer by ID; reverses it in both groups.                                                                                                                                                                     |
+| `get-combine-plan`              | `--user`                                                                                                                                                                                                                                                                                                          | Suggest how to bring your debts with each person together in one group you use. Changes nothing; returns `planId`, `parts` (before/after) and `lastCombine`. User-level API key only.                                    |
+| `combine-debts`                 | `--plan-id` (required; from `get-combine-plan`)                                                                                                                                                                                                                                                                   | Do exactly that plan, all at once. **Show the plan to the user and get a go-ahead first.** Posts in the Telegram groups. User-level API key only.                                                                        |
+| `undo-combine-debts`            | `--batch-id` (required)                                                                                                                                                                                                                                                                                           | Undo one whole combine. Refused if the balances changed since. User-level API key only.                                                                                                                                  |
 | `send-group-reminder`           | `--chat-id`                                                                                                                                                                                                                                                                                                       | Send a group debt reminder                                                                                                                                                                                               |
 | `send-debt-reminder`            | `--debtor-user-id`, `--debtor-name`, `--creditor-name`, `--amount` (all required); `--chat-id`, `--currency`, `--debtor-username`, `--thread-id`                                                                                                                                                                  | Send an individual debt reminder                                                                                                                                                                                         |
 | `settle-all-debts`              | `--currency` (required); `--chat-id`                                                                                                                                                                                                                                                                              | Settle all debts in a currency                                                                                                                                                                                           |
@@ -127,6 +130,7 @@ os.remove("temp.json")
 13. **Flipping the direction of cross-group debt transfers** — `--from-chat` is the group where the debt is **cleared** (debtor must already owe creditor there); `--to-chat` is where it is **added**. When offsetting cross-group debt: put the group where you **are owed** in `--from-chat`, the group where you **owe** in `--to-chat`, the person who owes you in `--debtor`, and yourself in `--creditor`. Example: Bob owes you S$50 in Group B, you owe Bob S$50 in Group A → `--from-chat <Group B> --to-chat <Group A> --debtor <Bob> --creditor <you>`. Swapping `--from-chat`/`--to-chat` fails the solvency check (`Debtor only owes 0.00 ... in the source chat`); swapping `--debtor`/`--creditor` **doubles** your Group A liability instead of clearing it.
 14. **Assuming `list-my-spending` uses UTC month boundaries** — it does not. Each chat's month window is computed in that chat's own timezone (`Chat.timezone`, defaulting to `Asia/Singapore` when null) and converted to UTC before querying. A transaction logged 12:00–07:59 AM SGT on the 1st (stored as the prior day in UTC) is counted in the correct local month. Chats in different timezones use different windows for the same `--month`.
 15. **Deleting without confirming the exact item** — `delete-expense` and `delete-settlement` are permanent. Before running either, show the user the specific item (description, amount, date) and get an explicit go-ahead; never guess the id. If an expense is merely wrong (amount, payer, split, date), fix it with `update-expense` instead of deleting and recreating.
+16. **Combining debts without showing the plan** — `combine-debts` changes balances in several groups and posts in them. Always show the user the `before` and `after` of `get-combine-plan` and wait for an explicit yes. Never go from plan to combine in one step, not even when the user asked to "combine my debts": they have not seen what moves where yet.
 
 ## Workflows
 
@@ -326,6 +330,41 @@ banana me settle-all-with --user 123456789 --yes
 - `settle-all-with` is atomic: all settlements across every group are written in a single server transaction. If any bucket fails, none are committed.
 - The `--user` flag accepts a numeric Telegram user ID (same as the `id` field in `get-chat` member lists).
 - If there is no outstanding balance with the given user, the command exits with `api_error`.
+
+### Combine Debts Over Groups
+
+Bring debts with the same person in several groups together in one group. Nothing is settled: what everybody owes in total stays the same.
+
+```bash
+# 1. Get the plan (changes nothing)
+banana get-combine-plan            # with everyone
+banana get-combine-plan --user 123 # or with one person
+# { "planId": "all-0123456789abcdef",
+#   "parts": [{ "before": [{ "userId": 123, "name": "Sam", "chatTitle": "Trip", "currency": "SGD", "net": -30, ... },
+#                          { ..., "chatTitle": "Flat", "net": 12 }],
+#               "after":  [{ ..., "chatTitle": "Trip", "net": -18 }] }],
+#   "moves": [...], "lastCombine": null }
+# net > 0 = owed to the user; net < 0 = the user owes. An empty "after" = all square.
+
+# 2. STOP. Show the plan in words, per person and currency, and say that the bot
+#    posts in the groups involved. Continue only after an explicit yes.
+#    "You owe Sam SGD 30 in Trip, and Sam owes you SGD 12 in Flat.
+#     After: you owe Sam SGD 18 in Trip. Go ahead?"
+
+# 3. Do exactly that plan
+banana combine-debts --plan-id all-0123456789abcdef
+# { "batchId": "123e4567-...", "count": 1 }
+
+# To undo all of it
+banana undo-combine-debts --batch-id 123e4567-...
+```
+
+**Notes:**
+
+- `planId: null` means there is nothing to combine.
+- `The balances just changed` means that nothing was moved. Get a new plan and show that one: a yes for the old plan does not count for the new one.
+- Only the person who combined can undo it, and only while those balances are the same. Later, single transfers can still be removed with `delete-transfer`.
+- Lost the batch ID? It is `lastCombine.batchId` in `get-combine-plan` for a day, and `batchId` in `list-transfers`.
 
 ### Manage a Subscription
 

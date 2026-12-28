@@ -59,3 +59,12 @@ are not what you saw. So:
 | `utils/combineDebts.spec.ts`                         | The rules, one by one                                |
 | `routers/debtTransfer/combineDebts.property.spec.ts` | All of the above on random groups, with fast-check   |
 | `routers/debtTransfer/combineDebts.db.spec.ts`       | At the same time, on a real Postgres (own step in CI) |
+
+## For agents (CLI and MCP)
+
+`get-combine-plan`, `combine-debts` and `undo-combine-debts` (in MCP with
+`banana_` in front) use the same procedures as the app. An agent does not send
+moves. It sends the `planId` of the plan that it showed: a hash of the moves and
+of the debts before and after. The server makes the plan again, inside the
+locked transaction, and only goes on when that has the same id. So an agent
+can't change a plan, and can't do another one than the user saw.

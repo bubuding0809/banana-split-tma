@@ -4,6 +4,17 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-28
+
+### Added
+
+- feat: `get-combine-plan` (`--user` optional): suggests how to bring your debts with each person together in one group you use. Shows the debts before and after with a `planId`, and changes nothing.
+- feat: `combine-debts` (`--plan-id`): does exactly that plan, all at once. Fails and changes nothing if the balances changed since the plan was made.
+- feat: `undo-combine-debts` (`--batch-id`): undoes all transfers of one combine. Fails and changes nothing if the balances changed since.
+- `list-transfers` rows have a `batchId` when they were made by combining debts.
+
+All three need a user-level API key.
+
 ## [0.18.1] - 2026-12-14
 
 ### Changed

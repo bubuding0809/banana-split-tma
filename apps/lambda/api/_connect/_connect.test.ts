@@ -617,7 +617,7 @@ describe("using Banana Splitz", () => {
     const { connect, mcp } = setup();
     const { access } = await connect();
     const list = await mcp(access, "tools/list");
-    expect(list.body.result.tools.length).toBe(39);
+    expect(list.body.result.tools.length).toBe(42);
 
     const call = await mcp(access, "tools/call", {
       name: "banana_list_chats",

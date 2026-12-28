@@ -84,7 +84,7 @@ describe("every tool", () => {
   it("has a title, a description, described inputs and annotations", async () => {
     const { client } = await connect({});
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(39);
+    expect(tools).toHaveLength(42);
     for (const tool of tools) {
       expect(tool.title, tool.name).toBeTruthy();
       expect(tool.description?.length, tool.name).toBeGreaterThan(40);
@@ -126,7 +126,7 @@ describe("every tool", () => {
     expect(named("readOnlyHint").every((n) => /^(get|list)_/.test(n))).toBe(
       true
     );
-    expect(named("readOnlyHint")).toHaveLength(19);
+    expect(named("readOnlyHint")).toHaveLength(20);
     expect(named("destructiveHint").sort()).toEqual([
       "bulk_update_expenses",
       "cancel_recurring_expense",
@@ -136,6 +136,7 @@ describe("every tool", () => {
       "delete_transfer",
       "settle_all_debts",
       "settle_all_with",
+      "undo_combine_debts",
       "update_chat_settings",
       "update_expense",
       "update_recurring_expense",
@@ -149,6 +150,7 @@ describe("every tool", () => {
     expect(messaging.sort()).toEqual([
       "bulk_import_expenses",
       "bulk_update_expenses",
+      "combine_debts",
       "create_expense",
       "create_settlement",
       "create_transfer",
@@ -156,6 +158,7 @@ describe("every tool", () => {
       "send_group_reminder",
       "settle_all_debts",
       "settle_all_with",
+      "undo_combine_debts",
       "update_expense",
     ]);
   });
@@ -344,6 +347,22 @@ describe("simple tools call the right procedure", () => {
       { transferId: UUID },
       { success: true, id: UUID },
       UUID,
+    ],
+    [
+      "combine_debts",
+      { plan_id: "all-0123456789abcdef" },
+      "debtTransfer.combineDebts",
+      { planId: "all-0123456789abcdef" },
+      { batchId: UUID, count: 3 },
+      UUID,
+    ],
+    [
+      "undo_combine_debts",
+      { batch_id: UUID },
+      "debtTransfer.undoCombine",
+      { batchId: UUID },
+      { undone: 3 },
+      "Undone: 3",
     ],
     [
       "list_snapshots",
@@ -625,6 +644,54 @@ describe("access", () => {
     const result = await t.call(tool, { chat_id: GROUP, ...args });
     expect(result.text).toContain("debts you are part of");
     expect(t.mutations()).toEqual([]);
+  });
+});
+
+describe("the plan to combine debts", () => {
+  const owes = (net: number, chatId: number, chatTitle: string) => ({
+    userId: 2,
+    name: "Bob",
+    chatId,
+    chatTitle,
+    currency: "SGD",
+    net,
+  });
+
+  it("shows what changes, with the plan and the last one", async () => {
+    const t = await connect({
+      ...asAlice,
+      "debtTransfer.getCombinePlan": {
+        planId: "all-0123456789abcdef",
+        moves: [],
+        parts: [
+          {
+            before: [owes(-30, GROUP, "Trip"), owes(12, OTHER_GROUP, "Flat")],
+            after: [owes(-18, GROUP, "Trip")],
+          },
+          { before: [owes(5, GROUP, "Trip")], after: [] },
+        ],
+      },
+      "debtTransfer.getCombined": { batchId: UUID, count: 2, canUndo: false },
+    });
+    const { text } = await t.call("banana_get_combine_plan", {});
+    expect(text).toContain("nothing is combined yet");
+    expect(text).toContain("the user owes Bob 30 SGD in 'Trip'");
+    expect(text).toContain("Bob owes the user 12 SGD in 'Flat'");
+    expect(text).toContain("After: the user owes Bob 18 SGD in 'Trip'");
+    expect(text).toContain("After: all square");
+    expect(text).toContain("Plan ID: all-0123456789abcdef");
+    expect(text).toContain("can't be undone at once");
+    expect(t.mutations()).toEqual([]);
+  });
+
+  it("says when there is nothing", async () => {
+    const t = await connect({
+      ...asAlice,
+      "debtTransfer.getCombinePlan": { planId: null, moves: [], parts: [] },
+      "debtTransfer.getCombined": null,
+    });
+    const { text } = await t.call("banana_get_combine_plan", { user: 2 });
+    expect(text).toBe("There are no debts to combine.");
   });
 });
 
