@@ -48,15 +48,19 @@ interface MovePictureProps {
   to?: MoveGroup;
   /** What moves, like "SGD 20.00". */
   amount: string;
-  /** Where the amount is. With `sent` it is next to the group, waiting. */
-  phase: "start" | "sent" | "landed";
+  /**
+   * Where the amount is. With `ready` Banana looks out from behind the first
+   * group, with `lift` it takes the amount, and with `sent` it walks, and waits
+   * next to the other group.
+   */
+  phase: "start" | "ready" | "lift" | "sent" | "landed";
   /** Banana brings it there. */
   carried?: boolean;
 }
 
-/** The way of Banana and what it carries, there and back. */
-const WAY =
-  "duration-900 ease-[cubic-bezier(0.45,0.05,0.55,0.95)] motion-reduce:transition-none";
+/** For Banana and what it carries: short steps, and the way across. */
+const STEP = "duration-300 ease-ios motion-reduce:transition-none";
+const WAY = "duration-850 ease-[cubic-bezier(0.45,0.05,0.55,0.95)]";
 
 /** Two groups, and the debt that goes from one to the other. */
 const MovePicture = ({
@@ -67,6 +71,7 @@ const MovePicture = ({
   carried,
 }: MovePictureProps) => {
   const landed = phase === "landed";
+  const across = phase === "sent" || landed;
   return (
     <div className="relative mx-auto flex w-[272px] justify-between pt-11">
       {/* Between the two pictures, at half their height. */}
@@ -75,7 +80,7 @@ const MovePicture = ({
         viewBox="0 0 88 12"
         className={cn(
           "text-muted-foreground/60 absolute left-[92px] top-[70px] h-3 w-[88px] fill-none stroke-current transition-opacity duration-200",
-          carried && phase !== "start" && "motion-safe:opacity-0"
+          carried && (across || phase === "lift") && "motion-safe:opacity-0"
         )}
         strokeWidth={2}
         strokeLinecap="round"
@@ -90,13 +95,19 @@ const MovePicture = ({
           aria-hidden
           className={cn(
             "absolute left-4 top-11 z-0 size-16 transition-[translate,opacity] motion-reduce:hidden",
-            WAY,
-            // It is all there before it can be seen.
-            "duration-[900ms,120ms]",
-            phase === "start" ? "opacity-0" : "translate-x-27"
+            STEP,
+            phase === "start" && "opacity-0",
+            (phase === "ready" || phase === "lift") && "translate-x-9",
+            across && ["translate-x-27", WAY]
           )}
         >
-          <span className={cn("block", phase === "sent" && "animate-walk")}>
+          <span
+            className={cn(
+              "block origin-bottom",
+              phase === "lift" && "animate-lift",
+              phase === "sent" && "animate-walk"
+            )}
+          >
             <Banana name="dancing" className="size-16" />
           </span>
         </span>
@@ -104,9 +115,11 @@ const MovePicture = ({
       <span
         className={cn(
           "absolute left-12 top-0 z-20 transition-[translate]",
-          WAY,
-          phase === "sent" && "translate-x-27 translate-y-4",
-          landed && "translate-x-44 duration-300"
+          STEP,
+          phase === "lift" &&
+            "motion-safe:translate-x-9 motion-safe:translate-y-4",
+          phase === "sent" && ["translate-x-27 translate-y-4", WAY],
+          landed && "translate-x-44"
         )}
       >
         <span className="block -translate-x-1/2">

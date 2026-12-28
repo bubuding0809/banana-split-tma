@@ -15,7 +15,11 @@ import {
 } from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/components/radio-group";
-import { Section, SectionContent } from "@repo/ui/components/section";
+import {
+  Section,
+  SectionContent,
+  SectionHeader,
+} from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { cn } from "@repo/ui/lib/utils";
@@ -32,8 +36,10 @@ import { balanceTone } from "./BalanceAmount";
 import type { MoveParams } from "./deriveMoveParams";
 import MovePicture, { GroupAvatar, type MoveGroup } from "./MovePicture";
 
-/** Banana needs this long to walk there. */
-const LANDS_MS = 900;
+/** Banana takes the amount first, */
+const LIFTS_MS = 380;
+/** and then needs this long to walk there. */
+const WALKS_MS = 850;
 /** Then there is time to read, and it closes itself. A tap is faster. */
 const CLOSES_MS = 1500;
 
@@ -69,7 +75,7 @@ const balancesOf = (
   };
 };
 
-/** Red with a minus is yours to pay. */
+/** "Owes you SGD 20.00", or with a name when it is about someone else. */
 const Net = ({
   net,
   currency,
@@ -77,20 +83,24 @@ const Net = ({
 }: {
   net: number;
   currency: string;
-  /** Only read out. */
-  name: string;
+  name?: string;
 }) => (
-  <span
-    className={cn(
-      "whitespace-nowrap font-semibold tabular-nums",
-      balanceTone(net)
-    )}
-  >
-    <span className="sr-only">
-      {net < 0 ? `You owe ${name}` : `${name} owes you`}
-    </span>{" "}
-    <span aria-hidden>{net < 0 ? "− " : "+ "}</span>
-    {formatCurrencyWithCode(Math.abs(net), currency)}
+  <span>
+    <span>
+      {net < 0
+        ? `You owe ${name ?? ""}`.trim()
+        : name
+          ? `${name} owes you`
+          : "Owes you"}{" "}
+    </span>
+    <span
+      className={cn(
+        "whitespace-nowrap font-semibold tabular-nums",
+        balanceTone(net)
+      )}
+    >
+      {formatCurrencyWithCode(Math.abs(net), currency)}
+    </span>
   </span>
 );
 
@@ -120,6 +130,7 @@ export function MoveDebtSheet({
   const [picked, setPicked] = useState<number>();
   // Kept from here on: where it goes.
   const [running, setRunning] = useState<Target>();
+  const [walking, setWalking] = useState(false);
   const [arrived, setArrived] = useState(false);
 
   const targetsQuery = trpc.expenseShare.getEligibleTransferTargets.useQuery(
@@ -161,11 +172,17 @@ export function MoveDebtSheet({
 
   useEffect(() => {
     if (!running) return;
-    const timer = setTimeout(
+    const calm = prefersCalm();
+    const walks = setTimeout(() => setWalking(true), calm ? 0 : LIFTS_MS);
+    const lands = setTimeout(
       () => setArrived(true),
-      prefersCalm() ? 0 : LANDS_MS
+      calm ? 0 : LIFTS_MS + WALKS_MS
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(walks);
+      clearTimeout(lands);
+      setWalking(false);
+    };
   }, [running]);
 
   const close = () => {
@@ -211,33 +228,46 @@ export function MoveDebtSheet({
   const { currency } = move;
   const amount = formatCurrencyWithCode(move.amount, currency);
 
-  /** Now, and for the chosen group also what it becomes. */
+  /** Now, and for the chosen group also what it becomes, on a line below. */
   const captionOf = (group: Target) => {
     const { now, after } = balancesOf(group, currency, counterpartyUserId);
-    const chosen = group.chatId === target?.chatId && !!group.after;
-    if (now === undefined && !chosen) return null;
+    const chosen = group.chatId === target?.chatId;
     return (
-      <CellCaption className="flex flex-wrap items-center gap-x-1.5">
+      <>
         {now !== undefined && (
-          <Net net={now} currency={currency} name={counterpartyName} />
+          <CellCaption>
+            <Net net={now} currency={currency} />
+          </CellCaption>
         )}
-        {chosen && (
-          <span className="motion-safe:animate-becomes flex flex-wrap items-center gap-x-1.5">
-            <ArrowRight aria-label="becomes" className="size-3.5" />
-            {after.length === 0 && "All square"}
-            {after.map(({ userId, name, net }) => (
-              <span key={userId}>
-                {userId !== counterpartyUserId && (
-                  <span aria-hidden className="text-foreground">
-                    {name}{" "}
+        {group.after && (
+          <CellCaption
+            inert={!chosen}
+            className={cn(
+              "grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none",
+              chosen && "grid-rows-[1fr] opacity-100"
+            )}
+          >
+            <span className="flex gap-1.5 overflow-hidden">
+              <ArrowRight
+                aria-label="becomes"
+                className="mt-[0.2em] size-3.5 flex-none"
+              />
+              <span>
+                {after.length === 0 && "All square"}
+                {after.map(({ userId, name, net }) => (
+                  <span key={userId} className="block">
+                    <Net
+                      net={net}
+                      currency={currency}
+                      name={userId === counterpartyUserId ? undefined : name}
+                    />
                   </span>
-                )}
-                <Net net={net} currency={currency} name={name} />
+                ))}
               </span>
-            ))}
-          </span>
+            </span>
+          </CellCaption>
         )}
-      </CellCaption>
+      </>
     );
   };
 
@@ -264,7 +294,17 @@ export function MoveDebtSheet({
               }}
               to={target}
               amount={amount}
-              phase={landed ? "landed" : running ? "sent" : "start"}
+              phase={
+                landed
+                  ? "landed"
+                  : walking
+                    ? "sent"
+                    : running
+                      ? "lift"
+                      : target
+                        ? "ready"
+                        : "start"
+              }
               carried
             />
           </SectionContent>
@@ -278,6 +318,10 @@ export function MoveDebtSheet({
             running && "opacity-40"
           )}
         >
+          {/* Says once who the balances below are with. */}
+          {targets.length > 0 && (
+            <SectionHeader>You and {counterpartyName}</SectionHeader>
+          )}
           <SectionContent>
             {targetsQuery.isLoading ? (
               <Cell aria-hidden>

@@ -167,11 +167,11 @@ describe("MoveDebtSheet", () => {
       { ...ski, now: [net(2, "Sean", 71.79)], after: [] },
     ];
     render(sheet());
-    expect(screen.queryByText(/91\.79/)).toBeNull();
+    expect(screen.getByText(/91\.79/).closest("[inert]")).not.toBeNull();
     pick(/LADS 2026/);
-    expect(row()).toMatch(/You owe Sean − .*20\.00You owe Sean − .*91\.79$/);
+    expect(row()).toMatch(/You owe .*20\.00You owe .*91\.79$/);
     pick(/Ski 2026/);
-    expect(row()).toMatch(/Sean owes you \+ .*71\.79All square$/);
+    expect(row()).toMatch(/Owes you .*71\.79All square$/);
   });
 
   it("shows who has the debt in a group that simplifies", () => {
@@ -183,7 +183,7 @@ describe("MoveDebtSheet", () => {
       },
     ];
     render(sheet());
-    expect(row()).toMatch(/60\.00Alex You owe Alex − .*11\.79$/);
+    expect(row()).toMatch(/60\.00You owe Alex .*11\.79$/);
     expect(screen.queryByText(/Kim/)).toBeNull();
   });
 
