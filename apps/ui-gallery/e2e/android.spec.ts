@@ -151,7 +151,8 @@ test.describe("Android sizes", () => {
   });
 
   test("drawer buttons line up with the cards", async ({ page }) => {
-    await open(page, "blocks/expense-details");
+    await open(page, "drawer");
+    await page.getByRole("button", { name: "With a form" }).click();
     await settle(page);
     const drawer = page.locator('[data-slot="drawer-content"]');
     const card = drawer.locator('[data-slot="section-content"]').first();
