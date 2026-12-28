@@ -46,19 +46,20 @@ const SnapshotCard = ({ snapshot, onOpen }: SnapshotCardProps) => {
 
   const top = aggregations?.byCategory.slice(0, 3) ?? [];
   return (
-    <div className="relative mx-4 mb-3">
+    <div className="mx-(--page-x) relative mb-3">
       {develops && (
         <BananaPeek name="sparkly-eyes" className="bottom-full right-6" />
       )}
       <button
         type="button"
+        data-ripple-target=""
         aria-busy={status === "pending"}
         onClick={() => {
           hapticFeedback.selectionChanged.ifAvailable();
           onOpen();
         }}
         className={cn(
-          "bg-card rounded-card focus-visible:ring-primary/60 block w-full cursor-pointer p-4 text-left outline-none transition-transform duration-150 focus-visible:ring-[3px] active:scale-[0.98]",
+          "bg-card rounded-card focus-visible:ring-primary/60 android:active:scale-100 block w-full cursor-pointer p-4 text-left outline-none transition-transform duration-150 focus-visible:ring-[3px] active:scale-[0.98]",
           develops && "motion-safe:animate-develop"
         )}
       >
@@ -66,7 +67,10 @@ const SnapshotCard = ({ snapshot, onOpen }: SnapshotCardProps) => {
           <span className="text-body min-w-0 flex-1 truncate font-semibold">
             {snapshot.title}
           </span>
-          <ChevronRight aria-hidden className="text-chevron size-5 flex-none" />
+          <ChevronRight
+            aria-hidden
+            className="text-chevron android:hidden size-5 flex-none"
+          />
         </span>
         <span className="text-callout text-muted-foreground block">
           {dateRangeOf(snapshot.expenses)} ·{" "}

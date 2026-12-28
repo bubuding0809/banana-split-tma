@@ -278,7 +278,7 @@ const SnapshotPage = ({ params }: { params: Params }) => {
         </PageHeaderDescription>
       </PageHeader>
       <Tabs value={view} onValueChange={(value) => setView(String(value))}>
-        <TabsList className="mx-4 mb-4" aria-label="Group by">
+        <TabsList className="mx-(--page-x) mb-4" aria-label="Group by">
           <TabsTrigger value="category">📋 Category</TabsTrigger>
           <TabsTrigger value="date">📅 Date</TabsTrigger>
         </TabsList>

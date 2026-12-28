@@ -48,7 +48,7 @@ const BalanceSplitBar = ({
 
   return (
     <div
-      className="bg-card rounded-card mx-4 mb-5 flex items-center gap-4 px-4 py-3"
+      className="bg-card rounded-card mx-(--page-x) mb-5 flex items-center gap-4 px-4 py-3"
       data-testid="balance-split-bar"
     >
       <div className="flex min-w-0 flex-col">

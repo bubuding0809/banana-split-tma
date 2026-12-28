@@ -27,6 +27,7 @@ function Stepper({
         )}
       >
         <NumberField.Decrement
+          data-slot="stepper-button"
           className={buttonClass}
           aria-label={decrementLabel}
         >
@@ -37,6 +38,7 @@ function Stepper({
           className="text-body w-7 bg-transparent text-center font-medium tabular-nums outline-none"
         />
         <NumberField.Increment
+          data-slot="stepper-button"
           className={buttonClass}
           aria-label={incrementLabel}
         >

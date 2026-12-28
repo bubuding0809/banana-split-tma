@@ -1,6 +1,6 @@
 # @banananasplitz/ui
 
-React components that look like native Telegram for iOS, for Telegram Mini Apps. Behavior comes from [Base UI](https://base-ui.com), styling from Tailwind CSS v4. The parts are small and you compose them, like in shadcn/ui.
+React components that look like native Telegram for iOS or Android, for Telegram Mini Apps. Behavior comes from [Base UI](https://base-ui.com), styling from Tailwind CSS v4. The parts are small and you compose them, like in shadcn/ui.
 
 [Docs and live examples](https://bubuding0809.github.io/banana-split-tma/)
 
@@ -112,6 +112,19 @@ const Form = ({ save }: { save: () => void }) => {
 ```
 
 Outside Telegram the SDK throws, so use `Screen` and `Drawer` there.
+
+## Android look
+
+iOS is the default. To match the phone the app runs on, choose the look once, before you render:
+
+```ts
+import { retrieveLaunchParams } from "@telegram-apps/sdk-react";
+import { platformLook, setLook } from "@banananasplitz/ui/lib/platform";
+
+setLook(platformLook(retrieveLaunchParams().platform));
+```
+
+This puts `data-platform="android"` on `<html>`. Your own classes can use it through the `android:` variant, like `android:hidden`. Use `mx-(--page-x)` and `mb-(--section-gap)` to line your own parts up with the cards in both looks.
 
 ## License
 

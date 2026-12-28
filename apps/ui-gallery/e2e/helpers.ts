@@ -25,9 +25,10 @@ export { expect };
 export const open = async (
   page: Page,
   id: string,
-  theme: "dark" | "light" = "dark"
+  theme: "dark" | "light" = "dark",
+  look: "ios" | "android" = "ios"
 ) => {
-  await page.goto(`/gallery.html?theme=${theme}#/${id}`);
+  await page.goto(`/gallery.html?theme=${theme}&platform=${look}#/${id}`);
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
 };
 

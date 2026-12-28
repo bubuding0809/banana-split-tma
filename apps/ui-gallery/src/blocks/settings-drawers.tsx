@@ -80,7 +80,7 @@ export const AddMember = ({ close }: DrawerProps) => {
   return (
     <>
       <DrawerBody>
-        <Quote className="mx-4 mb-[22px]">
+        <Quote className="mx-(--page-x) mb-[22px]">
           Wanna bring those friends who refuse to open the mini app?
         </Quote>
         <Timeline className="pb-3">
@@ -235,7 +235,7 @@ export const RemoveMember = ({ params, close }: DrawerProps) => {
       <>
         <DrawerBody>
           {who}
-          <Quote variant="destructive" className="mx-4 mb-4">
+          <Quote variant="destructive" className="mx-(--page-x) mb-4">
             {you ? "You have" : `${first} has`} outstanding balances in this
             group. Settle up before {you ? "leaving" : "removing them"}.
           </Quote>
@@ -280,7 +280,7 @@ export const RemoveMember = ({ params, close }: DrawerProps) => {
     <>
       <DrawerBody>
         {who}
-        <Quote className="mx-4 mb-[22px]">
+        <Quote className="mx-(--page-x) mb-[22px]">
           {you
             ? "Here's what happens when you leave the group."
             : "Here's what happens when you remove them."}

@@ -68,6 +68,14 @@ describe("telegramThemeVars", () => {
     expect(vars["--muted-foreground"]).toBe("#999999");
   });
 
+  it("titles use the accent on Android when Telegram sends no title color", () => {
+    const colors = { accentTextColor: "#1c93e3", hintColor: "#a8a8a8" };
+    expect(telegramThemeVars(colors)["--section-label"]).toBe("#a8a8a8");
+    expect(telegramThemeVars(colors, "android")["--section-label"]).toBe(
+      "#1c93e3"
+    );
+  });
+
   it("keeps cards visible when card and page share a color", () => {
     const vars = telegramThemeVars({
       secondaryBackgroundColor: "#000000",

@@ -9,7 +9,11 @@
  * them on screens that have not moved to this library.
  *
  * Light is the default. Put `dark` on a parent for dark.
+ *
+ * iOS is the default look. `setLook("android")` from lib/platform puts
+ * `data-platform="android"` on <html>, which turns on the `android:` variant.
  */
+@custom-variant android (&:where([data-platform="android"] *));
 @source "..";
 
 :root,
@@ -41,6 +45,12 @@
   --scrim: 0.3;
 }
 
+/* Sizes that differ between the looks and that a screen may override. */
+:root {
+  --page-x: 16px;
+  --section-gap: 24px;
+}
+
 .dark {
   color-scheme: dark;
   --background: #000000;
@@ -69,6 +79,53 @@
   --scrim: 0.5;
 }
 
+/*
+ * Telegram for Android. Measured from its source, version 13.4.6. The colors
+ * are for when Telegram sends no theme.
+ */
+[data-platform="android"] {
+  --background: #f1f1f3;
+  --foreground: #1a1d21;
+  --muted-foreground: #82868a;
+  --primary: #229af0;
+  --section-label: #298acf;
+  --destructive: #cc2929;
+  --border: #d9d9d9;
+  --drawer: #f1f1f3;
+
+  --page-x: 12px;
+  --section-gap: 12px;
+  --icon-tile: 28px;
+  --note: var(--muted-foreground);
+  --switch-off: color-mix(in srgb, var(--muted-foreground) 70%, var(--card));
+  --ripple: color-mix(in srgb, var(--foreground) 9%, transparent);
+
+  --radius-card: 16px;
+  --radius-sheet: 24px;
+  --radius-tile: 12px;
+  --text-heading: 20px;
+  --text-heading--line-height: 26px;
+  --text-body: 16px;
+  --text-body--line-height: 21px;
+  --text-callout: 14px;
+  --text-callout--line-height: 19px;
+  --text-footnote: 13px;
+  --text-footnote--line-height: 17px;
+  --font-weight-semibold: 500;
+
+  &.dark {
+    --background: #151e27;
+    --foreground: #ffffff;
+    --card: #1d2733;
+    --muted-foreground: #7d8b99;
+    --primary: #5186ef;
+    --section-label: #79c4fc;
+    --destructive: #ee686f;
+    --border: rgb(0 0 0 / 0.58);
+    --drawer: #151e27;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -79,6 +136,8 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-section-label: var(--section-label);
+  --color-note: var(--note, var(--section-label));
+  --color-row-value: var(--row-value, var(--muted-foreground));
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -237,6 +296,9 @@
   &:active:not(:disabled) {
     scale: var(--press-scale, 1.06);
     transition: scale 473ms var(--ease-press);
+    @variant android {
+      scale: 1;
+    }
   }
 }
 
@@ -258,7 +320,9 @@
     transition: background-color 0.3s;
     -webkit-tap-highlight-color: transparent;
   }
-  :is(button, a, label)[data-slot="cell"]:active:not(:disabled) {
+  :is(button, a, label)[data-slot="cell"]:active:not(:disabled):where(
+      :not([data-platform="android"] *)
+    ) {
     background-color: var(--press) !important;
     transition: background-color 0s 0.04s;
   }
@@ -295,6 +359,92 @@
   }
   [data-slot="cell"]:has(> [data-slot="cell-control"]) {
     --cell-pl: 16px;
+  }
+
+  /* The same rows on Android. */
+  [data-platform="android"] {
+    [data-slot="cell"] {
+      --cell-min-h: 50px;
+      --cell-py: 14px;
+      --cell-pl: 21px;
+      --cell-pr: 21px;
+      --cell-line-start: 21px;
+      --cell-line-end: 0px;
+    }
+    [data-slot="cell"]:has(> [data-slot="cell-content"] > :nth-child(2)) {
+      --cell-min-h: 60px;
+      --cell-py: 10px;
+    }
+    [data-slot="cell"]:has(> [data-slot="cell-media"]) {
+      --cell-pl: 18px;
+      --cell-line-start: 65px;
+    }
+    [data-slot="cell"]:has(> [data-slot="cell-media"][data-variant="avatar"]) {
+      --cell-line-start: 72px;
+    }
+    [data-slot="cell"]:has(
+      > [data-slot="cell-media"][data-variant="avatar-lg"]
+    ) {
+      --cell-line-start: 84px;
+    }
+    [data-slot="cell"]:has(> [data-slot="cell-control"]) {
+      --cell-pl: 18px;
+      --cell-line-start: 54px;
+    }
+    [data-slot="cell"]:has(> [data-slot="cell-control"]):has(
+        > [data-slot="cell-media"]
+      ) {
+      --cell-line-start: 101px;
+    }
+    /* As specific as the iOS rule above. */
+    [data-slot="cell"]:has(> [data-slot="cell-control"]):has(
+        > [data-slot="cell-media"][data-variant]
+      ) {
+      --cell-pl: 18px;
+    }
+    [data-slot="cell"]:has(> [data-slot="cell-control"]):has(
+        > [data-slot="cell-media"][data-variant="avatar"]
+      ) {
+      --cell-line-start: 108px;
+    }
+    /* The value of a row that opens something. */
+    :is(button, a)[data-slot="cell"] {
+      --row-value: var(--section-label);
+    }
+    /* No lines between menu rows with a colored icon, unless they switch. */
+    [data-slot="cell"]:has(
+        > [data-slot="cell-media"]
+          > [data-slot="icon-tile"][data-shape="square"]
+      ):not(:has([data-slot="switch"]))::before {
+      display: none;
+    }
+  }
+
+  /* Drawn by lib/ripple. */
+  [data-ripple] {
+    position: relative;
+  }
+  [data-ripple]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      circle at var(--ripple-at),
+      var(--ripple) var(--ripple-size),
+      transparent calc(var(--ripple-size) + 1px)
+    );
+  }
+  /* The ripple replaces the fade. */
+  [data-platform="android"]
+    :is(
+      [data-slot="action-bar-item"],
+      :is(button, a)[data-slot="tile"],
+      [data-slot="alert-dialog-action"],
+      [data-slot="alert-dialog-cancel"]
+    ):active:not(:disabled) {
+    opacity: 1 !important;
   }
 
   [data-slot="snackbar-viewport"] {
@@ -349,6 +499,12 @@
       transform: scaleY(0.33333);
     }
   }
+}
+
+@property --ripple-size {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 @media (prefers-reduced-motion: reduce) {

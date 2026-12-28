@@ -124,7 +124,7 @@ export const ViewTabs = <Value extends string>({
   tabs: { value: Value; label: string }[];
   onSelect: (value: Value) => void;
 }) => (
-  <div ref={ref} className="px-4 pb-3 pt-1">
+  <div ref={ref} className="px-(--page-x) pb-3 pt-1">
     <Tabs value={value}>
       <TabsList aria-label="View">
         {tabs.map((tab) => (

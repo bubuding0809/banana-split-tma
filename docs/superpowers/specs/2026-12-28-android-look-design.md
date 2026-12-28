@@ -115,7 +115,7 @@ Fallback colours:
 | Secondary text | `#82868a` | `#7d8b99` |
 | Accent (buttons, switches) | `#229af0` | today's dark `--primary` |
 | Accent text (titles, values) | `#298acf` | `#79c4fc` |
-| Destructive | `#cc2929`, `#cc4747` in dialogs | `#ee686f` |
+| Destructive | `#cc2929` | `#ee686f` |
 
 ### Rules for parts not in the table
 

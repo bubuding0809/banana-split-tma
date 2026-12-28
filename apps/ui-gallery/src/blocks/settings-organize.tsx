@@ -308,7 +308,7 @@ export const Organize = () => {
         most to the top; the rest can hide out of the way.
       </p>
       {zones.visible.length === 0 && (
-        <Quote variant="destructive" className="mx-4 mb-5">
+        <Quote variant="destructive" className="mx-(--page-x) mb-5">
           All tiles are hidden — the picker will be empty.
         </Quote>
       )}
@@ -321,7 +321,7 @@ export const Organize = () => {
         </SectionHeader>
         {renderZone("visible", "Drag a tile here to show it in the picker.")}
       </Section>
-      <div className="text-caption text-muted-foreground mx-4 -mt-1.5 mb-[18px] flex flex-wrap justify-center gap-x-5 gap-y-1">
+      <div className="text-caption text-muted-foreground mx-(--page-x) -mt-1.5 mb-[18px] flex flex-wrap justify-center gap-x-5 gap-y-1">
         <span className="flex items-center gap-1.5">
           <MoveIcon aria-hidden className="size-[15px]" />
           Drag to move

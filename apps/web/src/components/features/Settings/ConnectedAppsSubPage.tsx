@@ -138,7 +138,7 @@ export default function ConnectedAppsSubPage({
 
   return (
     <TelegramScreen>
-      <div className="mx-4 flex items-end justify-between gap-3 pl-4 pr-3">
+      <div className="mx-(--page-x) flex items-end justify-between gap-3 pl-4 pr-3">
         <div className="pb-4">
           <h1 className="text-heading text-balance font-bold">
             Bring your own AI
@@ -218,6 +218,7 @@ export default function ConnectedAppsSubPage({
                 <Button
                   size="sm"
                   variant="glass"
+                  className="android:bg-muted"
                   onClick={() => connect(null, false)}
                 >
                   Copy link

@@ -11,7 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground font-semibold shadow-[inset_0_0.5px_0.5px_rgb(255_255_255/0.4),inset_0_-0.5px_0.5px_rgb(255_255_255/0.3)]",
+          "bg-primary text-primary-foreground font-semibold shadow-[inset_0_0.5px_0.5px_rgb(255_255_255/0.4),inset_0_-0.5px_0.5px_rgb(255_255_255/0.3)] android:shadow-none",
         secondary: "bg-primary/15 text-primary font-semibold",
         destructive: "bg-destructive text-destructive-foreground font-semibold",
         "destructive-secondary":
@@ -19,10 +19,12 @@ const buttonVariants = cva(
         success:
           "bg-[color-mix(in_srgb,var(--success)_78%,black)] text-white font-semibold",
         ghost: "text-primary",
-        glass: "glass text-foreground font-medium",
+        glass:
+          "glass android:bg-card android:shadow-none android:backdrop-filter-none text-foreground font-medium",
       },
       size: {
-        default: "text-body h-13 rounded-[26px] px-6",
+        default:
+          "text-body h-13 android:h-12 android:rounded-[24px] android:text-callout rounded-[26px] px-6",
         sm: "text-callout h-[34px] rounded-[17px] px-3.5 before:absolute before:inset-x-0 before:-inset-y-[5px]",
         toolbar: "text-body h-11 rounded-[22px] px-3",
         icon: "size-11 rounded-full",

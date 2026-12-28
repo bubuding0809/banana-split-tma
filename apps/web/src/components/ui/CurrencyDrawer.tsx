@@ -155,7 +155,7 @@ const CurrencyDrawer = ({
           </Section>
         )}
 
-        <p className="text-caption text-section-label mx-8 mb-3 text-center">
+        <p className="text-caption text-note mx-8 mb-3 text-center">
           {footerMessage}
         </p>
       </DrawerBody>

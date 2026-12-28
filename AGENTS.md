@@ -119,7 +119,7 @@ Filter by `level`: 30 = info (request lifecycle), 40 = warn (recoverable, e.g. a
 
 ### UI Framework & Components
 
-- **Primary UI Library**: `@repo/ui` (`packages/ui`) - our own iOS-look components, built shadcn-style on Base UI. `apps/web` no longer has `@telegram-apps/telegram-ui`; do not add it back
+- **Primary UI Library**: `@repo/ui` (`packages/ui`) - our own components with an iOS and an Android look, built shadcn-style on Base UI. `apps/web` no longer has `@telegram-apps/telegram-ui`; do not add it back
   - Components: `@repo/ui/components/<name>` (e.g. `section`, `cell`, `button`, `snackbar`)
   - Telegram parts: `TelegramScreen`, `TelegramDrawer`, `ConfirmDialog`, `useBackButton`, `useBottomButton` from `@repo/ui/telegram`
   - See every component in `apps/ui-gallery`. If something is missing, add it to `packages/ui`, not to a feature folder
@@ -216,6 +216,8 @@ useBottomButton("main", { text: "Continue", onClick: handlePrimaryAction });
 ### Theme Integration
 
 - `@repo/ui` maps `themeParams` to its colour tokens; use the tokens
+- **iOS and Android look**: `apps/web/src/utils/look.ts` picks one from Telegram's `platform` before the first render. Check UI changes in both. Add `?look=android` to the URL to force it in development
+- Use `mx-(--page-x)` and `mb-(--section-gap)` for page margins and gaps between cards, not `mx-4` and `mb-6`. Use the `android:` variant for anything else that differs
 - Leverage Telegram's native color scheme
 - Ensure proper contrast and accessibility
 

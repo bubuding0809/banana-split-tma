@@ -127,7 +127,7 @@ const AmountFormStep = withForm({
               : Boolean(remark && remark.spot !== "category")
           }
         >
-          <Separator className="mx-4" />
+          <Separator className="android:ml-[21px] android:mr-0 mx-4" />
           <CategoryRow
             chatId={chatId}
             categoryId={categoryId}

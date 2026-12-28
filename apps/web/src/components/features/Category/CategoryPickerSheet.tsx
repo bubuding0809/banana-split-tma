@@ -51,7 +51,7 @@ const CategoryPickerSheet = ({
           <EmptyTitle>All categories are hidden.</EmptyTitle>
         </Empty>
       )}
-      <TileGrid className="px-4 pb-2 pt-0">
+      <TileGrid className="px-(--page-x) pb-2 pt-0">
         {categories.map(({ id, emoji, title, kind }) => (
           <Tile
             key={id}

@@ -153,7 +153,7 @@ export const RecordPayment = ({ params }: { params: Params }) => {
                 store.set({ direction: value as Direction })
               }
             >
-              <TabsList className="mx-4 mb-6" aria-label="Direction">
+              <TabsList className="mx-(--page-x) mb-6" aria-label="Direction">
                 {Object.entries(DIRECTIONS).map(([value, { tab }]) => (
                   <TabsTrigger key={value} value={value}>
                     {tab}

@@ -176,7 +176,7 @@ const PersonRow = ({ part, done }: { part: Part; done: boolean }) => {
           {before.map((debt) => (
             <li
               key={debt.chatId}
-              className="flex justify-between gap-3 pb-2 pl-[68px] pr-4 last:pb-4"
+              className="android:pl-[72px] android:pr-[21px] flex justify-between gap-3 pb-2 pl-[68px] pr-4 last:pb-4"
             >
               <span className="truncate">{debt.chatTitle}</span>
               <span className="text-muted-foreground flex-none">

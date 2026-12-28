@@ -1,6 +1,7 @@
 import { themeParams, useSignal, viewport } from "@telegram-apps/sdk-react";
 import { type ComponentProps, useEffect, useLayoutEffect, useRef } from "react";
 import { Screen } from "@repo/ui/components/screen";
+import { getLook } from "@repo/ui/lib/platform";
 import { telegramThemeVars } from "@repo/ui/lib/telegram-theme";
 import { cn } from "@repo/ui/lib/utils";
 import { scrollToTop } from "./scroll-to-top";
@@ -26,7 +27,7 @@ export const TelegramScreen = ({
 
   useLayoutEffect(() => {
     const { classList, style } = document.documentElement;
-    const vars = Object.entries(telegramThemeVars(colors));
+    const vars = Object.entries(telegramThemeVars(colors, getLook()));
     classList.toggle("dark", isDark);
     for (const [name, value] of vars) style.setProperty(name, value);
     return () => {

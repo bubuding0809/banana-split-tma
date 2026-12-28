@@ -205,7 +205,7 @@ const ExpensePicker = ({
       <ChipGroup
         scroll
         aria-label="Quick picks"
-        className="mb-3 px-4"
+        className="px-(--page-x) mb-3"
         value={current ? [current.key] : []}
         onValueChange={([key]) => {
           hapticFeedback.impactOccurred.ifAvailable("light");

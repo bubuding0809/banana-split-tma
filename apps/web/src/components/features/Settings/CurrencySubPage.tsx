@@ -88,7 +88,7 @@ export default function CurrencySubPage({ chatId }: CurrencySubPageProps) {
   );
 }
 
-const ROW_CLASS = "min-h-[58px] py-[9px]";
+const ROW_CLASS = "android:min-h-15 min-h-[58px] py-[9px]";
 const FLAG_SIZE = 30;
 
 interface CurrencyRowProps {
