@@ -1,0 +1,174 @@
+import { simplifyDebts, type SimplifiedDebt } from "./debtSimplification.js";
+import { FINANCIAL_THRESHOLDS, toDecimal, toNumber } from "./financial.js";
+
+/** All that is open in one group, in one currency. */
+export interface Ledger {
+  chatId: number;
+  currency: string;
+  /** The group simplifies its debts, so only the balances say who owes whom. */
+  simplified: boolean;
+  members: Set<number>;
+  /** When it simplifies: how much each person is owed, negative when they owe. */
+  balances: Map<number, number>;
+  /** When it does not: who owes whom. */
+  debts: SimplifiedDebt[];
+  /** How much the caller used the group lately. Nothing moves to an unused one. */
+  uses: number;
+}
+
+export interface Move extends SimplifiedDebt {
+  currency: string;
+  sourceChatId: number;
+  targetChatId: number;
+}
+
+/** More than this in one currency is not tried in every combination. */
+const MAX_DEBTS = 8;
+
+export const debtsIn = (ledger: Ledger) =>
+  ledger.simplified ? simplifyDebts(ledger.balances) : ledger.debts;
+
+export const has = (debt: SimplifiedDebt, userId: number) =>
+  debt.fromUserId === userId || debt.toUserId === userId;
+
+/** The ledger with this debt added, or taken away when the amount is negative. */
+const withDebt = (
+  ledger: Ledger,
+  { fromUserId, toUserId, amount }: SimplifiedDebt
+): Ledger => {
+  if (ledger.simplified) {
+    const balances = new Map(ledger.balances);
+    const add = (userId: number, by: number) =>
+      balances.set(
+        userId,
+        toNumber(toDecimal(balances.get(userId) ?? 0).plus(by))
+      );
+    add(fromUserId, -amount);
+    add(toUserId, amount);
+    return { ...ledger, balances };
+  }
+  // One balance for each two people, whichever way it goes.
+  const same = (debt: SimplifiedDebt) =>
+    has(debt, fromUserId) && has(debt, toUserId);
+  const net = ledger.debts
+    .filter(same)
+    .reduce(
+      (sum, debt) =>
+        debt.fromUserId === fromUserId
+          ? sum.plus(debt.amount)
+          : sum.minus(debt.amount),
+      toDecimal(amount)
+    );
+  const debts = ledger.debts.filter((debt) => !same(debt));
+  if (net.abs().greaterThan(FINANCIAL_THRESHOLDS.DISPLAY)) {
+    debts.push({
+      fromUserId: net.isPositive() ? fromUserId : toUserId,
+      toUserId: net.isPositive() ? toUserId : fromUserId,
+      amount: toNumber(net.abs()),
+    });
+  }
+  return { ...ledger, debts };
+};
+
+/** In how many debts each person is. */
+const countByPerson = (ledgers: Ledger[]) => {
+  const counts = new Map<number, number>();
+  for (const debt of ledgers.flatMap(debtsIn)) {
+    for (const userId of [debt.fromUserId, debt.toUserId]) {
+      counts.set(userId, (counts.get(userId) ?? 0) + 1);
+    }
+  }
+  return counts;
+};
+
+const subsets = <T>(items: T[]): T[][] =>
+  items.reduce<T[][]>(
+    (all, item) => [...all, ...all.map((some) => [...some, item])],
+    [[]]
+  );
+
+/**
+ * The moves between groups that leave someone with the fewest open debts.
+ *
+ * It only moves debts of the caller, and only to a group that they still use,
+ * where both people are.
+ * So what someone gets or pays in total never changes. In a group that
+ * simplifies, a debt can go to someone else, like with any new expense there,
+ * but nobody may end up with more debts than before.
+ */
+export function planCombine(
+  callerId: number,
+  all: Ledger[],
+  /** Only move debts with this person. */
+  onlyWith?: number
+): { moves: Move[]; after: Ledger[] } {
+  const plan: Move[] = [];
+  const done: Ledger[] = [];
+  const currencies = new Set(all.map(({ currency }) => currency));
+
+  for (const currency of currencies) {
+    let ledgers = all.filter((ledger) => ledger.currency === currency);
+
+    // Each round takes at least one debt away.
+    for (;;) {
+      const before = countByPerson(ledgers);
+      let best:
+        | { moves: Move[]; ledgers: Ledger[]; gain: number; uses: number }
+        | undefined;
+
+      for (const target of ledgers) {
+        if (!target.uses || !target.members.has(callerId)) continue;
+        const movable = ledgers
+          .filter(({ chatId }) => chatId !== target.chatId)
+          .flatMap((source) =>
+            debtsIn(source)
+              .filter(
+                (debt) =>
+                  has(debt, callerId) &&
+                  (!onlyWith || has(debt, onlyWith)) &&
+                  target.members.has(debt.fromUserId) &&
+                  target.members.has(debt.toUserId)
+              )
+              .map((debt) => ({
+                ...debt,
+                currency,
+                sourceChatId: source.chatId,
+                targetChatId: target.chatId,
+              }))
+          )
+          .slice(0, MAX_DEBTS);
+
+        for (const moves of subsets(movable)) {
+          if (moves.length === 0) continue;
+          const next = ledgers.map((ledger) =>
+            moves.reduce((changed, move) => {
+              if (ledger.chatId === move.targetChatId)
+                return withDebt(changed, move);
+              if (ledger.chatId === move.sourceChatId)
+                return withDebt(changed, { ...move, amount: -move.amount });
+              return changed;
+            }, ledger)
+          );
+          const after = countByPerson(next);
+          const gain = (before.get(callerId) ?? 0) - (after.get(callerId) ?? 0);
+          if (gain <= 0) continue;
+          if ([...after].some(([id, n]) => n > (before.get(id) ?? 0))) continue;
+          // Most debts gone, then the most used group, then the fewest moves.
+          if (
+            !best ||
+            (gain - best.gain ||
+              target.uses - best.uses ||
+              best.moves.length - moves.length) > 0
+          ) {
+            best = { moves, ledgers: next, gain, uses: target.uses };
+          }
+        }
+      }
+      if (!best) break;
+      plan.push(...best.moves);
+      ledgers = best.ledgers;
+    }
+    done.push(...ledgers);
+  }
+  return { moves: plan, after: done };
+}

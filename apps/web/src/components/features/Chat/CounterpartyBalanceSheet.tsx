@@ -26,6 +26,7 @@ import { trpc } from "@/utils/trpc";
 import { balanceTone } from "./BalanceAmount";
 import type { CurrencyMap } from "./ChatBalanceCell";
 import { useSettledRows } from "../Moments/useSettledRows";
+import CombineDebts from "./CombineDebts";
 import CopyPhoneButton from "./CopyPhoneButton";
 import { deriveMoveParams, type MoveParams } from "./deriveMoveParams";
 import { MoveDebtSheet } from "./MoveDebtSheet";
@@ -214,6 +215,8 @@ export function CounterpartyBalanceSheet({
             </Cell>
           </SectionContent>
         </Section>
+
+        <CombineDebts counterpartyUserId={userId} onCombined={onAfterMutate} />
 
         <Section>
           <SectionHeader>Breakdown</SectionHeader>

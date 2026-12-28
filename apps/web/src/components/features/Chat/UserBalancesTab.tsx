@@ -9,6 +9,7 @@ import BalanceAmount from "./BalanceAmount";
 import BalanceSplitBar from "./BalanceSplitBar";
 import type { CurrencyMap } from "./ChatBalanceCell";
 import { BalanceRow, BalanceSection } from "./ChatPageParts";
+import CombineDebts from "./CombineDebts";
 import { CounterpartyBalanceSheet } from "./CounterpartyBalanceSheet";
 
 interface Props {
@@ -34,6 +35,11 @@ export default function UserBalancesTab({
   const q = trpc.expenseShare.getMyCounterpartyBalances.useQuery({
     baseCurrency: initialBaseCurrency,
   });
+  const utils = trpc.useUtils();
+  const refresh = () => {
+    void utils.debtTransfer.getCombinePlan.invalidate();
+    return q.refetch();
+  };
   const { data: supportedCurrencies } =
     trpc.currency.getSupportedCurrencies.useQuery({});
 
@@ -127,6 +133,7 @@ export default function UserBalancesTab({
             currency={q.data?.baseCurrency ?? initialBaseCurrency}
             isLoading={q.isLoading}
           />
+          <CombineDebts onCombined={refresh} />
           <BalanceSection
             title="🚨 Debts"
             empty="🔥 You are all settled"
@@ -152,10 +159,10 @@ export default function UserBalancesTab({
           baseCurrency={q.data?.baseCurrency ?? initialBaseCurrency}
           currencyMap={currencyMap}
           onOpenChange={(o) => !o && setOpenUserId(null)}
-          onAfterMutate={() => q.refetch()}
+          onAfterMutate={refresh}
           onSettled={() => {
             const list = shown.totalBaseNet < 0 ? debts : collectables;
-            list.settle(shown, q.refetch());
+            list.settle(shown, refresh());
             setOpenUserId(null);
           }}
         />

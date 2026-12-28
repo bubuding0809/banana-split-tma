@@ -35,6 +35,7 @@ vi.mock("@/components/telegram/TelegramDrawer", () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/components/ui/MemberAvatar", () => ({ default: () => null }));
+vi.mock("./CombineDebts", () => ({ default: () => null }));
 vi.mock("./MoveDebtSheet", () => ({ MoveDebtSheet: () => null }));
 vi.mock("@/utils/trpc", () => ({
   trpc: {
