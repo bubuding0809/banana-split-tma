@@ -94,21 +94,60 @@ describe("planCombine", () => {
     ]);
   });
 
-  it("passes a debt on where the group simplifies", () => {
-    // Chas owes me 20 in 10. In 20 I owe Sam 20: then Chas can pay Sam.
-    const { moves, after } = planCombine(ME, [
+  it("never passes a debt on to somebody else", () => {
+    // Chas owes me 20 in 10, and I owe Sam 5 in 20. In 30, that simplifies,
+    // Chas could pay Sam for me. Neither of them asked for that.
+    const simplified = {
+      simplified: true,
+      uses: 9,
+      covered: new Map<string, number>(),
+    };
+    const ledgers = [
       group(10, { debts: [debt(CHAS, ME, 20)] }),
+      group(20, { debts: [debt(ME, SAM, 5)] }),
+      group(30, simplified),
+    ];
+    expect(planCombine(ME, ledgers).moves).toEqual([]);
+
+    // Also not when bringing my debts with Chas together would do it: in 40 I
+    // owe Sam, so there Chas would pay Sam.
+    const owesSam = group(40, {
+      ...simplified,
+      balances: new Map([
+        [ME, -20],
+        [SAM, 20],
+      ]),
+      covered: new Map([[`${ME}>${SAM}`, 2000]]),
+    });
+    const { moves } = planCombine(ME, [
+      group(10, { debts: [debt(CHAS, ME, 20)] }),
+      group(20, { debts: [debt(CHAS, ME, 5)] }),
+      owesSam,
+    ]);
+    expect(moves.map((m) => m.targetChatId)).not.toContain(40);
+    expect(moves).toHaveLength(1);
+  });
+
+  it("still combines in a group that simplifies, with the same person", () => {
+    const { moves, after } = planCombine(ME, [
+      group(10, { debts: [debt(ME, CHAS, 30)] }),
       group(20, {
         simplified: true,
+        uses: 9,
         balances: new Map([
-          [ME, -20],
-          [SAM, 20],
+          [ME, -10],
+          [CHAS, 10],
+          [SAM, -4],
+          [KIM, 4],
+        ]),
+        covered: new Map([
+          [`${ME}>${CHAS}`, 1000],
+          [`${SAM}>${KIM}`, 400],
         ]),
       }),
     ]);
-    expect(moves).toMatchObject([debt(CHAS, ME, 20)]);
-    expect(mine(after)).toEqual([]);
-    expect(debtsIn(after[1]!)).toEqual([debt(CHAS, SAM, 20)]);
+    expect(moves).toMatchObject([{ ...debt(ME, CHAS, 30), targetChatId: 20 }]);
+    expect(debtsIn(after[1]!)).toEqual([debt(ME, CHAS, 40), debt(SAM, KIM, 4)]);
   });
 
   it.each([true, false])(
@@ -138,11 +177,11 @@ describe("planCombine", () => {
       const { moves } = planCombine(ME, ledgers);
       expect(moves.length).toBeGreaterThan(0);
     },
-    // Seconds at worst. It took many minutes before.
+    // About a second at worst.
     20_000
   );
 
-  it("never changes a total, or gives anybody more debts", () => {
+  it("never changes a total, or any debt of somebody else", () => {
     let seed = 7;
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const people = [ME, CHAS, SAM, KIM];
@@ -173,13 +212,24 @@ describe("planCombine", () => {
       planned++;
       const of = (all: Ledger[], id: number) =>
         all.flatMap(debtsIn).filter((d) => has(d, id));
+      /** What is open between me and this person, over all groups. */
       const total = (all: Ledger[], id: number) =>
-        of(all, id).reduce(
-          (sum, d) => sum + (d.toUserId === id ? d.amount : -d.amount),
-          0
-        );
+        of(all, ME)
+          .filter((d) => has(d, id))
+          .reduce(
+            (sum, d) => sum + (d.toUserId === id ? d.amount : -d.amount),
+            0
+          );
       expect(of(after, ME).length).toBeLessThan(of(ledgers, ME).length);
-      for (const id of people) {
+      const others = (all: Ledger[]) =>
+        all.map((l) =>
+          debtsIn(l)
+            .filter((d) => !has(d, ME))
+            .map((d) => [d.fromUserId, d.toUserId, d.amount.toFixed(2)].join())
+            .sort()
+        );
+      expect(others(after)).toEqual(others(ledgers));
+      for (const id of people.slice(1)) {
         expect(of(after, id).length).toBeLessThanOrEqual(
           of(ledgers, id).length
         );

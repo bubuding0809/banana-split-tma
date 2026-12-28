@@ -25,21 +25,11 @@ export interface Move extends SimplifiedDebt {
   targetChatId: number;
 }
 
-/**
- * Of how many debts every combination is tried. Fewer when there is a lot to
- * move: someone with 40 groups should not wait for it.
- */
-const combineAtMost = (movable: number) => (movable > 24 ? 2 : 6);
+/** Of how many debts with someone every combination is tried. */
+const COMBINE_AT_MOST = 6;
 
 /** Worked out once for each ledger: those never change, only new ones come. */
 const simplifiedDebts = new WeakMap<Ledger, SimplifiedDebt[]>();
-
-/**
- * How many options it looks at in groups that simplify, where each takes long.
- * After that it stops with what it has. Every step is a gain, so that is right
- * too, and the rest can be combined after.
- */
-const MAX_OPTIONS = 6000;
 
 export const debtsIn = (ledger: Ledger): SimplifiedDebt[] => {
   if (!ledger.simplified) return ledger.debts;
@@ -97,15 +87,43 @@ const withDebt = (
   return { ...ledger, debts };
 };
 
-/** In how many debts each person is. */
-const countByPerson = (ledgers: Ledger[]) => {
-  const counts = new Map<number, number>();
-  for (const debt of ledgers.flatMap(debtsIn)) {
-    for (const userId of [debt.fromUserId, debt.toUserId]) {
-      counts.set(userId, (counts.get(userId) ?? 0) + 1);
-    }
+const toCents = (amount: number) => Math.round(amount * 100);
+
+/** How much `userId` gets from each other pair, and from `otherId` itself. */
+const centsIn = (ledger: Ledger, userId: number, otherId: number) => {
+  let between = 0;
+  const rest = new Map<string, number>();
+  for (const debt of debtsIn(ledger)) {
+    const cents = toCents(debt.amount);
+    if (has(debt, userId) && has(debt, otherId))
+      between += debt.toUserId === userId ? cents : -cents;
+    else rest.set(`${debt.fromUserId}>${debt.toUserId}`, cents);
   }
-  return counts;
+  return { between, rest };
+};
+
+/**
+ * Whether the debt between these two changed by exactly this much, and no
+ * other debt at all. In a group that simplifies, a debt can go to someone else,
+ * who did not ask for anything. Such a move is never made.
+ */
+const changesOnly = (
+  before: Ledger,
+  after: Ledger,
+  userId: number,
+  otherId: number,
+  cents: number
+) => {
+  const [was, is] = [before, after].map((l) => centsIn(l, userId, otherId)) as [
+    ReturnType<typeof centsIn>,
+    ReturnType<typeof centsIn>,
+  ];
+  return (
+    // A debt of one cent counts as none, so it can be one off.
+    Math.abs(is.between - was.between - cents) <= 1 &&
+    is.rest.size === was.rest.size &&
+    [...was.rest].every(([pair, amount]) => is.rest.get(pair) === amount)
+  );
 };
 
 interface Option {
@@ -127,14 +145,98 @@ const subsets = <T>(items: T[], most: number): T[][] =>
     )
     .slice(1);
 
+/** Most debts gone, then the most used group, then the fewest moves. */
+const betterOf = (a: Option | undefined, b: Option | undefined) =>
+  !a ||
+  (b &&
+    (b.gain - a.gain || b.uses - a.uses || a.moves.length - b.moves.length) > 0)
+    ? b
+    : a;
+
+/** The best step for what is open between these two, in one currency. */
+function bestStep(
+  callerId: number,
+  otherId: number,
+  ledgers: Ledger[]
+): Option | undefined {
+  const open = ledgers.flatMap((ledger) => {
+    const debt = debtsIn(ledger).find(
+      (d) => has(d, callerId) && has(d, otherId)
+    );
+    return debt ? [{ ledger, debt }] : [];
+  });
+  if (open.length < 2) return;
+
+  // What is left of a group when its debt goes. Not when others would change.
+  const sources = open.flatMap(({ ledger, debt }) => {
+    const left = withDebt(ledger, { ...debt, amount: -debt.amount });
+    const cents = toCents(debt.amount);
+    return changesOnly(
+      ledger,
+      left,
+      callerId,
+      otherId,
+      debt.toUserId === callerId ? -cents : cents
+    )
+      ? [{ ledger, debt, left }]
+      : [];
+  });
+
+  let best: Option | undefined;
+  for (const target of ledgers) {
+    if (
+      !target.uses ||
+      !target.members.has(callerId) ||
+      !target.members.has(otherId)
+    )
+      continue;
+    const here = centsIn(target, callerId, otherId).between;
+    const movable = sources.filter(({ ledger }) => ledger !== target);
+
+    const optionOf = (some: typeof movable): Option | undefined => {
+      let into = target;
+      let cents = 0;
+      for (const { debt } of some) {
+        into = withDebt(into, debt);
+        cents += toCents(
+          debt.toUserId === callerId ? debt.amount : -debt.amount
+        );
+      }
+      if (!changesOnly(target, into, callerId, otherId, cents)) return;
+      const openHere = (sum: number) => Number(Math.abs(sum) > 1);
+      const left = centsIn(into, callerId, otherId).between;
+      const gain = some.length + openHere(here) - openHere(left);
+      if (gain <= 0) return;
+      return {
+        moves: some.map(({ ledger, debt }) => ({
+          ...debt,
+          currency: ledger.currency,
+          sourceChatId: ledger.chatId,
+          targetChatId: target.chatId,
+        })),
+        next: new Map([
+          [target.chatId, into],
+          ...some.map(({ ledger, left }) => [ledger.chatId, left] as const),
+        ]),
+        gain,
+        uses: target.uses,
+      };
+    };
+
+    // All of them is what it takes to bring everything together.
+    for (const some of [...subsets(movable, COMBINE_AT_MOST), movable])
+      best = betterOf(best, optionOf(some));
+  }
+  return best;
+}
+
 /**
- * The moves between groups that leave someone with the fewest open debts.
+ * The moves between groups that leave the caller with the fewest open debts.
  *
- * It only moves debts of the caller, and only to a group that they still use,
- * where both people are.
- * So what someone gets or pays in total never changes. In a group that
- * simplifies, a debt can go to someone else, like with any new expense there,
- * but nobody may end up with more debts than before.
+ * It looks at one other person at a time, and only changes what is open between
+ * those two: no debt ever goes to somebody else, also not in a group that
+ * simplifies. It only moves to a group that the caller still uses, where both
+ * people are. So what these two owe each other over all groups stays the same.
  *
  * Why that is right, and when it is the best: docs/guides/combine-debts.md
  */
@@ -145,125 +247,28 @@ export function planCombine(
   onlyWith?: number
 ): { moves: Move[]; after: Ledger[] } {
   const plan: Move[] = [];
-  let options = 0;
   const done: Ledger[] = [];
-  const currencies = new Set(all.map(({ currency }) => currency));
 
-  for (const currency of currencies) {
+  for (const currency of new Set(all.map((ledger) => ledger.currency))) {
     let ledgers = all.filter((ledger) => ledger.currency === currency);
-
-    // Each round takes at least one debt away.
-    for (;;) {
-      const before = countByPerson(ledgers);
-      const debtsBefore = new Map(ledgers.map((l) => [l.chatId, debtsIn(l)]));
-      let best: Option | undefined;
-      const simplifies = ledgers.some(
-        (l) => l.simplified && debtsBefore.get(l.chatId)!.length > 0
-      );
-
-      // Many options take the same debt out of the same group.
-      const without = new Map<SimplifiedDebt, Map<Ledger, Ledger>>();
-      const takeOut = (source: Ledger, debt: SimplifiedDebt) => {
-        const known = without.get(debt)?.get(source);
-        if (known) return known;
-        const left = withDebt(source, { ...debt, amount: -debt.amount });
-        without.set(
-          debt,
-          (without.get(debt) ?? new Map<Ledger, Ledger>()).set(source, left)
-        );
-        return left;
-      };
-
-      /** What these moves do, looking only at the groups that they touch. */
-      const optionOf = (target: Ledger, moves: Move[]): Option | undefined => {
-        if (simplifies && ++options > MAX_OPTIONS) return;
-        const next = new Map([[target.chatId, target]]);
-        for (const move of moves) {
-          const into = next.get(target.chatId)!;
-          const source =
-            next.get(move.sourceChatId) ??
-            ledgers.find(({ chatId }) => chatId === move.sourceChatId)!;
-          next.set(target.chatId, withDebt(into, move));
-          next.set(move.sourceChatId, takeOut(source, move));
-        }
-        const more = new Map<number, number>();
-        const add = (debts: SimplifiedDebt[], by: number) => {
-          for (const debt of debts)
-            for (const id of [debt.fromUserId, debt.toUserId])
-              more.set(id, (more.get(id) ?? 0) + by);
-        };
-        for (const [chatId, ledger] of next) {
-          add(debtsBefore.get(chatId)!, -1);
-          add(debtsIn(ledger), 1);
-        }
-        const gain = -(more.get(callerId) ?? 0);
-        if (gain <= 0 || [...more.values()].some((n) => n > 0)) return;
-        return { moves, next, gain, uses: target.uses };
-      };
-      // Most debts gone, then the most used group, then the fewest moves.
-      const betterOf = (a: Option | undefined, b: Option | undefined) =>
-        !a ||
-        (b &&
-          (b.gain - a.gain ||
-            b.uses - a.uses ||
-            a.moves.length - b.moves.length) > 0)
-          ? b
-          : a;
-
-      for (const target of ledgers) {
-        if (!target.uses || !target.members.has(callerId)) continue;
-        const movable = ledgers
-          .filter(({ chatId }) => chatId !== target.chatId)
-          .flatMap((source) =>
-            debtsBefore
-              .get(source.chatId)!
-              .filter(
-                (debt) =>
-                  has(debt, callerId) &&
-                  (!onlyWith || has(debt, onlyWith)) &&
-                  target.members.has(debt.fromUserId) &&
-                  target.members.has(debt.toUserId)
-              )
-              .map((debt) => ({
-                ...debt,
-                currency,
-                sourceChatId: source.chatId,
-                targetChatId: target.chatId,
-              }))
-          );
-
-        const most = combineAtMost(movable.length);
-        // The best with each person alone. All debts with someone are always
-        // tried, which is what it takes to bring those together.
-        const people = new Set(
-          movable.map(({ fromUserId, toUserId }) =>
-            fromUserId === callerId ? toUserId : fromUserId
-          )
-        );
-        const perPerson = [...people].flatMap((id) => {
-          const theirs = movable.filter((move) => has(move, id));
-          const own = [...subsets(theirs, most), theirs]
-            .map((moves) => optionOf(target, moves))
-            .reduce(betterOf, undefined);
-          return own ? [own] : [];
-        });
-        for (const option of perPerson) best = betterOf(best, option);
-        // Without simplifying, people do not change each other's debts, so all
-        // of those together are the best there is for this group.
-        if (perPerson.length > 1) {
-          const together = perPerson.flatMap(({ moves }) => moves);
-          best = betterOf(best, optionOf(target, together));
-        }
-        // With it, one debt can make up for another.
-        if (simplifies) {
-          for (const moves of subsets(movable, most))
-            best = betterOf(best, optionOf(target, moves));
-        }
+    const people = new Set(
+      ledgers
+        .flatMap(debtsIn)
+        .filter((debt) => has(debt, callerId))
+        .map((d) => (d.fromUserId === callerId ? d.toUserId : d.fromUserId))
+        .filter((id) => !onlyWith || id === onlyWith)
+    );
+    // Again when something moved: that can make room for a debt of before. Each
+    // step takes at least one debt away, so it ends.
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const otherId of people) {
+        const best = bestStep(callerId, otherId, ledgers);
+        if (!best) continue;
+        plan.push(...best.moves);
+        ledgers = ledgers.map((l) => best.next.get(l.chatId) ?? l);
+        moved = true;
       }
-      if (!best) break;
-      plan.push(...best.moves);
-      const { next } = best;
-      ledgers = ledgers.map((ledger) => next.get(ledger.chatId) ?? ledger);
     }
     done.push(...ledgers);
   }
