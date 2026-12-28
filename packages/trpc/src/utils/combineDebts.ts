@@ -172,3 +172,38 @@ export function planCombine(
   }
   return { moves: plan, after: done };
 }
+
+/**
+ * What is open between the people of these moves, in the groups that the moves
+ * touched. The same text later means that nothing changed there since.
+ */
+export function touchedBalances(all: Ledger[], moves: Move[]): string {
+  const lines = moves.flatMap((move) =>
+    [move.sourceChatId, move.targetChatId].map((chatId) => {
+      const ledger = all.find(
+        (l) => l.chatId === chatId && l.currency === move.currency
+      );
+      const pair = [move.fromUserId, move.toUserId].sort((a, b) => a - b);
+      const [low, high] = pair as [number, number];
+      const amounts = !ledger
+        ? ["gone"]
+        : ledger.simplified
+          ? pair.map((id) => (ledger.balances.get(id) ?? 0).toFixed(2))
+          : ledger.debts
+              .filter((debt) => has(debt, low) && has(debt, high))
+              .map((debt) =>
+                (debt.fromUserId === low ? -debt.amount : debt.amount).toFixed(
+                  2
+                )
+              );
+      return [
+        chatId,
+        move.currency,
+        ledger?.simplified ? "simplified" : "direct",
+        ...pair,
+        ...amounts,
+      ].join(" ");
+    })
+  );
+  return [...new Set(lines)].sort().join("\n");
+}

@@ -20,7 +20,12 @@ import {
   type TransferRow,
 } from "../../utils/chatBalances.js";
 import getAllByChat from "./getAllByChat.js";
-import { combineDebts, getCombinePlan } from "./combineDebts.js";
+import {
+  combineDebts,
+  getCombined,
+  getCombinePlan,
+  undoCombine,
+} from "./combineDebts.js";
 import deleteTransfer from "./deleteTransfer.js";
 import { getSimplifiedDebtsHandler } from "../chat/getSimplifiedDebts.js";
 import { sendTransferNotificationMessageHandler } from "../telegram/sendTransferNotificationMessage.js";
@@ -389,4 +394,6 @@ export const debtTransferRouter = createTRPCRouter({
   deleteTransfer,
   getCombinePlan,
   combineDebts,
+  getCombined,
+  undoCombine,
 });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { debtsIn, has, planCombine, type Ledger } from "./combineDebts.js";
+import {
+  debtsIn,
+  has,
+  planCombine,
+  touchedBalances,
+  type Ledger,
+} from "./combineDebts.js";
 
 const [ME, CHAS, SAM, KIM] = [1, 2, 3, 4];
 const debt = (fromUserId: number, toUserId: number, amount: number) => ({
@@ -158,5 +164,32 @@ describe("planCombine", () => {
       }
     }
     expect(planned).toBeGreaterThan(50);
+  });
+});
+
+describe("touchedBalances", () => {
+  const move = {
+    ...debt(ME, CHAS, 5),
+    currency: "SGD",
+    sourceChatId: 10,
+    targetChatId: 20,
+  };
+  const chats = (debts = [debt(ME, CHAS, 9)]) => [
+    group(10),
+    group(20, { debts }),
+  ];
+  const was = touchedBalances(chats(), [move]);
+
+  it("sees when these two owe something else", () => {
+    expect(touchedBalances(chats(), [move])).toBe(was);
+    expect(touchedBalances(chats([debt(ME, CHAS, 8)]), [move])).not.toBe(was);
+    expect(touchedBalances(chats([debt(CHAS, ME, 9)]), [move])).not.toBe(was);
+    expect(touchedBalances([group(10)], [move])).not.toBe(was);
+  });
+
+  it("does not mind what others owe", () => {
+    expect(
+      touchedBalances(chats([debt(ME, CHAS, 9), debt(SAM, KIM, 4)]), [move])
+    ).toBe(was);
   });
 });

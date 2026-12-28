@@ -24,6 +24,7 @@ export const getAllByChatHandler = async (
       debtorId: true,
       creditorId: true,
       creatorId: true,
+      batchId: true,
       sourceChatId: true,
       targetChatId: true,
       sourceAmount: true,
@@ -60,6 +61,8 @@ export const getAllByChatHandler = async (
         debtorId: Number(t.debtorId),
         creditorId: Number(t.creditorId),
         creatorId: Number(t.creatorId),
+        /** Made together with others, by combining debts. */
+        batchId: t.batchId,
         sourceChatId: Number(t.sourceChatId),
         targetChatId: Number(t.targetChatId),
         amount: Number(leg.amount),

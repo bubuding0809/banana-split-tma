@@ -18,4 +18,25 @@ describe("combineNotices", () => {
     ]);
     expect(notices[1]!.message).toContain("moved from *Group 10\\.*");
   });
+
+  it("strikes them out when it is undone", () => {
+    const [notice] = combineNotices(
+      [
+        {
+          fromUserId: 1,
+          toUserId: 2,
+          currency: "SGD",
+          amount: 30,
+          sourceChatId: 10,
+          targetChatId: 20,
+        },
+      ],
+      (id) => `User ${id}`,
+      (id) => `Group ${id}`,
+      true
+    );
+    const [title, line] = notice!.message.split("\n");
+    expect(title).toContain("undone");
+    expect(line).toMatch(/^~.*moved to \*Group 20\*~$/);
+  });
 });

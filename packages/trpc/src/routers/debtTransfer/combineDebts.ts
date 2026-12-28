@@ -10,6 +10,7 @@ import {
   debtsIn,
   has,
   planCombine,
+  touchedBalances,
   type Ledger,
   type Move,
 } from "../../utils/combineDebts.js";
@@ -197,18 +198,24 @@ const keyOf = (move: Move) =>
     move.targetChatId,
   ].join();
 
+type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+
+/** The same locks as for a single transfer, always in the same order. */
+async function lockChats(tx: Tx, moves: Move[]) {
+  const chatIds = new Set(
+    moves.flatMap((move) => [move.sourceChatId, move.targetChatId])
+  );
+  for (const chatId of [...chatIds].sort((a, b) => a - b)) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${BigInt(chatId)})`;
+  }
+}
+
 export async function combineDebtsHandler(
   input: z.infer<typeof inputSchema> & { callerId: number; moves: Move[] },
   db: Db
-): Promise<Move[]> {
+): Promise<{ batchId: string; moves: Move[] }> {
   return db.$transaction(async (tx) => {
-    // The same locks as for a single transfer, always in the same order.
-    const chatIds = new Set(
-      input.moves.flatMap((move) => [move.sourceChatId, move.targetChatId])
-    );
-    for (const chatId of [...chatIds].sort((a, b) => a - b)) {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${BigInt(chatId)})`;
-    }
+    await lockChats(tx, input.moves);
     // Only what the person saw, and only while it is still right.
     const { moves } = await getCombinePlanHandler(input, tx as unknown as Db);
     if (
@@ -220,8 +227,16 @@ export async function combineDebtsHandler(
         message: "The balances just changed. Have another look.",
       });
     }
+    const { id: batchId } = await tx.debtTransferBatch.create({
+      data: {
+        creatorId: BigInt(input.callerId),
+        transferCount: moves.length,
+        balances: "",
+      },
+    });
     await tx.debtTransfer.createMany({
       data: moves.map((move) => ({
+        batchId,
         creatorId: BigInt(input.callerId),
         debtorId: BigInt(move.fromUserId),
         creditorId: BigInt(move.toUserId),
@@ -233,7 +248,98 @@ export async function combineDebtsHandler(
         targetChatId: BigInt(move.targetChatId),
       })),
     });
-    return moves;
+    const { ledgers } = await loadLedgers(input.callerId, tx as unknown as Db);
+    await tx.debtTransferBatch.update({
+      where: { id: batchId },
+      data: { balances: touchedBalances(ledgers, moves) },
+    });
+    return { batchId, moves };
+  });
+}
+
+/** What someone combined, and whether nothing changed there since. */
+async function loadBatch(callerId: number, batchId: string, db: Db) {
+  const batch = await db.debtTransferBatch.findFirst({
+    where: { id: batchId, creatorId: BigInt(callerId) },
+    include: { transfers: { orderBy: { id: "asc" } } },
+  });
+  if (!batch) return null;
+  const moves = batch.transfers.map(
+    (transfer): Move => ({
+      fromUserId: Number(transfer.debtorId),
+      toUserId: Number(transfer.creditorId),
+      amount: Number(transfer.sourceAmount),
+      currency: transfer.sourceCurrency,
+      sourceChatId: Number(transfer.sourceChatId),
+      targetChatId: Number(transfer.targetChatId),
+    })
+  );
+  const { ledgers } = await loadLedgers(callerId, db);
+  const canUndo =
+    moves.length === batch.transferCount &&
+    touchedBalances(ledgers, moves) === batch.balances;
+  return { batch, moves, canUndo };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Without an id: the last one, for a day. */
+export async function getCombinedHandler(
+  { callerId, batchId }: { callerId: number; batchId?: string },
+  db: Db
+) {
+  const id =
+    batchId ??
+    (
+      await db.debtTransferBatch.findFirst({
+        where: {
+          creatorId: BigInt(callerId),
+          createdAt: { gte: new Date(Date.now() - DAY_MS) },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      })
+    )?.id;
+  const loaded = id ? await loadBatch(callerId, id, db) : null;
+  return (
+    loaded && {
+      batchId: loaded.batch.id,
+      count: loaded.batch.transferCount,
+      canUndo: loaded.canUndo,
+    }
+  );
+}
+
+const messagesSchema = z.array(
+  z.object({ chatId: z.number(), messageId: z.number() })
+);
+
+export async function undoCombineHandler(
+  { callerId, batchId }: { callerId: number; batchId: string },
+  db: Db
+) {
+  return db.$transaction(async (tx) => {
+    const reader = tx as unknown as Db;
+    const seen = await loadBatch(callerId, batchId, reader);
+    // Again behind the locks: another one can have come first.
+    if (seen) await lockChats(tx, seen.moves);
+    const loaded = seen && (await loadBatch(callerId, batchId, reader));
+    if (!loaded) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "This was undone already.",
+      });
+    }
+    if (!loaded.canUndo) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "The balances changed since, so this can't be undone at once.",
+      });
+    }
+    await tx.debtTransfer.deleteMany({ where: { batchId } });
+    await tx.debtTransferBatch.delete({ where: { id: batchId } });
+    const messages = messagesSchema.safeParse(loaded.batch.messages);
+    return { moves: loaded.moves, messages: messages.data ?? [] };
   });
 }
 
@@ -241,7 +347,8 @@ export async function combineDebtsHandler(
 export function combineNotices(
   moves: Move[],
   nameOf: (userId: number) => string,
-  titleOf: (chatId: number) => string
+  titleOf: (chatId: number) => string,
+  undone = false
 ) {
   const lines = new Map<number, string[]>();
   for (const move of moves) {
@@ -262,7 +369,10 @@ export function combineNotices(
   }
   return [...lines].map(([chatId, all]) => ({
     chatId,
-    message: ["🍌 *Debts combined*", ...all].join("\n"),
+    message: [
+      undone ? "↩️ *Combined debts undone*" : "🍌 *Debts combined*",
+      ...all.map((line) => (undone ? `~${line}~` : line)),
+    ].join("\n"),
   }));
 }
 
@@ -287,66 +397,123 @@ export const getCombinePlan = protectedProcedure
     );
   });
 
+/** What the notices need: who, and in which groups. */
+async function loadNotices(moves: Move[], db: Db, undone = false) {
+  const ids = (pick: (move: Move) => number[]) =>
+    [...new Set(moves.flatMap(pick))].map(BigInt);
+  const [users, chats] = await Promise.all([
+    db.user.findMany({
+      where: { id: { in: ids((m) => [m.fromUserId, m.toUserId]) } },
+      select: { id: true, firstName: true },
+    }),
+    db.chat.findMany({
+      where: { id: { in: ids((m) => [m.sourceChatId, m.targetChatId]) } },
+      select: { id: true, title: true, threadId: true, notifyOnTransfer: true },
+    }),
+  ]);
+  const chatOf = (chatId: number) =>
+    chats.find(({ id }) => Number(id) === chatId);
+  return combineNotices(
+    moves,
+    (userId) =>
+      users.find(({ id }) => Number(id) === userId)?.firstName ??
+      `User ${userId}`,
+    (chatId) => chatOf(chatId)?.title ?? "another group",
+    undone
+  ).map((notice) => ({ ...notice, chat: chatOf(notice.chatId) }));
+}
+
 export const combineDebts = protectedProcedure
   .input(inputSchema.extend({ moves: z.array(moveSchema).min(1).max(100) }))
-  .output(z.object({ moved: z.number() }))
+  .output(z.object({ batchId: z.string() }))
   .mutation(async ({ ctx, input }) => {
     assertNotChatScoped(ctx.session);
-    const moves = await combineDebtsHandler(
+    const { batchId, moves } = await combineDebtsHandler(
       { ...input, callerId: callerOf(ctx.session) },
       ctx.db
     );
 
     // Best effort: the debts are moved, also when a message does not arrive.
     try {
-      const ids = (pick: (move: Move) => number[]) =>
-        [...new Set(moves.flatMap(pick))].map(BigInt);
-      const [users, chats] = await Promise.all([
-        ctx.db.user.findMany({
-          where: { id: { in: ids((m) => [m.fromUserId, m.toUserId]) } },
-          select: { id: true, firstName: true },
-        }),
-        ctx.db.chat.findMany({
-          where: { id: { in: ids((m) => [m.sourceChatId, m.targetChatId]) } },
-          select: {
-            id: true,
-            title: true,
-            threadId: true,
-            notifyOnTransfer: true,
-          },
-        }),
-      ]);
-      const chatOf = (chatId: number) =>
-        chats.find(({ id }) => Number(id) === chatId);
-      const notices = combineNotices(
-        moves,
-        (userId) =>
-          users.find(({ id }) => Number(id) === userId)?.firstName ??
-          `User ${userId}`,
-        (chatId) => chatOf(chatId)?.title ?? "another group"
-      );
-      const sent = await Promise.allSettled(
-        notices.map(async ({ chatId, message }) => {
-          const chat = chatOf(chatId);
+      const notices = await loadNotices(moves, ctx.db);
+      const messages: z.infer<typeof messagesSchema> = [];
+      await Promise.all(
+        notices.map(async ({ chatId, message, chat }) => {
           if (!chat?.notifyOnTransfer) return;
-          await ctx.teleBot.sendMessage(chatId, message, {
-            parse_mode: "MarkdownV2",
-            message_thread_id: chat.threadId
-              ? Number(chat.threadId)
-              : undefined,
-          });
+          try {
+            const sent = await ctx.teleBot.sendMessage(chatId, message, {
+              parse_mode: "MarkdownV2",
+              message_thread_id: chat.threadId
+                ? Number(chat.threadId)
+                : undefined,
+            });
+            messages.push({ chatId, messageId: sent.message_id });
+          } catch (error) {
+            ctx.log.error({ err: error }, "debtTransfer.combine.notice.failed");
+          }
         })
       );
-      for (const result of sent) {
-        if (result.status === "rejected") {
-          ctx.log.error(
-            { err: result.reason },
-            "debtTransfer.combine.notice.failed"
-          );
-        }
-      }
+      // Not when it is undone already.
+      await ctx.db.debtTransferBatch.updateMany({
+        where: { id: batchId },
+        data: { messages },
+      });
     } catch (error) {
       ctx.log.error({ err: error }, "debtTransfer.combine.notices.failed");
     }
-    return { moved: moves.length };
+    return { batchId };
+  });
+
+export const getCombined = protectedProcedure
+  .input(z.object({ batchId: z.string().optional() }))
+  .output(
+    z
+      .object({
+        batchId: z.string(),
+        count: z.number(),
+        canUndo: z.boolean(),
+      })
+      .nullable()
+  )
+  .query(async ({ ctx, input }) => {
+    assertNotChatScoped(ctx.session);
+    return getCombinedHandler(
+      { ...input, callerId: callerOf(ctx.session) },
+      ctx.db
+    );
+  });
+
+export const undoCombine = protectedProcedure
+  .input(z.object({ batchId: z.string() }))
+  .output(z.object({ undone: z.number() }))
+  .mutation(async ({ ctx, input }) => {
+    assertNotChatScoped(ctx.session);
+    const { moves, messages } = await undoCombineHandler(
+      { ...input, callerId: callerOf(ctx.session) },
+      ctx.db
+    );
+
+    // The groups read it in the message that they have. No second one.
+    try {
+      const notices = await loadNotices(moves, ctx.db, true);
+      await Promise.all(
+        messages.map(async ({ chatId, messageId }) => {
+          const notice = notices.find((other) => other.chatId === chatId);
+          if (!notice) return;
+          try {
+            await ctx.teleBot.editMessageText(
+              chatId,
+              messageId,
+              notice.message,
+              { parse_mode: "MarkdownV2" }
+            );
+          } catch (error) {
+            ctx.log.error({ err: error }, "debtTransfer.undo.notice.failed");
+          }
+        })
+      );
+    } catch (error) {
+      ctx.log.error({ err: error }, "debtTransfer.undo.notices.failed");
+    }
+    return { undone: moves.length };
   });

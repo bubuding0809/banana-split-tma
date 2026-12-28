@@ -1,7 +1,7 @@
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@dko/trpc";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight, Check, ChevronDown, Merge } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -28,9 +28,7 @@ import { trpc } from "@/utils/trpc";
 import BananaPeek from "../Moments/BananaPeek";
 import { balanceTone } from "./BalanceAmount";
 import { GroupAvatar } from "./MovePicture";
-
-/** Time to see it, and it closes itself. A tap is faster. */
-const CLOSES_MS = 2200;
+import UndoCombine, { useRefreshCombined, useUndoCombine } from "./UndoCombine";
 
 type Plan = inferRouterOutputs<AppRouter>["debtTransfer"]["getCombinePlan"];
 type Part = Plan["parts"][number];
@@ -306,16 +304,21 @@ const CombineDebts = ({
   onCombined,
 }: CombineDebtsProps) => {
   const { show } = useSnackbar();
-  const utils = trpc.useUtils();
+  const refresh = useRefreshCombined();
   const [open, setOpen] = useState(false);
   // What the drawer shows stays the same until it is closed.
   const [plan, setPlan] = useState<Plan>();
+  // There is something new to show behind the drawer.
+  const [changed, setChanged] = useState(false);
 
   const query = trpc.debtTransfer.getCombinePlan.useQuery({
     counterpartyUserId,
   });
   const combine = trpc.debtTransfer.combineDebts.useMutation({
-    onSuccess: () => hapticFeedback.notificationOccurred.ifAvailable("success"),
+    onSuccess: () => {
+      setChanged(true);
+      hapticFeedback.notificationOccurred.ifAvailable("success");
+    },
     onError: (error) => {
       hapticFeedback.notificationOccurred.ifAvailable("error");
       show({ title: error.message || "Failed to combine debts" });
@@ -325,25 +328,18 @@ const CombineDebts = ({
   });
   const done = combine.isSuccess;
 
+  // It all goes back, and can be combined again.
+  const undo = useUndoCombine(() => combine.reset());
+
   const close = () => {
-    if (combine.isPending) return;
+    if (combine.isPending || undo.isPending) return;
     setOpen(false);
-    if (!done) return;
-    void utils.debtTransfer.invalidate();
-    void utils.currency.getCurrenciesWithBalance.invalidate();
-    void utils.chat.getBulkChatDebts.invalidate();
-    void utils.expenseShare.getEligibleTransferTargets.invalidate();
-    void utils.expenseShare.getMyBalancesAcrossChats.invalidate();
+    if (!changed) return;
+    // Only now: a person's own drawer can close when nothing is left there.
+    setChanged(false);
+    refresh();
     void onCombined();
   };
-
-  useEffect(() => {
-    if (!done || !open) return;
-    const timer = setTimeout(close, CLOSES_MS);
-    return () => clearTimeout(timer);
-    // Counts from when it is done, whatever renders after it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, open]);
 
   const offered = query.data?.moves.length ? query.data : undefined;
   const titleOf = (of: Plan) => {
@@ -392,6 +388,7 @@ const CombineDebts = ({
           </SectionContent>
         </Section>
       )}
+      {counterpartyUserId === undefined && <UndoCombine />}
       {plan && (
         <TelegramDrawer
           open={open}
@@ -403,7 +400,7 @@ const CombineDebts = ({
           }}
           title="Combine debts"
         >
-          <DrawerBody onClick={done ? close : undefined}>
+          <DrawerBody>
             {lines.length > 0 && (
               <Section className="motion-safe:pt-13">
                 <div className="relative">
@@ -428,6 +425,7 @@ const CombineDebts = ({
           <DrawerFooter>
             <Button
               loading={combine.isPending}
+              disabled={undo.isPending}
               onClick={() => {
                 if (done) return close();
                 hapticFeedback.impactOccurred.ifAvailable("medium");
@@ -436,6 +434,18 @@ const CombineDebts = ({
             >
               {done ? "Done!" : titleOf(plan)}
             </Button>
+            {combine.data && (
+              <Button
+                variant="secondary"
+                loading={undo.isPending}
+                onClick={() => {
+                  hapticFeedback.impactOccurred.ifAvailable("light");
+                  undo.mutate({ batchId: combine.data.batchId });
+                }}
+              >
+                Undo all
+              </Button>
+            )}
           </DrawerFooter>
         </TelegramDrawer>
       )}

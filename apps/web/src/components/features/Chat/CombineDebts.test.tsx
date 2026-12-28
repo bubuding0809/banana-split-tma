@@ -9,14 +9,19 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CombineDebts from "./CombineDebts";
 
-const { mutate, refetch, show, state } = vi.hoisted(() => ({
+const { mutate, undoAll, refetch, reset, show, state } = vi.hoisted(() => ({
   mutate: vi.fn(),
+  undoAll: vi.fn(),
+  reset: vi.fn(),
   refetch: vi.fn(),
   show: vi.fn(),
   state: {
     plan: { moves: [] as unknown[], parts: [] as unknown[] },
     isSuccess: false,
-    options: {} as { onError: (error: { message: string }) => void },
+    options: {} as {
+      onSuccess: () => void;
+      onError: (error: { message: string }) => void;
+    },
   },
 }));
 
@@ -43,8 +48,17 @@ vi.mock("@/components/telegram/TelegramDrawer", () => ({
 }));
 vi.mock("@/components/ui/MemberAvatar", () => ({ default: () => null }));
 vi.mock("./MovePicture", () => ({ GroupAvatar: () => null }));
+vi.mock("./UndoCombine", () => ({
+  default: () => null,
+  useRefreshCombined: () => vi.fn(),
+  useUndoCombine: (onUndone: () => void) => ({
+    mutate: (input: unknown) => {
+      undoAll(input);
+      onUndone();
+    },
+  }),
+}));
 vi.mock("@/utils/trpc", () => {
-  const invalidate = { invalidate: vi.fn() };
   return {
     trpc: {
       debtTransfer: {
@@ -52,19 +66,15 @@ vi.mock("@/utils/trpc", () => {
         combineDebts: {
           useMutation: (options: typeof state.options) => {
             state.options = options;
-            return { mutate, isSuccess: state.isSuccess, reset: vi.fn() };
+            return {
+              mutate,
+              reset,
+              isSuccess: state.isSuccess,
+              data: state.isSuccess ? { batchId: "b1" } : undefined,
+            };
           },
         },
       },
-      useUtils: () => ({
-        debtTransfer: invalidate,
-        currency: { getCurrenciesWithBalance: invalidate },
-        chat: { getBulkChatDebts: invalidate },
-        expenseShare: {
-          getEligibleTransferTargets: invalidate,
-          getMyBalancesAcrossChats: invalidate,
-        },
-      }),
     },
   };
 });
@@ -125,11 +135,24 @@ describe("CombineDebts", () => {
     });
 
     state.isSuccess = true;
+    act(() => state.options.onSuccess());
     rerender(view());
     expect(onCombined).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(3000));
+    fireEvent.click(screen.getByRole("button", { name: "Done!" }));
     expect(onCombined).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("undoes all of it, and offers it again", () => {
+    const { rerender } = render(view());
+    fireEvent.click(screen.getByText("Combine 2 debts into 1"));
+    expect(screen.queryByRole("button", { name: "Undo all" })).toBeNull();
+    state.isSuccess = true;
+    rerender(view());
+    fireEvent.click(screen.getByRole("button", { name: "Undo all" }));
+    expect(undoAll).toHaveBeenCalledWith({ batchId: "b1" });
+    expect(reset).toHaveBeenCalledOnce();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("gives many people a line each, with the debts behind a tap", () => {

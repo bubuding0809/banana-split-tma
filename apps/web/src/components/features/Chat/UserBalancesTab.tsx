@@ -38,6 +38,7 @@ export default function UserBalancesTab({
   const utils = trpc.useUtils();
   const refresh = () => {
     void utils.debtTransfer.getCombinePlan.invalidate();
+    void utils.debtTransfer.getCombined.invalidate();
     return q.refetch();
   };
   const { data: supportedCurrencies } =
