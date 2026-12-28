@@ -18,21 +18,13 @@ import { useMemberName } from "@/hooks/useMemberName";
 import { formatExpenseDateShort } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import {
-  nextUpcomingOccurrence,
-  PRESET_LABEL,
-  UNIT_SINGULAR,
-} from "./recurrencePresets";
+import { nextUpcomingOccurrence, repeatLabel } from "./recurrencePresets";
 import type { RecurringTemplate } from "./recurringTemplate";
 
 /** How often, and when next. */
 const NextDate = ({ template }: { template: RecurringTemplate }) => {
-  const { anchorDate, endDate, frequency, interval, weekdays } = template;
-  const next = nextUpcomingOccurrence(anchorDate, {
-    frequency,
-    interval,
-    weekdays,
-  });
+  const { anchorDate, endDate } = template;
+  const next = nextUpcomingOccurrence(anchorDate, template);
   return (
     <CellAside className="text-caption gap-1.5">
       <span className="flex items-center gap-[5px]">
@@ -44,9 +36,7 @@ const NextDate = ({ template }: { template: RecurringTemplate }) => {
         >
           <Repeat strokeWidth={2.8} />
         </IconTile>
-        {interval === 1
-          ? PRESET_LABEL[frequency]
-          : `Every ${interval} ${UNIT_SINGULAR[frequency]}s`}
+        {repeatLabel(template)}
       </span>
       <span className="text-muted-foreground">
         {/* No next one when it ends first. */}

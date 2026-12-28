@@ -27,14 +27,8 @@ import {
   toRecurringTemplate,
 } from "./recurringTemplate";
 import RepeatAndEndDateSection from "./RepeatAndEndDateSection";
+import { SPLIT_LABEL } from "./splitModes";
 import { DELETE_RECURRING, useDeleteRecurring } from "./useDeleteRecurring";
-
-const SPLIT_MODES = {
-  EQUAL: "Equal split",
-  PERCENTAGE: "Split by percentage",
-  EXACT: "Split exactly",
-  SHARES: "Split by shares",
-} as const;
 
 const ScheduleForm = ({
   chatId,
@@ -125,7 +119,7 @@ const ScheduleForm = ({
             categoryEmoji={resolve(template.categoryId)?.emoji}
           >
             <CellAction className="text-footnote">
-              {SPLIT_MODES[template.splitMode]}
+              {SPLIT_LABEL[template.splitMode]}
             </CellAction>
           </RecurringExpenseCell>
         </SectionContent>

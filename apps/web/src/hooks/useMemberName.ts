@@ -24,9 +24,9 @@ export const useMemberName = (chatId: number, userId: number) => {
 
   const saved = chat?.members.find((member) => member.id === userId);
   const firstName = telegram?.user.first_name || saved?.firstName;
-  const name = telegram
-    ? join(telegram.user.first_name, telegram.user.last_name)
-    : join(saved?.firstName, saved?.lastName);
+  const name =
+    join(telegram?.user.first_name, telegram?.user.last_name) ||
+    join(saved?.firstName, saved?.lastName);
   return {
     isYou,
     name: name || `User ${userId}`,

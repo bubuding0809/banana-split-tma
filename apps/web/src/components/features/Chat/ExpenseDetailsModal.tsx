@@ -1,111 +1,69 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@repo/ui/components/button";
-import {
-  Cell,
-  CellCaption,
-  CellChevron,
-  CellContent,
-  CellLabel,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
-import { cn } from "@repo/ui/lib/utils";
-import ScheduleCells, {
-  type Schedule,
-} from "@/components/features/Expense/ScheduleCells";
+  type RawTemplate,
+  toRecurringTemplate,
+} from "@/components/features/Expense/recurringTemplate";
+import ScheduleCard from "@/components/features/Expense/ScheduleCard";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
-import MemberAvatar from "@/components/ui/MemberAvatar";
-import { useMemberName } from "@/hooks/useMemberName";
 import type { ExpenseTransaction } from "@/types/transaction.types";
 import { formatExpenseDate } from "@/utils/date";
-import {
-  formatCurrencyWithCode,
-  isSignificantAmount,
-  sumDecimals,
-} from "@/utils/financial";
+import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import { tossRow } from "../Moments/rowMoment";
+import { expenseStake } from "./expenseStake";
 import {
   DeleteTransactionButton,
-  InfoCell,
-  MemberAmountCell,
-  StatusPill,
-  Total,
+  DetailsSummary,
+  HalvesCard,
+  PersonHalf,
+  SplitList,
+  StakeHalf,
   useInvalidateChatBalances,
 } from "./TransactionDetailsParts";
 
-const SPLIT_MODES = {
-  EQUAL: "Split equally",
-  PERCENTAGE: "Split by percentage",
-  EXACT: "Split exactly",
-  SHARES: "Split by shares",
-} as const;
-
-interface RecurringScheduleSectionProps {
+interface ExpenseScheduleProps {
   templateId: string;
   chatId: number;
 }
 
 /** Only for expenses that a recurring schedule created. */
-const RecurringScheduleSection = ({
-  templateId,
-  chatId,
-}: RecurringScheduleSectionProps) => {
+const ExpenseSchedule = ({ templateId, chatId }: ExpenseScheduleProps) => {
   const navigate = useNavigate();
   const { data } = trpc.expense.recurring.get.useQuery({ templateId });
-  const template = data as
-    | (Schedule & { status: "ACTIVE" | "CANCELED" | "ENDED" })
+  const raw = data as
+    | (RawTemplate & { status: "ACTIVE" | "CANCELED" | "ENDED" })
     | undefined;
 
   // A canceled schedule has nothing left to show or manage.
-  if (!template || template.status === "CANCELED") return null;
+  if (!raw || raw.status === "CANCELED") return null;
 
-  if (template.status === "ENDED")
+  const template = toRecurringTemplate(raw);
+  if (raw.status === "ENDED")
     return (
-      <p className="text-caption text-section-label mx-8 -mt-3 mb-6">
+      <p className="text-caption text-section-label mx-8 mb-3">
         From a recurring schedule that ended on{" "}
         {template.endDate
-          ? formatExpenseDate(new Date(template.endDate))
+          ? formatExpenseDate(template.endDate)
           : "an earlier date"}
       </p>
     );
 
   return (
-    <Section>
-      <SectionHeader>Schedule</SectionHeader>
-      <SectionContent>
-        <ScheduleCells schedule={template} />
-        <Cell
-          tone="primary"
-          render={
-            <button
-              type="button"
-              onClick={() => {
-                hapticFeedback.impactOccurred.ifAvailable("light");
-                // The drawer stays open in the URL, so Back returns to it.
-                navigate({
-                  to: "/chat/$chatId/edit-recurring/$templateId",
-                  params: { chatId: String(chatId), templateId },
-                });
-              }}
-            />
-          }
-        >
-          <CellContent>
-            <CellTitle>Manage schedule</CellTitle>
-          </CellContent>
-          <CellChevron />
-        </Cell>
-      </SectionContent>
-    </Section>
+    <ScheduleCard
+      schedule={template}
+      onManage={() => {
+        hapticFeedback.impactOccurred.ifAvailable("light");
+        // The drawer stays open in the URL, so Back returns to it.
+        navigate({
+          to: "/chat/$chatId/edit-recurring/$templateId",
+          params: { chatId: String(chatId), templateId },
+        });
+      }}
+    />
   );
 };
 
@@ -129,12 +87,11 @@ const ExpenseDetailsModal = ({
   const { chatId, currency, payerId, shares } = expense;
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
-  const payer = useMemberName(chatId, payerId);
-
-  const myShare = shares.find((share) => share.userId === userId);
-  const otherShares = shares.filter((share) => share.userId !== userId);
-  const lent = sumDecimals(otherShares.map(({ amount }) => amount)).toNumber();
-  const sortedShares = myShare ? [myShare, ...otherShares] : otherShares;
+  const stake = expenseStake(expense, userId);
+  // You first.
+  const people = [...shares].sort(
+    (a, b) => Number(b.userId === userId) - Number(a.userId === userId)
+  );
 
   const utils = trpc.useUtils();
   const invalidateBalances = useInvalidateChatBalances(chatId);
@@ -154,81 +111,32 @@ const ExpenseDetailsModal = ({
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Expense">
       <DrawerBody>
-        {payer.isYou ? (
-          isSignificantAmount(lent) ? (
-            <StatusPill variant="success">
-              💸 You&apos;re owed {formatCurrencyWithCode(lent, currency)}
-            </StatusPill>
-          ) : (
-            <StatusPill>✅ Even</StatusPill>
-          )
-        ) : myShare ? (
-          <StatusPill variant="destructive">
-            🚨 You owe {formatCurrencyWithCode(myShare.amount, currency)}
-          </StatusPill>
-        ) : (
-          <StatusPill>🤷‍♂️ Not involved</StatusPill>
+        <DetailsSummary
+          picture={
+            <EmojiTile className="size-16 rounded-[20px] text-[34px]">
+              {categoryEmoji}
+            </EmojiTile>
+          }
+          title={expense.description}
+          amount={formatCurrencyWithCode(expense.amount, currency)}
+          caption={`${categoryTitle} · ${formatExpenseDate(new Date(expense.date))}`}
+        />
+        <HalvesCard>
+          <PersonHalf label="Paid by" chatId={chatId} userId={payerId} />
+          <StakeHalf stake={stake} currency={currency} />
+        </HalvesCard>
+        {people.length > 0 && (
+          <SplitList
+            chatId={chatId}
+            mode={expense.splitMode}
+            people={people.map((share) => ({
+              userId: share.userId,
+              amount: formatCurrencyWithCode(share.amount, currency),
+            }))}
+          />
         )}
-        <Section>
-          <SectionHeader>What was this for?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <EmojiTile>{categoryEmoji}</EmojiTile>
-              </CellMedia>
-              <CellContent>
-                <CellTitle wrap>{expense.description}</CellTitle>
-                <CellCaption>{categoryTitle}</CellCaption>
-              </CellContent>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Who paid for this?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <MemberAvatar userId={payerId} />
-              </CellMedia>
-              <CellContent>
-                <CellLabel className="text-muted-foreground">
-                  {formatExpenseDate(new Date(expense.date))}
-                </CellLabel>
-                <CellTitle className={cn(payer.isYou && "text-primary")}>
-                  {payer.name} spent
-                </CellTitle>
-              </CellContent>
-              <Total>{formatCurrencyWithCode(expense.amount, currency)}</Total>
-            </Cell>
-          </SectionContent>
-        </Section>
-        {sortedShares.length > 0 && (
-          <Section>
-            <SectionHeader>Split amounts</SectionHeader>
-            <SectionContent>
-              {sortedShares.map((share) => (
-                <MemberAmountCell
-                  key={share.userId}
-                  chatId={chatId}
-                  userId={share.userId}
-                  amount={formatCurrencyWithCode(share.amount, currency)}
-                  className={cn(share === myShare && "text-destructive")}
-                />
-              ))}
-            </SectionContent>
-          </Section>
-        )}
-        <Section>
-          <SectionHeader>How was this expense split?</SectionHeader>
-          <SectionContent>
-            <InfoCell
-              title="Split Method"
-              value={SPLIT_MODES[expense.splitMode]}
-            />
-          </SectionContent>
-        </Section>
         {expense.recurringTemplateId && (
-          <RecurringScheduleSection
+          <ExpenseSchedule
             templateId={expense.recurringTemplateId}
             chatId={chatId}
           />

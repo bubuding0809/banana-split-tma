@@ -109,7 +109,7 @@ const WEEKDAY_TO_INDEX: Record<Weekday, number> = {
  */
 export function nextOccurrenceAfter(
   start: Date,
-  template: CanonicalTemplate
+  template: Omit<CanonicalTemplate, "endDate">
 ): Date {
   const { frequency, interval, weekdays } = template;
   switch (frequency) {
@@ -152,7 +152,7 @@ export function nextOccurrenceAfter(
  */
 export function nextUpcomingOccurrence(
   anchor: Date,
-  template: CanonicalTemplate,
+  template: Omit<CanonicalTemplate, "endDate">,
   now: Date = new Date()
 ): Date {
   if (anchor > now) return anchor;
@@ -175,6 +175,15 @@ export function nextUpcomingOccurrence(
   }
   return cur;
 }
+
+/** "Monthly", or "Every 2 months". */
+export const repeatLabel = ({
+  frequency,
+  interval,
+}: Pick<CanonicalTemplate, "frequency" | "interval">) =>
+  interval === 1
+    ? PRESET_LABEL[frequency]
+    : `Every ${interval} ${UNIT_SINGULAR[frequency]}s`;
 
 export const WEEKDAY_LABEL: Record<Weekday, string> = {
   SUN: "Sun",

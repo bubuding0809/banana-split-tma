@@ -26,7 +26,7 @@ export interface RecurringTemplate {
   endDate: Date | null;
 }
 
-type RawTemplate = Omit<
+export type RawTemplate = Omit<
   RecurringTemplate,
   "chatId" | "payerId" | "amount" | "participantIds" | "anchorDate" | "endDate"
 > & {

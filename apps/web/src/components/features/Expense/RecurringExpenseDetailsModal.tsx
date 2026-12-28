@@ -1,42 +1,22 @@
-import { Badge } from "@repo/ui/components/badge";
+import { isFuture } from "date-fns";
 import { Button } from "@repo/ui/components/button";
-import {
-  Cell,
-  CellCaption,
-  CellContent,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import { EmojiTile } from "@repo/ui/components/emoji-tile";
-import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
-import { Skeleton } from "@repo/ui/components/skeleton";
-import { cn } from "@repo/ui/lib/utils";
+import { expenseStake } from "@/components/features/Chat/expenseStake";
 import {
   DeleteTransactionButton,
-  InfoCell,
-  MemberAmountCell,
-  Total,
+  DetailsSummary,
+  HalvesCard,
+  PersonHalf,
+  SplitList,
+  StakeHalf,
 } from "@/components/features/Chat/TransactionDetailsParts";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
-import MemberAvatar from "@/components/ui/MemberAvatar";
-import { useMemberName } from "@/hooks/useMemberName";
 import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode, toDecimal } from "@/utils/financial";
 import type { RecurringTemplate } from "./recurringTemplate";
-import ScheduleCells, { scheduleLabel } from "./ScheduleCells";
+import ScheduleCard from "./ScheduleCard";
 import { DELETE_RECURRING, useDeleteRecurring } from "./useDeleteRecurring";
-
-const SPLIT_MODES = {
-  EQUAL: "Split equally",
-  PERCENTAGE: "Split by percentage",
-  EXACT: "Split exactly",
-  SHARES: "Split by shares",
-} as const;
 
 interface RecurringExpenseDetailsModalProps {
   open: boolean;
@@ -57,99 +37,61 @@ const RecurringExpenseDetailsModal = ({
   categoryTitle = "Uncategorized",
   onEdit,
 }: RecurringExpenseDetailsModalProps) => {
-  const { amount, chatId, currency, participantIds, payerId } = template;
-  const payer = useMemberName(chatId, payerId);
+  const { amount, anchorDate, chatId, currency, payerId } = template;
   const deleteRecurring = useDeleteRecurring(chatId);
 
-  // Only an equal split can be worked out here.
-  const people = template.splitMode === "EQUAL" ? participantIds : [];
-  const sorted = [...people].sort(
+  // You first.
+  const people = [...template.participantIds].sort(
     (a, b) => Number(b === userId) - Number(a === userId)
   );
-  const each = toDecimal(amount)
-    .dividedBy(people.length || 1)
-    .toNumber();
+  // Only an equal split can be worked out here.
+  const each =
+    template.splitMode === "EQUAL" && people.length > 0
+      ? toDecimal(amount).dividedBy(people.length).toNumber()
+      : null;
+  const stake =
+    each === null
+      ? null
+      : expenseStake(
+          {
+            payerId,
+            amount,
+            shares: people.map((id) => ({ userId: id, amount: each })),
+          },
+          userId
+        );
 
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Recurring">
       <DrawerBody>
-        <div className="mb-3.5 text-center">
-          <Badge variant="info" size="label">
-            ↻ {scheduleLabel(template)}
-          </Badge>
-        </div>
-        <Section>
-          <SectionHeader>What was this for?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <EmojiTile>{categoryEmoji}</EmojiTile>
-              </CellMedia>
-              <CellContent>
-                <CellTitle wrap>{template.description}</CellTitle>
-                <CellCaption>{categoryTitle}</CellCaption>
-              </CellContent>
-            </Cell>
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Who paid for this?</SectionHeader>
-          <SectionContent>
-            <Cell>
-              <CellMedia variant="avatar">
-                <MemberAvatar userId={payerId} />
-              </CellMedia>
-              <CellContent>
-                <CellTitle className={cn(payer.isYou && "text-primary")}>
-                  {payer.loading ? (
-                    <Skeleton className="w-28" />
-                  ) : payer.isYou ? (
-                    "You spend"
-                  ) : (
-                    `${payer.name} spends`
-                  )}
-                </CellTitle>
-                <CellCaption>
-                  Started {formatExpenseDate(template.anchorDate)}
-                </CellCaption>
-              </CellContent>
-              <Total label="Each time">
-                {formatCurrencyWithCode(amount, currency)}
-              </Total>
-            </Cell>
-          </SectionContent>
-        </Section>
-        {sorted.length > 0 && (
-          <Section>
-            <SectionHeader>Split amounts</SectionHeader>
-            <SectionContent>
-              {sorted.map((id) => (
-                <MemberAmountCell
-                  key={id}
-                  chatId={chatId}
-                  userId={id}
-                  amount={formatCurrencyWithCode(each, currency)}
-                  className={cn(id === userId && "text-destructive")}
-                />
-              ))}
-            </SectionContent>
-          </Section>
+        <DetailsSummary
+          picture={
+            <EmojiTile className="size-16 rounded-[20px] text-[34px]">
+              {categoryEmoji}
+            </EmojiTile>
+          }
+          title={template.description}
+          amount={formatCurrencyWithCode(amount, currency)}
+          caption={`${categoryTitle} · ${isFuture(anchorDate) ? "Starts" : "Since"} ${formatExpenseDate(anchorDate)}`}
+        />
+        <ScheduleCard schedule={template} />
+        <HalvesCard>
+          <PersonHalf label="Paid by" chatId={chatId} userId={payerId} />
+          {stake && <StakeHalf stake={stake} currency={currency} repeats />}
+        </HalvesCard>
+        {people.length > 0 && (
+          <SplitList
+            chatId={chatId}
+            mode={template.splitMode}
+            people={people.map((id) => ({
+              userId: id,
+              amount:
+                each === null
+                  ? undefined
+                  : formatCurrencyWithCode(each, currency),
+            }))}
+          />
         )}
-        <Section>
-          <SectionHeader>How is this expense split?</SectionHeader>
-          <SectionContent>
-            <InfoCell
-              title="Split Method"
-              value={SPLIT_MODES[template.splitMode]}
-            />
-          </SectionContent>
-        </Section>
-        <Section>
-          <SectionHeader>Schedule</SectionHeader>
-          <SectionContent>
-            <ScheduleCells schedule={template} />
-          </SectionContent>
-        </Section>
       </DrawerBody>
       <DrawerFooter className="grid-cols-2">
         <DeleteTransactionButton
