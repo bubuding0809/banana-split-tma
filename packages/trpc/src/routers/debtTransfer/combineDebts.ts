@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Db, protectedProcedure } from "../../trpc.js";
@@ -57,6 +58,8 @@ const debtSchema = z.object({
 type Debt = z.infer<typeof debtSchema>;
 
 const planSchema = z.object({
+  /** Stands for exactly this plan. An agent sends it back instead of moves. */
+  planId: z.string().nullable(),
   /** What to send back to `combineDebts`. Empty when nothing gets better. */
   moves: z.array(moveSchema),
   /** Which debts become which. */
@@ -126,6 +129,28 @@ async function loadLedgers(callerId: number, db: Db) {
   return { ledgers, titles };
 }
 
+/** Who it is for, and a hash of all that the plan shows. */
+const planIdOf = (
+  moves: Move[],
+  parts: { before: Debt[]; after: Debt[] }[],
+  counterpartyUserId?: number
+) => {
+  const debts = (all: Debt[]) =>
+    all.map((d) => [d.userId, d.chatId, d.currency, d.net.toFixed(2)]);
+  const shown = [
+    moves.map(keyOf),
+    parts.map(({ before, after }) => [debts(before), debts(after)]),
+  ];
+  const hash = createHash("sha256").update(JSON.stringify(shown)).digest("hex");
+  return `${counterpartyUserId ?? "all"}-${hash.slice(0, 16)}`;
+};
+
+const changedError = () =>
+  new TRPCError({
+    code: "CONFLICT",
+    message: "The balances just changed. Have another look.",
+  });
+
 export async function getCombinePlanHandler(
   {
     callerId,
@@ -135,7 +160,7 @@ export async function getCombinePlanHandler(
 ): Promise<z.infer<typeof planSchema>> {
   const { ledgers, titles } = await loadLedgers(callerId, db);
   const plan = planCombine(callerId, ledgers, counterpartyUserId);
-  if (plan.moves.length === 0) return { moves: [], parts: [] };
+  if (plan.moves.length === 0) return { planId: null, moves: [], parts: [] };
 
   const mine = (from: Ledger[]): Debt[] =>
     from.flatMap((ledger) =>
@@ -187,7 +212,11 @@ export async function getCombinePlanHandler(
     parts.set(key, part);
     (before.includes(debt) ? part.before : part.after).push(debt);
   }
-  return { moves: plan.moves, parts: [...parts.values()] };
+  const shown = { moves: plan.moves, parts: [...parts.values()] };
+  return {
+    planId: planIdOf(shown.moves, shown.parts, counterpartyUserId),
+    ...shown,
+  };
 }
 
 const keyOf = (move: Move) =>
@@ -213,21 +242,26 @@ async function lockChats(tx: Tx, moves: Move[]) {
 }
 
 export async function combineDebtsHandler(
-  input: z.infer<typeof inputSchema> & { callerId: number; moves: Move[] },
+  input: z.infer<typeof inputSchema> & {
+    callerId: number;
+    moves: Move[];
+    planId?: string;
+  },
   db: Db
 ): Promise<{ batchId: string; moves: Move[] }> {
   return db.$transaction(async (tx) => {
     await lockChats(tx, input.moves);
     // Only what the person saw, and only while it is still right.
-    const { moves } = await getCombinePlanHandler(input, tx as unknown as Db);
+    const { planId, moves } = await getCombinePlanHandler(
+      input,
+      tx as unknown as Db
+    );
     if (
       moves.length === 0 ||
+      (input.planId && input.planId !== planId) ||
       moves.map(keyOf).join(";") !== input.moves.map(keyOf).join(";")
     ) {
-      throw new TRPCError({
-        code: "CONFLICT",
-        message: "The balances just changed. Have another look.",
-      });
+      throw changedError();
     }
     const { id: batchId } = await tx.debtTransferBatch.create({
       data: {
@@ -257,6 +291,24 @@ export async function combineDebtsHandler(
     });
     return { batchId, moves };
   });
+}
+
+/** The same for an agent, that only has the id of the plan it showed. */
+export async function combinePlanHandler(
+  { callerId, planId }: { callerId: number; planId: string },
+  db: Db
+) {
+  const [who] = planId.split("-");
+  const counterpartyUserId = who === "all" ? undefined : Number(who);
+  const plan = await getCombinePlanHandler(
+    { callerId, counterpartyUserId },
+    db
+  );
+  if (plan.planId !== planId) throw changedError();
+  return combineDebtsHandler(
+    { callerId, counterpartyUserId, moves: plan.moves, planId },
+    db
+  );
 }
 
 /** What someone combined, and whether nothing changed there since. */
@@ -426,14 +478,24 @@ async function loadNotices(moves: Move[], db: Db, undone = false) {
 }
 
 export const combineDebts = protectedProcedure
-  .input(inputSchema.extend({ moves: z.array(moveSchema).min(1).max(100) }))
-  .output(z.object({ batchId: z.string() }))
+  .input(
+    z.union([
+      inputSchema.extend({ moves: z.array(moveSchema).min(1).max(100) }),
+      z.object({
+        planId: z
+          .string()
+          .regex(/^(all|\d+)-[0-9a-f]{16}$/, "This is not the id of a plan."),
+      }),
+    ])
+  )
+  .output(z.object({ batchId: z.string(), count: z.number() }))
   .mutation(async ({ ctx, input }) => {
     assertNotChatScoped(ctx.session);
-    const { batchId, moves } = await combineDebtsHandler(
-      { ...input, callerId: callerOf(ctx.session) },
-      ctx.db
-    );
+    const callerId = callerOf(ctx.session);
+    const { batchId, moves } =
+      "planId" in input
+        ? await combinePlanHandler({ ...input, callerId }, ctx.db)
+        : await combineDebtsHandler({ ...input, callerId }, ctx.db);
 
     // Best effort: the debts are moved, also when a message does not arrive.
     try {
@@ -463,7 +525,7 @@ export const combineDebts = protectedProcedure
     } catch (error) {
       ctx.log.error({ err: error }, "debtTransfer.combine.notices.failed");
     }
-    return { batchId };
+    return { batchId, count: moves.length };
   });
 
 export const getCombined = protectedProcedure

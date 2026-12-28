@@ -5,6 +5,7 @@ import type { Db } from "../../trpc.js";
 import { simplifyDebts } from "../../utils/debtSimplification.js";
 import {
   combineDebtsHandler,
+  combinePlanHandler,
   getCombinedHandler,
   getCombinePlanHandler,
   undoCombineHandler,
@@ -384,6 +385,38 @@ describe("combining debts, on random groups", { timeout: 120_000 }, () => {
       expect(next.moves).toEqual([]);
     }));
 
+  it("does the plan of an id, and only while it would show the same", () =>
+    always(async (world) => {
+      const { db, transfers } = makeDb(world);
+      const look = () => getCombinePlanHandler({ callerId: ME }, db);
+      const { planId, ...shown } = await look();
+      fc.pre(planId !== null);
+      const [first] = shown.moves as [(typeof shown.moves)[number]];
+      const run = () => combinePlanHandler({ callerId: ME, planId }, db);
+
+      // In the group that it goes to, so the moves can stay the same. Seldom
+      // the plan does too: it leaves out a debt there that it does not change.
+      world.shares.push({
+        chatId: first.targetChatId,
+        currency: first.currency,
+        from: first.fromUserId,
+        to: first.toUserId,
+        cents: 1234,
+      });
+      const { planId: newId, ...newShown } = await look();
+      const same = JSON.stringify(newShown) === JSON.stringify(shown);
+      expect(newId === planId).toBe(same);
+      if (!same) {
+        await expect(run()).rejects.toMatchObject({ code: "CONFLICT" });
+        expect(transfers).toEqual([]);
+      }
+
+      world.shares.pop();
+      expect((await run()).moves).toEqual(shown.moves);
+      await expect(run()).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(transfers).toHaveLength(shown.moves.length);
+    }));
+
   it("writes nothing when the balances changed since", () =>
     always(async (world) => {
       const { db, transfers, moves, batchId } = await combine(world);
@@ -481,6 +514,35 @@ describe("combining debts, on random groups", { timeout: 120_000 }, () => {
       { toUserId: 12, amount: 7, targetChatId: -20 },
     ]);
   });
+});
+
+it("has a plan with one person, with its own id", async () => {
+  const share = (chatId: number, to: number): Entry => ({
+    chatId,
+    currency: "SGD",
+    from: ME,
+    to,
+    cents: 500,
+  });
+  const chat = { simplified: false, members: [ME, 2, 3], uses: 1 };
+  const { db } = makeDb({
+    chats: [
+      { id: -10, ...chat },
+      { id: -20, ...chat },
+    ],
+    shares: [share(-10, 2), share(-20, 2), share(-10, 3), share(-20, 3)],
+    payments: [],
+  });
+  const plan = await getCombinePlanHandler(
+    { callerId: ME, counterpartyUserId: 3 },
+    db
+  );
+  expect(plan.planId).toMatch(/^3-[0-9a-f]{16}$/);
+  const { moves } = await combinePlanHandler(
+    { callerId: ME, planId: plan.planId! },
+    db
+  );
+  expect(moves).toMatchObject([{ toUserId: 3 }]);
 });
 
 describe("after combining, a new expense", () => {

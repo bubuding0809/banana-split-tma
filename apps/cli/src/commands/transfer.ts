@@ -153,4 +153,97 @@ export const transferCommands: Command[] = [
       );
     },
   },
+
+  {
+    name: "get-combine-plan",
+    description:
+      "Suggest how to bring your debts with each person together in one group you use. Changes nothing",
+    agentGuidance:
+      "Use this when someone has debts with the same person in several groups. `parts` has the debts per person and currency, `before` and `after` (`net` > 0 is owed to the caller, < 0 is owed by the caller). Show those to the user in words and get an explicit go-ahead, then pass `planId` to combine-debts. `planId` is null when there is nothing to combine. `lastCombine` is the caller's latest combine of the last day, with the `batchId` for undo-combine-debts. Requires a user-level API key.",
+    examples: ["banana get-combine-plan", "banana get-combine-plan --user 123"],
+    options: {
+      user: {
+        type: "string",
+        description: "Only debts with this user ID (defaults to everyone)",
+        required: false,
+      },
+    },
+    execute: (opts, trpc) => {
+      const user = opts.user === undefined ? undefined : Number(opts.user);
+      if (user !== undefined && !Number.isSafeInteger(user)) {
+        return error(
+          "invalid_option",
+          "--user must be a numeric Telegram user id",
+          "get-combine-plan"
+        );
+      }
+      return run("get-combine-plan", async () => {
+        const [plan, lastCombine] = await Promise.all([
+          trpc.debtTransfer.getCombinePlan.query({ counterpartyUserId: user }),
+          trpc.debtTransfer.getCombined.query({}),
+        ]);
+        return { ...plan, lastCombine };
+      });
+    },
+  },
+
+  {
+    name: "combine-debts",
+    description: "Combine debts exactly as a plan from get-combine-plan says",
+    agentGuidance:
+      "Never run this before the user has seen the plan and agreed to it. It moves all debts of the plan at once or none, and the bot posts one message in each group involved unless that group turned those off. If the balances changed since the plan was made it fails and changes nothing: get a new plan and show that one. Keep `batchId` from the result, to undo it.",
+    examples: ["banana combine-debts --plan-id all-0123456789abcdef"],
+    options: {
+      "plan-id": {
+        type: "string",
+        description: "The planId from get-combine-plan that the user agreed to",
+        required: true,
+      },
+    },
+    execute: (opts, trpc) => {
+      if (!opts["plan-id"]) {
+        return error(
+          "missing_option",
+          "--plan-id is required. Get it from get-combine-plan",
+          "combine-debts"
+        );
+      }
+      return run("combine-debts", async () =>
+        trpc.debtTransfer.combineDebts.mutate({
+          planId: String(opts["plan-id"]),
+        })
+      );
+    },
+  },
+
+  {
+    name: "undo-combine-debts",
+    description: "Undo all transfers of one combine-debts at once",
+    agentGuidance:
+      "Only the person who combined can undo it. It fails and changes nothing if the balances of those debts changed since. The batch ID is in the result of combine-debts, in `lastCombine` of get-combine-plan, and as `batchId` in list-transfers. The bot's messages in the groups are changed to say it was undone.",
+    examples: [
+      "banana undo-combine-debts --batch-id 123e4567-e89b-12d3-a456-426614174000",
+    ],
+    options: {
+      "batch-id": {
+        type: "string",
+        description: "The batch UUID",
+        required: true,
+      },
+    },
+    execute: (opts, trpc) => {
+      if (!opts["batch-id"]) {
+        return error(
+          "missing_option",
+          "--batch-id is required",
+          "undo-combine-debts"
+        );
+      }
+      return run("undo-combine-debts", async () =>
+        trpc.debtTransfer.undoCombine.mutate({
+          batchId: String(opts["batch-id"]),
+        })
+      );
+    },
+  },
 ];

@@ -88,6 +88,11 @@ banana get-totals --user-id 123456
 banana list-settlements
 banana create-settlement --sender-id 123 --receiver-id 456 --amount 50 --currency SGD
 
+# Combine debts over groups: look first, then do that plan (user-level API key only)
+banana get-combine-plan
+banana combine-debts --plan-id <planId>
+banana undo-combine-debts --batch-id <batchId>
+
 # Reminders
 banana send-group-reminder
 banana send-debt-reminder --debtor-user-id 123 --debtor-name "John Doe" --creditor-name "Jane Smith" --amount 50 --currency SGD
@@ -131,6 +136,9 @@ banana list-my-spending --month 2026-04
 | `list-settlements`     | List debt settlements                            |
 | `create-settlement`    | Record a payment                                 |
 | `delete-settlement`    | Permanently delete a settlement                  |
+| `get-combine-plan`     | Suggest how to combine your debts (user key)     |
+| `combine-debts`        | Combine debts as a plan says (user key)          |
+| `undo-combine-debts`   | Undo one combine (user key)                      |
 | `send-group-reminder`  | Send group debt reminder message                 |
 | `send-debt-reminder`   | Send individual debt reminder message            |
 | `list-snapshots`       | List expense snapshots                           |
