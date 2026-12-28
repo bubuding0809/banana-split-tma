@@ -129,6 +129,7 @@ describe("getEligibleTransferTargetsHandler", () => {
         settlement: { findMany: vi.fn(async () => []) },
         debtTransfer: { findMany: vi.fn(async () => []) },
         user: { findMany: vi.fn(async () => users) },
+        appSetting: { findUnique: async () => null },
       } as never;
     };
     const input = {

@@ -1,12 +1,21 @@
 import { z } from "zod";
 import { Db, protectedProcedure } from "../../trpc.js";
 import { getMembersHandler } from "./getMembers.js";
-import { getNetShareHandler } from "../expenseShare/getNetShare.js";
 import {
-  simplifyDebts,
-  calculateTransactionReduction,
-  validateDebtSimplification,
-} from "../../utils/debtSimplification.js";
+  loadBalanceChats,
+  rowsByCurrency,
+} from "../expenseShare/getMyBalancesAcrossChats.js";
+import {
+  buildUserBalanceMap,
+  computeChatPairwiseBalances,
+} from "../../utils/chatBalances.js";
+import { calculateTransactionReduction } from "../../utils/debtSimplification.js";
+import { FINANCIAL_THRESHOLDS } from "../../utils/financial.js";
+import {
+  coveredIn,
+  personBetween,
+  simplify,
+} from "../../utils/steadySimplify.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
 
 const inputSchema = z.object({
@@ -22,6 +31,8 @@ const outputSchema = z.object({
         z.object({
           currency: z.string(),
           amount: z.number(),
+          /** The first owed them, and they owed the second. */
+          viaUserId: z.number().optional(),
         })
       ),
     })
@@ -60,118 +71,43 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
     };
   }
 
-  // Get all unique currencies used in this chat, including currencies that
-  // appear only via a native transfer touching this chat (the per-pair
-  // getNetShare math is transfer-aware, but a transfer-only currency would
-  // otherwise never be discovered and would be silently omitted).
-  const [
-    expenseCurrencies,
-    settlementCurrencies,
-    sourceLegCurrencies,
-    targetLegCurrencies,
-  ] = await Promise.all([
-    db.expense.findMany({
-      where: { chatId: input.chatId },
-      select: { currency: true },
-      distinct: ["currency"],
-    }),
-    db.settlement.findMany({
-      where: { chatId: input.chatId },
-      select: { currency: true },
-      distinct: ["currency"],
-    }),
-    db.debtTransfer.findMany({
-      where: { sourceChatId: input.chatId },
-      select: { sourceCurrency: true },
-      distinct: ["sourceCurrency"],
-    }),
-    db.debtTransfer.findMany({
-      where: { targetChatId: input.chatId },
-      select: { targetCurrency: true },
-      distinct: ["targetCurrency"],
-    }),
-  ]);
+  const { chatId } = input;
+  const loaded = await loadBalanceChats(db, { id: chatId });
+  const memberIds = members.map(({ id }) => Number(id));
 
-  const allUsedCurrencies = [
-    ...new Set([
-      ...expenseCurrencies.map((e) => e.currency),
-      ...settlementCurrencies.map((s) => s.currency),
-      ...sourceLegCurrencies.map((t) => t.sourceCurrency),
-      ...targetLegCurrencies.map((t) => t.targetCurrency),
-    ]),
-  ];
-
-  if (allUsedCurrencies.length === 0) {
-    return {
-      simplifiedDebts: [],
-      transactionReduction: {},
-      chatMembers: [],
-    };
-  }
-
-  const currencyResults = await Promise.all(
-    allUsedCurrencies.map(async (currency) => {
-      // Calculate net balances for all members for this currency
-      const memberBalances = new Map<number, number>();
-
-      for (const member of members) {
-        memberBalances.set(Number(member.id), 0);
-      }
-
-      // Calculate net shares between all pairs of users for this currency
-      for (let i = 0; i < members.length; i++) {
-        for (let j = i + 1; j < members.length; j++) {
-          const member1 = members[i]!;
-          const member2 = members[j]!;
-          const userId1 = Number(member1.id);
-          const userId2 = Number(member2.id);
-
-          // Get the net share from member1's perspective towards member2
-          const netShare = await getNetShareHandler(
-            {
-              mainUserId: userId1,
-              targetUserId: userId2,
-              chatId: input.chatId,
-              currency,
-            },
-            db
-          );
-
-          const currentBalance1 = memberBalances.get(userId1) || 0;
-          const currentBalance2 = memberBalances.get(userId2) || 0;
-
-          memberBalances.set(userId1, currentBalance1 + netShare);
-          memberBalances.set(userId2, currentBalance2 - netShare);
-        }
-      }
-
-      // Count original debt relationships (non-zero balances)
-      let originalDebtCount = 0;
-      for (const [, balance] of memberBalances) {
-        if (Math.abs(balance) > 0.01) {
-          originalDebtCount++;
-        }
-      }
-
-      const simplifiedDebts = simplifyDebts(memberBalances);
-
-      validateDebtSimplification(memberBalances, simplifiedDebts);
-
-      const transactionReduction = calculateTransactionReduction(
-        originalDebtCount,
-        simplifiedDebts.length
-      );
-
+  const currencyResults = [...rowsByCurrency(chatId, loaded)].map(
+    ([currency, { shares, settlements, transfers }]) => {
+      const rows = [memberIds, shares, settlements, transfers, chatId] as const;
+      const balances = buildUserBalanceMap(...rows);
+      const covered = loaded.steady
+        ? coveredIn(shares, transfers, chatId)
+        : undefined;
+      const debts = simplify(balances, covered);
+      const direct = covered ? computeChatPairwiseBalances(...rows) : [];
       return {
         currency,
-        simplifiedDebts,
-        transactionReduction,
+        simplifiedDebts: debts.map((debt) => ({
+          ...debt,
+          viaUserId: covered && personBetween(debt, covered, direct),
+        })),
+        transactionReduction: calculateTransactionReduction(
+          [...balances.values()].filter(
+            (balance) => Math.abs(balance) > FINANCIAL_THRESHOLDS.DISPLAY
+          ).length,
+          debts.length
+        ),
       };
-    })
+    }
   );
+  if (currencyResults.length === 0) {
+    return { simplifiedDebts: [], transactionReduction: {}, chatMembers: [] };
+  }
 
   // Combine simplified debts across currencies
-  const debtMap = new Map<string, { currency: string; amount: number }[]>();
+  const debtMap = new Map<
+    string,
+    { currency: string; amount: number; viaUserId?: number }[]
+  >();
 
   // Group debts by user pairs
   for (const currencyResult of currencyResults) {
@@ -187,6 +123,7 @@ export const getSimplifiedDebtsMultiCurrencyHandler = async (
       debtMap.get(key)!.push({
         currency,
         amount: debt.amount,
+        viaUserId: debt.viaUserId,
       });
     }
   }

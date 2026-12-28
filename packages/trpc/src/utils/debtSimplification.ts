@@ -14,8 +14,10 @@ export interface SimplifiedDebt {
 }
 
 /**
- * Simplifies debts using a clean greedy algorithm to minimize the number of transactions.
- * This algorithm repeatedly matches the largest creditor with the largest debtor until all debts are resolved.
+ * The order from before `steadySimplify`. It pairs the person who is owed the
+ * most with the person who owes the least, again and again, so any payment can
+ * change who pays whom. Wrapped 2026 was made with it, and the app goes back to
+ * it with the `simplifyOrder` setting.
  *
  * @param balances - Map of userId to their net balance (positive = owed money, negative = owes money)
  * @returns Array of simplified debt transactions
@@ -37,7 +39,7 @@ export function simplifyDebts(balances: Map<number, number>): SimplifiedDebt[] {
     // Sort users by balance (descending: creditors first, debtors last)
     users.sort((a, b) => b.balance.comparedTo(a.balance));
 
-    // Get the largest creditor (positive balance) and largest debtor (negative balance)
+    // Get the largest creditor and, as the largest balance comes first, the smallest debtor
     const creditor = users.find((u) => u.balance.greaterThan(0));
     const debtor = users.find((u) => u.balance.lessThan(0));
 
@@ -105,66 +107,4 @@ export function calculateTransactionReduction(
     reduction,
     reductionPercentage: Math.round(reductionPercentage),
   };
-}
-
-/**
- * Validates that the simplified debts preserve the original balances
- * This is a safety check to ensure the algorithm doesn't introduce errors
- *
- * @param originalBalances - Original balance map
- * @param simplifiedDebts - Simplified debt transactions
- * @returns True if balances are preserved, false otherwise
- */
-export function validateDebtSimplification(
-  originalBalances: Map<number, number>,
-  simplifiedDebts: SimplifiedDebt[]
-): boolean {
-  // Quick check: if no simplified debts, all original balances should be near zero
-  if (simplifiedDebts.length === 0) {
-    const hasSignificantBalance = Array.from(originalBalances.values()).some(
-      (balance) => Math.abs(balance) > FINANCIAL_THRESHOLDS.DISPLAY
-    );
-    return !hasSignificantBalance;
-  }
-
-  // Create a copy of original balances to simulate the simplified transactions
-  const simulatedBalances = new Map<number, Decimal>();
-
-  // Initialize with zeros for all users involved
-  for (const [userId] of originalBalances) {
-    simulatedBalances.set(userId, new Decimal(0));
-  }
-
-  // Add users from simplified debts if not already present
-  for (const debt of simplifiedDebts) {
-    if (!simulatedBalances.has(debt.fromUserId)) {
-      simulatedBalances.set(debt.fromUserId, new Decimal(0));
-    }
-    if (!simulatedBalances.has(debt.toUserId)) {
-      simulatedBalances.set(debt.toUserId, new Decimal(0));
-    }
-  }
-
-  // Apply simplified transactions to see what balances they would create
-  for (const debt of simplifiedDebts) {
-    const fromBalance = simulatedBalances.get(debt.fromUserId)!;
-    const toBalance = simulatedBalances.get(debt.toUserId)!;
-
-    simulatedBalances.set(debt.fromUserId, fromBalance.minus(debt.amount));
-    simulatedBalances.set(debt.toUserId, toBalance.plus(debt.amount));
-  }
-
-  // Check if simulated balances match original balances within tolerance
-  const tolerance = new Decimal(0.1);
-
-  for (const [userId, originalBalance] of originalBalances) {
-    const simulatedBalance = simulatedBalances.get(userId) || new Decimal(0);
-    const difference = toDecimal(originalBalance).minus(simulatedBalance).abs();
-
-    if (difference.greaterThan(tolerance)) {
-      return false;
-    }
-  }
-
-  return true;
 }

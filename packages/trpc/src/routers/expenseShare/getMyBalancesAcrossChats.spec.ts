@@ -9,6 +9,7 @@ const mockDb = {
   settlement: { findMany: vi.fn() },
   debtTransfer: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
+  appSetting: { findUnique: vi.fn() },
 } as unknown as PrismaClient;
 
 const caller = 100;

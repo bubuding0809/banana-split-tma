@@ -1,5 +1,6 @@
 import type { RouterOutputs } from "@dko/trpc";
 import type { CSSProperties } from "react";
+import { CellCaption } from "@repo/ui/components/cell";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import { cn } from "@/utils/cn";
 import { trpc } from "@/utils/trpc";
@@ -11,6 +12,8 @@ import { BalanceRow } from "./ChatPageParts";
 export interface CurrencyBalance {
   currency: string;
   amount: number;
+  /** Why it is with this person, when they never paid for each other. */
+  why?: string;
 }
 
 export type CurrencyMap = Map<
@@ -29,7 +32,7 @@ interface BalanceEntryProps {
 }
 
 const BalanceEntry = ({
-  balance: { amount, currency },
+  balance: { amount, currency, why },
   baseCurrency,
   currencyMap,
 }: BalanceEntryProps) => {
@@ -38,14 +41,17 @@ const BalanceEntry = ({
     { enabled: currency !== baseCurrency }
   );
   return (
-    <BalanceAmount
-      amount={amount}
-      currency={currency}
-      baseCurrency={baseCurrency}
-      flag={currencyMap.get(currency)?.flagEmoji ?? "🌍"}
-      converted={rateData && amount / rateData.rate}
-      converting={status === "pending"}
-    />
+    <>
+      <BalanceAmount
+        amount={amount}
+        currency={currency}
+        baseCurrency={baseCurrency}
+        flag={currencyMap.get(currency)?.flagEmoji ?? "🌍"}
+        converted={rateData && amount / rateData.rate}
+        converting={status === "pending"}
+      />
+      {why && <CellCaption className="block">{why}</CellCaption>}
+    </>
   );
 };
 

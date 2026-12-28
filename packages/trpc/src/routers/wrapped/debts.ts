@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+// The order that the app had in 2026, so a wrap made again says the same.
 import { simplifyDebts } from "../../utils/debtSimplification.js";
 
 const HOUR_MS = 60 * 60 * 1000;
