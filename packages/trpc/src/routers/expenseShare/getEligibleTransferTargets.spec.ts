@@ -2,11 +2,29 @@ import { describe, it, expect, vi } from "vitest";
 import { Decimal } from "decimal.js";
 import { getEligibleTransferTargetsHandler } from "./getEligibleTransferTargets.js";
 
+type Uses = Record<string, { lately?: number; before?: number }>;
+
+/** Counts per group, for the last days when it asks for those. */
+const groupBy = (uses: Uses) =>
+  vi.fn(async ({ where }: { where: { createdAt: { gte?: Date } } }) =>
+    Object.entries(uses).map(([id, { lately = 0, before = 0 }]) => ({
+      chatId: BigInt(id),
+      _count: { _all: where.createdAt.gte ? lately : lately + before },
+    }))
+  );
+
 function makeDb(
-  rows: Array<{ id: bigint; title: string; _count: { members: number } }>
+  rows: Array<{ id: bigint; title: string; _count: { members: number } }>,
+  expenses: Uses = {},
+  payments: Uses = {}
 ) {
   const findMany = vi.fn(async () => rows);
-  return { db: { chat: { findMany } } as never, findMany };
+  const db = {
+    chat: { findMany },
+    expense: { groupBy: groupBy(expenses) },
+    settlement: { groupBy: groupBy(payments) },
+  };
+  return { db: db as never, findMany };
 }
 
 describe("getEligibleTransferTargetsHandler", () => {
@@ -38,6 +56,37 @@ describe("getEligibleTransferTargetsHandler", () => {
     expect(arg.where.AND).toEqual([
       { members: { some: { id: 1n } } },
       { members: { some: { id: 2n } } },
+    ]);
+  });
+
+  it("puts the groups that the caller uses most first", async () => {
+    const group = (id: bigint, title: string) => ({
+      id,
+      title,
+      _count: { members: 3 },
+    });
+    const { db } = makeDb(
+      [
+        group(200n, "Afterwork"),
+        group(300n, "Bali"),
+        group(400n, "Climbing"),
+        group(500n, "Dinner"),
+        group(600n, "Everest"),
+      ],
+      // Busy long ago is not used most now.
+      { 300: { before: 50 }, 400: { lately: 3 }, 500: { lately: 2 } },
+      { 500: { lately: 2 } }
+    );
+    const result = await getEligibleTransferTargetsHandler(
+      { callerId: 1, counterpartyUserId: 2, sourceChatId: 100 },
+      db
+    );
+    expect(result.map(({ chatTitle }) => chatTitle)).toEqual([
+      "Dinner",
+      "Climbing",
+      "Bali",
+      "Afterwork",
+      "Everest",
     ]);
   });
 
