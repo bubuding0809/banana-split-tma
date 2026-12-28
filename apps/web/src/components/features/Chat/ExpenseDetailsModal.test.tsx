@@ -115,6 +115,17 @@ describe("ExpenseDetailsModal", () => {
     ).toBe("Paid byAlex Carter");
   });
 
+  it("uses the saved name when Telegram answers without one", async () => {
+    trpcMock.queries["telegram.getChatMember"] = { user: { first_name: "" } };
+    trpcMock.queries["chat.getChat"] = {
+      members: [{ id: ALEX, firstName: "Alex", lastName: "Carter" }],
+    };
+    show();
+    expect(
+      (await screen.findByText("Paid by")).parentElement!.textContent
+    ).toBe("Paid byAlex Carter");
+  });
+
   it("leads to the schedule that made it", async () => {
     schedule("ACTIVE");
     show({ recurringTemplateId: "t" });
