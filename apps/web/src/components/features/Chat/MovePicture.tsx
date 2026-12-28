@@ -127,7 +127,7 @@ const MovePicture = ({
             className={cn(
               "bg-primary text-primary-foreground text-callout block whitespace-nowrap rounded-full px-3 py-1 font-semibold tabular-nums",
               phase === "sent" && "motion-safe:animate-walk",
-              landed && carried && "motion-safe:animate-toss"
+              landed && carried && "motion-safe:animate-hand-over"
             )}
           >
             {amount}

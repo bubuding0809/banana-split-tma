@@ -13,6 +13,7 @@ import {
   NoteCard,
   PersonHalf,
 } from "./TransactionDetailsParts";
+import UndoCombine from "./UndoCombine";
 
 interface TransferDetailsModalProps {
   open: boolean;
@@ -37,6 +38,7 @@ const TransferDetailsModal = ({
         );
         void getAllByChat.invalidate();
       });
+      void utils.debtTransfer.getCombined.invalidate();
       // It changes the balances and the list of both chats.
       utils.currency.getCurrenciesWithBalance.invalidate();
       utils.chat.getDebtorsMultiCurrency.invalidate();
@@ -84,6 +86,12 @@ const TransferDetailsModal = ({
           />
         </HalvesCard>
         {transfer.description && <NoteCard>{transfer.description}</NoteCard>}
+        {transfer.batchId && (
+          <UndoCombine
+            batchId={transfer.batchId}
+            onUndone={() => onOpenChange(false)}
+          />
+        )}
       </DrawerBody>
       <DrawerFooter>
         <DeleteTransactionButton

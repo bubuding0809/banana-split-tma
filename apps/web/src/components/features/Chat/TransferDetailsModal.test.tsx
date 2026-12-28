@@ -9,7 +9,10 @@ vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
 
 const date = new Date(2026, 11, 27);
-const show = (description: string | null = null) =>
+const show = (
+  description: string | null = null,
+  batchId: string | null = null
+) =>
   render(
     <SnackbarProvider>
       <TransferDetailsModal
@@ -29,6 +32,7 @@ const show = (description: string | null = null) =>
             targetChatId: 200,
             targetChatTitle: "Housemates",
             description,
+            batchId,
             date,
             createdAt: date,
           } as unknown as Omit<TransferTransaction, "type">
@@ -63,6 +67,17 @@ describe("TransferDetailsModal", () => {
     show("For the hotel");
     expect(await screen.findByText("Note")).toBeTruthy();
     expect(screen.getByText("For the hotel")).toBeTruthy();
+  });
+
+  it("offers to undo debts that were combined", async () => {
+    trpcMock.queries["debtTransfer.getCombined"] = {
+      batchId: "b",
+      count: 3,
+      canUndo: true,
+    };
+    show(null, "b");
+    expect(await screen.findByText("Undo all")).toBeTruthy();
+    expect(screen.getByText("The 3 transfers that you combined")).toBeTruthy();
   });
 
   it("warns that deleting it changes both groups", async () => {

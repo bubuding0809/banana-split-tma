@@ -303,7 +303,7 @@
 @theme {
   --animate-lift: lift 0.38s ease-in-out;
   --animate-walk: walk 0.3s ease-in-out 3;
-  --animate-toss: toss 0.32s ease-in-out;
+  --animate-hand-over: hand-over 0.32s ease-in-out;
   --animate-moved:
     moved 0.32s 0.55s cubic-bezier(0.6, 0, 0.8, 0.4) both,
     moved-room 0.24s 0.8s var(--ease-ios) both;
@@ -321,7 +321,7 @@
     transform: translateY(-4px) rotate(2deg);
   }
 }
-@keyframes toss {
+@keyframes hand-over {
   45% {
     transform: translateY(-14px) rotate(-6deg);
   }
