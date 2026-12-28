@@ -10,8 +10,11 @@ planner (`packages/trpc/src/utils/combineDebts.ts`) can do nothing else.
   amount in another, in one currency. What A and B owe each other over all groups
   stays the same, and so does everybody's total.
 - **Bystanders stay.** A move changes only what A and B owe in those two groups.
-- **Nobody gets more debts.** The planner drops every option where somebody would
-  have more debts than before, and takes only steps that leave you with fewer.
+- **Only the same two people.** Your debts with someone are only ever netted with
+  your other debts with that person. In a group that simplifies, a moved debt
+  could go to somebody else (Clive pays Ting for you). The planner compares all
+  debts of a group before and after, and drops a move that changes any other one.
+- **Nobody gets more debts.** It takes only steps that leave you with fewer.
 - **Undo is exact.** Combining only adds transfers. Undo deletes those same
   transfers, so what is left are the rows from before.
 
@@ -32,14 +35,13 @@ Without one, their debts stay where they are. A debt of one cent counts as none.
 ## It is safe, but not always the best, when groups simplify
 
 There, who owes whom follows from everybody's balance in the group (see
-[Simplify debts](./simplify-debts.md)), so moving one
-debt can change others, and point 3 does not hold. The planner takes the best
-step each time. A better plan can need a step that gains nothing first. In 1200
-small random cases it left one debt more than possible in about one of five.
+[Simplify debts](./simplify-debts.md)), so moving one debt can change others.
+Such a move is not made, so debts with someone can stay in more than one group,
+even when mixing people would leave fewer. That is on purpose: the others did
+not ask for anything.
 
-Trying everything takes too long, so there is a limit on how much it tries. With
-dozens of such groups it can stop early. What it found until then is right, and it
-suggests the rest the next time.
+Of more than six debts with one person, it tries every combination of six, and
+all of them together.
 
 ## Two things at the same time
 

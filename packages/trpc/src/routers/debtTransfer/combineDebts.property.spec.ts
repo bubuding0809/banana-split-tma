@@ -291,12 +291,23 @@ function debtsOf(
   pairs: Pairs,
   transfers: Row[]
 ) {
-  const seen: { chatId: number; currency: string; people: number[] }[] = [];
-  for (const { id: chatId, simplified } of chats) {
+  const seen: {
+    chatId: number;
+    currency: string;
+    people: number[];
+    /** What the first of the two gets from the other. */
+    cents: number;
+  }[] = [];
+  for (const { id: chatId, simplified, members } of chats) {
     if (!simplified) {
       for (const p of pairs) {
         if (p.chatId === chatId && Math.abs(p.cents) > 1)
-          seen.push({ chatId, currency: p.currency, people: [p.low, p.high] });
+          seen.push({
+            chatId,
+            currency: p.currency,
+            people: [p.low, p.high],
+            cents: p.cents,
+          });
       }
       continue;
     }
@@ -305,8 +316,9 @@ function debtsOf(
         pairs.filter((p) => p.chatId === chatId && p.currency === currency),
         (_, id) => String(id)
       );
+      // In the order of the members, which the old order goes by in a tie.
       const balances = new Map(
-        [...nets].map(([id, c]) => [Number(id), c / 100])
+        members.map((id) => [id, (nets.get(String(id)) ?? 0) / 100])
       );
       const covered = new Map<string, number>();
       const cover = (from: number, to: number, cents: number) =>
@@ -327,7 +339,14 @@ function debtsOf(
       for (const d of oldOrder
         ? simplifyDebts(balances)
         : steadySimplify(balances, covered))
-        seen.push({ chatId, currency, people: [d.fromUserId, d.toUserId] });
+        seen.push({
+          chatId,
+          currency,
+          people: [d.fromUserId, d.toUserId].sort((a, b) => a - b),
+          cents: Math.round(
+            d.amount * (d.toUserId < d.fromUserId ? 100 : -100)
+          ),
+        });
     }
   }
   return seen;
@@ -389,6 +408,68 @@ describe("combining debts, on random groups", { timeout: 120_000 }, () => {
       for (const id of [2, 3, 4, 5, 6])
         expect(countFor(has, id)).toBeLessThanOrEqual(countFor(had, id));
       expect(has.length).toBeLessThan(had.length);
+    }));
+
+  it("3b. only nets debts with the same person, and passes none on", () =>
+    always(async (world) => {
+      const { db } = makeDb(world);
+      const { parts } = await getCombinePlanHandler({ callerId: ME }, db);
+      for (const { before, after } of parts) {
+        const debts = [...before, ...after];
+        expect(new Set(debts.map((d) => d.userId)).size).toBe(1);
+        expect(new Set(debts.map((d) => d.currency)).size).toBe(1);
+        const cents = (all: typeof before) =>
+          all.reduce((sum, d) => sum + Math.round(d.net * 100), 0);
+        // One cent that is not shown, for each of them.
+        expect(Math.abs(cents(before) - cents(after))).toBeLessThanOrEqual(
+          debts.length + 1
+        );
+      }
+
+      const combined = await combine(world);
+      const seen = (pairs: Pairs, transfers: Row[]) =>
+        debtsOf(world, pairs, transfers);
+      const had = seen(combined.before, []);
+      const has = seen(combined.after, combined.transfers);
+      const others = (debts: typeof had) =>
+        debts
+          .filter(({ people }) => !people.includes(ME))
+          .map((d) => JSON.stringify(d))
+          .sort();
+      expect(others(has)).toEqual(others(had));
+
+      // What a group shows between ME and someone changes by what was moved.
+      for (const { id: chatId } of world.chats)
+        for (const currency of ["SGD", "JPY", "USD"])
+          for (const other of [2, 3, 4, 5, 6]) {
+            const shown = (debts: typeof had) =>
+              debts.find(
+                (d) =>
+                  d.chatId === chatId &&
+                  d.currency === currency &&
+                  d.people.includes(ME) &&
+                  d.people.includes(other)
+              )?.cents ?? 0;
+            const moved = combined.moves
+              .filter(
+                (m) =>
+                  m.currency === currency &&
+                  [m.fromUserId, m.toUserId].includes(other)
+              )
+              .reduce((sum, m) => {
+                const cents =
+                  Math.round(m.amount * 100) * (m.toUserId === ME ? 1 : -1);
+                return (
+                  sum +
+                  (m.targetChatId === chatId ? cents : 0) -
+                  (m.sourceChatId === chatId ? cents : 0)
+                );
+              }, 0);
+            const off = shown(has) - shown(had) - moved;
+            expect(Math.abs(off)).toBeLessThanOrEqual(
+              1 + combined.moves.length
+            );
+          }
     }));
 
   it("4. is undone to exactly what there was, once", () =>

@@ -38,20 +38,13 @@ const keyOf = ({ userId, chatId }: Debt) => `${userId}-${chatId}`;
 const count = (plan: Plan, when: keyof Part) =>
   plan.parts.reduce((sum, part) => sum + part[when].length, 0);
 
-const DebtRow = ({ debt, named }: { debt: Debt; named: boolean }) => (
+const DebtRow = ({ debt }: { debt: Debt }) => (
   <>
     <CellMedia variant="avatar">
-      {named ? (
-        <MemberAvatar userId={debt.userId} />
-      ) : (
-        <GroupAvatar group={debt} size={40} />
-      )}
+      <GroupAvatar group={debt} size={40} />
     </CellMedia>
     <CellContent>
-      {named && <CellTitle>{debt.name}</CellTitle>}
-      <CellTitle className={cn(named && "text-caption text-muted-foreground")}>
-        {debt.chatTitle}
-      </CellTitle>
+      <CellTitle>{debt.chatTitle}</CellTitle>
     </CellContent>
     <CellAside>
       <span className="text-caption text-muted-foreground">
@@ -63,9 +56,6 @@ const DebtRow = ({ debt, named }: { debt: Debt; named: boolean }) => (
     </CellAside>
   </>
 );
-
-const peopleIn = ({ before, after }: Part) =>
-  new Set([...before, ...after].map(({ userId }) => userId));
 
 const Peek = ({ throws }: { throws?: boolean }) => (
   <BananaPeek
@@ -214,14 +204,10 @@ const PartPicture = ({
   peek: boolean;
 }) => {
   const { before, after } = part;
-  // Someone else can be in it where a group simplifies its debts.
-  const named = peopleIn(part).size > 1;
 
   return (
     <Section>
-      <SectionHeader>
-        {named ? before[0]?.currency : `You and ${before[0]?.name}`}
-      </SectionHeader>
+      <SectionHeader>You and {before[0]?.name}</SectionHeader>
       <div
         inert={done}
         className={cn(
@@ -245,7 +231,7 @@ const PartPicture = ({
                   } as CSSProperties
                 }
               >
-                <DebtRow debt={debt} named={named} />
+                <DebtRow debt={debt} />
               </Cell>
             ))}
           </SectionContent>
@@ -266,7 +252,7 @@ const PartPicture = ({
           <SectionContent className={cn(done && "animate-land-calm")}>
             {after.map((debt) => (
               <Cell key={keyOf(debt)}>
-                <DebtRow debt={debt} named={named} />
+                <DebtRow debt={debt} />
               </Cell>
             ))}
             {after.length === 0 && (
@@ -353,9 +339,7 @@ const CombineDebts = ({
   // not fit in a line.
   const parts = plan?.parts ?? [];
   const lines =
-    parts.length > 1
-      ? parts.filter((p) => peopleIn(p).size === 1 && p.after.length <= 1)
-      : [];
+    parts.length > 1 ? parts.filter((p) => p.after.length <= 1) : [];
   const pictures = parts.filter((part) => !lines.includes(part));
 
   return (

@@ -200,19 +200,10 @@ export async function getCombinePlanHandler(
     debt.name = user ? displayName(user.firstName, user.lastName) : "Unknown";
   }
 
-  // One part per person. Where a group simplified, a debt can go to someone
-  // else, and those people stay together.
+  // One part per person and currency: a debt never goes to someone else.
   const parts = new Map<string, { before: Debt[]; after: Debt[] }>();
-  const net = (debts: Debt[]) =>
-    toNumber(sumAmounts(debts.map((debt) => debt.net)));
   for (const debt of [...before, ...after]) {
-    const { userId, currency } = debt;
-    const theirs = (all: Debt[]) =>
-      all.filter((d) => d.userId === userId && d.currency === currency);
-    const alone =
-      Math.abs(net(theirs(before)) - net(theirs(after))) <=
-      2 * FINANCIAL_THRESHOLDS.DISPLAY;
-    const key = `${currency}-${alone ? userId : ""}`;
+    const key = `${debt.currency}-${debt.userId}`;
     const part = parts.get(key) ?? { before: [], after: [] };
     parts.set(key, part);
     (before.includes(debt) ? part.before : part.after).push(debt);
