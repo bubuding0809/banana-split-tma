@@ -54,6 +54,14 @@
   --animate-tag: tag 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
   --animate-rise: rise 0.3s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both;
   --animate-fleck: fleck 0.65s 0.2s cubic-bezier(0.15, 0.8, 0.4, 1) both;
+  /* A split picture, once its drawer is up. */
+  --animate-come-apart: come-apart 0.5s 0.45s cubic-bezier(0.2, 1.7, 0.4, 1)
+    backwards;
+}
+@keyframes come-apart {
+  from {
+    translate: 0 0;
+  }
 }
 @keyframes land {
   from {
