@@ -28,6 +28,8 @@ model Chat {
   photo                     String                     @default("https://xelene.me/telegram.gif")
   type                      ChatType
   threadId                  BigInt?
+  /// The bot's pinned message with the app button. The next one replaces it.
+  pinnedMessageId           Int?
   baseCurrency              String                     @default("SGD")
   debtSimplificationEnabled Boolean                    @default(false)
   agentEnabled              Boolean                    @default(false)
