@@ -3,7 +3,10 @@ import { TRPCError } from "@trpc/server";
 import { Prisma } from "@dko/database";
 import { BASE_CATEGORIES } from "@repo/categories";
 import { Db, protectedProcedure } from "../../trpc.js";
-import { assertChatAccess } from "../../middleware/chatScope.js";
+import {
+  assertChatAccess,
+  type SessionWithScope,
+} from "../../middleware/chatScope.js";
 
 const inputSchema = z.object({
   chatCategoryId: z.string().uuid(),
@@ -20,8 +23,9 @@ const outputSchema = z.object({
 
 export const updateChatCategoryHandler = async (
   input: z.infer<typeof inputSchema>,
-  db: Db
-): Promise<{ chatId: bigint } & z.infer<typeof outputSchema>> => {
+  db: Db,
+  session: SessionWithScope
+): Promise<z.infer<typeof outputSchema>> => {
   // DB lookup runs before assertChatAccess because chatId is not in input.
   // Low-risk UUID-existence oracle: v4 uuids are unguessable.
   const row = await db.chatCategory.findUnique({
@@ -29,6 +33,7 @@ export const updateChatCategoryHandler = async (
   });
   if (!row)
     throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
+  await assertChatAccess(session, db, row.chatId);
 
   if (input.title !== undefined) {
     // Reject collisions against the built-in base titles first — a user
@@ -83,7 +88,6 @@ export const updateChatCategoryHandler = async (
   }
 
   return {
-    chatId: updated.chatId,
     id: `chat:${updated.id}`,
     emoji: updated.emoji,
     title: updated.title,
@@ -94,8 +98,6 @@ export const updateChatCategoryHandler = async (
 export default protectedProcedure
   .input(inputSchema)
   .output(outputSchema)
-  .mutation(async ({ input, ctx }) => {
-    const { chatId, ...out } = await updateChatCategoryHandler(input, ctx.db);
-    await assertChatAccess(ctx.session, ctx.db, chatId);
-    return out;
-  });
+  .mutation(({ input, ctx }) =>
+    updateChatCategoryHandler(input, ctx.db, ctx.session)
+  );
