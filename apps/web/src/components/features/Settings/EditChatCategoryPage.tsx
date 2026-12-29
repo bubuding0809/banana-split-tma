@@ -76,7 +76,11 @@ export default function EditChatCategoryPage({
   const [nameTouched, setNameTouched] = useState(false);
   const name = title.trim();
   const taken = (data?.items ?? []).find(
-    (c) => c !== existing && c.title.toLowerCase() === name.toLowerCase()
+    (c) =>
+      c !== existing &&
+      // The first try may have been saved after all.
+      c.id !== `chat:${retry}` &&
+      c.title.toLowerCase() === name.toLowerCase()
   );
   const nameProblem = !name
     ? "Name is required"

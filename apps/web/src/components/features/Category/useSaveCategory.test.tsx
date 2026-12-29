@@ -118,6 +118,19 @@ it("takes a new category back when saving fails, to try it again", async () => {
   expect(readFormDraft(addCategoryDraftKey(CHAT, "gym2"))).toEqual(gym);
 });
 
+it("changes a category that was saved after all, when tried again", async () => {
+  const create = vi.fn();
+  const update = vi.fn(async () => ({}));
+  trpcCache.calls["category.create"] = create;
+  trpcCache.calls["category.update"] = update;
+  const { page, save } = await open();
+  trpcCache.calls["category.listByChat"] = never;
+  await act(() => save.create(gym, "bali"));
+  expect(create).not.toHaveBeenCalled();
+  expect(update).toHaveBeenCalledWith({ chatCategoryId: "bali", ...gym });
+  expect(page.current.names).toEqual(["Food", "Gym"]);
+});
+
 it("shows an edit at once, then that it is saved", async () => {
   trpcCache.calls["category.update"] = async () => ({});
   const { page, save } = await open();

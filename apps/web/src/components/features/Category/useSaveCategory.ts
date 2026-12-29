@@ -60,6 +60,9 @@ export const useSaveCategory = (chatId: number) => {
     values: CategoryValues,
     id: string = crypto.randomUUID()
   ) => {
+    // The first try did arrive, and only its answer got lost.
+    const saved = listByChat.getData({ chatId })?.items;
+    if (saved?.some((item) => item.id === toKey(id))) return update(id, values);
     try {
       await saveRow(id, values, () =>
         createCategory.mutateAsync({ id, chatId, ...values })

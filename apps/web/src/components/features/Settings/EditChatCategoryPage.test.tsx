@@ -119,6 +119,17 @@ describe("EditChatCategoryPage", () => {
     expect(mocks.leave).not.toHaveBeenCalled();
   });
 
+  it("does not call a name taken by its own first try", () => {
+    render(<EditChatCategoryPage chatId={1} retry="bali" />);
+    rename("Bali Trip");
+    expect(screen.queryByText(/There is already/)).toBeNull();
+    save();
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Bali Trip" }),
+      "bali"
+    );
+  });
+
   it("opens with what could not be saved", () => {
     saveFormDraft(editCategoryDraftKey("bali"), {
       emoji: "🦖",
