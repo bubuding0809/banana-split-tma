@@ -8,6 +8,8 @@ const searchSchema = z.object({
   selectedExpenseIds: z.array(z.string()).catch([]),
   prevTab: z.enum(["balance", "transaction"]).catch("transaction"),
   title: z.string().optional(),
+  /** The ID of one that could not be saved. */
+  retry: z.string().uuid().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_tma/chat/$chatId_/create-snapshot")({
@@ -18,5 +20,9 @@ export const Route = createFileRoute("/_tma/chat/$chatId_/create-snapshot")({
 function RouteComponent() {
   const { chatId } = Route.useParams();
 
-  return <CreateSnapshotPage chatId={Number(chatId)} />;
+  const { retry } = Route.useSearch();
+
+  return (
+    <CreateSnapshotPage key={retry} chatId={Number(chatId)} retry={retry} />
+  );
 }

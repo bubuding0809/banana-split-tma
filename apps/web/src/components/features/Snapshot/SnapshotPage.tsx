@@ -9,7 +9,7 @@ import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { useBottomButton } from "@/hooks/useBottomButton";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
-import { trpc } from "@/utils/trpc";
+import { useChatSnapshots } from "./pendingSnapshots";
 import SnapshotCard from "./SnapshotCard";
 import { EmptySection, SNAPSHOT_TITLES } from "./SnapshotParts";
 
@@ -18,8 +18,7 @@ const routeApi = getRouteApi("/_tma/chat/$chatId_/snapshots");
 const SnapshotPage = ({ chatId }: { chatId: number }) => {
   const navigate = routeApi.useNavigate();
   const leaveToChat = useLeaveToChat(chatId);
-  const snapshotsQuery = trpc.snapshot.getByChat.useQuery({ chatId });
-  const snapshots = snapshotsQuery.data;
+  const { snapshots, isError, refetch } = useChatSnapshots(chatId);
   const isEmpty = snapshots?.length === 0;
 
   useBackButton(() => {
@@ -46,13 +45,13 @@ const SnapshotPage = ({ chatId }: { chatId: number }) => {
 
   return (
     <TelegramScreen>
-      {snapshotsQuery.isError ? (
+      {isError ? (
         <EmptySection
           media="😵‍💫"
           title="Could not load your snapshots"
           description="Check your connection and try again."
         >
-          <Button onClick={() => snapshotsQuery.refetch()}>Try again</Button>
+          <Button onClick={() => refetch()}>Try again</Button>
         </EmptySection>
       ) : isEmpty ? (
         <EmptySection

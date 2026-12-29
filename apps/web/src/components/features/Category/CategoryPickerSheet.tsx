@@ -11,6 +11,8 @@ import {
   TileTitle,
 } from "@repo/ui/components/tile";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import { useIsSaving, useSaveState } from "../Saving/pendingChanges";
+import SaveBadge from "../Saving/SaveBadge";
 
 interface PickerCategory {
   id: string;
@@ -29,6 +31,43 @@ interface CategoryPickerSheetProps {
   onCreate: () => void;
   onOrganize: () => void;
 }
+
+const CategoryTile = ({
+  category: { id, emoji, title, kind },
+  selected,
+  onSelect,
+}: {
+  category: PickerCategory;
+  selected: boolean;
+  onSelect: () => void;
+}) => {
+  const saveState = useSaveState(id);
+  const saving = useIsSaving(id);
+  return (
+    <Tile
+      selected={selected}
+      className="bg-card"
+      render={
+        <button
+          type="button"
+          aria-pressed={selected}
+          // The server refuses an expense with a category it does not know.
+          disabled={saving}
+          onClick={() => {
+            hapticFeedback.selectionChanged.ifAvailable();
+            onSelect();
+          }}
+        />
+      }
+    >
+      {kind === "custom" && !saveState && <TileDot />}
+      <TileMedia>{emoji}</TileMedia>
+      <TileTitle>{title}</TileTitle>
+      {kind === "custom" && <span className="sr-only"> (custom)</span>}
+      <SaveBadge state={saveState} className="bottom-auto right-1 top-1" />
+    </Tile>
+  );
+};
 
 const CategoryPickerSheet = ({
   open,
@@ -52,28 +91,16 @@ const CategoryPickerSheet = ({
         </Empty>
       )}
       <TileGrid className="px-(--page-x) pb-2 pt-0">
-        {categories.map(({ id, emoji, title, kind }) => (
-          <Tile
-            key={id}
-            selected={selectedId === id}
-            className="bg-card"
-            render={
-              <button
-                type="button"
-                aria-pressed={selectedId === id}
-                onClick={() => {
-                  hapticFeedback.selectionChanged.ifAvailable();
-                  onSelect(id);
-                  onOpenChange(false);
-                }}
-              />
-            }
-          >
-            {kind === "custom" && <TileDot />}
-            <TileMedia>{emoji}</TileMedia>
-            <TileTitle>{title}</TileTitle>
-            {kind === "custom" && <span className="sr-only"> (custom)</span>}
-          </Tile>
+        {categories.map((category) => (
+          <CategoryTile
+            key={category.id}
+            category={category}
+            selected={selectedId === category.id}
+            onSelect={() => {
+              onSelect(category.id);
+              onOpenChange(false);
+            }}
+          />
         ))}
         <Tile
           dashed

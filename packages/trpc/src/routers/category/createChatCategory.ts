@@ -6,6 +6,8 @@ import { Db, protectedProcedure } from "../../trpc.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
 
 const inputSchema = z.object({
+  // Chosen by a client that shows the category before it is saved.
+  id: z.string().uuid().optional(),
   chatId: z.number().transform((v) => BigInt(v)),
   emoji: z
     .string()
@@ -26,6 +28,27 @@ export const createChatCategoryHandler = async (
   db: Db,
   createdById: bigint
 ): Promise<z.infer<typeof outputSchema>> => {
+  if (input.id) {
+    const saved = await db.chatCategory.findUnique({ where: { id: input.id } });
+    // Sent again, because the answer to the first time got lost.
+    if (
+      saved?.chatId === input.chatId &&
+      saved.title === input.title &&
+      saved.emoji === input.emoji
+    )
+      return {
+        id: `chat:${saved.id}`,
+        emoji: saved.emoji,
+        title: saved.title,
+        kind: "custom",
+      };
+    if (saved)
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "This category was already saved. Change it in the list.",
+      });
+  }
+
   // Reject collisions against both existing customs in this chat AND the
   // built-in base titles — users expect "Food" to always mean the base Food
   // category, not a custom override with the same label.
@@ -59,6 +82,7 @@ export const createChatCategoryHandler = async (
     row = await db.$transaction(async (tx) => {
       const created = await tx.chatCategory.create({
         data: {
+          id: input.id,
           chatId: input.chatId,
           emoji: input.emoji,
           title: input.title,

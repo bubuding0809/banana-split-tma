@@ -10,7 +10,6 @@ import {
   SectionContent,
   SectionHeader,
 } from "@repo/ui/components/section";
-import { useSnackbar } from "@repo/ui/components/snackbar";
 import { FormErrors } from "@/components/form/FormCells";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
@@ -19,6 +18,7 @@ import { useFocusFirstProblem } from "@/hooks/useFocusFirstProblem";
 import { trpc } from "@/utils/trpc";
 import { TransactionRowSkeleton } from "../Chat/TransactionRow";
 import ExpensePicker from "./ExpensePicker";
+import { useChatSnapshots } from "./pendingSnapshots";
 import PickedTotal from "./PickedTotal";
 import { matchPick, quickPicks, suggestTitle } from "./quickPicks";
 import { countExpenses, EmptySection, SNAPSHOT_TITLES } from "./SnapshotParts";
@@ -36,8 +36,8 @@ interface SnapshotFormProps {
   snapshotId?: string;
   initial: SnapshotValues;
   submitText: string;
-  failed: string;
-  onSubmit: (values: SnapshotValues) => Promise<unknown>;
+  /** Saves it in the background, and says so itself when that fails. */
+  onSubmit: (values: SnapshotValues) => void;
 }
 
 const SnapshotForm = ({
@@ -45,22 +45,19 @@ const SnapshotForm = ({
   snapshotId,
   initial,
   submitText,
-  failed,
   onSubmit,
 }: SnapshotFormProps) => {
   const navigate = useNavigate();
-  const { show } = useSnackbar();
   const errorId = useId();
   const [title, setTitle] = useState(initial.title);
   const [selectedIds, setExpenseIds] = useState(initial.expenseIds);
   const [tries, setTries] = useState(0);
-  const [saving, setSaving] = useState(false);
   /** Set at once, so a fast second tap cannot save twice. */
   const submitting = useRef(false);
 
   const expensesQuery = trpc.expense.getExpenseByChat.useQuery({ chatId });
   const expenses = expensesQuery.data;
-  const { data: snapshots } = trpc.snapshot.getByChat.useQuery({ chatId });
+  const { snapshots } = useChatSnapshots(chatId);
   // Someone may have deleted an expense since. The server refuses unknown ones.
   const expenseIds = useMemo(() => {
     const known = new Set(expenses?.map(({ id }) => id));
@@ -118,7 +115,7 @@ const SnapshotForm = ({
     goBack();
   });
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (submitting.current) return;
     if (titleProblem || expensesProblem) {
       hapticFeedback.notificationOccurred.ifAvailable("warning");
@@ -126,18 +123,7 @@ const SnapshotForm = ({
       return;
     }
     submitting.current = true;
-    setSaving(true);
-    try {
-      await onSubmit({ title: name, expenseIds });
-    } catch (error) {
-      console.error(failed, error);
-      hapticFeedback.notificationOccurred.ifAvailable("error");
-      show({ title: failed, description: "Please try again." });
-      submitting.current = false;
-      setSaving(false);
-      return;
-    }
-    hapticFeedback.notificationOccurred.ifAvailable("success");
+    onSubmit({ title: name, expenseIds });
     // Back must not return to a form that is done.
     goBack(true);
   };
@@ -147,7 +133,6 @@ const SnapshotForm = ({
       : submitText,
     variant: "success",
     visible: Boolean(expenses?.length),
-    loading: saving,
     onClick: handleSubmit,
   });
 

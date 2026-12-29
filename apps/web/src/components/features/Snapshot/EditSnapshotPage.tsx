@@ -3,8 +3,10 @@ import LoadingScreen from "@/components/telegram/LoadingScreen";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
-import SnapshotForm from "./SnapshotForm";
+import { useFailedDraft } from "../Saving/useFailedDraft";
+import SnapshotForm, { type SnapshotValues } from "./SnapshotForm";
 import { SnapshotError, SNAPSHOT_TITLES } from "./SnapshotParts";
+import { editSnapshotDraftKey, useSaveSnapshot } from "./useSaveSnapshot";
 
 interface EditSnapshotPageProps {
   chatId: number;
@@ -13,15 +15,12 @@ interface EditSnapshotPageProps {
 
 const EditSnapshotPage = ({ chatId, snapshotId }: EditSnapshotPageProps) => {
   const navigate = useNavigate();
-  const utils = trpc.useUtils();
   const snapshotQuery = trpc.snapshot.getDetails.useQuery({ snapshotId });
   const snapshot = snapshotQuery.data;
-  const updateSnapshot = trpc.snapshot.update.useMutation({
-    onSuccess: () => {
-      utils.snapshot.getByChat.invalidate({ chatId });
-      utils.snapshot.getDetails.invalidate({ snapshotId });
-    },
-  });
+  const { update } = useSaveSnapshot(chatId);
+  const draft = useFailedDraft<SnapshotValues>(
+    editSnapshotDraftKey(snapshotId)
+  );
 
   // The form has its own.
   useBackButton(
@@ -40,15 +39,14 @@ const EditSnapshotPage = ({ chatId, snapshotId }: EditSnapshotPageProps) => {
       <SnapshotForm
         chatId={chatId}
         snapshotId={snapshotId}
-        initial={{
-          title: snapshot.title,
-          expenseIds: snapshot.expenses.map(({ id }) => id),
-        }}
-        submitText="Save"
-        failed="Could not save the snapshot"
-        onSubmit={(values) =>
-          updateSnapshot.mutateAsync({ snapshotId, chatId, ...values })
+        initial={
+          draft ?? {
+            title: snapshot.title,
+            expenseIds: snapshot.expenses.map(({ id }) => id),
+          }
         }
+        submitText="Save"
+        onSubmit={(values) => void update(snapshotId, values)}
       />
     );
   if (snapshotQuery.isError)

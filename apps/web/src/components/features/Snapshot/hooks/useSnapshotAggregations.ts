@@ -5,6 +5,7 @@ import {
   computeSnapshotAggregations,
   type SnapshotAggregations,
 } from "../aggregations/computeSnapshotAggregations";
+import { usePendingSnapshots } from "../pendingSnapshots";
 
 type UseSnapshotAggregationsResult = {
   status: "pending" | "success" | "error";
@@ -21,9 +22,15 @@ export function useSnapshotAggregations(
   const tUser = useSignal(initData.user);
   const currentUserId = tUser?.id ?? 0;
 
-  const detailsQuery = trpc.snapshot.getDetails.useQuery({ snapshotId });
+  // The server may not know it yet, or still have the old one.
+  const pending = usePendingSnapshots().get(snapshotId)?.row;
+  const detailsQuery = trpc.snapshot.getDetails.useQuery(
+    { snapshotId },
+    { enabled: !pending }
+  );
+  const details = pending ?? detailsQuery.data;
 
-  const chatId = detailsQuery.data?.chatId ?? 0;
+  const chatId = details?.chatId ?? 0;
 
   const chatQuery = trpc.chat.getChat.useQuery(
     { chatId },
@@ -37,11 +44,11 @@ export function useSnapshotAggregations(
   const baseCurrency = chatQuery.data?.baseCurrency ?? "SGD";
 
   const foreignCurrencies = useMemo(() => {
-    if (!detailsQuery.data) return [];
-    return Array.from(
-      new Set(detailsQuery.data.expenses.map((e) => e.currency))
-    ).filter((c) => c !== baseCurrency);
-  }, [detailsQuery.data, baseCurrency]);
+    if (!details) return [];
+    return Array.from(new Set(details.expenses.map((e) => e.currency))).filter(
+      (c) => c !== baseCurrency
+    );
+  }, [details, baseCurrency]);
 
   const ratesQuery = trpc.currency.getMultipleRates.useQuery(
     { baseCurrency, targetCurrencies: foreignCurrencies },
@@ -49,7 +56,7 @@ export function useSnapshotAggregations(
   );
 
   const aggregations = useMemo<SnapshotAggregations | null>(() => {
-    if (!detailsQuery.data || !chatQuery.data || !categoriesQuery.data) {
+    if (!details || !chatQuery.data || !categoriesQuery.data) {
       return null;
     }
     if (foreignCurrencies.length > 0 && ratesQuery.status !== "success") {
@@ -66,14 +73,14 @@ export function useSnapshotAggregations(
         })) ?? [];
 
     return computeSnapshotAggregations({
-      details: detailsQuery.data,
+      details,
       rates: ratesQuery.data?.rates ?? {},
       baseCurrency,
       currentUserId,
       chatCategories,
     });
   }, [
-    detailsQuery.data,
+    details,
     chatQuery.data,
     categoriesQuery.data,
     foreignCurrencies,
@@ -88,7 +95,7 @@ export function useSnapshotAggregations(
   // make the hook stuck in "pending" any time a dependent query is gated off.
   // If aggregations is non-null, every required input has arrived.
   const errorAny =
-    detailsQuery.status === "error" ||
+    (!pending && detailsQuery.status === "error") ||
     chatQuery.status === "error" ||
     categoriesQuery.status === "error" ||
     (foreignCurrencies.length > 0 && ratesQuery.status === "error");

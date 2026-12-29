@@ -13,8 +13,8 @@ import type { ExpenseTransaction } from "@/types/transaction.types";
 import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
-import { useIsExpenseSaving } from "../Expense/pendingExpenses";
 import { useSaveExpense } from "../Expense/useSaveExpense";
+import { useIsSaving } from "../Saving/pendingChanges";
 import { expenseStake } from "./expenseStake";
 import {
   DeleteTransactionButton,
@@ -94,8 +94,7 @@ const ExpenseDetailsModal = ({
   );
 
   const { remove } = useSaveExpense(chatId);
-  // Another change has to wait until the server knows this one.
-  const saving = useIsExpenseSaving(expense.id);
+  const saving = useIsSaving(expense.id);
 
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Expense">

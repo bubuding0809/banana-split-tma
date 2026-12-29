@@ -1,23 +1,23 @@
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { ChevronRight } from "lucide-react";
 import { useEffect } from "react";
-import type { RouterOutputs } from "@dko/trpc";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@/utils/cn";
 import { formatSnapshotDateRange } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import BananaPeek from "../Moments/BananaPeek";
 import { setRowMoment, useRowMoment } from "../Moments/rowMoment";
+import { useSaveState } from "../Saving/pendingChanges";
+import SaveBadge from "../Saving/SaveBadge";
 import CategoryBar from "./CategoryBar";
 import { useSnapshotAggregations } from "./hooks/useSnapshotAggregations";
+import type { SnapshotItem } from "./pendingSnapshots";
 import { countExpenses } from "./SnapshotParts";
-
-type Snapshot = RouterOutputs["snapshot"]["getByChat"][number];
 
 /** Until Banana is gone again. */
 const DEVELOPS_MS = 1700;
 
-const dateRangeOf = (expenses: Snapshot["expenses"]) => {
+const dateRangeOf = (expenses: SnapshotItem["expenses"]) => {
   if (expenses.length === 0) return "No expenses";
   const times = expenses.map(({ date }) => new Date(date).getTime());
   return formatSnapshotDateRange(
@@ -27,14 +27,16 @@ const dateRangeOf = (expenses: Snapshot["expenses"]) => {
 };
 
 interface SnapshotCardProps {
-  snapshot: Snapshot;
+  snapshot: SnapshotItem;
   onOpen: () => void;
 }
 
 /** A snapshot at a glance. One that was just taken develops like a photo. */
 const SnapshotCard = ({ snapshot, onOpen }: SnapshotCardProps) => {
   const { status, aggregations } = useSnapshotAggregations(snapshot.id);
+  const saveState = useSaveState(snapshot.id);
   const moment = useRowMoment();
+  const leaves = moment?.kind === "deleted" && moment.id === snapshot.id;
   const develops =
     moment?.kind === "new" && moment.id === snapshot.id && status !== "pending";
 
@@ -46,7 +48,13 @@ const SnapshotCard = ({ snapshot, onOpen }: SnapshotCardProps) => {
 
   const top = aggregations?.byCategory.slice(0, 3) ?? [];
   return (
-    <div className="mx-(--page-x) relative mb-3">
+    <div
+      inert={leaves}
+      className={cn(
+        "mx-(--page-x) rounded-card relative mb-3",
+        leaves && "animate-toss motion-reduce:animate-toss-calm"
+      )}
+    >
       {develops && (
         <BananaPeek name="sparkly-eyes" className="bottom-full right-6" />
       )}
@@ -60,17 +68,26 @@ const SnapshotCard = ({ snapshot, onOpen }: SnapshotCardProps) => {
         }}
         className={cn(
           "bg-card rounded-card focus-visible:ring-primary/60 android:active:scale-100 block w-full cursor-pointer p-4 text-left outline-none transition-transform duration-150 focus-visible:ring-[3px] active:scale-[0.98]",
-          develops && "motion-safe:animate-develop"
+          develops
+            ? "motion-safe:animate-develop"
+            : saveState === "saved" && "animate-settle",
+          // The first line stays clear, because it says that it is saving.
+          saveState && "*:transition-opacity *:duration-300",
+          saveState === "saving" && "*:not-first:opacity-50"
         )}
       >
         <span className="flex items-center gap-2">
           <span className="text-body min-w-0 flex-1 truncate font-semibold">
             {snapshot.title}
           </span>
-          <ChevronRight
-            aria-hidden
-            className="text-chevron android:hidden size-5 flex-none"
-          />
+          {saveState ? (
+            <SaveBadge state={saveState} className="static flex-none" />
+          ) : (
+            <ChevronRight
+              aria-hidden
+              className="text-chevron android:hidden size-5 flex-none"
+            />
+          )}
         </span>
         <span className="text-callout text-muted-foreground block">
           {dateRangeOf(snapshot.expenses)} ·{" "}

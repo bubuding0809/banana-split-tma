@@ -2,6 +2,27 @@ import { resolveCategory } from "@repo/categories";
 import type { RouterOutputs } from "@dko/trpc";
 
 type SnapshotDetails = RouterOutputs["snapshot"]["getDetails"];
+type DetailsExpense = SnapshotDetails["expenses"][number];
+
+/** The part of a snapshot that is known before it is saved. */
+export interface SnapshotContents extends Pick<
+  SnapshotDetails,
+  "id" | "chatId" | "title"
+> {
+  expenses: (Pick<
+    DetailsExpense,
+    | "id"
+    | "description"
+    | "date"
+    | "amount"
+    | "currency"
+    | "payerId"
+    | "categoryId"
+  > & {
+    payer: Pick<DetailsExpense["payer"], "id" | "firstName">;
+    shares: Pick<DetailsExpense["shares"][number], "userId" | "amount">[];
+  })[];
+}
 
 type ChatCategory = { id: string; emoji: string; title: string };
 
@@ -52,7 +73,7 @@ export type MemberTotal = {
 };
 
 export type SnapshotAggregations = {
-  details: SnapshotDetails;
+  details: SnapshotContents;
   baseCurrency: string;
   totalInBase: number;
   dateRange: { earliest: Date; latest: Date } | null;
@@ -64,7 +85,7 @@ export type SnapshotAggregations = {
 };
 
 type ComputeArgs = {
-  details: SnapshotDetails;
+  details: SnapshotContents;
   rates: Record<string, { rate: number }>;
   baseCurrency: string;
   currentUserId: number;
