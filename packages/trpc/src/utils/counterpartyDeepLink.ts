@@ -47,3 +47,6 @@ export function buildMiniAppUrl(
 ): string {
   return `https://t.me/${botUsername}?startapp=${startParam}`;
 }
+
+/** Opens the app where people add their PayNow number. See home.tsx. */
+export const ADD_NUMBER_PARAM = "paynow";

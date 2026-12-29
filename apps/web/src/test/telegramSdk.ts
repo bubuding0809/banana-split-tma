@@ -84,6 +84,7 @@ export const themeParams = {
   buttonTextColor: () => "#ffffff",
   destructiveTextColor: () => "#ff3b30",
   sectionBackgroundColor: () => "#ffffff",
+  secondaryBackgroundColor: () => "#efeff4",
 };
 export const viewport = { isFullscreen: () => false };
 export const initData = { user: () => me };

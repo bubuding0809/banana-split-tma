@@ -86,6 +86,7 @@ describe("opening the app", () => {
     username: null,
     phoneNumber: null,
     phoneNumberRequested: false,
+    welcomedAt: null,
     baseCurrency: "SGD",
     createdAt: new Date(),
     updatedAt: new Date(),

@@ -1,7 +1,6 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { ArrowRightLeft } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { RouterOutputs } from "@dko/trpc";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -24,14 +23,16 @@ import { assetUrls } from "@/assets/urls";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { formatCurrencyWithCode, isSignificantAmount } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import AskForNumber from "./AskForNumber";
 import { balanceTone } from "./BalanceAmount";
+import type { MemberWithBalances } from "./ChatBalanceCell";
 import CopyPhoneButton from "./CopyPhoneButton";
 import { DifferentAmountCell } from "./DifferentAmountCell";
 import type { MoveParams } from "./deriveMoveParams";
 import { MoveDebtSheet } from "./MoveDebtSheet";
 import PayNowQR from "./PayNowQR";
 
-type Member = NonNullable<RouterOutputs["chat"]["getChat"]>["members"][0];
+type Member = Omit<MemberWithBalances, "balances">;
 
 interface SettleDebtDrawerProps {
   open: boolean;
@@ -218,6 +219,13 @@ const SettleDebtDrawer = ({
             phoneNumber={phoneNumber}
             amount={amount}
             merchantName={member.firstName}
+          />
+        )}
+        {youOwe && memberData && !phoneNumber && currency === "SGD" && (
+          <AskForNumber
+            userId={member.id}
+            chatId={chatId}
+            firstName={member.firstName}
           />
         )}
 

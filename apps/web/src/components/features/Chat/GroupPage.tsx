@@ -25,6 +25,7 @@ import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
 import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import GroupActionButtons from "../Payment/GroupActionButtons";
+import PayNowRow from "../Onboarding/PayNowRow";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import ChatBalanceTab from "./ChatBalanceTab";
@@ -143,6 +144,10 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
   const { data: tChatData } = trpc.telegram.getChat.useQuery({
     chatId,
   });
+  const { data: debtors } = trpc.chat.getDebtorsMultiCurrency.useQuery(
+    { userId, chatId },
+    { enabled: userId !== 0 && chatId !== 0 }
+  );
   // Ticker-only data — both queries are tRPC-cached, so pulling them
   // here costs nothing when ChatTransactionTab later asks for them too.
   const { data: categoriesData } = trpc.category.listByChat.useQuery(
@@ -324,6 +329,7 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
         </SectionContent>
       </Section>
 
+      {!!debtors?.length && <PayNowRow />}
       <GroupActionButtons chatId={chatId} selectedTab={selectedTab} />
 
       <section

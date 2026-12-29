@@ -12,8 +12,8 @@ vi.mock("../env.js", () => ({
 
 const { userFeature } = await import("./user.js");
 
-/** Somebody sends /start with something after it. Returns what was logged. */
-async function start(arg: string, { type = "private", known = true } = {}) {
+/** Somebody sends /start with something after it. Returns what came of it. */
+async function start(arg: string, { type = "private", isFirst = false } = {}) {
   const text = `/start ${arg}`;
   const from = { id: 7, is_bot: false, first_name: "A" };
   const chat = { id: type === "private" ? 7 : -5, type, first_name: "A" };
@@ -38,16 +38,14 @@ async function start(arg: string, { type = "private", known = true } = {}) {
     entities: () => [{ ...message.entities[0], text: "/start" }],
     trpc: {
       user: {
-        getUser: known
-          ? vi.fn().mockResolvedValue({})
-          : vi.fn().mockRejectedValue({ code: "NOT_FOUND" }),
-        createUser: vi.fn().mockResolvedValue({}),
+        start: vi.fn().mockResolvedValue({ isFirst }),
         setBotCanMessage: vi.fn().mockResolvedValue(undefined),
       },
     },
     api: {
       getChat: vi.fn().mockResolvedValue({ title: "Trip" }),
-      editMessageText: vi.fn().mockResolvedValue(true),
+      sendMessage: vi.fn().mockResolvedValue({}),
+      sendPhoto: vi.fn().mockResolvedValue({}),
     },
     reply: vi.fn().mockResolvedValue({ message_id: 2 }),
     replyWithChatAction: vi.fn().mockResolvedValue(true),
@@ -61,6 +59,8 @@ async function start(arg: string, { type = "private", known = true } = {}) {
     all: JSON.stringify(Object.values(log).map((fn) => fn.mock.calls)),
     session: ctx.session,
     user: ctx.trpc.user,
+    api: ctx.api,
+    reply: ctx.reply,
   };
 }
 
@@ -82,27 +82,48 @@ describe("logs of /start", () => {
   });
 });
 
-describe("/start remembers that the bot can message them", () => {
-  it.each(["", "register", "ADD_MEMBER-100123"])(
-    "when they are saved already: %s",
-    async (arg) => {
-      const { user } = await start(arg);
-      expect(user.setBotCanMessage).toHaveBeenCalledWith({
-        userId: 7,
-        can: true,
-      });
-    }
-  );
-
-  it("when they are new", async () => {
-    const { user } = await start("register", { known: false });
-    expect(user.createUser.mock.calls[0]![0].botCanMessage).toBe(true);
+describe("/start", () => {
+  it.each(["", "register"])("lets the server know: %s", async (arg) => {
+    const { user } = await start(arg);
+    expect(user.start).toHaveBeenCalledWith({
+      userId: 7,
+      firstName: "A",
+      lastName: null,
+      userName: null,
+    });
   });
 
-  it("but not in a group", async () => {
-    const saved = await start("", { type: "group" });
-    expect(saved.user.setBotCanMessage).not.toHaveBeenCalled();
-    const { user } = await start("", { type: "group", known: false });
-    expect(user.createUser.mock.calls[0]?.[0].botCanMessage).not.toBe(true);
+  it("notes it for people who came to add friends", async () => {
+    const { user } = await start("ADD_MEMBER-100123");
+    expect(user.setBotCanMessage).toHaveBeenCalledWith({
+      userId: 7,
+      can: true,
+    });
+    expect(user.start).not.toHaveBeenCalled();
+  });
+
+  it("welcomes new people with a picture, once", async () => {
+    const { api, reply } = await start("", { isFirst: true });
+    expect(api.sendPhoto).toHaveBeenCalledOnce();
+    expect(api.sendPhoto.mock.calls[0]![2].caption).toContain("Hey A");
+    expect(api.sendMessage).not.toHaveBeenCalled();
+    expect(reply).not.toHaveBeenCalled();
+  });
+
+  it("only says welcome back to the others", async () => {
+    const { api } = await start("");
+    expect(api.sendMessage.mock.calls[0]![1]).toContain("Welcome back, A");
+    expect(api.sendPhoto).not.toHaveBeenCalled();
+  });
+
+  it("tells people the app sent how to get back", async () => {
+    const { api } = await start("register", { isFirst: true });
+    expect(api.sendPhoto.mock.calls[0]![2].caption).toContain("Swipe back");
+  });
+
+  it("leaves groups alone", async () => {
+    const { user, api } = await start("", { type: "group" });
+    expect(user.start).not.toHaveBeenCalled();
+    expect(api.sendMessage).not.toHaveBeenCalled();
   });
 });

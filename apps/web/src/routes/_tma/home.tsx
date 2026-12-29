@@ -1,5 +1,6 @@
 import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { initData, useLaunchParams, useSignal } from "@telegram-apps/sdk-react";
+import { ADD_NUMBER_PARAM } from "@dko/trpc/src/utils/counterpartyDeepLink";
 import useStartParams from "@/hooks/useStartParams";
 
 export const Route = createFileRoute("/_tma/home")({
@@ -33,6 +34,10 @@ function TmaIndexRoute() {
     return (
       <Navigate to="/chat" search={{ title: "", selectedTab: "groups" }} />
     );
+
+  // The button under the bot's "wants to pay you" message
+  if (startParam === ADD_NUMBER_PARAM)
+    return <Navigate to="/chat" search={{ title: "", addNumber: true }} />;
 
   // Only redirect to the /chat/$chatId route if it is a group chat and currently on /_tma/chat
   if (chatType !== "p") {

@@ -22,6 +22,8 @@ export const searchSchema = z.object({
   // Set by the cross-group deep link consumer below. UserBalancesTab
   // reads this to auto-open the CounterpartyBalanceSheet on land.
   openCounterpartyId: z.string().optional(),
+  // From the bot's message that a friend wants to pay.
+  addNumber: z.boolean().optional().catch(undefined),
   showPayments: z.boolean().catch(true),
   relatedOnly: z.boolean().catch(true),
   sortBy: z.enum(["date", "createdAt"]).catch("date"),

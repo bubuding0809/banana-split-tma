@@ -16,6 +16,7 @@ export type BananaName =
   | "laughing"
   | "loudspeaker"
   | "loving-it"
+  | "peeling-mask-off"
   | "questioning"
   | "sarcasm-sign"
   | "sparkly-eyes"
@@ -27,6 +28,18 @@ export type BananaName =
 const FRAMES: Partial<Record<BananaName, [from: number, to: number]>> = {
   // Before it pulls out a sign of its own.
   "sarcasm-sign": [0, 64],
+};
+
+/**
+ * Stickers that do something once and then only sway in how it ended. All are
+ * parts of the whole: where to start, where the sway begins, and what to show
+ * to people who do not want movement.
+ */
+const ONCE: Partial<
+  Record<BananaName, { start: number; sway: number; still: number }>
+> = {
+  // The smile comes off.
+  "peeling-mask-off": { start: 0.27, sway: 0.68, still: 0.75 },
 };
 
 const files = new Map<BananaName, Promise<string>>();
@@ -84,14 +97,25 @@ const Banana = ({
         const frames = FRAMES[name];
         if (frames) [animationData.ip, animationData.op] = frames;
         const calm = prefersCalm();
+        const once = ONCE[name];
         const player = lottie.loadAnimation({
           container: ref.current,
           animationData,
-          autoplay: !calm,
-          loop: true,
+          autoplay: !calm && !once,
+          loop: !once,
           rendererSettings: { viewBoxOnly: true },
         });
-        if (calm) player.goToAndStop(player.totalFrames * 0.6, true);
+        const frame = (part: number) => (player.totalFrames - 1) * part;
+        if (calm) player.goToAndStop(frame(once?.still ?? 0.6), true);
+        else if (once) {
+          let back = false;
+          player.addEventListener("complete", () => {
+            back = !back;
+            const sway: [number, number] = [frame(once.sway), frame(1)];
+            player.playSegments(back ? [sway[1], sway[0]] : sway, true);
+          });
+          player.goToAndPlay(frame(once.start), true);
+        }
         stop = () => player.destroy();
         ready.current?.();
       })

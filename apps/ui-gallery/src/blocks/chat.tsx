@@ -9,13 +9,7 @@ import {
   TransactionFilters,
   TransferDetails,
 } from "./chat-drawers";
-import {
-  Group,
-  Home,
-  InvalidChat,
-  NewUser,
-  PhoneRequest,
-} from "./chat-screens";
+import { Group, Home, InvalidChat } from "./chat-screens";
 import type { Area } from "./shell";
 
 export const area: Area = {
@@ -29,25 +23,11 @@ export const area: Area = {
       Component: Group,
     },
     {
-      id: "new-user",
-      title: "New user",
-      source: "Chat/NewUserPage.tsx",
-      plain: true,
-      Component: NewUser,
-    },
-    {
       id: "invalid-chat",
       title: "Group not found",
       source: "Chat/InvalidChatScreen.tsx",
       plain: true,
       Component: InvalidChat,
-    },
-    {
-      id: "phone-request",
-      title: "Phone number request",
-      source: "User/RequestPhoneNumberPage.tsx",
-      plain: true,
-      Component: PhoneRequest,
     },
   ],
   drawers: [

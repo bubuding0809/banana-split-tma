@@ -1,4 +1,5 @@
 import { Composer, InlineKeyboard, Keyboard } from "grammy";
+import { sendWelcome } from "@dko/trpc";
 import { BotContext } from "../types.js";
 import { BotMessages } from "./messages.js";
 import { escapeMarkdownV2 } from "../utils/markdown.js";
@@ -91,124 +92,33 @@ userFeature.command("start", async (ctx, next) => {
     return;
   }
 
-  await ctx.replyWithChatAction("typing");
-
-  const loaderMessage = await ctx.reply(BotMessages.START_LOADER_MESSAGE, {
-    message_thread_id: ctx.message?.message_thread_id,
-  });
+  // Groups have their own answer, in group.ts.
+  if (ctx.chat.type !== "private") return next();
 
   const runStart = Date.now();
+  const fromApp = startArg === "register";
   // People can type anything after /start, so log only the value we know.
-  ctx.log.info(
-    { start_arg: startArg === "register" ? "register" : null },
-    "user.start.begin"
-  );
+  ctx.log.info({ start_arg: fromApp ? "register" : null }, "user.start.begin");
 
   try {
-    let exists = false;
-    try {
-      await ctx.trpc.user.getUser({ userId: ctx.from.id });
-      exists = true;
-    } catch (err: any) {
-      if (err?.code === "NOT_FOUND") {
-        exists = false;
-      } else {
-        throw err;
-      }
-    }
-
-    if (exists) {
-      // Before the answer, which sends them back to the app.
-      await noteStarted(ctx);
-      if (startArg === "register") {
-        await ctx.api.editMessageText(
-          ctx.chat.id,
-          loaderMessage.message_id,
-          BotMessages.START_MESSAGE_GROUP_REGISTER
-        );
-        ctx.log.info(
-          {
-            duration_ms: Date.now() - runStart,
-            outcome: "existing_register",
-          },
-          "user.start.end"
-        );
-        return;
-      }
-
-      const usageGuide = BotMessages.USAGE_GUIDE.replace("{bot_username}", () =>
-        escapeMarkdownV2(ctx.me.username)
-      );
-      const messageText = BotMessages.START_MESSAGE_EXISTING.replace(
-        "{first_name}",
-        () => escapeMarkdownV2(ctx.from!.first_name)
-      ).replace("{usage_guide}", () => usageGuide);
-
-      const deepLinkUrl = `https://t.me/${ctx.me.username}?startgroup=true`;
-      const keyboard = new InlineKeyboard().url("➕ Add to Group", deepLinkUrl);
-
-      await ctx.api.editMessageText(
-        ctx.chat.id,
-        loaderMessage.message_id,
-        messageText,
-        {
-          parse_mode: "MarkdownV2",
-          reply_markup: keyboard,
-        }
-      );
-      ctx.log.info(
-        { duration_ms: Date.now() - runStart, outcome: "existing" },
-        "user.start.end"
-      );
-      return;
-    }
-
-    await ctx.trpc.user.createUser({
+    await ctx.replyWithChatAction("typing");
+    // Before the answer, which can send them back to the app.
+    const { isFirst } = await ctx.trpc.user.start({
       userId: ctx.from.id,
-      firstName: ctx.from!.first_name,
+      firstName: ctx.from.first_name,
       lastName: ctx.from.last_name || null,
       userName: ctx.from.username || null,
-      phoneNumber: null,
-      // In a group it says nothing about private messages.
-      botCanMessage: ctx.chat.type === "private",
     });
-
-    if (startArg === "register") {
-      await ctx.api.editMessageText(
-        ctx.chat.id,
-        loaderMessage.message_id,
-        BotMessages.START_MESSAGE_GROUP_REGISTER
-      );
-      ctx.log.info(
-        { duration_ms: Date.now() - runStart, outcome: "created_register" },
-        "user.start.end"
-      );
-      return;
-    }
-
-    const usageGuide = BotMessages.USAGE_GUIDE.replace("{bot_username}", () =>
-      escapeMarkdownV2(ctx.me.username)
+    await sendWelcome(
+      { api: ctx.api, log: ctx.log, botUsername: ctx.me.username },
+      { id: ctx.from.id, firstName: ctx.from.first_name },
+      fromApp ? "fromApp" : isFirst ? "first" : "back"
     );
-    const messageText = BotMessages.START_MESSAGE_PRIVATE.replace(
-      "{first_name}",
-      () => escapeMarkdownV2(ctx.from!.first_name)
-    ).replace("{usage_guide}", () => usageGuide);
-
-    const deepLinkUrl = `https://t.me/${ctx.me.username}?startgroup=true`;
-    const keyboard = new InlineKeyboard().url("➕ Add to Group", deepLinkUrl);
-
-    await ctx.api.editMessageText(
-      ctx.chat.id,
-      loaderMessage.message_id,
-      messageText,
-      {
-        parse_mode: "MarkdownV2",
-        reply_markup: keyboard,
-      }
-    );
-
     ctx.log.info(
-      { duration_ms: Date.now() - runStart, outcome: "created" },
+      {
+        duration_ms: Date.now() - runStart,
+        outcome: isFirst ? "first" : "back",
+      },
       "user.start.end"
     );
   } catch (err) {
@@ -216,11 +126,7 @@ userFeature.command("start", async (ctx, next) => {
       { err, duration_ms: Date.now() - runStart },
       "user.start.failed"
     );
-    await ctx.api.editMessageText(
-      ctx.chat.id,
-      loaderMessage.message_id,
-      BotMessages.ERROR_USER_CHECK_FAILED
-    );
+    await ctx.reply(BotMessages.ERROR_USER_CHECK_FAILED);
   }
 });
 
@@ -444,7 +350,7 @@ userFeature.on("message:users_shared", async (ctx, next) => {
     sections.push(`❌ *Couldn't add* \\(unexpected error\\)\n${tree}`);
   }
 
-  // Swipe-back affordance — same pattern as START_MESSAGE_GROUP_REGISTER.
+  // Swipe-back affordance.
   // Keeps the user on their existing TMA instance, where our
   // visibilitychange listener auto-refreshes the members list.
   sections.push("◀︎ Return to the app by swiping back");

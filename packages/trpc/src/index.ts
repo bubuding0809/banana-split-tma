@@ -37,6 +37,7 @@ export type {
 } from "./services/broadcast.js";
 
 export { isRefused, noteBotCanMessage } from "./utils/botMessages.js";
+export { sendWelcome } from "./services/welcome.js";
 export { callForConnectedApp } from "./utils/callForConnectedApp.js";
 export {
   CLAUDE_NAME,

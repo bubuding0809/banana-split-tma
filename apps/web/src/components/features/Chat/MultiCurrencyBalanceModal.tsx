@@ -23,6 +23,7 @@ import { useLastValue } from "@/hooks/useLastValue";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import { useSettledRows } from "../Moments/useSettledRows";
+import AskForNumber from "./AskForNumber";
 import BalanceAmount from "./BalanceAmount";
 import type { CurrencyMap, MemberWithBalances } from "./ChatBalanceCell";
 import { BalanceRow } from "./ChatPageParts";
@@ -260,6 +261,16 @@ const MultiCurrencyBalanceModal = ({
             merchantName={member.firstName}
           />
         )}
+        {!isDebtor &&
+          memberData &&
+          !phoneNumber &&
+          member.balances.some(({ currency }) => currency === "SGD") && (
+            <AskForNumber
+              userId={member.id}
+              chatId={chatId}
+              firstName={member.firstName}
+            />
+          )}
 
         {shownBalance && (
           <SettleDebtDrawer
