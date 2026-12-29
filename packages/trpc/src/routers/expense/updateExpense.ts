@@ -19,6 +19,12 @@ import {
   sendExpenseUpdateBumpHandler,
   sendExpenseUpdateStandaloneHandler,
 } from "../telegram/editExpenseNotificationMessage.js";
+import {
+  afterReply,
+  findMessageId,
+  mayBeSending,
+  storeMessageId,
+} from "../../utils/afterReply.js";
 import type { Api } from "grammy";
 
 // Diff pre- vs post-update state to decide which fields the edited
@@ -513,7 +519,7 @@ export const updateExpenseHandler = async (
     // modified" error and avoids pinging participants for a net-zero
     // update.
     if (input.sendNotification && changedFields.length > 0) {
-      try {
+      const notify = async () => {
         const [payer, creator, participants] = await Promise.all([
           db.user.findUnique({
             where: { id: input.payerId },
@@ -580,9 +586,26 @@ export const updateExpenseHandler = async (
           }
 
           const wantsBump = existingExpense.chat.notifyOnExpenseUpdate;
+          const storeBump = (id: number) =>
+            storeMessageId(
+              () =>
+                db.expense.update({
+                  where: { id: input.expenseId },
+                  data: { telegramUpdateBumpMessageIds: { push: BigInt(id) } },
+                }),
+              teleBot,
+              Number(input.chatId),
+              id
+            );
+
+          // Without notifications there is no message to wait for.
+          const messageId = existingExpense.chat.notifyOnExpense
+            ? await findMessageId(db, existingExpense)
+            : existingExpense.telegramMessageId;
+          if (messageId === undefined) return;
 
           // If we have the original message ID, edit it instead of sending a new one
-          if (existingExpense.telegramMessageId) {
+          if (messageId) {
             try {
               // Edit the original expense message with updated details.
               // Always runs — keeps the bubble accurate even when the
@@ -592,7 +615,7 @@ export const updateExpenseHandler = async (
                   chatId: Number(input.chatId),
                   chatType: existingExpense.chat.type,
                   expenseId: input.expenseId,
-                  messageId: Number(existingExpense.telegramMessageId),
+                  messageId: Number(messageId),
                   payerId: Number(input.payerId),
                   payerName: payer.firstName,
                   expenseDescription: input.description,
@@ -617,7 +640,7 @@ export const updateExpenseHandler = async (
                 const bumpMessageId = await sendExpenseUpdateBumpHandler(
                   {
                     chatId: Number(input.chatId),
-                    replyToMessageId: Number(existingExpense.telegramMessageId),
+                    replyToMessageId: Number(messageId),
                     updaterUserId: Number(input.creatorId),
                     updaterName: creator.firstName,
                     threadId,
@@ -627,16 +650,7 @@ export const updateExpenseHandler = async (
                 );
 
                 // Store the bump message ID for future deletion
-                if (bumpMessageId) {
-                  await db.expense.update({
-                    where: { id: input.expenseId },
-                    data: {
-                      telegramUpdateBumpMessageIds: {
-                        push: BigInt(bumpMessageId),
-                      },
-                    },
-                  });
-                }
+                if (bumpMessageId) await storeBump(bumpMessageId);
               }
             } catch (editError) {
               // The original notification is gone — most commonly the
@@ -663,18 +677,10 @@ export const updateExpenseHandler = async (
                     log
                   )
                 : null;
-              await db.expense.update({
+              if (standaloneId) await storeBump(standaloneId);
+              await db.expense.updateMany({
                 where: { id: input.expenseId },
-                data: {
-                  telegramMessageId: null,
-                  ...(standaloneId
-                    ? {
-                        telegramUpdateBumpMessageIds: {
-                          push: BigInt(standaloneId),
-                        },
-                      }
-                    : {}),
-                },
+                data: { telegramMessageId: null },
               });
             }
           } else if (wantsBump) {
@@ -696,25 +702,18 @@ export const updateExpenseHandler = async (
               teleBot,
               log
             );
-            if (standaloneId) {
-              await db.expense.update({
-                where: { id: input.expenseId },
-                data: {
-                  telegramUpdateBumpMessageIds: {
-                    push: BigInt(standaloneId),
-                  },
-                },
-              });
-            }
+            if (standaloneId) await storeBump(standaloneId);
           }
         }
-      } catch (notificationError) {
-        // Log notification error but don't fail expense update
-        log.error(
-          { err: notificationError, expense_id: input.expenseId },
-          "telegram.expenseUpdateNotification.failed"
-        );
-      }
+      };
+      const sent = afterReply(
+        notify,
+        log.child({ expense_id: input.expenseId }),
+        "telegram.expenseUpdateNotification.failed"
+      );
+      // Waiting keeps quick edits in order. Not while the first message may
+      // be on its way, because it may also never come.
+      if (!mayBeSending(existingExpense)) await sent;
     }
 
     return {

@@ -5,6 +5,7 @@ import type { Api } from "grammy";
 import { type Logger } from "@repo/logger";
 import { Db, protectedProcedure, trpcLogger } from "../../trpc.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
+import { afterReply } from "../../utils/afterReply.js";
 
 export const inputSchema = z.object({
   settlementId: z.string(),
@@ -26,11 +27,9 @@ export const deleteSettlementHandler = async (
   log: Logger = trpcLogger
 ) => {
   try {
-    // Lookup settlement to enforce scope and grab the captured Telegram
-    // message ID so we can clean up the notification.
     const settlement = await db.settlement.findUnique({
       where: { id: input.settlementId },
-      select: { chatId: true, telegramMessageId: true },
+      select: { chatId: true },
     });
 
     if (!settlement) {
@@ -42,33 +41,25 @@ export const deleteSettlementHandler = async (
 
     await assertChatAccess(session, db, settlement.chatId);
 
-    // Best-effort: drop the Telegram notification first so its absence
-    // doesn't fail a successful DB delete. Reasons this can fail are
-    // expected (already deleted, >48h old, missing permission) and
-    // shouldn't block.
-    if (settlement.telegramMessageId) {
-      try {
-        await teleBot.deleteMessage(
-          Number(settlement.chatId),
-          Number(settlement.telegramMessageId)
-        );
-      } catch (telegramError) {
-        log.error(
-          {
-            err: telegramError,
-            message_id: settlement.telegramMessageId.toString(),
-            chat_id: settlement.chatId.toString(),
-          },
-          "telegram.settlementNotification.delete.failed"
-        );
-      }
-    }
-
-    await db.settlement.delete({
+    // The deleted row has the latest message id. A message still on its way
+    // finds the row gone and is removed by its sender.
+    const { chatId, telegramMessageId } = await db.settlement.delete({
       where: {
         id: input.settlementId,
       },
     });
+
+    // Can fail for expected reasons: already deleted, too old, no permission.
+    if (telegramMessageId) {
+      afterReply(
+        () => teleBot.deleteMessage(Number(chatId), Number(telegramMessageId)),
+        log.child({
+          message_id: telegramMessageId.toString(),
+          chat_id: chatId.toString(),
+        }),
+        "telegram.settlementNotification.delete.failed"
+      );
+    }
 
     return {
       success: true,

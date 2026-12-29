@@ -14,6 +14,7 @@ import {
 import { validateCurrency } from "../../utils/currencyApi.js";
 import { assertUsersInChat } from "../../utils/chatValidation.js";
 import { sendExpenseNotificationMessageHandler } from "../telegram/sendExpenseNotificationMessage.js";
+import { afterReply, storeMessageId } from "../../utils/afterReply.js";
 import type { Api } from "grammy";
 
 export const inputSchema = z.object({
@@ -367,7 +368,7 @@ export const createExpenseHandler = async (
 
     // Send notification if requested and teleBot is available
     if (input.sendNotification) {
-      try {
+      const notify = async () => {
         // Fetch creator, participant details, and chat type for notification
         const [payer, creator, participants, chatForNotification] =
           await Promise.all([
@@ -444,7 +445,7 @@ export const createExpenseHandler = async (
               expenseDescription: input.description,
               totalAmount: input.amount,
               participants: participantsWithAmounts,
-              currency: currency,
+              currency: expense.currency,
               expenseDate: input.date ?? new Date(),
               chatTimezone: chatForNotification?.timezone,
               categoryEmoji,
@@ -463,19 +464,20 @@ export const createExpenseHandler = async (
 
           // Store the message ID in the expense record for future edits
           if (messageId) {
-            await db.expense.update({
-              where: { id: expense.id },
-              data: { telegramMessageId: BigInt(messageId) },
-            });
+            await storeMessageId(
+              () =>
+                db.expense.update({
+                  where: { id: expense.id },
+                  data: { telegramMessageId: BigInt(messageId) },
+                }),
+              teleBot,
+              Number(input.chatId),
+              messageId
+            );
           }
         }
-      } catch (notificationError) {
-        // Log notification error but don't fail expense creation
-        log.error(
-          { err: notificationError },
-          "telegram.expenseNotification.failed"
-        );
-      }
+      };
+      afterReply(notify, log, "telegram.expenseNotification.failed");
     }
 
     return {

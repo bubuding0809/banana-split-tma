@@ -21,6 +21,7 @@ import { sign } from "@telegram-apps/init-data-node";
 import { PrismaClient, SplitMode } from "@dko/database";
 import type { AppRouter } from "@dko/trpc";
 import { startRecordingProxy } from "./recording-proxy.js";
+import { readJsonl, type RecordedEntry } from "./diff-recordings.js";
 import { makePng } from "./png.js";
 import { redactBotToken } from "../../api/_redact.js";
 
@@ -88,6 +89,33 @@ async function step<T>(
     console.error(`FAIL ${name}: ${String(err)}`);
     throw err;
   }
+}
+
+/** Waits for a Bot API call to show up in the recording. */
+async function recorded(
+  matches: (entry: RecordedEntry) => boolean
+): Promise<RecordedEntry> {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const found = readJsonl(logPath).find(matches);
+    if (found) return found;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error("the expected Bot API call was not made");
+}
+
+async function sentMessageId(text: string): Promise<number> {
+  const { response } = await recorded(
+    (e) => e.method === "sendMessage" && String(e.request.text).includes(text)
+  );
+  return (response as { result: { message_id: number } }).result.message_id;
+}
+
+async function messageIsDeleted(text: string): Promise<void> {
+  const messageId = await sentMessageId(text);
+  await recorded(
+    (e) => e.method === "deleteMessage" && e.request.message_id === messageId
+  );
 }
 
 async function waitForServer(timeoutMs: number): Promise<void> {
@@ -289,6 +317,60 @@ async function main(): Promise<void> {
       client.expense.deleteExpense.mutate({ expenseId: expense.id })
     );
     expenseId = undefined;
+
+    // These answer before Telegram does, so the next call can arrive while
+    // the message is still being sent.
+    await step("expense deleted while its message is sent", async () => {
+      const description = "UAT deleted while sending";
+      const { id } = await client.expense.createExpense.mutate({
+        ...expenseBase,
+        description,
+        amount: 1,
+      });
+      await client.expense.deleteExpense.mutate({ expenseId: id });
+      await messageIsDeleted(description);
+    });
+    await step("expense edited while its message is sent", async () => {
+      const description = "UAT edited while sending";
+      const { id } = await client.expense.createExpense.mutate({
+        ...expenseBase,
+        description,
+        amount: 1,
+      });
+      try {
+        await client.expense.updateExpense.mutate({
+          ...expenseBase,
+          expenseId: id,
+          description: "UAT edited",
+          amount: 2,
+        });
+        const messageId = await sentMessageId(description);
+        await recorded(
+          (e) =>
+            e.method === "editMessageText" && e.request.message_id === messageId
+        );
+      } finally {
+        await client.expense.deleteExpense.mutate({ expenseId: id });
+      }
+      await messageIsDeleted(description);
+    });
+    await step("payment deleted while its message is sent", async () => {
+      const description = "UAT payment";
+      const { id } = await client.settlement.createSettlement.mutate({
+        chatId,
+        senderId: otherId,
+        receiverId: runnerId,
+        amount: 1,
+        currency: "SGD",
+        description,
+        notificationKind: "payment",
+        sendNotification: true,
+        creditorName: "Runner",
+        debtorName: "Other",
+      });
+      await client.settlement.deleteSettlement.mutate({ settlementId: id });
+      await messageIsDeleted(description);
+    });
 
     const broadcast = await step(
       "POST /api/admin/broadcast (photo)",
