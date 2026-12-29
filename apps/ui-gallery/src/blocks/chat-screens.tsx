@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
   ApertureIcon,
   ArrowLeftRightIcon,
@@ -12,7 +12,6 @@ import {
   AvatarFallback,
   AvatarGroup,
 } from "@repo/ui/components/avatar";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Cell,
@@ -81,7 +80,7 @@ import {
 } from "./chat-store";
 import { TransactionList } from "./chat-transactions";
 import { CURRENCIES, GROUP, ME, person } from "./data";
-import { NativeButtons, type Params, useNav } from "./shell";
+import { useNav } from "./shell";
 
 const plain = (amount: number) =>
   new Intl.NumberFormat("en", {
@@ -606,48 +605,6 @@ const MessagePage = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-export const NewUser = () => {
-  const { show } = useSnackbar();
-  return (
-    <MessagePage>
-      <PageHeader>
-        <PageHeaderMedia>
-          <Sticker mood="✨" large />
-        </PageHeaderMedia>
-        <PageHeaderTitle size="sm">👋 You seem new here</PageHeaderTitle>
-        <PageHeaderDescription>
-          Get started by talking to the bot.
-        </PageHeaderDescription>
-      </PageHeader>
-      <ol className="text-callout mx-8 grid gap-4">
-        {[
-          "Click the button below to go to the bot",
-          "Tap “Start” to begin the registration process",
-          "Once done, come back here to continue",
-        ].map((step, index) => (
-          <li key={step} className="flex gap-3">
-            <Badge
-              variant="info"
-              aria-hidden
-              className="-my-0.5 size-6 font-semibold"
-            >
-              {index + 1}
-            </Badge>
-            {step}
-          </li>
-        ))}
-      </ol>
-      <NativeButtons>
-        <Button
-          onClick={() => show({ title: "This opens the bot in Telegram" })}
-        >
-          Let&apos;s go!
-        </Button>
-      </NativeButtons>
-    </MessagePage>
-  );
-};
-
 export const InvalidChat = () => (
   <MessagePage>
     <PageHeader>
@@ -662,76 +619,3 @@ export const InvalidChat = () => (
     </PageHeader>
   </MessagePage>
 );
-
-export const PhoneRequest = ({ params }: { params: Params }) => {
-  const { back } = useNav();
-  const { show } = useSnackbar();
-  const [waiting, setWaiting] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const supported = params.supported !== false;
-
-  const save = (message: string) => {
-    setWaiting("Updating your profile...");
-    timer.current = setTimeout(() => {
-      show({ title: message });
-      back();
-    }, 900);
-  };
-  const share = () => {
-    setWaiting("Requesting contact info...");
-    timer.current = setTimeout(() => save("Phone number shared"), 900);
-  };
-
-  if (waiting)
-    return (
-      <MessagePage>
-        <Spinner
-          className="text-muted-foreground size-9"
-          aria-label={waiting}
-        />
-        <p className="text-muted-foreground mt-3.5">{waiting}</p>
-      </MessagePage>
-    );
-  return (
-    <MessagePage>
-      <PageHeader>
-        <PageHeaderMedia>
-          <Sticker mood="✨" large />
-        </PageHeaderMedia>
-        <PageHeaderTitle size="sm">
-          {supported
-            ? "📱 Share Your Phone Number"
-            : "📱 Phone Number Optional"}
-        </PageHeaderTitle>
-        <PageHeaderDescription>
-          {supported ? "Share" : "We wanted"} your phone number so group members
-          can easily access your contact info for payments via PayNow, PayLah,
-          and more.
-        </PageHeaderDescription>
-        {!supported && (
-          <PageHeaderDescription className="mt-2">
-            Your version of Telegram doesn&apos;t support contact sharing.
-          </PageHeaderDescription>
-        )}
-      </PageHeader>
-      <NativeButtons>
-        <div className="grid gap-2.5">
-          {supported ? (
-            <>
-              <Button onClick={share}>Share Phone Number</Button>
-              <Button
-                variant="secondary"
-                onClick={() => save("Skipped for now")}
-              >
-                Skip for now
-              </Button>
-            </>
-          ) : (
-            <Button onClick={() => save("Skipped for now")}>Continue</Button>
-          )}
-        </div>
-      </NativeButtons>
-    </MessagePage>
-  );
-};

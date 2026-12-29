@@ -7,6 +7,7 @@ import { trpc } from "@utils/trpc";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
 import AddExpenseButton from "../Expense/AddExpenseButton";
+import PayNowRow from "../Onboarding/PayNowRow";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
 import WrappedLink from "../Wrapped/WrappedLink";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
@@ -25,6 +26,7 @@ const UserPage = () => {
     selectedTab,
     categoryFilters = [],
     openCounterpartyId,
+    addNumber,
   } = routeApi.useSearch();
   const tabNavigate = routeApi.useNavigate();
   const navigate = useNavigate();
@@ -215,6 +217,7 @@ const UserPage = () => {
           <SnapshotsLink chatId={userId} />
         </SectionContent>
       </Section>
+      {addNumber && <PayNowRow wasAsked />}
       <WrappedLink />
 
       <AddExpenseButton chatId={userId} selectedTab={addExpenseTab} />

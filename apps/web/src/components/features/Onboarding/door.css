@@ -1,0 +1,24 @@
+/* What changes on the poster fades. The rest never moves. */
+.wr .door-swap {
+  transition: opacity 0.24s ease-out;
+}
+.wr .door-swap[data-out] {
+  opacity: 0;
+  transition-duration: 0.13s;
+}
+.wr .door-face {
+  transition: opacity 0.28s ease-out;
+}
+.wr .door-face[data-out] {
+  opacity: 0;
+  transition-duration: 0.42s;
+}
+/* Fades are fine for people who do not want movement. */
+@media (prefers-reduced-motion: reduce) {
+  .wr .door-swap {
+    transition: opacity 0.24s ease-out !important;
+  }
+  .wr .door-face {
+    transition: opacity 0.28s ease-out !important;
+  }
+}

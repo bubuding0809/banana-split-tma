@@ -39,7 +39,7 @@ export const BotMessages = {
 \\- \`/stats\`: See your spending summary
 
 *Group Expenses:*
-1\\. *Add me to a group chat*: Click the "Add to group" button below or go to your group chat and add me as a member\\.
+1\\. *Add me to a group chat*: Go to your group chat and add me as a member\\.
 2\\. *Start the bot*: Use the \`/start@{bot_username}\` command in the group chat to kick things off\\.
 3\\. *Get your friends to join*: Have them open the mini\\-app in the group chat to split expenses\\.
 
@@ -50,35 +50,15 @@ export const BotMessages = {
 Here's a quick guide to get you started:
 {usage_guide}`,
 
-  START_MESSAGE_PRIVATE: `Welcome to Banana Splitz, {first_name}\\! 🎉
-
-Say goodbye to awkward bill\\-splitting and hello to hassle\\-free group expenses\\! 
-
-How to use me?
-{usage_guide}`,
-
   ERROR_INVALID_EXPENSE_FORMAT: `❌ *I didn't quite get that*
 
 If you're trying to record an expense, please use this format:
 \`15 USD Lunch\``,
 
-  START_MESSAGE_EXISTING: `Welcome back to Banana Splitz, {first_name}\\! 🌟 We're thrilled to see you again, here is how to use me\\.
-{usage_guide}`,
-
   START_MESSAGE_GROUP: `Let's split expenses together\\!
 
 *👇 Everyone, open the app to get started*
 `,
-
-  START_MESSAGE_GROUP_REGISTER: `🎉 You are all set!
-
-Learn more about me using /help
-
-or
-
-◀︎ Return to the app by swiping back`,
-
-  START_LOADER_MESSAGE: `⏳ Starting the bot...`,
 
   SUCCESS_OPERATION_CANCELLED: `Current operation cancelled.`,
   ERROR_USER_CHECK_FAILED: `⚠️ Something went wrong checking user, please try again.`,

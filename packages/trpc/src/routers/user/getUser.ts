@@ -16,6 +16,7 @@ export const outputSchema = z.object({
   phoneNumberRequested: z.boolean(),
   baseCurrency: z.string(),
   botCanMessage: z.boolean().nullable(),
+  welcomedAt: z.date().nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

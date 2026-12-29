@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { getLook, setLook } from "@repo/ui/lib/platform";
+import Gate from "@/components/features/Onboarding/Gate";
 import WrappedPage from "@/components/features/Wrapped/WrappedPage";
 
 export const Route = createFileRoute("/_tma/wrapped")({
@@ -14,5 +15,9 @@ function WrappedRoute() {
     setLook("ios");
     return () => setLook(look);
   }, []);
-  return <WrappedPage />;
+  return (
+    <Gate hasOwnColors>
+      <WrappedPage />
+    </Gate>
+  );
 }

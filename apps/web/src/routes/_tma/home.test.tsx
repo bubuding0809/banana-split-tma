@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeV1DeepLink } from "@dko/trpc/src/utils/deepLinkProtocol";
+import { ADD_NUMBER_PARAM } from "@dko/trpc/src/utils/counterpartyDeepLink";
 import { Route } from "./home";
 
 const launch = vi.hoisted(() => ({
@@ -15,8 +16,19 @@ vi.mock("@telegram-apps/sdk-react", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: object) => ({ options }),
-  Navigate: ({ to, params }: { to: string; params?: { chatId: string } }) => (
-    <p>{to.replace("$chatId", params?.chatId ?? "")}</p>
+  Navigate: ({
+    to,
+    params,
+    search,
+  }: {
+    to: string;
+    params?: { chatId: string };
+    search?: { addNumber?: boolean };
+  }) => (
+    <p>
+      {to.replace("$chatId", params?.chatId ?? "")}
+      {search?.addNumber && "?addNumber"}
+    </p>
   ),
 }));
 
@@ -36,6 +48,7 @@ describe("where a link opens the app", () => {
   it.each([
     ["no link", undefined, "/chat"],
     ["a personal link", encodeV1DeepLink(286n, "p"), "/chat"],
+    ["a friend who wants to pay", ADD_NUMBER_PARAM, "/chat?addNumber"],
     ["a group link", encodeV1DeepLink(-100n, "g"), "/chat/-100"],
     [
       "an old group link",

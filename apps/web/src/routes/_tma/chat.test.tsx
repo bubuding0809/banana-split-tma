@@ -1,66 +1,91 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentType } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Route } from "./chat";
 
-const query = vi.hoisted(() => ({ current: {} as object }));
-vi.mock("@telegram-apps/sdk-react", () => ({
-  initData: { user: {} },
-  openTelegramLink: vi.fn(),
-  useSignal: () => ({ id: 7 }),
+const mocks = vi.hoisted(() => ({
+  query: {} as object,
+  enter: vi.fn(),
+  refetch: vi.fn(),
 }));
+vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: object) => ({ options }),
   Outlet: () => <p>the app</p>,
 }));
-vi.mock("@/components/telegram/MessageScreen", () => ({
-  default: ({ title }: { title: string }) => <h1>{title}</h1>,
-}));
 vi.mock("@/hooks", () => ({ useStartParams: () => null }));
-vi.mock("@/hooks/useBottomButton", () => ({ useBottomButton: vi.fn() }));
-vi.mock("@/components/features/User/RequestPhoneNumberPage", () => ({
-  default: () => <p>phone</p>,
+vi.mock("@/components/features/Onboarding/Door", () => ({
+  default: ({ isNew }: { isNew: boolean }) => (
+    <p>{isNew ? "hello, new one" : "hello again"}</p>
+  ),
 }));
 vi.mock("@/utils/trpc", () => ({
   trpc: {
-    user: { getUser: { useQuery: () => query.current } },
+    user: {
+      getUser: {
+        useQuery: () => ({ ...mocks.query, refetch: mocks.refetch }),
+      },
+      enter: { useMutation: () => ({ mutateAsync: mocks.enter }) },
+    },
     chat: { getChat: { usePrefetchQuery: vi.fn() } },
   },
 }));
+beforeEach(() => {
+  mocks.enter.mockReset().mockResolvedValue({ canMessage: true });
+  mocks.refetch.mockReset();
+});
 afterEach(cleanup);
 
-const open = (current: object) => {
-  query.current = current;
+const open = (query: object) => {
+  mocks.query = query;
   const Layout = (Route as unknown as { options: { component: ComponentType } })
     .options.component;
   render(<Layout />);
 };
 const user = (data: object) => ({
   status: "success",
-  data: { phoneNumber: null, phoneNumberRequested: true, ...data },
+  data: { welcomedAt: new Date(), botCanMessage: true, ...data },
 });
 
 it("opens for people the bot can message", () => {
-  open(user({ botCanMessage: true }));
+  open(user({}));
   expect(screen.getByText("the app")).toBeTruthy();
-});
-
-it("sends somebody a group added to the bot first", () => {
-  open(user({ botCanMessage: false, phoneNumberRequested: false }));
-  expect(screen.getByText(/You seem new here/)).toBeTruthy();
-});
-
-it.each([false, null])("asks a returning person to start it: %s", (can) => {
-  open(user({ botCanMessage: can }));
-  expect(screen.getByText(/Say hi to the bot/)).toBeTruthy();
+  expect(mocks.enter).not.toHaveBeenCalled();
 });
 
 it("locks nobody out when the API does not say yet", () => {
-  open(user({}));
+  open(user({ welcomedAt: undefined, botCanMessage: undefined }));
   expect(screen.getByText("the app")).toBeTruthy();
 });
 
-it("still welcomes somebody who is not saved", () => {
+it("welcomes somebody who is not saved", async () => {
   open({ status: "error", error: { data: { code: "NOT_FOUND" } } });
-  expect(screen.getByText(/You seem new here/)).toBeTruthy();
+  expect(await screen.findByText("hello, new one")).toBeTruthy();
+});
+
+it.each([null, false, true])(
+  "welcomes somebody who only was added to a group: %s",
+  async (botCanMessage) => {
+    open(user({ welcomedAt: null, botCanMessage }));
+    expect(await screen.findByText("hello, new one")).toBeTruthy();
+    expect(screen.queryByText("the app")).toBeNull();
+  }
+);
+
+it("asks people who blocked the bot", async () => {
+  open(user({ botCanMessage: false }));
+  expect(await screen.findByText("hello again")).toBeTruthy();
+  expect(mocks.enter).not.toHaveBeenCalled();
+});
+
+it("finds out by itself about people who were here before", async () => {
+  open(user({ botCanMessage: null }));
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+  expect(mocks.enter).toHaveBeenCalledOnce();
+});
+
+it("asks them when the bot turns out not to reach them", async () => {
+  mocks.enter.mockResolvedValue({ canMessage: false });
+  open(user({ botCanMessage: null }));
+  expect(await screen.findByText("hello again")).toBeTruthy();
 });

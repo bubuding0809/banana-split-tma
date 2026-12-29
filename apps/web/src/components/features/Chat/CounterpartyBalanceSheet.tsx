@@ -21,8 +21,9 @@ import { useSnackbar } from "@repo/ui/components/snackbar";
 import { cn } from "@repo/ui/lib/utils";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import MemberAvatar from "@/components/ui/MemberAvatar";
-import { formatCurrencyWithCode } from "@/utils/financial";
+import { formatCurrencyWithCode, sumDecimals } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import AskForNumber from "./AskForNumber";
 import { balanceTone } from "./BalanceAmount";
 import type { CurrencyMap } from "./ChatBalanceCell";
 import { useSettledRows } from "../Moments/useSettledRows";
@@ -167,6 +168,13 @@ export function CounterpartyBalanceSheet({
     { enabled: open && youOwe }
   );
   const phoneNumber = youOwe ? user?.phoneNumber : undefined;
+  const owesInSgd =
+    youOwe &&
+    sumDecimals(
+      groups
+        .filter(({ currency }) => currency === "SGD")
+        .map(({ nativeNet }) => nativeNet)
+    ).lt(0);
 
   const settle = trpc.expenseShare.settleAllWithUser.useMutation({
     onSuccess: () => {
@@ -280,6 +288,9 @@ export function CounterpartyBalanceSheet({
             amount={total}
             merchantName={firstName}
           />
+        )}
+        {user && !phoneNumber && owesInSgd && (
+          <AskForNumber userId={userId} firstName={firstName} />
         )}
 
         <MoveDebtSheet

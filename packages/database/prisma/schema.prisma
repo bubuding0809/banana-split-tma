@@ -61,6 +61,8 @@ model User {
   /// Whether the bot can message them: they started it and did not block it.
   /// Null when not known yet. The app sends people to the bot until it is true.
   botCanMessage         Boolean?
+  /// When the bot said hello. Null: they are new, and see the welcome first.
+  welcomedAt            DateTime?
   baseCurrency          String              @default("SGD")
   chats                 Chat[]
   createdExpenses       Expense[]           @relation("Creator")
@@ -78,6 +80,8 @@ model User {
   createdChatCategories ChatCategory[]
   sentNudges            Nudge[]             @relation("NudgeSender")
   receivedNudges        Nudge[]             @relation("NudgeReceiver")
+  sentNumberAsks        NumberAsk[]         @relation("NumberAskSender")
+  receivedNumberAsks    NumberAsk[]         @relation("NumberAskReceiver")
   createdTransfers      DebtTransfer[]      @relation("TransferCreator")
   transferBatches       DebtTransferBatch[]
   debtorTransfers       DebtTransfer[]      @relation("TransferDebtor")
@@ -97,6 +101,19 @@ model Nudge {
   sentAt     DateTime @default(now())
 
   @@index([senderId, receiverId, sentAt])
+}
+
+/// Somebody wanted to pay, and had the bot ask for a PayNow number. One row per
+/// pair, because nobody is asked by the same friend twice.
+model NumberAsk {
+  sender     User     @relation("NumberAskSender", fields: [senderId], references: [id], onDelete: Cascade)
+  senderId   BigInt
+  receiver   User     @relation("NumberAskReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  receiverId BigInt
+  sentAt     DateTime @default(now())
+
+  @@id([senderId, receiverId])
+  @@index([receiverId, sentAt])
 }
 
 /// A person's year in numbers, for Banana Wrapped. Written by a batch, checked

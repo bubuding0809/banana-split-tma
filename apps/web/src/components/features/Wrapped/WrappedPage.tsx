@@ -2,7 +2,6 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   hapticFeedback,
   initData,
-  miniApp,
   openTelegramLink,
   themeParams,
   useSignal,
@@ -25,6 +24,7 @@ import LoadingScreen from "@/components/telegram/LoadingScreen";
 import MessageScreen from "@/components/telegram/MessageScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { cn } from "@/utils/cn";
+import { paintTelegram } from "@/utils/paintTelegram";
 import { trpc } from "@/utils/trpc";
 import { SNAPSHOT_TITLES } from "../Snapshot/SnapshotParts";
 import { useConnectClaude } from "../Settings/useConnectClaude";
@@ -33,17 +33,6 @@ import FeatureSheet from "./FeatureSheet";
 import SquareNotes from "./SquareNotes";
 import { saveOpened } from "./opened";
 import { useWrappedCounts } from "./useWrappedCounts";
-
-/** Telegram then draws the clock and its own buttons in a color that suits. */
-const paintTelegram = (color: `#${string}`) => {
-  if (
-    miniApp.setHeaderColor.isAvailable() &&
-    miniApp.setHeaderColor.supports.rgb()
-  )
-    miniApp.setHeaderColor(color);
-  miniApp.setBackgroundColor.ifAvailable(color);
-  miniApp.setBottomBarColor.ifAvailable(color);
-};
 
 /** Also in what the bot says about itself on Telegram. */
 const SUPPORT_CHAT = "https://t.me/BananaSplitzSupport";

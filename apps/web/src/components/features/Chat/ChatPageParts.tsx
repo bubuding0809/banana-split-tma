@@ -103,7 +103,10 @@ export const ProfileRow = ({
 }: ProfileProps & { description: string }) => (
   <Cell render={<button type="button" onClick={onClick} />}>
     <CellMedia variant="avatar-lg">
-      <ProfileAvatar name={name} photoUrl={photoUrl} size={52} />
+      {/* Banana can land here. See Onboarding/leave.ts */}
+      <span data-lands="picture">
+        <ProfileAvatar name={name} photoUrl={photoUrl} size={52} />
+      </span>
     </CellMedia>
     <CellContent>
       <CellTitle className="font-semibold">{name}</CellTitle>

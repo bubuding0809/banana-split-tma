@@ -18,9 +18,10 @@ export type CurrencyMap = Map<
   { code: string; name: string; flagEmoji: string }
 >;
 
-export type MemberWithBalances = NonNullable<
-  RouterOutputs["chat"]["getChat"]
->["members"][0] & { balances: CurrencyBalance[] };
+type Member = NonNullable<RouterOutputs["chat"]["getChat"]>["members"][0];
+export type MemberWithBalances = Omit<Member, "welcomedAt"> & {
+  balances: CurrencyBalance[];
+};
 
 interface BalanceEntryProps {
   balance: CurrencyBalance;
