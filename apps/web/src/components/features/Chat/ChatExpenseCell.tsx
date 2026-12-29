@@ -3,8 +3,10 @@ import { EmojiTile } from "@repo/ui/components/emoji-tile";
 import { useMemberName } from "@/hooks/useMemberName";
 import type { ExpenseTransaction } from "@/types/transaction.types";
 import { formatCurrencyWithCode } from "@/utils/financial";
+import { useExpenseSaveState } from "../Expense/pendingExpenses";
 import Swap from "../Moments/Swap";
 import { RelationAside } from "./ExpenseRowParts";
+import SaveBadge from "./SaveBadge";
 import TransactionRow, { type TransactionRowState } from "./TransactionRow";
 
 interface ChatExpenseCellProps extends TransactionRowState {
@@ -26,18 +28,24 @@ const ChatExpenseCell = ({
   const payer = useMemberName(expense.chatId, expense.payerId);
   const oldPayer = useMemberName(expense.chatId, (before ?? expense).payerId);
 
+  const saveState = useExpenseSaveState(expense.id);
+
   return (
     <TransactionRow
       {...row}
+      saveState={saveState}
       transaction={expense}
       loading={payer.loading}
       recurring={expense.recurringTemplate?.status === "ACTIVE"}
       media={
-        <EmojiTile>
-          <Swap from={before && oldEmoji} strike={false}>
-            {categoryEmoji ?? "❓"}
-          </Swap>
-        </EmojiTile>
+        <span className="relative">
+          <EmojiTile>
+            <Swap from={before && oldEmoji} strike={false}>
+              {categoryEmoji ?? "❓"}
+            </Swap>
+          </EmojiTile>
+          <SaveBadge state={saveState} />
+        </span>
       }
       title={<Swap from={before?.description}>{expense.description}</Swap>}
       description={

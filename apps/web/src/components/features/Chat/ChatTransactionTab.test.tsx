@@ -233,16 +233,19 @@ describe("ChatTransactionTab", () => {
     await waitFor(() =>
       expect(mocks.deleteExpense).toHaveBeenCalledWith({ expenseId: "ramen" })
     );
-    // Thrown off the list before the server answers, and cannot be tapped.
+    // Stays in the list until the server answers, and says that it is busy.
     const row = document.querySelector('[data-transaction-id="ramen"]')!;
-    expect(row.className).toContain("animate-toss");
-    expect(row.hasAttribute("inert")).toBe(true);
+    expect(row.className).not.toContain("animate-toss");
+    expect(screen.getByLabelText("Saving")).toBeTruthy();
     expect(lastSearch().selectedExpense).toBeUndefined();
     const balances = "chat.getDebtorsMultiCurrency";
     expect(mocks.invalidate).not.toHaveBeenCalledWith(balances);
 
     answer();
     expect(await screen.findByText("Expense deleted")).toBeTruthy();
+    // Thrown off the list, and cannot be tapped.
+    expect(row.className).toContain("animate-toss");
+    expect(row.hasAttribute("inert")).toBe(true);
     expect(mocks.invalidate).toHaveBeenCalledWith(balances);
     const refreshed = "expense.getAllExpensesByChat";
     expect(mocks.invalidate).not.toHaveBeenCalledWith(refreshed);

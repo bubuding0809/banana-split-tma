@@ -1,12 +1,17 @@
 import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { TRPCClientError } from "@trpc/client";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import type { ExpenseTransaction } from "@/types/transaction.types";
 import { saveFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import { useInvalidateChatBalances } from "../Chat/TransactionDetailsParts";
 import { setRowMoment, tossRow } from "../Moments/rowMoment";
-import { setPendingExpense, withExpense } from "./pendingExpenses";
+import {
+  confirmPendingExpense,
+  setPendingExpense,
+  withExpense,
+} from "./pendingExpenses";
 import { splitShares } from "./splitShares";
 import type { toExpenseInput } from "./toExpenseInput";
 
@@ -16,6 +21,31 @@ type ExpenseInput = ReturnType<typeof toExpenseInput> & { threadId?: number };
 export const addExpenseDraftKey = (chatId: number, retry?: string) =>
   ["add-expense", chatId, retry].filter(Boolean).join(":");
 export const editExpenseDraftKey = (id: string) => `edit-expense:${id}`;
+
+/** Far longer than a save takes, and as long as anyone wants to wait. */
+export const SAVE_TIMEOUT_MS = 10_000;
+const NO_CONNECTION = "No connection. Check your internet and try again.";
+
+/** A lost connection can leave a request without an answer for minutes. */
+const inTime = async <T>(save: Promise<T>) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(NO_CONNECTION)), SAVE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([save, timeout]);
+  } catch (error) {
+    // Only an answer from the server has data.
+    if (error instanceof TRPCClientError && !error.data)
+      throw new Error(NO_CONNECTION, { cause: error });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// By default a save without a connection waits for one, and says nothing.
+const saveOptions = { networkMode: "always" } as const;
 
 const toRow = (
   id: string,
@@ -61,9 +91,9 @@ export const useSaveExpense = (chatId: number) => {
   const invalidateBalances = useInvalidateChatBalances(chatId);
   const navigate = useNavigate();
   const { show } = useSnackbar();
-  const createExpense = trpc.expense.createExpense.useMutation();
-  const updateExpense = trpc.expense.updateExpense.useMutation();
-  const deleteExpense = trpc.expense.deleteExpense.useMutation();
+  const createExpense = trpc.expense.createExpense.useMutation(saveOptions);
+  const updateExpense = trpc.expense.updateExpense.useMutation(saveOptions);
+  const deleteExpense = trpc.expense.deleteExpense.useMutation(saveOptions);
 
   /** Moves a change from on top of the list into it. */
   const keep = async (id: string, row: ExpenseTransaction | null) => {
@@ -74,7 +104,8 @@ export const useSaveExpense = (chatId: number) => {
       (all: ExpenseTransaction[] | undefined) =>
         all && withExpense(all, id, row)
     );
-    setPendingExpense(id, undefined);
+    if (row) confirmPendingExpense(id);
+    else setPendingExpense(id, undefined);
     void getAllExpensesByChat.invalidate({ chatId });
     void getExpenseByChat.invalidate({ chatId });
     // Not only out of date: the edit form would start from the old values.
@@ -104,17 +135,32 @@ export const useSaveExpense = (chatId: number) => {
     });
   };
 
-  /** `values` is what the form had, to open it with again if this fails. */
-  const create = async (input: ExpenseInput, values: unknown) => {
-    // The same ID before and after saving, so that its row stays the same.
-    const id = crypto.randomUUID();
+  /**
+   * `values` is what the form had, to open it with again if this fails. The ID
+   * is the same before and after saving, so that its row stays the same, and
+   * the same when trying again, so that it cannot be saved twice.
+   */
+  const create = async (
+    input: ExpenseInput,
+    values: unknown,
+    id: string = crypto.randomUUID()
+  ) => {
     const row = toRow(id, input);
     setPendingExpense(id, { chatId, row });
     setRowMoment({ id, kind: "new" });
     try {
-      await createExpense.mutateAsync({ ...input, id });
+      await inTime(createExpense.mutateAsync({ ...input, id }));
     } catch (error) {
       takeBack(id);
+      if (error instanceof TRPCClientError && error.data?.code === "CONFLICT") {
+        // The first try did arrive. Only its answer got lost.
+        invalidateBalances();
+        show({
+          title: "This expense was already saved",
+          description: "Open it in the list to change it.",
+        });
+        return;
+      }
       saveFormDraft(addExpenseDraftKey(chatId, id), values);
       sayFailed("Could not save the expense", error, () =>
         navigate({
@@ -139,7 +185,7 @@ export const useSaveExpense = (chatId: number) => {
     setPendingExpense(id, { chatId, row });
     setRowMoment({ id, kind: "edited", before });
     try {
-      await updateExpense.mutateAsync({ ...input, expenseId: id });
+      await inTime(updateExpense.mutateAsync({ ...input, expenseId: id }));
     } catch (error) {
       takeBack(id);
       saveFormDraft(editExpenseDraftKey(id), values);
@@ -160,21 +206,15 @@ export const useSaveExpense = (chatId: number) => {
   const remove = async (expense: ExpenseTransaction) => {
     const { id } = expense;
     setPendingExpense(id, { chatId, row: expense });
-    let failed = false;
-    const tossed = tossRow(id).then(() => {
-      // Closes the gap, also when the server takes longer.
-      if (!failed) setPendingExpense(id, { chatId, row: null });
-    });
     try {
-      await deleteExpense.mutateAsync({ expenseId: id });
+      await inTime(deleteExpense.mutateAsync({ expenseId: id }));
     } catch (error) {
-      failed = true;
       takeBack(id);
       throw error;
     }
     invalidateBalances();
-    // The row may still be flying off the list.
-    void tossed.then(() => keep(id, null));
+    // Only leaves the list once it is really gone.
+    void tossRow(id).then(() => keep(id, null));
   };
 
   return { create, update, remove };

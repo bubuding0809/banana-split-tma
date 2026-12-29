@@ -492,6 +492,21 @@ export const createExpenseHandler = async (
       throw error;
     }
 
+    // Sent again, because the answer to the first time got lost.
+    if (
+      input.id &&
+      !input.recurringTemplateId &&
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "This expense was already saved",
+        cause: error,
+      });
+    }
+
     // Preserve the underlying error message so callers can branch on it.
     // The recurring-expense webhook in particular checks `/unique/i` to
     // turn Prisma P2002 into a `{skipped:"duplicate"}` 200 response —

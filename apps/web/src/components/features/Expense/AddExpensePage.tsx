@@ -61,7 +61,7 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         leave({ selectedTab: "transaction", selectedCurrency: value.currency });
       };
       if (recurrence.preset === "NONE") {
-        void create(expense, value);
+        void create(expense, value, retry);
         finish();
         return;
       }

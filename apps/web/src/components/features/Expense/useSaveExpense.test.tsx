@@ -1,17 +1,25 @@
 import {
+  onlineManager,
   QueryClient,
   QueryClientProvider,
   useMutation,
   useQuery,
 } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { TRPCClientError } from "@trpc/client";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { closingBehavior } from "@/test/telegramSdk";
 import type { ExpenseTransaction } from "@/types/transaction.types";
 import { setRowMoment, TOSS_MS, useRowMoment } from "../Moments/rowMoment";
-import { useChatExpenses, useIsExpenseSaving } from "./pendingExpenses";
-import { useSaveExpense } from "./useSaveExpense";
+import {
+  MIN_SAVING_MS,
+  SAVED_MS,
+  useChatExpenses,
+  useExpenseSaveState,
+  useIsExpenseSaving,
+} from "./pendingExpenses";
+import { SAVE_TIMEOUT_MS, useSaveExpense } from "./useSaveExpense";
 
 const mocks = vi.hoisted(() => ({
   show: vi.fn(),
@@ -49,7 +57,7 @@ vi.mock("@/utils/trpc", () => {
     };
   };
   const mutation = (mutationFn: (input: unknown) => Promise<unknown>) => ({
-    useMutation: () => useMutation({ mutationFn }),
+    useMutation: (options?: object) => useMutation({ ...options, mutationFn }),
   });
   const utils = {
     expense: {
@@ -112,6 +120,7 @@ const open = async () => {
       names: useChatExpenses(CHAT).expenses?.map((e) => e.description),
       others: useChatExpenses(-2).expenses?.map((e) => e.description),
       saving: useIsExpenseSaving("ramen"),
+      state: useExpenseSaveState("ramen"),
       moment: useRowMoment(),
     }),
     { wrapper }
@@ -132,6 +141,7 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
   sessionStorage.clear();
+  onlineManager.setOnline(true);
   setRowMoment(undefined);
 });
 
@@ -199,19 +209,25 @@ it("shows an edit at once, and what it was before", async () => {
   expect(list.current).toMatchObject({ names: ["Ramen"], saving: false });
 });
 
-it("takes a deleted expense out after its row is off the screen", async () => {
-  mocks.remove.mockResolvedValue({});
+it("only lets a deleted expense go once the server says so", async () => {
+  const answer = later();
+  mocks.remove.mockReturnValue(answer.promise);
   const { list, save } = await open();
   vi.useFakeTimers();
   mocks.list.mockResolvedValue([]);
-  await act(() => save.remove(ramen as unknown as ExpenseTransaction));
-  expect(list.current.names).toEqual(["Ramen"]);
+  act(() => void save.remove(ramen as unknown as ExpenseTransaction));
+  await act(() => vi.advanceTimersByTimeAsync(TOSS_MS));
+  expect(list.current).toMatchObject({ names: ["Ramen"], state: "saving" });
+  expect(list.current.moment).toBeUndefined();
+
+  await act(async () => answer.resolve());
+  expect(list.current.moment?.kind).toBe("deleted");
   expect(mocks.invalidateBalances).toHaveBeenCalled();
   await act(() => vi.advanceTimersByTimeAsync(TOSS_MS));
-  expect(list.current.names).toEqual([]);
+  expect(list.current).toMatchObject({ names: [], state: undefined });
 });
 
-it("puts a deleted expense back when deleting fails", async () => {
+it("leaves an expense in the list when deleting fails", async () => {
   mocks.remove.mockRejectedValue(new Error("Server is down"));
   const { list, save } = await open();
   await act(() =>
@@ -219,37 +235,77 @@ it("puts a deleted expense back when deleting fails", async () => {
       "Server is down"
     )
   );
-  expect(list.current).toMatchObject({ names: ["Ramen"], saving: false });
+  expect(list.current).toMatchObject({
+    names: ["Ramen"],
+    saving: false,
+    state: undefined,
+  });
   expect(list.current.moment).toBeUndefined();
 });
 
-it("closes the gap of a deleted row while the server is still busy", async () => {
-  const answer = later();
-  mocks.remove.mockReturnValue(answer.promise);
+it("says that it is saving, then for a moment that it is saved", async () => {
+  mocks.update.mockResolvedValue({});
   const { list, save } = await open();
   vi.useFakeTimers();
-  let removing: Promise<unknown> = Promise.resolve();
-  act(() => {
-    removing = save.remove(ramen as unknown as ExpenseTransaction);
-  });
-  await act(() => vi.advanceTimersByTimeAsync(TOSS_MS));
-  expect(list.current.names).toEqual([]);
-  await act(async () => {
-    answer.reject(new Error("Server is down"));
-    await expect(removing).rejects.toThrow("Server is down");
-  });
+  await act(() => save.update("ramen", input, {}));
+  // Can be changed again, while the row still shows the end of the save.
+  expect(list.current).toMatchObject({ saving: false, state: "saving" });
+  await act(() => vi.advanceTimersByTimeAsync(MIN_SAVING_MS));
+  expect(list.current.state).toBe("saved");
+  await act(() => vi.advanceTimersByTimeAsync(SAVED_MS));
+  expect(list.current.state).toBeUndefined();
+});
+
+it("does not call a second save done because of the first", async () => {
+  mocks.update.mockResolvedValueOnce({});
+  const { list, save } = await open();
+  vi.useFakeTimers();
+  await act(() => save.update("ramen", input, {}));
+  const second = later();
+  mocks.update.mockReturnValue(second.promise);
+  act(() => void save.update("ramen", input, {}));
+  await act(() => vi.advanceTimersByTimeAsync(MIN_SAVING_MS + SAVED_MS));
+  expect(list.current).toMatchObject({ saving: true, state: "saving" });
+  await act(async () => second.reject(new Error("Server is down")));
+  expect(list.current).toMatchObject({ saving: false, state: undefined });
+});
+
+it("fails right away without a connection", async () => {
+  mocks.update.mockRejectedValue(new TRPCClientError("Load failed"));
+  const { list, save } = await open();
+  onlineManager.setOnline(false);
+  await act(() => save.update("ramen", input, {}));
+  expect(list.current).toMatchObject({ names: ["Ramen"], state: undefined });
+  expect(mocks.show).toHaveBeenCalledWith(
+    expect.objectContaining({
+      description: expect.stringContaining("No connection"),
+    })
+  );
+});
+
+it("stops waiting for an answer that does not come", async () => {
+  mocks.create.mockReturnValue(later().promise);
+  const { list, save } = await open();
+  vi.useFakeTimers();
+  act(() => void save.create(input, {}));
+  await act(() => vi.advanceTimersByTimeAsync(SAVE_TIMEOUT_MS - 1));
+  expect(list.current.names).toEqual(["Sushi", "Ramen"]);
+  await act(() => vi.advanceTimersByTimeAsync(1));
   expect(list.current.names).toEqual(["Ramen"]);
 });
 
-it("keeps a row that is back before it was off the screen", async () => {
-  mocks.remove.mockRejectedValue(new Error("Server is down"));
-  const { list, save } = await open();
-  vi.useFakeTimers();
-  await act(() =>
-    expect(
-      save.remove(ramen as unknown as ExpenseTransaction)
-    ).rejects.toThrow()
+it("tries again under the same ID, which may have been saved", async () => {
+  mocks.create.mockRejectedValue(
+    TRPCClientError.from({
+      error: { message: "Taken", code: -32009, data: { code: "CONFLICT" } },
+    })
   );
-  await act(() => vi.advanceTimersByTimeAsync(TOSS_MS));
-  expect(list.current).toMatchObject({ names: ["Ramen"], saving: false });
+  const { save } = await open();
+  await act(() => save.create(input, {}, "first-try"));
+  expect(mocks.create.mock.calls[0]![0]).toMatchObject({ id: "first-try" });
+  expect(mocks.invalidateBalances).toHaveBeenCalled();
+  expect(mocks.show).toHaveBeenCalledOnce();
+  expect(mocks.show).toHaveBeenCalledWith(
+    expect.objectContaining({ title: "This expense was already saved" })
+  );
 });
