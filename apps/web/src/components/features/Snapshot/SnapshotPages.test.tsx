@@ -12,10 +12,13 @@ import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { router } from "@/test/routerMock";
 import { backButton, mainButton, secondaryButton } from "@/test/telegramSdk";
 import { trpcMock } from "@/test/trpcMock";
+import { saveFormDraft } from "@/utils/formDraft";
 import CreateSnapshotPage from "./CreateSnapshotPage";
 import EditSnapshotPage from "./EditSnapshotPage";
+import { setPendingSnapshot } from "./pendingSnapshots";
 import { SnapshotFullPage } from "./SnapshotFullPage";
 import SnapshotPage from "./SnapshotPage";
+import { addSnapshotDraftKey } from "./useSaveSnapshot";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
@@ -83,6 +86,8 @@ describe("snapshot pages", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    // A deleted one is still on its way off the list.
+    setPendingSnapshot("s1", undefined);
     trpcMock.reset();
     for (const button of [mainButton, secondaryButton, backButton])
       button.reset();
@@ -104,12 +109,15 @@ describe("snapshot pages", () => {
     await tapMain();
     await waitFor(() => expect(router.leave).toHaveBeenCalled());
     expect(create).toHaveBeenCalledWith({
+      id: expect.any(String),
       creatorId: 1,
       chatId: -100,
       title: "Trip",
       expenseIds: ["Taxi"],
     });
-    expect(trpcMock.invalidated).toContain("snapshot.getByChat");
+    await waitFor(() =>
+      expect(trpcMock.invalidated).toContain("snapshot.getByChat")
+    );
   });
 
   it("names itself after its dates when nobody does", async () => {
@@ -154,22 +162,22 @@ describe("snapshot pages", () => {
     expect(screen.getByText("0 of 3")).toBeDefined();
   });
 
-  it("keeps the form when saving fails", async () => {
-    trpcMock.mutations["snapshot.create"] = () => {
-      throw new Error("offline");
-    };
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    show(<CreateSnapshotPage chatId={-100} />);
-    fireEvent.change(screen.getByRole("textbox"), {
-      target: { value: "Trip" },
+  it("opens again with what could not be saved, under the same ID", async () => {
+    const create = trpcMock.onMutation("snapshot.create", { id: "s2" });
+    saveFormDraft(addSnapshotDraftKey(-100, "s2"), {
+      title: "Bali",
+      expenseIds: ["Taxi"],
     });
-    tick("Taxi");
+    show(<CreateSnapshotPage chatId={-100} retry="s2" />);
+    expect(screen.getByText("1 of 3")).toBeDefined();
     await tapMain();
-    expect(
-      await screen.findByText("Could not take the snapshot")
-    ).toBeDefined();
-    expect(router.leave).not.toHaveBeenCalled();
-    expect(mainButton.params.isEnabled).toBe(true);
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "s2",
+        title: "Bali",
+        expenseIds: ["Taxi"],
+      })
+    );
   });
 
   it("keeps edits when the snapshot loads again", async () => {

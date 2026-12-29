@@ -12,17 +12,14 @@ import {
 } from "@repo/ui/components/cell";
 import { IconTile } from "@repo/ui/components/icon-tile";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { trpc } from "@/utils/trpc";
+import { useChatSnapshots } from "./pendingSnapshots";
 
 interface SnapshotsLinkProps {
   chatId: number;
 }
 
 const SnapshotsLink = ({ chatId }: SnapshotsLinkProps) => {
-  const { data: snapShots, status: snapShotsStatus } =
-    trpc.snapshot.getByChat.useQuery({
-      chatId,
-    });
+  const { snapshots, isPending } = useChatSnapshots(chatId);
 
   return (
     <Cell
@@ -45,11 +42,7 @@ const SnapshotsLink = ({ chatId }: SnapshotsLinkProps) => {
         <CellCaption>See what you have spent</CellCaption>
       </CellContent>
       <CellAction>
-        {snapShotsStatus === "pending" ? (
-          <Skeleton className="w-5" />
-        ) : (
-          (snapShots?.length ?? 0)
-        )}
+        {isPending ? <Skeleton className="w-5" /> : (snapshots?.length ?? 0)}
       </CellAction>
       <CellChevron />
     </Cell>

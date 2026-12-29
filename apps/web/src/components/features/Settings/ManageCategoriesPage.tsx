@@ -25,7 +25,13 @@ import {
 import { CATEGORY_TITLES } from "@/components/features/Category";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
-import { trpc } from "@/utils/trpc";
+import {
+  type CategoryItem,
+  useCategories,
+} from "../Category/pendingCategories";
+import { useIsSaving, useSaveState } from "../Saving/pendingChanges";
+import SaveBadge from "../Saving/SaveBadge";
+import { savingRow } from "../Saving/savingRow";
 
 const PREVIEW_ROWS = 2;
 const PREVIEW_COLS = 4;
@@ -33,7 +39,7 @@ const PREVIEW_COUNT = PREVIEW_ROWS * PREVIEW_COLS;
 
 export default function ManageCategoriesPage({ chatId }: { chatId: number }) {
   const navigate = useNavigate();
-  const { data, isPending } = trpc.category.listByChat.useQuery({ chatId });
+  const { data, isPending } = useCategories(chatId);
 
   useBackButton(() => {
     navigate({
@@ -147,27 +153,7 @@ export default function ManageCategoriesPage({ chatId }: { chatId: number }) {
             </Cell>
           ) : (
             custom.map((c) => (
-              <Cell
-                key={c.id}
-                render={
-                  <Link
-                    to="/chat/$chatId/settings/categories/$categoryId"
-                    params={{
-                      chatId: String(chatId),
-                      categoryId: c.id.replace(/^chat:/, ""),
-                    }}
-                    search={{ title: CATEGORY_TITLES.edit }}
-                  />
-                }
-              >
-                <CellMedia aria-hidden variant="emoji">
-                  {c.emoji}
-                </CellMedia>
-                <CellContent>
-                  <CellTitle>{c.title}</CellTitle>
-                </CellContent>
-                <CellChevron />
-              </Cell>
+              <CustomCategoryRow key={c.id} chatId={chatId} category={c} />
             ))
           )}
         </SectionContent>
@@ -193,6 +179,44 @@ export default function ManageCategoriesPage({ chatId }: { chatId: number }) {
         </SectionContent>
       </Section>
     </TelegramScreen>
+  );
+}
+
+function CustomCategoryRow({
+  chatId,
+  category,
+}: {
+  chatId: number;
+  category: CategoryItem;
+}) {
+  const saveState = useSaveState(category.id);
+  const saving = useIsSaving(category.id);
+  return (
+    <Cell
+      className={savingRow(saveState)}
+      render={
+        <Link
+          to="/chat/$chatId/settings/categories/$categoryId"
+          params={{
+            chatId: String(chatId),
+            categoryId: category.id.replace(/^chat:/, ""),
+          }}
+          search={{ title: CATEGORY_TITLES.edit }}
+          disabled={saving}
+        />
+      }
+    >
+      <CellMedia variant="emoji">
+        <span className="relative">
+          <span aria-hidden>{category.emoji}</span>
+          <SaveBadge state={saveState} className="-bottom-1 -right-1" />
+        </span>
+      </CellMedia>
+      <CellContent>
+        <CellTitle>{category.title}</CellTitle>
+      </CellContent>
+      <CellChevron />
+    </Cell>
   );
 }
 

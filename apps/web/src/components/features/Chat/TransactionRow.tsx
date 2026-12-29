@@ -10,7 +10,8 @@ import {
 } from "@repo/ui/components/cell";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
-import type { SaveState } from "../Expense/pendingExpenses";
+import type { SaveState } from "../Saving/pendingChanges";
+import { savingRow } from "../Saving/savingRow";
 import { RowDate, RowDetails } from "./ExpenseRowParts";
 
 /** What the list passes to every kind of row. */
@@ -66,10 +67,7 @@ const TransactionRow = ({
     className={cn(
       "py-3 transition-colors duration-300",
       flash && "bg-primary/25",
-      // The picture stays clear, because it says that it is saving.
-      saveState && "*:transition-opacity *:duration-300",
-      saveState === "saving" && "*:not-data-[slot=cell-media]:opacity-50",
-      saveState === "saved" && "animate-settle"
+      savingRow(saveState)
     )}
     render={
       <button

@@ -1,12 +1,13 @@
 import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { TRPCClientError } from "@trpc/client";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import type { ExpenseTransaction } from "@/types/transaction.types";
 import { saveFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import { useInvalidateChatBalances } from "../Chat/TransactionDetailsParts";
 import { setRowMoment, tossRow } from "../Moments/rowMoment";
+import { inTime, isAlreadySaved, saveOptions } from "../Saving/saveInTime";
+import { useSayFailed } from "../Saving/useSayFailed";
 import {
   confirmPendingExpense,
   setPendingExpense,
@@ -21,31 +22,6 @@ type ExpenseInput = ReturnType<typeof toExpenseInput> & { threadId?: number };
 export const addExpenseDraftKey = (chatId: number, retry?: string) =>
   ["add-expense", chatId, retry].filter(Boolean).join(":");
 export const editExpenseDraftKey = (id: string) => `edit-expense:${id}`;
-
-/** Far longer than a save takes, and as long as anyone wants to wait. */
-export const SAVE_TIMEOUT_MS = 10_000;
-const NO_CONNECTION = "No connection. Check your internet and try again.";
-
-/** A lost connection can leave a request without an answer for minutes. */
-const inTime = async <T>(save: Promise<T>) => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(NO_CONNECTION)), SAVE_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([save, timeout]);
-  } catch (error) {
-    // Only an answer from the server has data.
-    if (error instanceof TRPCClientError && !error.data)
-      throw new Error(NO_CONNECTION, { cause: error });
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-// By default a save without a connection waits for one, and says nothing.
-const saveOptions = { networkMode: "always" } as const;
 
 const toRow = (
   id: string,
@@ -91,6 +67,7 @@ export const useSaveExpense = (chatId: number) => {
   const invalidateBalances = useInvalidateChatBalances(chatId);
   const navigate = useNavigate();
   const { show } = useSnackbar();
+  const sayFailed = useSayFailed();
   const createExpense = trpc.expense.createExpense.useMutation(saveOptions);
   const updateExpense = trpc.expense.updateExpense.useMutation(saveOptions);
   const deleteExpense = trpc.expense.deleteExpense.useMutation(saveOptions);
@@ -116,23 +93,8 @@ export const useSaveExpense = (chatId: number) => {
   const takeBack = (id: string) => {
     setPendingExpense(id, undefined);
     setRowMoment(undefined);
-    hapticFeedback.notificationOccurred.ifAvailable("error");
     // It may have been saved after all, when only the answer got lost.
     void getAllExpensesByChat.invalidate({ chatId });
-  };
-
-  const sayFailed = (title: string, error: unknown, openForm: () => void) => {
-    console.error(title, error);
-    show({
-      title,
-      description: error instanceof Error ? error.message : undefined,
-      action: {
-        label: "Open",
-        onClick: openForm,
-      },
-      // The only way back to what they typed.
-      timeout: 0,
-    });
   };
 
   /**
@@ -152,8 +114,7 @@ export const useSaveExpense = (chatId: number) => {
       await inTime(createExpense.mutateAsync({ ...input, id }));
     } catch (error) {
       takeBack(id);
-      if (error instanceof TRPCClientError && error.data?.code === "CONFLICT") {
-        // The first try did arrive. Only its answer got lost.
+      if (isAlreadySaved(error)) {
         invalidateBalances();
         show({
           title: "This expense was already saved",

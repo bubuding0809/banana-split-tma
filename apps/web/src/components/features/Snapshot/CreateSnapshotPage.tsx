@@ -1,28 +1,25 @@
-import { initData, useSignal } from "@telegram-apps/sdk-react";
-import { trpc } from "@/utils/trpc";
-import { setRowMoment } from "../Moments/rowMoment";
-import SnapshotForm from "./SnapshotForm";
+import { useFailedDraft } from "../Saving/useFailedDraft";
+import SnapshotForm, { type SnapshotValues } from "./SnapshotForm";
+import { addSnapshotDraftKey, useSaveSnapshot } from "./useSaveSnapshot";
 
-const CreateSnapshotPage = ({ chatId }: { chatId: number }) => {
-  const userId = useSignal(initData.user)?.id ?? 0;
-  const utils = trpc.useUtils();
-  const createSnapshot = trpc.snapshot.create.useMutation({
-    onSuccess: ({ id }) => {
-      // The list shows it developing.
-      setRowMoment({ kind: "new", id });
-      void utils.snapshot.getByChat.invalidate({ chatId });
-    },
-  });
+interface CreateSnapshotPageProps {
+  chatId: number;
+  /** The ID of one that could not be saved, to try again. */
+  retry?: string;
+}
+
+const CreateSnapshotPage = ({ chatId, retry }: CreateSnapshotPageProps) => {
+  const { create } = useSaveSnapshot(chatId);
+  const draft = useFailedDraft<SnapshotValues>(
+    addSnapshotDraftKey(chatId, retry)
+  );
 
   return (
     <SnapshotForm
       chatId={chatId}
-      initial={{ title: "", expenseIds: [] }}
+      initial={draft ?? { title: "", expenseIds: [] }}
       submitText="Take snapshot"
-      failed="Could not take the snapshot"
-      onSubmit={(values) =>
-        createSnapshot.mutateAsync({ creatorId: userId, chatId, ...values })
-      }
+      onSubmit={(values) => void create(values, retry)}
     />
   );
 };

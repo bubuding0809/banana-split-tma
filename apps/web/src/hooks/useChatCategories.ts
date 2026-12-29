@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from "react";
 import { type ChatCategoryRow, resolveCategory } from "@repo/categories";
-import { trpc } from "@/utils/trpc";
+import { useCategories } from "@/components/features/Category/pendingCategories";
 
 /** The chat's categories, and what an expense's category id stands for. */
 export const useChatCategories = (chatId: number) => {
-  const { data } = trpc.category.listByChat.useQuery({ chatId });
+  const { data } = useCategories(chatId);
   const items = data?.items;
 
   const custom = useMemo<ChatCategoryRow[]>(

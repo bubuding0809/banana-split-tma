@@ -50,6 +50,9 @@ import { formatSnapshotDateRange } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import { DeleteTransactionButton } from "../Chat/TransactionDetailsParts";
+import { useIsSaving, useSaveState } from "../Saving/pendingChanges";
+import SaveBadge from "../Saving/SaveBadge";
+import { useSaveSnapshot } from "./useSaveSnapshot";
 import type {
   CategoryGroup,
   MemberTotal,
@@ -352,6 +355,7 @@ const Actions = ({
   const navigate = routeApi.useNavigate();
   const { show } = useSnackbar();
   const [asking, setAsking] = useState(false);
+  const saving = useIsSaving(snapshotId);
   const share = trpc.snapshot.shareSnapshotMessage.useMutation();
 
   const handleShare = async () => {
@@ -374,6 +378,7 @@ const Actions = ({
     <div className="mx-(--page-x) mb-4 grid grid-cols-2 gap-2">
       <Button
         variant="secondary"
+        disabled={saving}
         onClick={() => {
           hapticFeedback.impactOccurred.ifAvailable("light");
           navigate({
@@ -388,6 +393,7 @@ const Actions = ({
       </Button>
       <Button
         loading={share.isPending}
+        disabled={saving}
         onClick={() => {
           hapticFeedback.impactOccurred.ifAvailable("light");
           setAsking(true);
@@ -420,16 +426,9 @@ export const SnapshotFullPage = ({
   const navigate = routeApi.useNavigate();
   const { status, error, aggregations, retry } =
     useSnapshotAggregations(snapshotId);
-  const utils = trpc.useUtils();
-  const deleteSnapshot = trpc.snapshot.delete.useMutation({
-    onSuccess: () => {
-      // At once, or the list still shows it for a moment.
-      utils.snapshot.getByChat.setData({ chatId }, (list) =>
-        list?.filter(({ id }) => id !== snapshotId)
-      );
-      void utils.snapshot.getByChat.invalidate({ chatId });
-    },
-  });
+  const { remove } = useSaveSnapshot(chatId);
+  const saving = useIsSaving(snapshotId);
+  const saveState = useSaveState(snapshotId);
 
   const goToList = (replace = false) =>
     navigate({
@@ -457,7 +456,13 @@ export const SnapshotFullPage = ({
   return (
     <TelegramScreen>
       <PageHeader>
-        <PageHeaderTitle size="sm">{details.title}</PageHeaderTitle>
+        <PageHeaderTitle size="sm">
+          {details.title}
+          <SaveBadge
+            state={saveState}
+            className="static ml-2 inline-grid align-middle"
+          />
+        </PageHeaderTitle>
         <PageHeaderDescription className="text-callout mt-0">
           {dateRange
             ? formatSnapshotDateRange(dateRange.earliest, dateRange.latest)
@@ -479,9 +484,11 @@ export const SnapshotFullPage = ({
           description="This only removes the snapshot. Its expenses stay."
           done="Snapshot deleted"
           failed="Could not delete the snapshot. Please try again later."
-          pending={deleteSnapshot.isPending}
-          onDelete={() => deleteSnapshot.mutateAsync({ snapshotId })}
-          onDeleted={() => goToList(true)}
+          disabled={saving}
+          onDelete={() => {
+            goToList(true);
+            return remove(details);
+          }}
         />
       </div>
     </TelegramScreen>

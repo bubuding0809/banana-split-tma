@@ -15,11 +15,12 @@ import { setRowMoment, TOSS_MS, useRowMoment } from "../Moments/rowMoment";
 import {
   MIN_SAVING_MS,
   SAVED_MS,
-  useChatExpenses,
-  useExpenseSaveState,
-  useIsExpenseSaving,
-} from "./pendingExpenses";
-import { SAVE_TIMEOUT_MS, useSaveExpense } from "./useSaveExpense";
+  useIsSaving,
+  useSaveState,
+} from "../Saving/pendingChanges";
+import { SAVE_TIMEOUT_MS } from "../Saving/saveInTime";
+import { useChatExpenses } from "./pendingExpenses";
+import { useSaveExpense } from "./useSaveExpense";
 
 const mocks = vi.hoisted(() => ({
   show: vi.fn(),
@@ -119,8 +120,8 @@ const open = async () => {
     () => ({
       names: useChatExpenses(CHAT).expenses?.map((e) => e.description),
       others: useChatExpenses(-2).expenses?.map((e) => e.description),
-      saving: useIsExpenseSaving("ramen"),
-      state: useExpenseSaveState("ramen"),
+      saving: useIsSaving("ramen"),
+      state: useSaveState("ramen"),
       moment: useRowMoment(),
     }),
     { wrapper }

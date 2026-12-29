@@ -17,16 +17,26 @@ import {
   SectionFooter,
   SectionHeader,
 } from "@repo/ui/components/section";
-import { useSnackbar } from "@repo/ui/components/snackbar";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
-import { trpc } from "@/utils/trpc";
 import { suggestEmojiForTitle } from "@/utils/suggestEmoji";
+import {
+  type CategoryValues,
+  useCategories,
+} from "../Category/pendingCategories";
+import {
+  addCategoryDraftKey,
+  editCategoryDraftKey,
+  useSaveCategory,
+} from "../Category/useSaveCategory";
+import { useFailedDraft } from "../Saving/useFailedDraft";
 
 interface Props {
   chatId: number;
   categoryId?: string; // bare uuid when editing
+  /** The ID of a new one that could not be saved, to try again. */
+  retry?: string;
 }
 
 // Matches the backend's createChatCategory / updateChatCategory zod max —
@@ -35,29 +45,43 @@ interface Props {
 // ~16 chars truncates to ellipsis.
 const TITLE_MAX_LENGTH = 16;
 
-export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
+export default function EditChatCategoryPage({
+  chatId,
+  categoryId,
+  retry,
+}: Props) {
   const isEdit = !!categoryId;
   const navigate = useNavigate();
   const router = useRouter();
-  const utils = trpc.useUtils();
+  const { create, update, remove } = useSaveCategory(chatId);
+  const draft = useFailedDraft<CategoryValues>(
+    categoryId
+      ? editCategoryDraftKey(categoryId)
+      : addCategoryDraftKey(chatId, retry)
+  );
   const tDestructiveTextColor = useSignal(themeParams.destructiveTextColor);
   const isDark = useSignal(themeParams.isDark);
-  const { show, dismiss } = useSnackbar();
   const nameErrorId = useId();
-  const { data } = trpc.category.listByChat.useQuery({ chatId });
+  const { data } = useCategories(chatId);
   const existing = (data?.items ?? []).find(
     (c) => c.kind === "custom" && c.id === `chat:${categoryId}`
   );
 
-  const [emoji, setEmoji] = useState(existing?.emoji ?? "🏷️");
-  const [title, setTitle] = useState(existing?.title ?? "");
-  const [error, setError] = useState<{ message: string } | null>(null);
+  const [emoji, setEmoji] = useState(draft?.emoji ?? existing?.emoji ?? "🏷️");
+  const [title, setTitle] = useState(draft?.title ?? existing?.title ?? "");
   const [askingDelete, setAskingDelete] = useState(false);
 
   // Track whether the user has interacted with the name field so we
   // don't flash an error on a fresh form. Fires on blur or first keystroke.
   const [nameTouched, setNameTouched] = useState(false);
-  const showNameError = nameTouched && title.trim().length === 0;
+  const name = title.trim();
+  const taken = (data?.items ?? []).find(
+    (c) => c !== existing && c.title.toLowerCase() === name.toLowerCase()
+  );
+  const nameProblem = !name
+    ? "Name is required"
+    : taken && `There is already a category called ${taken.title}`;
+  const nameError = nameTouched && nameProblem;
 
   // True once the user has manually picked an emoji from the picker in
   // *this* session. Stops auto-suggest from overwriting their explicit
@@ -66,14 +90,14 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
   // re-sync after a title tweak (e.g. renaming "Food" → "Gym" should
   // update 🍜 → 🏋️). The picker's onEmojiClick flips this true for the
   // rest of the session.
-  const userTouchedEmojiRef = useRef(false);
+  const userTouchedEmojiRef = useRef(Boolean(draft));
 
   useEffect(() => {
-    if (existing) {
+    if (existing && !draft) {
       setEmoji(existing.emoji);
       setTitle(existing.title);
     }
-  }, [existing]);
+  }, [existing, draft]);
 
   // Leave this page by going back to wherever the user came from —
   // Manage Categories if they entered via that list, or the Add/Edit
@@ -92,39 +116,6 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
 
   useBackButton(leaveCategoryPage);
 
-  // Shows the error, and takes it away when it is cleared or the page closes.
-  useEffect(() => {
-    if (!error) return;
-    const id = show({ title: "Error", description: error.message });
-    return () => dismiss(id);
-  }, [error, show, dismiss]);
-
-  const createMut = trpc.category.create.useMutation({
-    onSuccess: () => {
-      utils.category.listByChat.invalidate({ chatId });
-      leaveCategoryPage();
-    },
-    onError: (e) => setError({ message: e.message }),
-  });
-  const updateMut = trpc.category.update.useMutation({
-    onSuccess: () => {
-      utils.category.listByChat.invalidate({ chatId });
-      leaveCategoryPage();
-    },
-    onError: (e) => setError({ message: e.message }),
-  });
-  const deleteMut = trpc.category.delete.useMutation({
-    onSuccess: () => {
-      utils.category.listByChat.invalidate({ chatId });
-      hapticFeedback.notificationOccurred("success");
-      leaveCategoryPage();
-    },
-    onError: (e) => {
-      hapticFeedback.notificationOccurred("error");
-      setError({ message: e.message });
-    },
-  });
-
   // Emoji auto-suggest — runs synchronously against a local keyword index
   // (BASE_CATEGORIES + Unicode CLDR via emojilib). No debounce needed:
   // lookup is ~0ms, so firing on every keystroke is cheap and immediate.
@@ -140,32 +131,30 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
     if (suggestion) setEmoji(suggestion);
   }, [title, existing]);
 
+  /** Set at once, so a fast second tap cannot save twice. */
+  const left = useRef(false);
   const onSave = () => {
     // Telegram's buttons stay tappable behind the dialog.
-    if (askingDelete) return;
-    setError(null);
+    if (askingDelete || left.current) return;
     // Validate on click instead of pre-disabling the button. Marking the
     // field touched surfaces the inline error — better than a silently
     // unresponsive button.
-    if (title.trim().length === 0) {
+    if (nameProblem) {
       hapticFeedback.notificationOccurred("error");
       setNameTouched(true);
       return;
     }
-    if (isEdit && categoryId) {
-      updateMut.mutate({ chatCategoryId: categoryId, emoji, title });
-    } else {
-      createMut.mutate({ chatId, emoji, title });
-    }
+    left.current = true;
+    if (categoryId) void update(categoryId, { emoji, title: name });
+    else void create({ emoji, title: name }, retry);
+    leaveCategoryPage();
   };
 
   const onDelete = () => {
-    if (!categoryId) return;
+    if (!categoryId || left.current) return;
     hapticFeedback.impactOccurred("medium");
     setAskingDelete(true);
   };
-
-  const isBusy = createMut.isPending || updateMut.isPending;
 
   // Keep a ref to the latest onSave so the click handler (registered once)
   // always calls the freshest closure — avoids re-subscribing on every
@@ -173,33 +162,25 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
 
-  // Register the main-button click handler exactly once on mount. Cleanup
-  // hides the button AND clears the loader flag so if the user navigates
-  // away mid-save the next page starts from a clean slate.
+  // Register the main-button click handler exactly once on mount.
   useEffect(() => {
     mainButton.mount();
     mainButton.setParams({ isVisible: true });
     const off = mainButton.onClick(() => onSaveRef.current());
     return () => {
       off();
-      mainButton.setParams({
-        isVisible: false,
-        isEnabled: true,
-        isLoaderVisible: false,
-      });
+      mainButton.setParams({ isVisible: false });
     };
   }, []);
 
-  // Button stays enabled (except during the save roundtrip) — validation
-  // happens on click, not via pre-disabling. Only the loader flag tracks
-  // the mutation state.
+  // Always enabled: validation happens on click, not via pre-disabling.
   useEffect(() => {
     mainButton.setParams({
       text: isEdit ? "Save" : "Create",
-      isEnabled: !isBusy,
-      isLoaderVisible: isBusy,
+      isEnabled: true,
+      isLoaderVisible: false,
     });
-  }, [isEdit, isBusy]);
+  }, [isEdit]);
 
   // Keep a ref to the latest onDelete for the same reason we do for onSave
   // — register the secondary button click handler once and dispatch the
@@ -227,24 +208,12 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
       off();
       secondaryButton.setParams({
         isVisible: false,
-        isEnabled: true,
-        isLoaderVisible: false,
         // Reset to theme defaults so downstream screens don't inherit
         // the destructive tint.
         textColor: undefined,
       });
     };
   }, [isEdit, tDestructiveTextColor]);
-
-  // Secondary-button params — enabled + loader track the mutation state
-  // without re-subscribing the click handler.
-  useEffect(() => {
-    if (!isEdit) return;
-    secondaryButton.setParams({
-      isEnabled: !isBusy && !deleteMut.isPending,
-      isLoaderVisible: deleteMut.isPending,
-    });
-  }, [isEdit, isBusy, deleteMut.isPending]);
 
   return (
     <TelegramScreen>
@@ -268,8 +237,8 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
           <Cell render={<label />}>
             <Input
               aria-label="Name"
-              aria-invalid={showNameError}
-              aria-describedby={showNameError ? nameErrorId : undefined}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? nameErrorId : undefined}
               placeholder="e.g. Bali Trip"
               value={title}
               maxLength={TITLE_MAX_LENGTH}
@@ -281,9 +250,9 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
             />
           </Cell>
         </SectionContent>
-        {showNameError && (
+        {nameError && (
           <SectionFooter id={nameErrorId} variant="error">
-            Name is required
+            {nameError}
           </SectionFooter>
         )}
       </Section>
@@ -322,7 +291,12 @@ export default function EditChatCategoryPage({ chatId, categoryId }: Props) {
           description="Any expenses currently tagged with this category will be set to Uncategorized. This cannot be undone."
           action="Delete"
           destructive
-          onConfirm={() => deleteMut.mutate({ chatCategoryId: categoryId })}
+          onConfirm={() => {
+            if (!existing) return;
+            left.current = true;
+            void remove(categoryId, existing);
+            leaveCategoryPage();
+          }}
         />
       )}
     </TelegramScreen>
