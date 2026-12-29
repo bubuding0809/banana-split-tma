@@ -18,6 +18,8 @@ import { afterReply, storeMessageId } from "../../utils/afterReply.js";
 import type { Api } from "grammy";
 
 export const inputSchema = z.object({
+  // Chosen by a client that shows the expense before it is saved.
+  id: z.string().uuid().optional(),
   chatId: z.number().transform((val) => BigInt(val)),
   creatorId: z.number().transform((val) => BigInt(val)),
   payerId: z.number().transform((val) => BigInt(val)),
@@ -336,6 +338,7 @@ export const createExpenseHandler = async (
     const expense = await db.$transaction(async (tx) => {
       const newExpense = await tx.expense.create({
         data: {
+          id: input.id,
           chatId: input.chatId,
           creatorId: input.creatorId,
           payerId: input.payerId,
@@ -489,6 +492,21 @@ export const createExpenseHandler = async (
   } catch (error) {
     if (error instanceof TRPCError) {
       throw error;
+    }
+
+    // Sent again, because the answer to the first time got lost.
+    if (
+      input.id &&
+      !input.recurringTemplateId &&
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "This expense was already saved",
+        cause: error,
+      });
     }
 
     // Preserve the underlying error message so callers can branch on it.

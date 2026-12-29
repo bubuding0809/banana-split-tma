@@ -29,6 +29,7 @@ import SnapshotsLink from "../Snapshot/SnapshotsLink";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import ChatBalanceTab from "./ChatBalanceTab";
 import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
+import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
 } from "./ChatTransactionTab";
@@ -148,11 +149,9 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
     { chatId },
     { enabled: chatId !== 0 }
   );
-  const { data: allExpensesForCounts } =
-    trpc.expense.getAllExpensesByChat.useQuery(
-      { chatId },
-      { enabled: chatId !== 0 }
-    );
+  const { expenses: allExpensesForCounts } = useChatExpenses(chatId, {
+    enabled: chatId !== 0,
+  });
 
   // Count expenses per categoryId (null → "none" bucket). Only used to
   // decide whether to show a chip in the filter strip — a category with

@@ -1,7 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { useEffect, useState } from "react";
-import { useSnackbar } from "@repo/ui/components/snackbar";
+import { initData, useSignal } from "@telegram-apps/sdk-react";
+import { useEffect, useRef, useState } from "react";
 import { preloadBanana } from "@repo/wrapped/Banana";
 import type { RouterOutputs } from "@dko/trpc";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
@@ -10,12 +9,11 @@ import { useBackButton } from "@/hooks/useBackButton";
 import { useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { formatDateKey } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
-import type { ExpenseTransaction } from "@/types/transaction.types";
 import { trpc } from "@/utils/trpc";
-import { setRowMoment } from "../Moments/rowMoment";
 import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
 import { toExpenseInput } from "./toExpenseInput";
+import { editExpenseDraftKey, useSaveExpense } from "./useSaveExpense";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/edit-expense/$expenseId");
 
@@ -60,15 +58,15 @@ const EditForm = ({
   const navigate = routeApi.useNavigate();
   const { prevTab, currentFormStep, membersExpanded } = routeApi.useSearch();
   const leave = useLeaveToChat(chatId);
-  const { show } = useSnackbar();
 
-  const utils = trpc.useUtils();
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
-  const updateExpense = trpc.expense.updateExpense.useMutation();
+  const { update } = useSaveExpense(chatId);
+  // A second tap while the page goes away must not save it twice.
+  const left = useRef(false);
 
   // Survives a trip to the category settings and back. Fixed for this visit,
   // so a refetch does not replace what the user is typing.
-  const draftKey = `edit-expense:${expenseId}`;
+  const draftKey = editExpenseDraftKey(expenseId);
   const [defaultValues] = useState(
     () =>
       readFormDraft<typeof formOpts.defaultValues>(draftKey) ??
@@ -81,37 +79,18 @@ const EditForm = ({
   const form = useAppForm({
     ...formOpts,
     defaultValues,
-    onSubmit: async ({ value }) => {
-      try {
-        await updateExpense.mutateAsync({
+    onSubmit: ({ value }) => {
+      if (left.current) return;
+      left.current = true;
+      void update(
+        expenseId,
+        {
           ...toExpenseInput(value, { chatId, userId }),
-          expenseId,
           threadId: chat?.threadId ? Number(chat.threadId) : undefined,
-        });
-      } catch (error) {
-        console.error("Failed to update expense", error);
-        show({
-          title: "Could not update the expense",
-          description:
-            error instanceof Error ? error.message : "Please try again.",
-        });
-        return;
-      }
-      // The list still has it as it was, and shows what changed.
-      const expenses = utils.expense.getAllExpensesByChat.getData({
-        chatId,
-      }) as ExpenseTransaction[] | undefined;
-      setRowMoment({
-        id: expenseId,
-        kind: "edited",
-        before: expenses?.find(({ id }) => id === expenseId),
-      });
-      utils.expense.getAllExpensesByChat.invalidate({ chatId });
-      utils.expense.getExpenseByChat.invalidate({ chatId });
-      utils.currency.getCurrenciesWithBalance.invalidate({ userId, chatId });
-      utils.expense.getExpenseDetails.invalidate({ expenseId });
+        },
+        value
+      );
       finishDraft();
-      hapticFeedback.notificationOccurred.ifAvailable("success");
       leave({ selectedTab: "transaction" });
     },
   });

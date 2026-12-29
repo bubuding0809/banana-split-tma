@@ -14,6 +14,7 @@ import { backButton, mainButton, secondaryButton } from "@/test/telegramSdk";
 import { trpcMock } from "@/test/trpcMock";
 import AddExpensePage from "./AddExpensePage";
 import EditExpensePage from "./EditExpensePage";
+import { setPendingExpense } from "./pendingExpenses";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
@@ -196,7 +197,7 @@ describe("expense form", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("30");
   });
 
-  it("keeps what was typed when saving fails", async () => {
+  it("offers what was typed again when saving fails", async () => {
     trpcMock.mutations["expense.createExpense"] = () => {
       throw new Error("Server is down");
     };
@@ -205,12 +206,36 @@ describe("expense form", () => {
     await goToSplit();
     await tap(mainButton);
     expect(await screen.findByText("Server is down")).toBeDefined();
-    expect(router.leave).not.toHaveBeenCalled();
-    expect(mainButton.params).toMatchObject({
-      isEnabled: true,
-      isLoaderVisible: false,
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    const { to, search } = router.leave.mock.lastCall![0];
+    expect(to).toBe("/chat/$chatId/add-expense");
+
+    // A new one is not mixed up with it.
+    cleanup();
+    router.search = { ...router.search, currentFormStep: 0 };
+    showAdd();
+    expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("");
+    cleanup();
+    router.search = { ...router.search, retry: search.retry };
+    showAdd();
+    expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("30");
+  });
+
+  it("leaves before the server answers, and saves once", async () => {
+    const create = trpcMock.onMutation(
+      "expense.createExpense",
+      new Promise(() => {})
+    );
+    showAdd();
+    await goToSplit();
+    await tap(mainButton);
+    expect(router.leave).toHaveBeenCalledOnce();
+    await tap(mainButton);
+    expect(create).toHaveBeenCalledOnce();
+    act(() => {
+      const { id } = create.mock.calls[0]![0] as { id: string };
+      setPendingExpense(id, undefined);
     });
-    expect(secondaryButton.isVisible()).toBe(true);
   });
 
   it("shows the picked payer while the list is folded", async () => {

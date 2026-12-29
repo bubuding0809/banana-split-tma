@@ -11,6 +11,7 @@ import SnapshotsLink from "../Snapshot/SnapshotsLink";
 import WrappedLink from "../Wrapped/WrappedLink";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
+import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
 } from "./ChatTransactionTab";
@@ -58,11 +59,9 @@ const UserPage = () => {
     { chatId: userId },
     { enabled: userId > 0 }
   );
-  const { data: allExpensesForCounts } =
-    trpc.expense.getAllExpensesByChat.useQuery(
-      { chatId: userId },
-      { enabled: userId > 0 }
-    );
+  const { expenses: allExpensesForCounts } = useChatExpenses(userId, {
+    enabled: userId > 0,
+  });
   const { data: meData } = trpc.user.getUser.useQuery(
     { userId },
     { enabled: userId > 0 }

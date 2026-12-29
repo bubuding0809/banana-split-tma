@@ -1,6 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { preloadBanana } from "@repo/wrapped/Banana";
 import { useAppForm, useFormDraftCache } from "@/hooks";
@@ -12,6 +12,7 @@ import { formOpts } from "./AddExpenseForm";
 import ExpenseForm from "./ExpenseForm";
 import { presetToTemplate } from "./recurrencePresets";
 import { toExpenseInput } from "./toExpenseInput";
+import { addExpenseDraftKey, useSaveExpense } from "./useSaveExpense";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/add-expense");
 
@@ -19,22 +20,25 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
   const navigate = routeApi.useNavigate();
-  const { prevTab, currentFormStep, membersExpanded } = routeApi.useSearch();
+  const { prevTab, currentFormStep, membersExpanded, retry } =
+    routeApi.useSearch();
   const leave = useLeaveToChat(chatId);
   const { show } = useSnackbar();
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   trpc.chat.getMembers.usePrefetchQuery({ chatId });
-  const createExpense = trpc.expense.createExpense.useMutation();
+  const { create } = useSaveExpense(chatId);
   const createWithRecurrence =
     trpc.expense.createExpenseWithRecurrence.useMutation();
 
   // Survives a trip to the category settings and back.
-  const draftKey = `add-expense:${chatId}`;
+  const draftKey = addExpenseDraftKey(chatId, retry);
   const [draft] = useState(() =>
     readFormDraft<typeof formOpts.defaultValues>(draftKey)
   );
 
+  // A second tap while the page goes away must not save it twice.
+  const left = useRef(false);
   const form = useAppForm({
     ...formOpts,
     defaultValues: draft
@@ -45,33 +49,38 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
           currency: chat?.baseCurrency ?? "SGD",
         },
     onSubmit: async ({ value }) => {
+      if (left.current) return;
+      const expense = {
+        ...toExpenseInput(value, { chatId, userId }),
+        threadId: chat?.threadId ? Number(chat.threadId) : undefined,
+      };
+      const { recurrence } = value;
+      const finish = () => {
+        left.current = true;
+        finishDraft();
+        leave({ selectedTab: "transaction", selectedCurrency: value.currency });
+      };
+      if (recurrence.preset === "NONE") {
+        void create(expense, value, retry);
+        finish();
+        return;
+      }
+      // Also makes a schedule, which fails more often, so this one waits.
       try {
-        const expense = {
-          ...toExpenseInput(value, { chatId, userId }),
-          threadId: chat?.threadId ? Number(chat.threadId) : undefined,
-        };
-        const { recurrence } = value;
-        if (recurrence.preset === "NONE")
-          setRowMoment({
-            id: (await createExpense.mutateAsync(expense)).id,
-            kind: "new",
-          });
-        else {
-          const { expenseId } = await createWithRecurrence.mutateAsync({
-            expense,
-            recurrence: {
-              ...presetToTemplate({
-                ...recurrence,
-                // The last day still counts, and AWS stops before the end date.
-                endDate: recurrence.endDate
-                  ? new Date(`${recurrence.endDate}T23:59:59`)
-                  : undefined,
-              }),
-              timezone: chat?.timezone ?? "Asia/Singapore",
-            },
-          });
-          setRowMoment({ id: expenseId, kind: "new" });
-        }
+        const { expenseId } = await createWithRecurrence.mutateAsync({
+          expense,
+          recurrence: {
+            ...presetToTemplate({
+              ...recurrence,
+              // The last day still counts, and AWS stops before the end date.
+              endDate: recurrence.endDate
+                ? new Date(`${recurrence.endDate}T23:59:59`)
+                : undefined,
+            }),
+            timezone: chat?.timezone ?? "Asia/Singapore",
+          },
+        });
+        setRowMoment({ id: expenseId, kind: "new" });
       } catch (error) {
         console.error("Failed to create expense", error);
         show({
@@ -81,9 +90,8 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
         });
         return;
       }
-      finishDraft();
       hapticFeedback.notificationOccurred.ifAvailable("success");
-      leave({ selectedTab: "transaction", selectedCurrency: value.currency });
+      finish();
     },
   });
   // For the welcome of its row in the list.

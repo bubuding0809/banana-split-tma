@@ -230,9 +230,10 @@ interface DeleteTransactionButtonProps {
   description?: string;
   done: string;
   failed: string;
-  pending: boolean;
+  pending?: boolean;
+  disabled?: boolean;
   onDelete: () => Promise<unknown>;
-  onDeleted: () => void;
+  onDeleted?: () => void;
 }
 
 export const DeleteTransactionButton = ({
@@ -241,6 +242,7 @@ export const DeleteTransactionButton = ({
   done,
   failed,
   pending,
+  disabled,
   onDelete,
   onDeleted,
 }: DeleteTransactionButtonProps) => {
@@ -252,7 +254,7 @@ export const DeleteTransactionButton = ({
       await onDelete();
       hapticFeedback.notificationOccurred.ifAvailable("success");
       show({ title: done });
-      onDeleted();
+      onDeleted?.();
     } catch (error) {
       console.error(failed, error);
       hapticFeedback.notificationOccurred.ifAvailable("error");
@@ -265,6 +267,7 @@ export const DeleteTransactionButton = ({
       <Button
         variant="destructive-secondary"
         loading={pending}
+        disabled={disabled}
         onClick={() => {
           hapticFeedback.impactOccurred.ifAvailable("medium");
           setAsking(true);
