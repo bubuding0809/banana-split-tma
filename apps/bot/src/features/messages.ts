@@ -34,6 +34,9 @@ Log one, I split it, you settle up\\.
 If you're trying to record an expense, please use this format:
 \`15 USD Lunch\``,
 
+  GROUP_HELLO: `*Hey {title}\\! 🍌*
+Log a bill, I split it, you settle up\\.`,
+
   PIN_MESSAGE_GROUP: "*{title}’s bills live here 🍌*",
   PIN_BY_HAND:
     "Pin this one so everyone finds it. Or make me an admin and send /pin again.",
@@ -93,17 +96,10 @@ If you're trying to record an expense, please use this format:
     "⚠️ Failed to delete expense. It may have already been removed.",
 };
 
-export const GROUP_JOIN_MESSAGE =
-  "🎉 Hello friends, I am here to help your split your expenses!";
 export const MIGRATION_MESSAGE_GROUP = `
 🔄 *Group Upgraded\\!*
 
 This group has been upgraded to a supergroup\\. The old app button no longer works\\.
 
 *👇 Use this button to access Banana Splitz*
-`;
-export const GROUP_INSTRUCTION = `
-To use me:
-1\\. Use /pin to get a persistent button for the app\\.
-2\\. Pin that message to the top of the chat\\.
 `;
