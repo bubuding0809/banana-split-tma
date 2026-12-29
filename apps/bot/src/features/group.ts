@@ -1,4 +1,5 @@
-import { Composer, InlineKeyboard } from "grammy";
+import { Composer, InlineKeyboard, InputFile } from "grammy";
+import { welcomePicture } from "@dko/trpc";
 import { BotContext } from "../types.js";
 import { BotMessages } from "./messages.js";
 import { env } from "../env.js";
@@ -38,21 +39,14 @@ async function unpinOld(ctx: BotContext, url: string): Promise<void> {
   }
 }
 
-/** /start and /pin: one message with the app button, always the latest. */
-async function sendPinned(ctx: BotContext): Promise<boolean> {
+/** Pins a message with the app button, in place of the last one. */
+async function pinApp(
+  ctx: BotContext,
+  message_id: number,
+  keyboard: InlineKeyboard
+): Promise<boolean> {
   const chat = ctx.chat!;
-  const thread = { message_thread_id: ctx.message?.message_thread_id };
-  const keyboard = groupAppButton(ctx);
   const button = keyboard.inline_keyboard[0]![0]!;
-
-  const { message_id } = await ctx.reply(
-    chat.title
-      ? BotMessages.PIN_MESSAGE_GROUP.replace("{title}", () =>
-          escapeMarkdownV2(chat.title)
-        )
-      : BotMessages.PIN_MESSAGE,
-    { reply_markup: keyboard, parse_mode: "MarkdownV2", ...thread }
-  );
 
   try {
     if ("url" in button) await unpinOld(ctx, button.url);
@@ -66,10 +60,6 @@ async function sendPinned(ctx: BotContext): Promise<boolean> {
     });
   } catch (err) {
     ctx.log.warn({ err, outcome: "fallback" }, "group.pin.failed");
-    await ctx.reply(BotMessages.PIN_BY_HAND, {
-      reply_parameters: { message_id },
-      ...thread,
-    });
     return false;
   }
 
@@ -84,6 +74,54 @@ async function sendPinned(ctx: BotContext): Promise<boolean> {
     ctx.log.warn({ err }, "group.pin.swap.failed");
   }
   return true;
+}
+
+/** The bot's hello in a new group. Returns whether it could pin it. */
+export async function sendGroupHello(ctx: BotContext): Promise<boolean> {
+  const title = ctx.chat?.title ?? "everyone";
+  const text = BotMessages.GROUP_HELLO.replace("{title}", () =>
+    escapeMarkdownV2(title)
+  );
+  const reply_markup = groupAppButton(ctx);
+  const options = { reply_markup, parse_mode: "MarkdownV2" as const };
+
+  const { message_id } = await ctx
+    .replyWithPhoto(new InputFile(welcomePicture, "hey.jpg"), {
+      caption: text,
+      ...options,
+    })
+    .catch((err: unknown) => {
+      // Some groups allow no pictures, and the button matters more.
+      ctx.log.warn({ err }, "group.hello.picture.failed");
+      return ctx.reply(text, options);
+    });
+
+  // Quiet when it may not pin: nobody asked for a pin yet.
+  return pinApp(ctx, message_id, reply_markup);
+}
+
+/** /start and /pin: one message with the app button, always the latest. */
+async function sendPinned(ctx: BotContext): Promise<boolean> {
+  const chat = ctx.chat!;
+  const thread = { message_thread_id: ctx.message?.message_thread_id };
+  const keyboard = groupAppButton(ctx);
+
+  const { message_id } = await ctx.reply(
+    chat.title
+      ? BotMessages.PIN_MESSAGE_GROUP.replace("{title}", () =>
+          escapeMarkdownV2(chat.title)
+        )
+      : BotMessages.PIN_MESSAGE,
+    { reply_markup: keyboard, parse_mode: "MarkdownV2", ...thread }
+  );
+
+  const pinned = await pinApp(ctx, message_id, keyboard);
+  if (!pinned)
+    await ctx.reply(BotMessages.PIN_BY_HAND, {
+      reply_parameters: { message_id },
+      ...thread,
+    });
+  return pinned;
 }
 
 groupFeature.command("start", async (ctx, next) => {

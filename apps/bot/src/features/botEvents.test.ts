@@ -26,6 +26,7 @@ function makeCtx(update: Record<string, unknown>, extra = {}) {
         getChat: vi.fn(),
         createChat: vi.fn().mockResolvedValue({}),
         updateChat: vi.fn().mockResolvedValue({}),
+        swapPinnedMessage: vi.fn().mockResolvedValue(null),
         addAllTelegramMembers: vi.fn().mockResolvedValue({ added: 2 }),
         syncTelegramMember: vi.fn().mockResolvedValue("added"),
       },
@@ -34,7 +35,10 @@ function makeCtx(update: Record<string, unknown>, extra = {}) {
       getChat: vi.fn().mockResolvedValue({ id: CHAT_ID }),
       getFile: vi.fn(),
       sendMessage: vi.fn(),
+      pinChatMessage: vi.fn().mockResolvedValue(true),
+      unpinChatMessage: vi.fn().mockResolvedValue(true),
     },
+    replyWithPhoto: vi.fn().mockResolvedValue({ message_id: 1 }),
     reply: vi.fn().mockResolvedValue({ message_id: 1 }),
     ...extra,
   } as unknown as BotContext;
@@ -174,8 +178,10 @@ describe("bot_events", () => {
       expect(addAllTelegramMembers).toHaveBeenCalledWith({ chatId: CHAT_ID });
       const order = (mock: unknown) =>
         vi.mocked(mock as () => void).mock.invocationCallOrder.at(-1)!;
-      expect(order(createChat)).toBeLessThan(order(ctx.reply));
-      expect(order(ctx.reply)).toBeLessThan(order(addAllTelegramMembers));
+      expect(order(createChat)).toBeLessThan(order(ctx.replyWithPhoto));
+      expect(order(ctx.replyWithPhoto)).toBeLessThan(
+        order(addAllTelegramMembers)
+      );
     });
 
     it("is still set up when the members cannot be listed", async () => {
@@ -186,9 +192,61 @@ describe("bot_events", () => {
 
       await botEventsFeature.middleware()(ctx, vi.fn());
 
-      expect(ctx.reply).toHaveBeenCalledTimes(2);
+      expect(ctx.replyWithPhoto).toHaveBeenCalledOnce();
       expect(ctx.log.warn).toHaveBeenCalled();
       expect(ctx.log.error).not.toHaveBeenCalled();
+    });
+
+    it("gets one hello with the app button, pinned without a ping", async () => {
+      const ctx = newGroupCtx();
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      expect(ctx.replyWithPhoto).toHaveBeenCalledOnce();
+      const options = vi.mocked(ctx.replyWithPhoto).mock.calls[0]![1]!;
+      expect(options.caption).toContain("Hey Trip\\!");
+      expect(JSON.stringify(options.reply_markup)).toContain("Open Trip");
+      expect(ctx.reply).not.toHaveBeenCalled();
+      expect(ctx.api.pinChatMessage).toHaveBeenCalledWith(CHAT_ID, 1, {
+        disable_notification: true,
+      });
+      expect(ctx.trpc.chat.swapPinnedMessage).toHaveBeenCalledWith({
+        chatId: CHAT_ID,
+        messageId: 1,
+      });
+    });
+
+    it("says nothing more when the bot may not pin", async () => {
+      const ctx = newGroupCtx();
+      vi.mocked(ctx.api.pinChatMessage).mockRejectedValue(new Error("rights"));
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      expect(ctx.replyWithPhoto).toHaveBeenCalledOnce();
+      expect(ctx.reply).not.toHaveBeenCalled();
+      expect(ctx.trpc.chat.swapPinnedMessage).not.toHaveBeenCalled();
+      expect(ctx.trpc.chat.addAllTelegramMembers).toHaveBeenCalled();
+    });
+
+    it("gets the hello in words where pictures are not allowed", async () => {
+      const ctx = newGroupCtx();
+      vi.mocked(ctx.replyWithPhoto).mockRejectedValue(new Error("no photos"));
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      expect(ctx.reply).toHaveBeenCalledOnce();
+      expect(vi.mocked(ctx.reply).mock.calls[0]![0]).toContain("Hey Trip");
+      expect(ctx.api.pinChatMessage).toHaveBeenCalled();
+    });
+
+    it("hears nothing when it was here before", async () => {
+      const ctx = reAddCtx("Same", "Same");
+
+      await botEventsFeature.middleware()(ctx, vi.fn());
+
+      expect(ctx.replyWithPhoto).not.toHaveBeenCalled();
+      expect(ctx.reply).not.toHaveBeenCalled();
+      expect(ctx.api.pinChatMessage).not.toHaveBeenCalled();
     });
 
     it("does not add anybody to a group that was here before", async () => {
