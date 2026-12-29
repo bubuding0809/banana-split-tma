@@ -17,56 +17,32 @@ export const BotMessages = {
   ERROR_STATS_FAILED: "❌ Failed to generate statistics\\.",
   STATS_EMPTY: "No expenses recorded yet\\.",
   STATS_NO_EXPENSES_FOR_PERIOD: "No expenses recorded for *{period_name}*\\.",
-  USAGE_GUIDE: `*Track Personal Expenses*: Send me a direct message\\! For example:
-\`\`\`
-15 USD Lunch
-\`\`\`
-\`\`\`
-30000 JPY Japanese whiskey
-\`\`\` \\(Currency\\)
-\`\`\`
-12 Grab ride yesterday
-\`\`\` \\(Simple Date\\)
-\`\`\`
-500 dinner last saturday
-\`\`\` \\(Relative Date\\)
-\`\`\`
-200 beer, 2 days ago
-\`\`\` \\(Complex Date via comma\\)
+  HELP_PRIVATE: `*Just tell me what you spent 🍌*
+\`15 lunch\`
+\`30000 JPY whiskey\`
+\`12 grab yesterday\`
 
-*Commands:*
-\\- \`/list\`: See your history
-\\- \`/stats\`: See your spending summary
+/list shows it all, /stats adds it up\\.`,
 
-*Group Expenses:*
-1\\. *Add me to a group chat*: Go to your group chat and add me as a member\\.
-2\\. *Start the bot*: Use the \`/start@{bot_username}\` command in the group chat to kick things off\\.
-3\\. *Get your friends to join*: Have them open the mini\\-app in the group chat to split expenses\\.
+  HELP_GROUP: `*Bills go in the app 🍌*
+Log one, I split it, you settle up\\.
 
-🚀 Happy tracking and splitting\\! 🍌🍌🍌`,
-
-  HELP_MESSAGE: `Forgot how to use the bot? 🤣
-
-Here's a quick guide to get you started:
-{usage_guide}`,
+/summary shows who owes who\\.`,
 
   ERROR_INVALID_EXPENSE_FORMAT: `❌ *I didn't quite get that*
 
 If you're trying to record an expense, please use this format:
 \`15 USD Lunch\``,
 
-  START_MESSAGE_GROUP: `Let's split expenses together\\!
-
-*👇 Everyone, open the app to get started*
-`,
+  PIN_MESSAGE_GROUP: "*{title}’s bills live here 🍌*",
+  PIN_BY_HAND:
+    "Pin this one so everyone finds it. Or make me an admin and send /pin again.",
 
   SUCCESS_OPERATION_CANCELLED: `Current operation cancelled.`,
   ERROR_USER_CHECK_FAILED: `⚠️ Something went wrong checking user, please try again.`,
   ERROR_USER_CREATE_FAILED: `⚠️ Something went wrong creating user, please try again.`,
 
   PIN_MESSAGE: "🤑 Split your expense leh 🤑",
-  PIN_MANUAL_INSTRUCTION:
-    "📌 Pin this for quick access, or make me admin and run /pin@{bot_username} again to pin automatically",
 
   ERROR_TOPIC_ONLY: "⚠️ This command can only be used in a topic.",
   SUCCESS_TOPIC_SET:

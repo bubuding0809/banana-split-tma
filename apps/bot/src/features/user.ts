@@ -1,6 +1,7 @@
 import { Composer, InlineKeyboard, Keyboard } from "grammy";
-import { sendWelcome } from "@dko/trpc";
+import { sendWelcome, welcomeButtons } from "@dko/trpc";
 import { BotContext } from "../types.js";
+import { groupAppButton } from "./group.js";
 import { BotMessages } from "./messages.js";
 import { escapeMarkdownV2 } from "../utils/markdown.js";
 import { ChatUtils } from "../utils/chat.js";
@@ -133,18 +134,17 @@ userFeature.command("start", async (ctx, next) => {
 userFeature.command("help", async (ctx) => {
   await ctx.replyWithChatAction("typing");
 
-  const usageGuide = BotMessages.USAGE_GUIDE.replace("{bot_username}", () =>
-    escapeMarkdownV2(ctx.me.username)
+  const isPrivate = ctx.chat.type === "private";
+  await ctx.reply(
+    isPrivate ? BotMessages.HELP_PRIVATE : BotMessages.HELP_GROUP,
+    {
+      parse_mode: "MarkdownV2",
+      reply_markup: isPrivate
+        ? welcomeButtons(ctx.me.username, ctx.chat.id)
+        : groupAppButton(ctx),
+      message_thread_id: ctx.message?.message_thread_id,
+    }
   );
-  const messageText = BotMessages.HELP_MESSAGE.replace(
-    "{usage_guide}",
-    usageGuide
-  );
-
-  await ctx.reply(messageText, {
-    parse_mode: "MarkdownV2",
-    message_thread_id: ctx.message?.message_thread_id,
-  });
 });
 
 userFeature.command("cancel", async (ctx) => {
