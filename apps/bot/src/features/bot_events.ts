@@ -1,10 +1,7 @@
 import { Composer, InlineKeyboard } from "grammy";
 import { BotContext } from "../types.js";
-import {
-  GROUP_JOIN_MESSAGE,
-  GROUP_INSTRUCTION,
-  MIGRATION_MESSAGE_GROUP,
-} from "./messages.js";
+import { sendGroupHello } from "./group.js";
+import { MIGRATION_MESSAGE_GROUP } from "./messages.js";
 import { ChatUtils } from "../utils/chat.js";
 import { env } from "../env.js";
 
@@ -91,11 +88,7 @@ botEventsFeature.on("my_chat_member", async (ctx, next) => {
       chatPhoto: chatPhotoUrl || undefined,
     });
 
-    await ctx.reply(GROUP_JOIN_MESSAGE);
-
-    await ctx.reply(GROUP_INSTRUCTION, {
-      parse_mode: "MarkdownV2",
-    });
+    const pinned = await sendGroupHello(ctx);
 
     // After the welcome, because listing a group takes a few seconds. Without
     // it people still join by opening the app.
@@ -109,7 +102,7 @@ botEventsFeature.on("my_chat_member", async (ctx, next) => {
     }
 
     ctx.log.info(
-      { duration_ms: Date.now() - runStart, outcome: "ok", added },
+      { duration_ms: Date.now() - runStart, outcome: "ok", added, pinned },
       "bot_events.chat.add.end"
     );
   } catch (err) {

@@ -21,6 +21,7 @@ import listAddableMembers from "./listAddableMembers.js";
 import listMembers from "./listMembers.js";
 import migrateChat from "./migrateChat.js";
 import removeMember from "./removeMember.js";
+import swapPinnedMessage from "./swapPinnedMessage.js";
 import syncTelegramMember from "./syncTelegramMember.js";
 import updateChat from "./updateChat.js";
 
@@ -41,6 +42,7 @@ export const chatRouter = createTRPCRouter({
   addTelegramMembers,
   addAllTelegramMembers,
   syncTelegramMember,
+  swapPinnedMessage,
   getNetShare,
   getDebtors,
   getDebtorsMultiCurrency,

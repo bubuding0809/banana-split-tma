@@ -1,15 +1,19 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Db, protectedProcedure } from "../../trpc.js";
-import { assertChatAccess } from "../../middleware/chatScope.js";
+import {
+  assertChatAccess,
+  type SessionWithScope,
+} from "../../middleware/chatScope.js";
 
 const inputSchema = z.object({ chatCategoryId: z.string().uuid() });
 const outputSchema = z.object({ ok: z.literal(true) });
 
 export const deleteChatCategoryHandler = async (
   input: z.infer<typeof inputSchema>,
-  db: Db
-): Promise<{ chatId: bigint } & z.infer<typeof outputSchema>> => {
+  db: Db,
+  session: SessionWithScope
+): Promise<z.infer<typeof outputSchema>> => {
   // DB lookup runs before assertChatAccess because chatId is not in input.
   // Low-risk UUID-existence oracle: v4 uuids are unguessable.
   const row = await db.chatCategory.findUnique({
@@ -17,6 +21,7 @@ export const deleteChatCategoryHandler = async (
   });
   if (!row)
     throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
+  await assertChatAccess(session, db, row.chatId);
 
   const fullId = `chat:${row.id}`;
   await db.$transaction(async (tx) => {
@@ -30,14 +35,12 @@ export const deleteChatCategoryHandler = async (
     await tx.chatCategory.delete({ where: { id: row.id } });
   });
 
-  return { chatId: row.chatId, ok: true };
+  return { ok: true };
 };
 
 export default protectedProcedure
   .input(inputSchema)
   .output(outputSchema)
-  .mutation(async ({ input, ctx }) => {
-    const { chatId, ...out } = await deleteChatCategoryHandler(input, ctx.db);
-    await assertChatAccess(ctx.session, ctx.db, chatId);
-    return out;
-  });
+  .mutation(({ input, ctx }) =>
+    deleteChatCategoryHandler(input, ctx.db, ctx.session)
+  );

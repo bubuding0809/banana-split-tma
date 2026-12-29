@@ -7,7 +7,13 @@ import { reactWithFallback } from "../utils/reactions.js";
 // react to every message in a group — only ones routed at the bot.
 export async function reactionsMiddleware(ctx: BotContext, next: NextFunction) {
   // Fire-and-forget so we don't block downstream handlers.
-  if (isForBot(ctx)) void reactWithFallback(ctx);
+  if (isForBot(ctx)) {
+    const text = ctx.message?.text ?? "";
+    void reactWithFallback(
+      ctx,
+      /^\/(start|pin|help)\b/i.test(text) ? ["🍌", "👍"] : undefined
+    );
+  }
 
   await next();
 }
