@@ -5,5 +5,15 @@ export const config: VercelConfig = {
     deploymentEnabled: false,
   },
   ignoreCommand: "npx turbo-ignore",
-  rewrites: [routes.rewrite("/(.*)", "/")],
+  headers: [
+    // Vite puts a hash of the contents in these names, so they never change.
+    routes.cacheControl("/assets/(.*)", {
+      public: true,
+      maxAge: "1year",
+      immutable: true,
+    }),
+  ],
+  // A missing asset must be a 404. As the page, a phone could keep it under
+  // the name of a script.
+  rewrites: [routes.rewrite("/((?!assets/).*)", "/")],
 };
