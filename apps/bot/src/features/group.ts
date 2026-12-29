@@ -3,8 +3,88 @@ import { BotContext } from "../types.js";
 import { BotMessages } from "./messages.js";
 import { env } from "../env.js";
 import { ChatUtils } from "../utils/chat.js";
+import { escapeMarkdownV2 } from "../utils/markdown.js";
 
 export const groupFeature = new Composer<BotContext>();
+
+/** Each one is a call to Telegram, and people are waiting for the pin. */
+const MAX_OLD_PINS = 5;
+
+export function groupAppButton(ctx: BotContext): InlineKeyboard {
+  const chat = ctx.chat!;
+  const url = ChatUtils.createMiniAppUrl(
+    env.MINI_APP_DEEPLINK,
+    ctx.me.username,
+    ChatUtils.createChatContext(chat.id, chat.type),
+    "compact"
+  );
+  return new InlineKeyboard().url(
+    chat.title ? `🍌 Open ${chat.title}` : "🍌 Banana Splitz",
+    url
+  );
+}
+
+/**
+ * Takes down the bot's own app buttons from the top of the pins. Those from
+ * before we kept their ids are only found this way. Other pins stay.
+ */
+async function unpinOld(ctx: BotContext, url: string): Promise<void> {
+  for (let i = 0; i < MAX_OLD_PINS; i++) {
+    const { pinned_message: top } = await ctx.api.getChat(ctx.chat!.id);
+    if (!top || top.from?.id !== ctx.me.id || !("reply_markup" in top)) return;
+    const button = top.reply_markup?.inline_keyboard[0]?.[0];
+    if (!button || !("url" in button) || button.url !== url) return;
+    await ctx.api.unpinChatMessage(ctx.chat!.id, top.message_id);
+  }
+}
+
+/** /start and /pin: one message with the app button, always the latest. */
+async function sendPinned(ctx: BotContext): Promise<boolean> {
+  const chat = ctx.chat!;
+  const thread = { message_thread_id: ctx.message?.message_thread_id };
+  const keyboard = groupAppButton(ctx);
+  const button = keyboard.inline_keyboard[0]![0]!;
+
+  const { message_id } = await ctx.reply(
+    chat.title
+      ? BotMessages.PIN_MESSAGE_GROUP.replace("{title}", () =>
+          escapeMarkdownV2(chat.title)
+        )
+      : BotMessages.PIN_MESSAGE,
+    { reply_markup: keyboard, parse_mode: "MarkdownV2", ...thread }
+  );
+
+  try {
+    if ("url" in button) await unpinOld(ctx, button.url);
+  } catch (err) {
+    ctx.log.warn({ err }, "group.pin.unpin_old.failed");
+  }
+
+  try {
+    await ctx.api.pinChatMessage(chat.id, message_id, {
+      disable_notification: true,
+    });
+  } catch (err) {
+    ctx.log.warn({ err, outcome: "fallback" }, "group.pin.failed");
+    await ctx.reply(BotMessages.PIN_BY_HAND, {
+      reply_parameters: { message_id },
+      ...thread,
+    });
+    return false;
+  }
+
+  // Somebody may have pinned something since, so the last one is not on top.
+  try {
+    const old = await ctx.trpc.chat.swapPinnedMessage({
+      chatId: chat.id,
+      messageId: message_id,
+    });
+    if (old) await ctx.api.unpinChatMessage(chat.id, old);
+  } catch (err) {
+    ctx.log.warn({ err }, "group.pin.swap.failed");
+  }
+  return true;
+}
 
 groupFeature.command("start", async (ctx, next) => {
   if (ctx.chat.type === "private") return next();
@@ -31,29 +111,7 @@ groupFeature.command("start", async (ctx, next) => {
       }
     }
 
-    const chatContext = ChatUtils.createChatContext(ctx.chat.id, ctx.chat.type);
-    const url = ChatUtils.createMiniAppUrl(
-      env.MINI_APP_DEEPLINK,
-      ctx.me.username,
-      chatContext,
-      "compact"
-    );
-
-    const keyboard = new InlineKeyboard().url("🍌 Banana Splitz", url);
-
-    const pinMessage = await ctx.reply(BotMessages.START_MESSAGE_GROUP, {
-      reply_markup: keyboard,
-      parse_mode: "MarkdownV2",
-      message_thread_id: messageThreadId,
-    });
-
-    let pinned = false;
-    try {
-      await ctx.api.pinChatMessage(ctx.chat.id, pinMessage.message_id);
-      pinned = true;
-    } catch (err) {
-      ctx.log.warn({ err, outcome: "fallback" }, "group.start.pin.failed");
-    }
+    const pinned = await sendPinned(ctx);
 
     ctx.log.info(
       { duration_ms: Date.now() - runStart, outcome: "ok", pinned },
@@ -69,35 +127,7 @@ groupFeature.command("start", async (ctx, next) => {
 });
 
 groupFeature.command("pin", async (ctx) => {
-  const messageThreadId = ctx.message?.message_thread_id;
-
-  const chatContext = ChatUtils.createChatContext(ctx.chat.id, ctx.chat.type);
-  const url = ChatUtils.createMiniAppUrl(
-    env.MINI_APP_DEEPLINK,
-    ctx.me.username,
-    chatContext,
-    "compact"
-  );
-
-  const keyboard = new InlineKeyboard().url("🍌 Banana Splitz", url);
-
-  const pinMessage = await ctx.reply(BotMessages.PIN_MESSAGE, {
-    reply_markup: keyboard,
-    message_thread_id: messageThreadId,
-  });
-
-  try {
-    await ctx.api.pinChatMessage(ctx.chat.id, pinMessage.message_id);
-  } catch {
-    const instruction = BotMessages.PIN_MANUAL_INSTRUCTION.replace(
-      "{bot_username}",
-      ctx.me.username
-    );
-    await ctx.api.sendMessage(ctx.chat.id, instruction, {
-      reply_to_message_id: pinMessage.message_id,
-      message_thread_id: messageThreadId,
-    });
-  }
+  await sendPinned(ctx);
 });
 
 groupFeature.command("set_topic", async (ctx, next) => {

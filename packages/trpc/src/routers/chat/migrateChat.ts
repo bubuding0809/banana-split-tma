@@ -206,7 +206,8 @@ export const migrateChatHandler = async (
       // Set migration source on the (now-renamed) chat row.
       await tx.chat.update({
         where: { id: newChatId },
-        data: { migratedFromChatId: oldChatId },
+        // Message ids start over in a supergroup.
+        data: { migratedFromChatId: oldChatId, pinnedMessageId: null },
       });
 
       return {
