@@ -1,5 +1,12 @@
 import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
+import {
+  announcement,
+  assertCallerIsParty,
+  getAccessibleChat,
+  getDebtsBetween,
+  noteUnused,
+} from "../caller.js";
 import { run, error } from "../output.js";
 
 export const settlementCommands: Command[] = [
@@ -39,7 +46,7 @@ export const settlementCommands: Command[] = [
     name: "create-settlement",
     description: "Record a debt settlement/payment between two users",
     agentGuidance:
-      "Use this when a user says 'I paid back $50 to Bob'. Always use get-net-share first to verify the debt.",
+      "Use this when a user says 'I paid back $50 to Bob'. Always use get-net-share first to verify the debt. With a user-level API key, the user has to be the sender or the receiver.",
     examples: [
       "banana create-settlement --sender-id 123 --receiver-id 456 --amount 50 --currency USD",
     ],
@@ -111,13 +118,8 @@ export const settlementCommands: Command[] = [
         const senderId = Number(opts["sender-id"]);
         const receiverId = Number(opts["receiver-id"]);
 
-        // Fetch chat members to get names for the notification
-        const chat = await trpc.chat.getChat.query({ chatId });
-        const members = chat.members ?? [];
-        const creditor = members.find(
-          (m: { id: number }) => m.id === receiverId
-        );
-        const debtor = members.find((m: { id: number }) => m.id === senderId);
+        await assertCallerIsParty(trpc, [senderId, receiverId]);
+        const chat = await getAccessibleChat(trpc, chatId);
 
         return trpc.settlement.createSettlement.mutate({
           chatId,
@@ -127,10 +129,7 @@ export const settlementCommands: Command[] = [
           currency: opts.currency ? String(opts.currency) : undefined,
           description: opts.description ? String(opts.description) : undefined,
           sendNotification: true,
-          creditorName: creditor?.firstName ?? `User ${receiverId}`,
-          creditorUsername: creditor?.username ?? undefined,
-          debtorName: debtor?.firstName ?? `User ${senderId}`,
-          threadId: chat.threadId ?? undefined,
+          ...announcement(chat, senderId, receiverId),
         });
       });
     },
@@ -171,8 +170,10 @@ export const settlementCommands: Command[] = [
     description:
       "Settle all debts between two users across multiple currencies",
     agentGuidance:
-      "Use this when a user wants to clear all balances with someone else.",
+      "Use this when a user wants to clear all balances with someone else in one chat. With a user-level API key, the user has to be one of the two. Without --balances it shows what the sender owes the receiver and saves nothing: show that to the user, then run it again with --yes. With --balances it saves those amounts right away.",
     examples: [
+      "banana settle-all-debts --sender-id 123 --receiver-id 456",
+      "banana settle-all-debts --sender-id 123 --receiver-id 456 --yes",
       'banana settle-all-debts --sender-id 123 --receiver-id 456 --balances \'[{"currency":"USD","amount":15}]\'',
     ],
     options: {
@@ -197,17 +198,22 @@ export const settlementCommands: Command[] = [
       balances: {
         type: "string",
         description:
-          'JSON array of balances: \'[{"currency":"USD","amount":15}]\'',
-        required: true,
+          'JSON array with the amount paid in each currency: \'[{"currency":"USD","amount":15}]\'. Leave out to settle everything that is owed',
+        required: false,
+      },
+      yes: {
+        type: "boolean",
+        description:
+          "Save the settlements when --balances is left out. Without it, only a preview is shown",
       },
       "creditor-name": {
         type: "string",
-        description: "Optional creditor name for notifications",
+        description: "Not used any more. The name comes from the group",
         required: false,
       },
       "debtor-name": {
         type: "string",
-        description: "Optional debtor name for notifications",
+        description: "Not used any more. The name comes from the group",
         required: false,
       },
     },
@@ -226,26 +232,20 @@ export const settlementCommands: Command[] = [
           "settle-all-debts"
         );
       }
-      if (!opts.balances) {
-        return error(
-          "missing_option",
-          "--balances is required",
-          "settle-all-debts"
-        );
-      }
-
-      let parsedBalances: { currency: string; amount: number }[];
-      try {
-        parsedBalances = JSON.parse(String(opts.balances));
-        if (!Array.isArray(parsedBalances)) {
-          throw new Error("not array");
+      let givenBalances: { currency: string; amount: number }[] | undefined;
+      if (opts.balances !== undefined) {
+        try {
+          givenBalances = JSON.parse(String(opts.balances));
+          if (!Array.isArray(givenBalances)) {
+            throw new Error("not array");
+          }
+        } catch {
+          return error(
+            "invalid_option",
+            "--balances must be valid JSON array",
+            "settle-all-debts"
+          );
         }
-      } catch {
-        return error(
-          "invalid_option",
-          "--balances must be valid JSON array",
-          "settle-all-debts"
-        );
       }
 
       return run("settle-all-debts", async () => {
@@ -256,30 +256,39 @@ export const settlementCommands: Command[] = [
         const senderId = Number(opts["sender-id"]);
         const receiverId = Number(opts["receiver-id"]);
 
-        // Fetch chat members to get names for the notification
-        const chat = await trpc.chat.getChat.query({ chatId });
-        const members = chat.members ?? [];
-        const creditor = members.find(
-          (m: { id: number }) => m.id === receiverId
-        );
-        const debtor = members.find((m: { id: number }) => m.id === senderId);
+        await assertCallerIsParty(trpc, [senderId, receiverId]);
+        const chat = await getAccessibleChat(trpc, chatId);
 
-        return trpc.settlement.settleAllDebts.mutate({
+        const balances =
+          givenBalances ??
+          (await getDebtsBetween(trpc, chat, senderId, receiverId)).map(
+            ({ currency, amount }) => ({ currency, amount })
+          );
+        if (balances.length === 0) {
+          throw new Error(
+            `User ${senderId} owes user ${receiverId} nothing in this chat.`
+          );
+        }
+        if (!givenBalances && !opts.yes) {
+          return {
+            preview: true,
+            message:
+              "Nothing was saved. Re-run with --yes to settle these balances.",
+            chatId,
+            senderId,
+            receiverId,
+            balances,
+          };
+        }
+
+        const result = await trpc.settlement.settleAllDebts.mutate({
           chatId,
           senderId,
           receiverId,
-          balances: parsedBalances,
-          creditorName:
-            (opts["creditor-name"] as string | undefined) ??
-            creditor?.firstName ??
-            `User ${receiverId}`,
-          creditorUsername: creditor?.username ?? undefined,
-          debtorName:
-            (opts["debtor-name"] as string | undefined) ??
-            debtor?.firstName ??
-            `User ${senderId}`,
-          threadId: chat.threadId ?? undefined,
+          balances,
+          ...announcement(chat, senderId, receiverId),
         });
+        return noteUnused(result, opts, ["creditor-name", "debtor-name"]);
       });
     },
   },

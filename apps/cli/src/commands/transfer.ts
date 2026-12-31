@@ -1,5 +1,6 @@
 import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
+import { assertCallerIsParty } from "../caller.js";
 import { run, error } from "../output.js";
 
 export const transferCommands: Command[] = [
@@ -63,7 +64,7 @@ export const transferCommands: Command[] = [
     description:
       "Move an outstanding debt from one chat to another without logging consumption spending in either group",
     agentGuidance:
-      "Use this to relocate a balance across groups (e.g. shift what Sean owes Ruoqian from one trip ledger to another) without polluting either user's spending metrics. The debtor must already owe the creditor at least the amount in the source chat. Requires a user-level API key — both chats are membership-checked.",
+      "Use this to relocate a balance across groups (e.g. shift what Sean owes Ruoqian from one trip ledger to another) without polluting either user's spending metrics. The debtor must already owe the creditor at least the amount in the source chat. Requires a user-level API key: the user has to be the debtor or the creditor, and both chats are membership-checked.",
     examples: [
       "banana create-transfer --from-chat 100 --to-chat 200 --debtor 2 --creditor 3 --amount 71.79 --currency SGD",
     ],
@@ -148,17 +149,20 @@ export const transferCommands: Command[] = [
         );
       }
 
-      return run("create-transfer", async () =>
-        trpc.debtTransfer.createTransfer.mutate({
+      return run("create-transfer", async () => {
+        const debtorId = Number(opts.debtor);
+        const creditorId = Number(opts.creditor);
+        await assertCallerIsParty(trpc, [debtorId, creditorId]);
+        return trpc.debtTransfer.createTransfer.mutate({
           sourceChatId: Number(opts["from-chat"]),
           targetChatId: Number(opts["to-chat"]),
-          debtorId: Number(opts.debtor),
-          creditorId: Number(opts.creditor),
+          debtorId,
+          creditorId,
           amount: Number(opts.amount),
           currency: opts.currency ? String(opts.currency) : undefined,
           description: opts.description ? String(opts.description) : undefined,
-        })
-      );
+        });
+      });
     },
   },
 

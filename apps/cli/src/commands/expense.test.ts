@@ -44,6 +44,18 @@ vi.mock("../scope.js", () => ({
   }),
 }));
 
+// Who may do what is tested in own-debts.test.ts.
+vi.mock("../caller.js", async (original) => ({
+  ...(await original<typeof import("../caller.js")>()),
+  getCallerId: async () => null,
+  resolveCreatorId: async (_trpc: unknown, id?: number) => id,
+  assertCallerIsParty: async () => {},
+  getAccessibleChat: (
+    trpc: { chat: { getChat: { query: (input: unknown) => unknown } } },
+    chatId: number
+  ) => trpc.chat.getChat.query({ chatId }),
+}));
+
 describe("expense commands", () => {
   it("list-expenses should call trpc.expense.getExpenseByChat", async () => {
     const cmd = expenseCommands.find((c) => c.name === "list-expenses");

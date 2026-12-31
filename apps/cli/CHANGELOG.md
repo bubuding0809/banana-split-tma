@@ -4,6 +4,24 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-31
+
+### Added
+
+- `settle-all-debts` without `--balances` previews everything the sender owes the receiver, and `--yes` saves it.
+- `send-debt-reminder --creditor-id`, for keys that do not belong to a person.
+
+### Changed
+
+- With a user-level API key, these only work for the user's own debts, as in the MCP:
+  - `create-settlement`, `settle-all-debts` and `create-transfer` need the user to be one of the two people.
+  - `send-debt-reminder` is only for money owed to the user.
+- `send-debt-reminder` looks up the names, the topic and the amount, and only needs `--debtor-user-id`. `--amount` is refused if it is not what is owed now. The result is an object with `messageId`, `amount` and `currency` instead of only the message ID.
+- `--debtor-name`, `--debtor-username`, `--creditor-name` and `--thread-id` are still accepted but no longer used, here and in `settle-all-debts`. The result has a `note` that says so.
+- With a user-level API key, the creator of an expense or snapshot is always the user. It used to be the payer unless `--creator-id` was given. Any other `--creator-id`, or `creatorId` in a bulk file, is refused.
+- `create-snapshot` no longer needs `--creator-id` with a user-level API key.
+- Settlements and reminders are refused for a group the user is not in.
+
 ## [0.22.0] - 2026-12-31
 
 ### Changed

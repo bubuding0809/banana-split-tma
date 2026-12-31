@@ -114,7 +114,7 @@
     {
       "name": "create-settlement",
       "title": "Create Settlement",
-      "description": "Record a debt settlement/payment between two users. Use get-net-share first to verify the debt. Requires confirmation (notifies the group)."
+      "description": "Record a debt settlement/payment between the user and one other person. Use get-net-share first to verify the debt. Requires confirmation (notifies the group)."
     },
     {
       "name": "delete-settlement",
@@ -124,7 +124,7 @@
     {
       "name": "settle-all-debts",
       "title": "Settle All Debts",
-      "description": "Settle all debts between two users in a chat using a JSON balances array per currency. Requires confirmation."
+      "description": "Settle all debts between the user and one other person in a chat using a JSON balances array per currency. Requires confirmation."
     },
     {
       "name": "list-snapshots",

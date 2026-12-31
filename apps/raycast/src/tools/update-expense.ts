@@ -1,5 +1,6 @@
 import { Tool } from "@raycast/api";
 import { DATE_FORMAT, groupTimezone, isDate, readDate } from "../lib/tools/dates";
+import { resolveCreatorId } from "../lib/tools/caller";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
 import { applyExpensePartialUpdate, type ExpenseSplitMode, type ExpenseUpdatePatch } from "../lib/tools/expense-update";
@@ -11,6 +12,7 @@ type Input = {
   /** Numeric chat ID (optional if API key is chat-scoped) */
   chatId?: string;
   payerId?: string;
+  /** User ID making the change. Leave out: it is the user */
   creatorId?: string;
   description?: string;
   amount?: string;
@@ -71,6 +73,7 @@ export default async function tool(input: Input) {
     }
 
     return runTool("update-expense", input, async (trpc) => {
+      patch.creatorId = await resolveCreatorId(trpc, patch.creatorId);
       const chatId = await resolveChatId(trpc, input.chatId);
       if (input.date) patch.date = await readDate(input.date, groupTimezone(trpc, chatId));
       return applyExpensePartialUpdate(patch, trpc, chatId);

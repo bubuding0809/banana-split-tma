@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
+import { creatorFor, getCallerId, resolveCreatorId } from "../caller.js";
 import { run, error } from "../output.js";
 import { ResultError } from "../errors.js";
 import {
@@ -317,7 +318,8 @@ export const expenseCommands: Command[] = [
       "creator-id": {
         type: "string",
         format: "id",
-        description: "The user ID creating the expense (defaults to payer-id)",
+        description:
+          "The user ID creating the expense. Leave it out with a user-level API key: it is always that user. Otherwise defaults to payer-id",
         required: false,
       },
       description: {
@@ -458,7 +460,7 @@ export const expenseCommands: Command[] = [
 
       const creatorId = opts["creator-id"]
         ? Number(opts["creator-id"])
-        : payerId;
+        : undefined;
       if (Number.isNaN(creatorId)) {
         return error(
           "invalid_option",
@@ -601,7 +603,7 @@ export const expenseCommands: Command[] = [
 
         const payload = {
           chatId,
-          creatorId,
+          creatorId: (await resolveCreatorId(trpc, creatorId)) ?? payerId,
           payerId,
           description: String(opts.description),
           amount,
@@ -694,7 +696,8 @@ export const expenseCommands: Command[] = [
       "creator-id": {
         type: "string",
         format: "id",
-        description: "The user ID creating the update",
+        description:
+          "The user ID making the change. Leave it out with a user-level API key: it is always that user",
         required: false,
       },
       description: {
@@ -833,6 +836,7 @@ export const expenseCommands: Command[] = [
         if (Object.keys(changes).length === 0 && !opts.date) {
           throw new Error("At least one field to update is required");
         }
+        patch.creatorId = await resolveCreatorId(trpc, patch.creatorId);
 
         const chatId = await resolveChatId(
           trpc,
@@ -1078,11 +1082,16 @@ export const expenseCommands: Command[] = [
 
         const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
 
+        const callerId = await getCallerId(trpc);
+        const creatorIds = rows.map((row) =>
+          creatorFor(callerId, row.creatorId)
+        );
+
         const bulkResult = await trpc.expense.createExpensesBulk.mutate({
           chatId,
           expenses: rows.map((row, i) => ({
             payerId: row.payerId,
-            creatorId: row.creatorId,
+            creatorId: creatorIds[i],
             description: row.description,
             amount: row.amount,
             currency: row.currency,
@@ -1229,6 +1238,11 @@ export const expenseCommands: Command[] = [
         >[0];
         type BulkUpdateRow = BulkUpdateInput["expenses"][number];
         const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
+        // Only checked. The API keeps the old author unless told otherwise.
+        if (rows.some((row) => row.creatorId !== undefined)) {
+          const callerId = await getCallerId(trpc);
+          for (const row of rows) creatorFor(callerId, row.creatorId);
+        }
         const expenses: BulkUpdateRow[] = rows.map((row, i) => {
           if (typeof row.expenseId !== "string" || !row.expenseId) {
             throw new Error(`row ${i}: missing expenseId`);
