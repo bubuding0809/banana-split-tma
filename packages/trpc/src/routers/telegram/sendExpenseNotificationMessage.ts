@@ -52,6 +52,7 @@ const inputSchema = z.object({
     .min(1, "At least one participant is required"),
   currency: z
     .string()
+    .toUpperCase()
     .length(3, "Currency must be a 3-letter code")
     .default("SGD"),
   // Resolved category label for the notification. Caller resolves

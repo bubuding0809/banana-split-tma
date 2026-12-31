@@ -21,6 +21,7 @@ export const inputSchema = z.object({
   amount: z.number().positive("Amount must be positive"),
   currency: z
     .string()
+    .toUpperCase()
     .optional()
     .refine((val) => !val || validateCurrency(val), "Invalid currency code"),
   description: z.string().max(255, "Description too long").optional(),

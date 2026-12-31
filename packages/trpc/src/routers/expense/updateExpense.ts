@@ -138,6 +138,7 @@ export const inputSchema = z.object({
     ),
   currency: z
     .string()
+    .toUpperCase()
     .optional()
     .refine((val) => !val || validateCurrency(val), "Invalid currency code"),
   splitMode: z.nativeEnum(SplitMode),
@@ -388,7 +389,7 @@ const isSameMoney = (a: unknown, b: unknown): boolean =>
  * `customSplits`, or percentages worked out from them, so both count as
  * unchanged. So does leaving `customSplits` out.
  */
-const isSplitUnchanged = (
+export const isSplitUnchanged = (
   existing: {
     amount: unknown;
     currency: string;
@@ -440,6 +441,38 @@ const isSplitUnchanged = (
         new Decimal(percentage).dividedBy(100).times(input.amount)
       ))
   );
+};
+
+/**
+ * Callers that keep a split send the saved shares back as `customSplits`. Those
+ * are amounts of money, so a PERCENTAGE split needs them as percentages before
+ * they can be applied to a new amount.
+ *
+ * Shares that add up to 100 are the same either way, so this never changes
+ * percentages that were meant as such.
+ */
+const toPercentages = (
+  customSplits: { userId: bigint; amount: number }[] | undefined,
+  savedShares: { userId: bigint; amount: unknown }[]
+): { userId: bigint; amount: number }[] | undefined => {
+  const savedByUser = new Map(savedShares.map((s) => [s.userId, s.amount]));
+  const isSaved =
+    customSplits !== undefined &&
+    customSplits.length === savedByUser.size &&
+    customSplits.every(
+      (s) =>
+        savedByUser.has(s.userId) &&
+        isSameMoney(savedByUser.get(s.userId), s.amount)
+    );
+  if (!isSaved) return customSplits;
+
+  // Of what the shares add up to, which rounding can move off the amount.
+  const total = sumAmounts(customSplits.map((s) => s.amount));
+  if (total.isZero()) return customSplits;
+  return customSplits.map((s) => ({
+    userId: s.userId,
+    amount: toNumber(new Decimal(s.amount).dividedBy(total).times(100)),
+  }));
 };
 
 export const updateExpenseHandler = async (
@@ -523,7 +556,9 @@ export const updateExpenseHandler = async (
           input.amount,
           input.splitMode,
           input.participantIds,
-          input.customSplits
+          input.splitMode === SplitMode.PERCENTAGE
+            ? toPercentages(input.customSplits, existingExpense.shares)
+            : input.customSplits
         );
 
     const updatedExpense = await db.$transaction(async (tx) => {

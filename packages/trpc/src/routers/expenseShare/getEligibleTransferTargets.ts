@@ -16,7 +16,7 @@ const inputSchema = z.object({
   debt: z
     .object({
       amount: z.number().positive(),
-      currency: z.string(),
+      currency: z.string().toUpperCase(),
       callerOwes: z.boolean(),
     })
     .optional(),

@@ -14,7 +14,10 @@ import {
   FINANCIAL_THRESHOLDS,
 } from "../../utils/financial.js";
 import { validateCurrency } from "../../utils/currencyApi.js";
-import { assertUsersInChat } from "../../utils/chatValidation.js";
+import {
+  assertUsersInChat,
+  getBaseCurrency,
+} from "../../utils/chatValidation.js";
 import {
   buildUserBalanceMap,
   type TransferRow,
@@ -36,6 +39,7 @@ export const inputSchema = z.object({
   amount: z.number().positive("Amount must be positive"),
   currency: z
     .string()
+    .toUpperCase()
     .optional()
     .refine((val) => !val || validateCurrency(val), "Invalid currency code"),
   sourceChatId: z.number().transform((val) => BigInt(val)),
@@ -162,7 +166,9 @@ export const createTransferHandler = async (
       });
     }
 
-    const currency = input.currency || "SGD";
+    // The debt is in the source chat, so its currency is the best guess.
+    const currency =
+      input.currency || (await getBaseCurrency(db, input.sourceChatId));
 
     const amountDecimal = toDecimal(input.amount);
     if (amountDecimal.lessThanOrEqualTo(FINANCIAL_THRESHOLDS.DISPLAY)) {

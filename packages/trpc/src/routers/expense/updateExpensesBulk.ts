@@ -7,10 +7,14 @@ import { assertChatAccess } from "../../middleware/chatScope.js";
 import { assertUsersInChat } from "../../utils/chatValidation.js";
 import { validateCurrency } from "../../utils/currencyApi.js";
 import {
+  isSplitUnchanged,
   updateExpenseHandler,
   outputSchema as expenseOutputSchema,
 } from "./updateExpense.js";
-import { sendBatchExpenseSummaryHandler } from "./sendBatchExpenseSummary.js";
+import {
+  sendBatchExpenseSummaryHandler,
+  type BatchSummaryChangedField,
+} from "./sendBatchExpenseSummary.js";
 
 const singleUpdateSchema = z.object({
   expenseId: z.string().min(1, "Expense ID is required"),
@@ -37,6 +41,7 @@ const singleUpdateSchema = z.object({
     ),
   currency: z
     .string()
+    .toUpperCase()
     .optional()
     .refine((val) => !val || validateCurrency(val), "Invalid currency code"),
   splitMode: z.nativeEnum(SplitMode).optional(),
@@ -108,8 +113,6 @@ export const outputSchema = z.object({
     .optional(),
 });
 
-type ChangedField = "description" | "amount" | "payer" | "category" | "split";
-
 /**
  * Compare an input patch against the pre-fetched existing expense and
  * return the list of fields that would actually change. A field is
@@ -121,21 +124,27 @@ function computeChangedFields(
   row: {
     description?: string;
     amount?: number;
+    currency?: string;
+    date?: Date;
     payerId?: bigint;
     categoryId?: string | null;
     splitMode?: SplitMode;
     participantIds?: bigint[];
+    customSplits?: { userId: bigint; amount: number }[];
   },
   existing: {
     description: string;
     amount: { toString(): string } | number;
+    currency: string;
+    date: Date;
     payerId: bigint;
     categoryId: string | null;
     splitMode: SplitMode;
     participants: { id: bigint }[];
+    shares: { userId: bigint; amount: unknown }[];
   }
-): ChangedField[] {
-  const changed: ChangedField[] = [];
+): BatchSummaryChangedField[] {
+  const changed: BatchSummaryChangedField[] = [];
   if (
     row.description !== undefined &&
     row.description !== existing.description
@@ -144,6 +153,15 @@ function computeChangedFields(
   }
   if (row.amount !== undefined && row.amount !== Number(existing.amount)) {
     changed.push("amount");
+  }
+  if (row.currency && row.currency !== existing.currency) {
+    changed.push("currency");
+  }
+  if (
+    row.date !== undefined &&
+    row.date.getTime() !== existing.date.getTime()
+  ) {
+    changed.push("date");
   }
   if (row.payerId !== undefined && row.payerId !== existing.payerId) {
     changed.push("payer");
@@ -160,7 +178,15 @@ function computeChangedFields(
     participantsChanged =
       before.size !== after.size || [...before].some((id) => !after.has(id));
   }
-  if (splitModeChanged || participantsChanged) {
+  // Only the splits themselves: the other fields are compared above.
+  const customSplitsChanged = !isSplitUnchanged(existing, {
+    amount: Number(existing.amount),
+    currency: existing.currency,
+    splitMode: existing.splitMode,
+    participantIds: existing.participants.map((p) => p.id),
+    customSplits: row.customSplits,
+  });
+  if (splitModeChanged || participantsChanged || customSplitsChanged) {
     changed.push("split");
   }
   return changed;
@@ -283,7 +309,7 @@ export const updateExpensesBulkHandler = async (
   type RowOutcome = {
     kind: "noop" | "updated";
     expense: NormalizedExpense;
-    changedFields: ChangedField[];
+    changedFields: BatchSummaryChangedField[];
   };
 
   const settled = await Promise.allSettled(
@@ -339,7 +365,7 @@ export const updateExpensesBulkHandler = async (
           description: row.description ?? existing.description,
           amount,
           date: row.date ?? existing.date,
-          currency: row.currency ?? existing.currency,
+          currency: row.currency || existing.currency,
           splitMode,
           participantIds,
           customSplits,

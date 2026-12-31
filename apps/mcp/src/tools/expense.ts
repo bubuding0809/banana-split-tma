@@ -508,8 +508,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       title: "Update Many Expenses",
       description:
         `Change up to ${MAX_BULK_ROWS} expenses in one group at once, e.g. to set categories. Each row needs expense_id and only the fields to change. ` +
-        "The old values are lost. Rows are saved one by one, so some can fail while others are saved. " +
-        "A row that changes only the date, the currency or custom_splits is not saved.",
+        "The old values are lost. Rows are saved one by one, so some can fail while others are saved.",
       inputSchema: {
         chat_id: input.chatId,
         expenses: z
@@ -556,29 +555,13 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
           sendNotification: notify,
         });
 
-        let dropped = 0;
         const lines = result.results.map((r) => {
           if (r.status === "error") {
             return `- Row ${r.index}: FAILED [ID: ${r.expenseId}]: ${readableMessage(r.error)}`;
           }
-          const row = rows[r.index];
           const { expense } = r;
-          // The API ignores these fields when nothing else in the row changes,
-          // and reports the row as unchanged.
-          const ignored =
-            r.status === "noop" &&
-            (row?.customSplits !== undefined ||
-              (row?.currency !== undefined &&
-                row.currency !== expense.currency) ||
-              (row?.date !== undefined &&
-                row.date.getTime() !== expense.date.getTime()));
-          if (ignored) {
-            dropped += 1;
-            return `- Row ${r.index}: NOT SAVED '${expense.description}' [ID: ${r.expenseId}]: use banana_update_expense for this change`;
-          }
           return `- Row ${r.index}: ${r.status === "noop" ? "already up to date" : "updated"} '${expense.description}' ${money(expense.amount, expense.currency)} [ID: ${r.expenseId}]`;
         });
-        const failed = result.failed + dropped;
         const hint =
           result.failed > 0
             ? "\nTry banana_update_expense for the rows that failed."
@@ -587,8 +570,8 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
           ? `\n${result.summary?.sent ? "Summary posted in the group." : "No summary was posted in the group."}`
           : "";
         return textResult(
-          `Updated ${result.succeeded} of ${result.total} expenses in '${chat.title}', ${result.noop - dropped} already up to date, ${failed} not saved.\n${lines.join("\n")}${hint}${summary}`,
-          failed === result.total
+          `Updated ${result.succeeded} of ${result.total} expenses in '${chat.title}', ${result.noop} already up to date, ${result.failed} not saved.\n${lines.join("\n")}${hint}${summary}`,
+          result.failed === result.total
         );
       }
     )

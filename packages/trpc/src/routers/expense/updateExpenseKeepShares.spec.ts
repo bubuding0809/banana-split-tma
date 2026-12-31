@@ -281,9 +281,8 @@ describe("works the shares out again", () => {
     await update(patch);
     expect(savedShares()).toEqual(shares);
 
-    // The bulk update skips a row in which only the currency changes.
     save(SplitMode.EQUAL, 9.91, { 1: 4.95, 2: 4.95 });
-    await updateBulk({ categoryId: "base:food", ...patch });
+    await updateBulk(patch);
     expect(savedShares()).toEqual(shares);
   });
 
@@ -299,5 +298,91 @@ describe("works the shares out again", () => {
     ];
     await update({ customSplits });
     expect(savedShares()).toEqual(shares);
+  });
+});
+
+describe("a percentage split whose amount changes", () => {
+  // As money, 60 and 20 of 80. As percentages, 75 and 25.
+  beforeEach(() => save(SplitMode.PERCENTAGE, 80, { 1: 60, 2: 20 }));
+
+  it("keeps the percentages when the saved shares are sent back", async () => {
+    await update({ amount: 200 });
+    expect(savedShares()).toEqual({ 1: 150, 2: 50 });
+  });
+
+  it("keeps the percentages in a bulk update", async () => {
+    expect(await updateBulk({ amount: 200 })).toMatchObject({
+      status: "success",
+    });
+    expect(savedShares()).toEqual({ 1: 150, 2: 50 });
+  });
+
+  it("keeps thirds that do not add up to the amount", async () => {
+    save(SplitMode.PERCENTAGE, 10, { 1: 3.33, 2: 3.33, 3: 3.33 });
+    await updateBulk({ amount: 30 });
+    expect(savedShares()).toEqual({ 1: 10, 2: 10, 3: 10 });
+  });
+
+  it("uses new percentages when they are given", async () => {
+    await updateBulk({
+      amount: 200,
+      customSplits: [
+        { userId: 1, amount: 50 },
+        { userId: 2, amount: 50 },
+      ],
+    });
+    expect(savedShares()).toEqual({ 1: 100, 2: 100 });
+  });
+
+  it("still refuses percentages that do not add up to 100", async () => {
+    const result = await updateBulk({
+      customSplits: [
+        { userId: 1, amount: 50 },
+        { userId: 2, amount: 20 },
+      ],
+    });
+    expect(result).toMatchObject({ status: "error" });
+    expect(savedShares()).toEqual({ 1: 60, 2: 20 });
+  });
+});
+
+describe("a bulk row with a single change", () => {
+  const date = new Date("2026-12-02T00:00:00Z");
+  const swapped = [
+    { userId: 1, amount: 4 },
+    { userId: 2, amount: 6 },
+  ];
+  beforeEach(() => save(SplitMode.EXACT, 10, { 1: 6, 2: 4 }));
+
+  it("saves the date", async () => {
+    expect(await updateBulk({ date })).toMatchObject({ status: "success" });
+    expect(saved.date).toEqual(date);
+    expect(savedShares()).toEqual({ 1: 6, 2: 4 });
+  });
+
+  it("saves the currency", async () => {
+    const result = await updateBulk({ currency: "usd" });
+    expect(result).toMatchObject({ status: "success" });
+    expect(saved.currency).toBe("USD");
+    expect(savedShares()).toEqual({ 1: 6, 2: 4 });
+  });
+
+  it("saves the custom splits", async () => {
+    const result = await updateBulk({ customSplits: swapped });
+    expect(result).toMatchObject({ status: "success" });
+    expect(savedShares()).toEqual({ 1: 4, 2: 6 });
+  });
+
+  it("leaves the expense alone when the values are the saved ones", async () => {
+    const result = await updateBulk({
+      date: saved.date,
+      currency: "sgd",
+      customSplits: [
+        { userId: 2, amount: 4 },
+        { userId: 1, amount: 6 },
+      ],
+    });
+    expect(result).toMatchObject({ status: "noop" });
+    expect(shareWrites).not.toHaveBeenCalled();
   });
 });

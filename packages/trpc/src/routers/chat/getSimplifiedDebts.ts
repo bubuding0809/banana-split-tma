@@ -6,7 +6,11 @@ import { assertChatAccess } from "../../middleware/chatScope.js";
 
 const inputSchema = z.object({
   chatId: z.number(),
-  currency: z.string().min(3).max(3, "Currency code must be 3 characters long"),
+  currency: z
+    .string()
+    .toUpperCase()
+    .min(3)
+    .max(3, "Currency code must be 3 characters long"),
 });
 
 const outputSchema = z.object({
