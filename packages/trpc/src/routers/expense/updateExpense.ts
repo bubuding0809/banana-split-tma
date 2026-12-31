@@ -7,6 +7,7 @@ import { SplitMode } from "@dko/database";
 import { BASE_CATEGORIES } from "@repo/categories";
 import { Decimal } from "decimal.js";
 import {
+  toDecimal,
   toNumber,
   sumAmounts,
   FINANCIAL_THRESHOLDS,
@@ -373,6 +374,74 @@ const calculateSplits = (
   }
 };
 
+// Amounts and shares are Decimal(12, 2) columns, so compare what would be saved.
+const isSameMoney = (a: unknown, b: unknown): boolean =>
+  toDecimal(a)
+    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+    .equals(toDecimal(b).toDecimalPlaces(2, Decimal.ROUND_HALF_UP));
+
+/**
+ * Whether an update leaves everything the shares are worked out from as it is.
+ *
+ * Only the resulting amounts are stored, not the percentages or share counts
+ * they came from. Callers that keep a split send those amounts back as
+ * `customSplits`, or percentages worked out from them, so both count as
+ * unchanged. So does leaving `customSplits` out.
+ */
+const isSplitUnchanged = (
+  existing: {
+    amount: unknown;
+    currency: string;
+    splitMode: SplitMode;
+    participants: { id: bigint }[];
+    shares: { userId: bigint; amount: unknown }[];
+  },
+  input: {
+    amount: number;
+    currency: string;
+    splitMode: SplitMode;
+    participantIds: bigint[];
+    customSplits?: { userId: bigint; amount: number }[];
+  }
+): boolean => {
+  if (
+    !isSameMoney(existing.amount, input.amount) ||
+    existing.currency !== input.currency ||
+    existing.splitMode !== input.splitMode
+  ) {
+    return false;
+  }
+
+  const before = new Set(existing.participants.map((p) => p.id));
+  const after = new Set(input.participantIds);
+  if (before.size !== after.size || ![...after].every((id) => before.has(id))) {
+    return false;
+  }
+
+  const { customSplits } = input;
+  if (input.splitMode === SplitMode.EQUAL || !customSplits) return true;
+
+  const savedByUser = new Map(existing.shares.map((s) => [s.userId, s.amount]));
+  const matchesSaved = (
+    toAmount: (value: number) => Decimal | number
+  ): boolean =>
+    customSplits.length === savedByUser.size &&
+    new Set(customSplits.map((s) => s.userId)).size === savedByUser.size &&
+    customSplits.every(
+      (s) =>
+        savedByUser.has(s.userId) &&
+        isSameMoney(savedByUser.get(s.userId), toAmount(s.amount))
+    );
+
+  return (
+    matchesSaved((amount) => amount) ||
+    (input.splitMode === SplitMode.PERCENTAGE &&
+      matchesSaved((percentage) =>
+        new Decimal(percentage).dividedBy(100).times(input.amount)
+      ))
+  );
+};
+
 export const updateExpenseHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db,
@@ -439,12 +508,23 @@ export const updateExpenseHandler = async (
       currency = existingExpense.chat.baseCurrency;
     }
 
-    const splits = calculateSplits(
-      input.amount,
-      input.splitMode,
-      input.participantIds,
-      input.customSplits
-    );
+    // Saved shares can differ from a fresh calculation, so working them out
+    // again would move balances. Only do it when the split itself changes.
+    const keepShares = isSplitUnchanged(existingExpense, {
+      ...input,
+      currency,
+    });
+    const splits = keepShares
+      ? existingExpense.shares.map((share) => ({
+          userId: share.userId,
+          amount: toNumber(toDecimal(share.amount)),
+        }))
+      : calculateSplits(
+          input.amount,
+          input.splitMode,
+          input.participantIds,
+          input.customSplits
+        );
 
     const updatedExpense = await db.$transaction(async (tx) => {
       const expense = await tx.expense.update({
@@ -453,17 +533,23 @@ export const updateExpenseHandler = async (
           creatorId: input.creatorId,
           payerId: input.payerId,
           description: input.description,
-          amount: input.amount,
           date: input.date,
-          currency: currency,
-          splitMode: input.splitMode,
           categoryId:
             input.categoryId === undefined ? undefined : input.categoryId,
-          participants: {
-            set: input.participantIds.map((id) => ({ id })),
-          },
+          // Left out when the shares stay, so that this cannot put an old
+          // amount next to shares that another edit has just saved.
+          ...(!keepShares && {
+            amount: input.amount,
+            currency: currency,
+            splitMode: input.splitMode,
+            participants: {
+              set: input.participantIds.map((id) => ({ id })),
+            },
+          }),
         },
       });
+
+      if (keepShares) return expense;
 
       await tx.expenseShare.deleteMany({
         where: { expenseId: input.expenseId },
@@ -747,7 +833,7 @@ export default protectedProcedure
       tags: ["expense"],
       summary: "Update an existing expense",
       description:
-        "Update an expense with automatic split recalculation based on split mode",
+        "Update an expense. The shares are recalculated only when the amount, currency, split mode, participants or custom splits change",
     },
   })
   .input(inputSchema)
