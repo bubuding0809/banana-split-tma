@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import * as fs from "node:fs";
+import type { TrpcClient } from "../client.js";
+import { resolveChatId } from "../scope.js";
 import { expenseCommands } from "./expense.js";
 
 vi.mock("@repo/categories", () => ({
@@ -40,6 +42,18 @@ vi.mock("../scope.js", () => ({
     if (chatId) return Number(chatId);
     return 12345;
   }),
+}));
+
+// Who may do what is tested in own-debts.test.ts.
+vi.mock("../caller.js", async (original) => ({
+  ...(await original<typeof import("../caller.js")>()),
+  getCallerId: async () => null,
+  resolveCreatorId: async (_trpc: unknown, id?: number) => id,
+  assertCallerIsParty: async () => {},
+  getAccessibleChat: (
+    trpc: { chat: { getChat: { query: (input: unknown) => unknown } } },
+    chatId: number
+  ) => trpc.chat.getChat.query({ chatId }),
 }));
 
 describe("expense commands", () => {
@@ -171,6 +185,9 @@ describe("expense commands", () => {
     const cmd = expenseCommands.find((c) => c.name === "create-expense");
     const mutateMock = vi.fn().mockResolvedValue({ id: "new-exp" });
     const trpcMock = {
+      chat: {
+        getChat: { query: vi.fn().mockResolvedValue({ timezone: null }) },
+      },
       expense: { createExpense: { mutate: mutateMock } },
     } as any;
 
@@ -190,7 +207,7 @@ describe("expense commands", () => {
 
     expect(mutateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        date: new Date("2026-03-04"),
+        date: new Date("2026-03-04T00:00:00+08:00"),
         description: "ntuc",
         amount: 10.88,
       })
@@ -215,7 +232,7 @@ describe("expense commands", () => {
 
     expect(result).toMatchObject({
       code: "invalid_option",
-      message: "--date must be a valid ISO 8601 date string",
+      message: expect.stringContaining("--date must be YYYY-MM-DD"),
     });
   });
 
@@ -554,15 +571,17 @@ describe("expense commands", () => {
       results: [],
     });
     const trpcMock = {
+      chat: {
+        getChat: { query: vi.fn().mockResolvedValue({ timezone: null }) },
+      },
       expense: { createExpensesBulk: { mutate: mutateMock } },
     } as any;
 
     await cmd?.execute({ file: "expenses.json" }, trpcMock);
 
     const call = mutateMock.mock.calls[0][0];
-    expect(call.expenses[0].date).toBeInstanceOf(Date);
-    expect(call.expenses[0].date.toISOString().startsWith("2026-03-04")).toBe(
-      true
+    expect(call.expenses[0].date).toEqual(
+      new Date("2026-03-04T00:00:00+08:00")
     );
   });
 
@@ -707,7 +726,7 @@ describe("expense commands", () => {
 
     expect(result).toMatchObject({
       code: "api_error",
-      message: "row 0: date must be a valid ISO 8601 string",
+      message: expect.stringContaining("row 0: date must be YYYY-MM-DD"),
     });
     expect(bulkMutate).not.toHaveBeenCalled();
   });
@@ -1014,7 +1033,7 @@ describe("expense commands", () => {
 
     expect(result).toMatchObject({
       code: "api_error",
-      message: "--date must be a valid ISO 8601 date string",
+      message: expect.stringContaining("--date must be YYYY-MM-DD"),
     });
   });
 
@@ -1137,5 +1156,109 @@ describe("expense commands", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0]?.id).toBe("exp-2");
+  });
+});
+
+describe("bulk row fields", () => {
+  const importRow = {
+    payerId: 1,
+    description: "Dinner",
+    amount: 30,
+    splitMode: "EQUAL",
+    participantIds: [1, 2],
+  };
+  const updateRow = { expenseId: "exp-1", amount: 42 };
+
+  const runBulk = async (name: string, rows: unknown[]) => {
+    const cmd = expenseCommands.find((c) => c.name === name);
+    vi.mocked(fs.readFileSync).mockReturnValueOnce(JSON.stringify(rows));
+    vi.mocked(resolveChatId).mockClear();
+    const mutate = vi.fn().mockResolvedValue({ succeeded: 1, results: [] });
+    const trpcMock = {
+      expense: {
+        createExpensesBulk: { mutate },
+        updateExpensesBulk: { mutate },
+      },
+    } as unknown as TrpcClient;
+    const result = await cmd?.execute({ file: "rows.json" }, trpcMock);
+    return { result, mutate };
+  };
+
+  describe.each([
+    { name: "bulk-import-expenses", base: importRow },
+    { name: "bulk-update-expenses", base: updateRow },
+  ])("$name", ({ name, base }) => {
+    it.each([
+      [{ category: "base:food" }, "base:food"],
+      [{ categoryId: "base:food" }, "base:food"],
+      [{ category: null }, null],
+      [{ categoryId: null }, null],
+      [{ category: "none" }, null],
+      [{ categoryId: "none" }, null],
+      [{ category: "base:food", categoryId: "base:food" }, "base:food"],
+      [{ category: "none", categoryId: null }, null],
+    ])("sends %j as categoryId %j", async (fields, expected) => {
+      const { mutate } = await runBulk(name, [{ ...base, ...fields }]);
+      const sent = mutate.mock.calls[0]?.[0].expenses[0];
+      expect(sent.categoryId).toBe(expected);
+      expect(sent).not.toHaveProperty("category");
+    });
+
+    it.each([
+      [{ category: "base:food", categoryId: "base:transport" }],
+      [{ category: null, categoryId: "base:food" }],
+      [{ category: "base:food", categoryId: "none" }],
+    ])("rejects conflicting %j without a server call", async (fields) => {
+      const { result, mutate } = await runBulk(name, [
+        base,
+        { ...base, ...fields },
+      ]);
+      expect(result).toMatchObject({
+        code: "invalid_option",
+        message: expect.stringMatching(/^row 1: "category" and "categoryId"/),
+      });
+      expect(resolveChatId).not.toHaveBeenCalled();
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it.each(["categry", "chatId", "category-id"])(
+      "rejects unknown field %s without a server call",
+      async (field) => {
+        const { result, mutate } = await runBulk(name, [
+          base,
+          { ...base, [field]: "x" },
+        ]);
+        expect(result).toMatchObject({
+          code: "invalid_option",
+          message: expect.stringContaining(`row 1: unknown field "${field}"`),
+        });
+        expect(resolveChatId).not.toHaveBeenCalled();
+        expect(mutate).not.toHaveBeenCalled();
+      }
+    );
+
+    it("rejects a row that is not an object without a server call", async () => {
+      const { result, mutate } = await runBulk(name, [null]);
+      expect(result).toMatchObject({
+        code: "invalid_option",
+        message: "row 0: must be a JSON object",
+      });
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it("lists the accepted row fields in its help", () => {
+      const cmd = expenseCommands.find((c) => c.name === name);
+      const help = cmd?.options.file?.description;
+      for (const field of [...Object.keys(base), "category", "categoryId"]) {
+        expect(help).toContain(field);
+      }
+    });
+  });
+
+  it("bulk-update-expenses leaves the category unchanged when omitted", async () => {
+    const { mutate } = await runBulk("bulk-update-expenses", [updateRow]);
+    expect(mutate.mock.calls[0]?.[0].expenses[0]).not.toHaveProperty(
+      "categoryId"
+    );
   });
 });

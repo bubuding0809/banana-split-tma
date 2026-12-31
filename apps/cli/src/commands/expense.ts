@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
+import { creatorFor, getCallerId, resolveCreatorId } from "../caller.js";
 import { run, error } from "../output.js";
+import { ResultError } from "../errors.js";
+import {
+  DATE_FORMAT,
+  groupTimezone,
+  isDate,
+  readDate,
+  weekdayIn,
+} from "../dates.js";
 import { BASE_CATEGORIES } from "@repo/categories";
 
 type ExpenseSplitMode = "EQUAL" | "EXACT" | "PERCENTAGE" | "SHARES";
@@ -72,6 +81,98 @@ async function applyExpensePartialUpdate(
   });
 }
 
+const IMPORT_ROW_FIELDS = [
+  "payerId",
+  "creatorId",
+  "description",
+  "amount",
+  "currency",
+  "splitMode",
+  "participantIds",
+  "customSplits",
+  "date",
+  "category",
+  "categoryId",
+] as const;
+
+const UPDATE_ROW_FIELDS = ["expenseId", ...IMPORT_ROW_FIELDS] as const;
+
+const DATE_FIELD_HELP =
+  "`date` is a day in the group's timezone (e.g. 2026-03-04) or an ISO 8601 time.";
+
+const CATEGORY_FIELD_HELP =
+  '`category` and `categoryId` mean the same thing: a category id (base:<slug> or chat:<uuid>), or null/"none" for no category. A row with two different values, or with any other field, is rejected before anything is saved.';
+
+/**
+ * Check the rows of a bulk JSON file and settle on one category field.
+ *
+ * Throws on the first row that is not an object, has a field outside
+ * `acceptedFields`, or has a `category` that disagrees with its `categoryId`.
+ * In the returned rows only `categoryId` is left: absent when the row named
+ * no category field, null for null/"none", otherwise the id. Row numbers
+ * start at 0, like `results[].index` in the command output.
+ */
+function normalizeBulkRows<Row extends { categoryId?: string | null }>(
+  rows: unknown[],
+  acceptedFields: readonly string[]
+): Row[] {
+  return rows.map((row, i) => {
+    if (row === null || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error(`row ${i}: must be a JSON object`);
+    }
+    const unknownField = Object.keys(row).find(
+      (key) => !acceptedFields.includes(key)
+    );
+    if (unknownField !== undefined) {
+      throw new Error(
+        `row ${i}: unknown field "${unknownField}". Accepted fields: ${acceptedFields.join(", ")}`
+      );
+    }
+
+    const { category, categoryId, ...rest } = row as Record<string, unknown>;
+    const given = [category, categoryId]
+      .filter((value) => value !== undefined)
+      .map((value) => (value === "none" ? null : value));
+    if (given.length === 2 && given[0] !== given[1]) {
+      throw new Error(
+        `row ${i}: "category" and "categoryId" have different values. Use only one of them`
+      );
+    }
+    // Field types are left to the server's schema.
+    return (given.length > 0
+      ? { ...rest, categoryId: given[0] }
+      : rest) as unknown as Row;
+  });
+}
+
+/** The date of each row, or an error that names the first bad one. */
+async function readRowDates(
+  rows: { date?: string }[],
+  timezone: () => Promise<string>
+): Promise<(Date | undefined)[]> {
+  const dates: (Date | undefined)[] = [];
+  for (const [i, { date }] of rows.entries()) {
+    // Exports often write a missing date as null.
+    if (date === undefined || date === null) {
+      dates.push(undefined);
+      continue;
+    }
+    if (!isDate(date)) throw new Error(`row ${i}: date must be ${DATE_FORMAT}`);
+    dates.push(await readDate(date, timezone));
+  }
+  return dates;
+}
+
+/** A batch in which every row failed must not look like success. */
+function throwIfNoneSaved(result: { total: number; failed: number }): void {
+  if (result.total > 0 && result.failed === result.total) {
+    throw new ResultError(
+      `Nothing was saved: all ${result.total} row(s) failed. See result.results for the reason of each`,
+      result
+    );
+  }
+}
+
 export const expenseCommands: Command[] = [
   {
     name: "list-expenses",
@@ -86,16 +187,19 @@ export const expenseCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "Filter by 3-letter currency code (e.g. USD)",
         required: false,
       },
       category: {
         type: "string",
+        format: "category",
         description:
           "Filter expenses by category id (base:<slug> or chat:<uuid>). Pass 'none' to filter to uncategorized expenses.",
         required: false,
@@ -176,9 +280,13 @@ export const expenseCommands: Command[] = [
         );
       }
       return run("get-expense", async () => {
-        return trpc.expense.getExpenseDetails.query({
-          expenseId: String(opts["expense-id"]),
+        const expenseId = String(opts["expense-id"]);
+        const expense = await trpc.expense.getExpenseDetails.query({
+          expenseId,
         });
+        // The API answers with null for an ID it does not know.
+        if (!expense) throw new Error(`expense ${expenseId} not found`);
+        return expense;
       });
     },
   },
@@ -197,17 +305,21 @@ export const expenseCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       "payer-id": {
         type: "string",
+        format: "id",
         description: "The user ID who paid the expense",
         required: true,
       },
       "creator-id": {
         type: "string",
-        description: "The user ID creating the expense (defaults to payer-id)",
+        format: "id",
+        description:
+          "The user ID creating the expense. Leave it out with a user-level API key: it is always that user. Otherwise defaults to payer-id",
         required: false,
       },
       description: {
@@ -217,21 +329,25 @@ export const expenseCommands: Command[] = [
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "The total amount of the expense",
         required: true,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code (defaults to chat base currency)",
         required: false,
       },
       "split-mode": {
         type: "string",
+        choices: ["EQUAL", "EXACT", "PERCENTAGE", "SHARES"],
         description: "How to split: EQUAL, EXACT, PERCENTAGE, or SHARES",
         required: true,
       },
       "participant-ids": {
         type: "string",
+        format: "ids",
         description: "Comma-separated user IDs participating in the split",
         required: true,
       },
@@ -243,18 +359,21 @@ export const expenseCommands: Command[] = [
       },
       date: {
         type: "string",
+        format: "date",
         description:
-          "ISO 8601 date string (e.g. 2026-03-04 or 2026-03-04T10:00:00Z). Defaults to now.",
+          "A day in the group's timezone (e.g. 2026-03-04), or an ISO 8601 time (e.g. 2026-03-04T10:00:00Z). Defaults to now.",
         required: false,
       },
       category: {
         type: "string",
+        format: "category",
         description:
           "Category id (e.g. base:food or chat:<uuid>). Run list-categories to see options.",
         required: false,
       },
       "recurrence-frequency": {
         type: "string",
+        choices: ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"],
         description:
           "Set to DAILY, WEEKLY, MONTHLY, or YEARLY to create a recurring template",
         required: false,
@@ -272,13 +391,15 @@ export const expenseCommands: Command[] = [
       },
       "recurrence-end-date": {
         type: "string",
-        description: "ISO 8601 end date for the recurrence",
+        format: "date",
+        description:
+          "Last day it may repeat (YYYY-MM-DD), in the timezone of the schedule",
         required: false,
       },
       "recurrence-timezone": {
         type: "string",
         description:
-          "Timezone for the schedule (defaults to system local timezone)",
+          "IANA timezone for the schedule, e.g. Asia/Singapore (defaults to the group's timezone)",
         required: false,
       },
     },
@@ -339,7 +460,7 @@ export const expenseCommands: Command[] = [
 
       const creatorId = opts["creator-id"]
         ? Number(opts["creator-id"])
-        : payerId;
+        : undefined;
       if (Number.isNaN(creatorId)) {
         return error(
           "invalid_option",
@@ -375,22 +496,20 @@ export const expenseCommands: Command[] = [
         }
       }
 
-      let date: Date | undefined;
-      if (opts.date) {
-        date = new Date(String(opts.date));
-        if (Number.isNaN(date.getTime())) {
-          return error(
-            "invalid_option",
-            "--date must be a valid ISO 8601 date string",
-            "create-expense"
-          );
-        }
+      if (opts.date && !isDate(opts.date)) {
+        return error(
+          "invalid_option",
+          `--date must be ${DATE_FORMAT}`,
+          "create-expense"
+        );
       }
 
       const frequency = opts["recurrence-frequency"]
         ? String(opts["recurrence-frequency"]).toUpperCase()
         : undefined;
-      let recurrenceParams: any = undefined;
+      let recurrenceParams:
+        | { frequency: string; interval: number; weekdays: string[] }
+        | undefined;
 
       if (
         !frequency &&
@@ -407,10 +526,6 @@ export const expenseCommands: Command[] = [
       }
 
       if (frequency) {
-        const timezone =
-          (opts["recurrence-timezone"] as string) ||
-          Intl.DateTimeFormat().resolvedOptions().timeZone;
-
         if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(frequency)) {
           return error(
             "invalid_option",
@@ -455,40 +570,23 @@ export const expenseCommands: Command[] = [
               "create-expense"
             );
           }
-        } else if (frequency === "WEEKLY") {
-          // Default to current day if WEEKLY and no weekdays provided
-          const baseDate = date || new Date();
-          const DAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-          weekdays = [DAY_NAMES[baseDate.getDay()]!];
         }
 
-        let endDate: Date | undefined;
-        if (opts["recurrence-end-date"]) {
-          endDate = new Date(String(opts["recurrence-end-date"]));
-          if (Number.isNaN(endDate.getTime())) {
-            return error(
-              "invalid_option",
-              "--recurrence-end-date must be a valid ISO 8601 date string",
-              "create-expense"
-            );
-          }
-
-          const baseDate = date || new Date();
-          if (endDate < baseDate) {
-            return error(
-              "invalid_option",
-              "--recurrence-end-date cannot be before the expense date",
-              "create-expense"
-            );
-          }
+        if (
+          opts["recurrence-end-date"] &&
+          !isDate(opts["recurrence-end-date"])
+        ) {
+          return error(
+            "invalid_option",
+            `--recurrence-end-date must be ${DATE_FORMAT}`,
+            "create-expense"
+          );
         }
 
         recurrenceParams = {
           frequency,
           interval,
           weekdays: weekdays ?? [],
-          endDate,
-          timezone,
         };
       }
 
@@ -498,9 +596,14 @@ export const expenseCommands: Command[] = [
           opts["chat-id"] as string | undefined
         );
 
+        const timezone = groupTimezone(trpc, chatId);
+        const date = opts.date
+          ? await readDate(String(opts.date), timezone)
+          : undefined;
+
         const payload = {
           chatId,
-          creatorId,
+          creatorId: (await resolveCreatorId(trpc, creatorId)) ?? payerId,
           payerId,
           description: String(opts.description),
           amount,
@@ -513,14 +616,48 @@ export const expenseCommands: Command[] = [
             | "SHARES",
           participantIds,
           customSplits,
-          categoryId: opts.category ? String(opts.category) : undefined,
+          categoryId:
+            opts.category && opts.category !== "none"
+              ? String(opts.category)
+              : undefined,
           sendNotification: true,
         };
 
         if (recurrenceParams) {
+          const scheduleTimezone = opts["recurrence-timezone"]
+            ? String(opts["recurrence-timezone"])
+            : await timezone();
+          const firstDate = date ?? new Date();
+          const endDate = opts["recurrence-end-date"]
+            ? await readDate(
+                String(opts["recurrence-end-date"]),
+                async () => scheduleTimezone,
+                { endOfDay: true }
+              )
+            : undefined;
+          if (endDate && endDate < firstDate) {
+            throw new Error(
+              "--recurrence-end-date cannot be before the expense date"
+            );
+          }
+          const { frequency, interval, weekdays } = recurrenceParams;
+          // A weekly expense without weekdays repeats on that of the first one.
+          const days =
+            frequency === "WEEKLY" && weekdays.length === 0
+              ? [weekdayIn(firstDate, scheduleTimezone)]
+              : weekdays;
+          type Recurrence = Parameters<
+            typeof trpc.expense.createExpenseWithRecurrence.mutate
+          >[0]["recurrence"];
           return trpc.expense.createExpenseWithRecurrence.mutate({
             expense: payload,
-            recurrence: recurrenceParams,
+            recurrence: {
+              frequency: frequency as Recurrence["frequency"],
+              interval,
+              weekdays: days as Recurrence["weekdays"],
+              endDate,
+              timezone: scheduleTimezone,
+            },
           });
         }
 
@@ -546,17 +683,21 @@ export const expenseCommands: Command[] = [
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       "payer-id": {
         type: "string",
+        format: "id",
         description: "The user ID who paid the expense",
         required: false,
       },
       "creator-id": {
         type: "string",
-        description: "The user ID creating the update",
+        format: "id",
+        description:
+          "The user ID making the change. Leave it out with a user-level API key: it is always that user",
         required: false,
       },
       description: {
@@ -566,21 +707,25 @@ export const expenseCommands: Command[] = [
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "The total amount of the expense",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code",
         required: false,
       },
       "split-mode": {
         type: "string",
+        choices: ["EQUAL", "EXACT", "PERCENTAGE", "SHARES"],
         description: "How to split: EQUAL, EXACT, PERCENTAGE, or SHARES",
         required: false,
       },
       "participant-ids": {
         type: "string",
+        format: "ids",
         description: "Comma-separated user IDs participating in the split",
         required: false,
       },
@@ -592,12 +737,14 @@ export const expenseCommands: Command[] = [
       },
       date: {
         type: "string",
+        format: "date",
         description:
-          "ISO 8601 date string (e.g. 2026-03-04 or 2026-03-04T10:00:00Z)",
+          "A day in the group's timezone (e.g. 2026-03-04), or an ISO 8601 time (e.g. 2026-03-04T10:00:00Z)",
         required: false,
       },
       category: {
         type: "string",
+        format: "category",
         description:
           "Category id (base:<slug> or chat:<uuid>). Pass 'none' to clear. Omit to leave unchanged.",
         required: false,
@@ -676,12 +823,8 @@ export const expenseCommands: Command[] = [
           }
         }
 
-        if (opts.date) {
-          const date = new Date(String(opts.date));
-          if (Number.isNaN(date.getTime())) {
-            throw new Error("--date must be a valid ISO 8601 date string");
-          }
-          patch.date = date;
+        if (opts.date && !isDate(opts.date)) {
+          throw new Error(`--date must be ${DATE_FORMAT}`);
         }
 
         if (opts.category !== undefined) {
@@ -689,10 +832,23 @@ export const expenseCommands: Command[] = [
           patch.categoryId = raw === "none" ? null : raw;
         }
 
+        const { expenseId: _id, creatorId: _creator, ...changes } = patch;
+        if (Object.keys(changes).length === 0 && !opts.date) {
+          throw new Error("At least one field to update is required");
+        }
+        patch.creatorId = await resolveCreatorId(trpc, patch.creatorId);
+
         const chatId = await resolveChatId(
           trpc,
           opts["chat-id"] as string | undefined
         );
+
+        if (opts.date) {
+          patch.date = await readDate(
+            String(opts.date),
+            groupTimezone(trpc, chatId)
+          );
+        }
 
         return applyExpensePartialUpdate(patch, trpc, chatId);
       });
@@ -709,21 +865,25 @@ export const expenseCommands: Command[] = [
     options: {
       "main-user-id": {
         type: "string",
+        format: "id",
         description: "The user whose perspective to calculate from",
         required: true,
       },
       "target-user-id": {
         type: "string",
+        format: "id",
         description: "The other user in the balance calculation",
         required: true,
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code (e.g. USD) — required",
         required: true,
       },
@@ -774,11 +934,13 @@ export const expenseCommands: Command[] = [
     options: {
       "user-id": {
         type: "string",
+        format: "id",
         description: "The user ID to check totals for",
         required: true,
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -836,19 +998,19 @@ export const expenseCommands: Command[] = [
   {
     name: "bulk-import-expenses",
     description:
-      "Import multiple expenses from a JSON file. Each entry mirrors create-expense options.",
+      "Import multiple expenses from a JSON file containing an array of expense objects.",
     agentGuidance:
-      "Use this when migrating data or adding many expenses at once.",
+      "Use this when migrating data or adding many expenses at once. Row fields are camelCase JSON keys, not create-expense flags; see the `file` option for the full list. Some rows can fail while others are saved, so check `failed` in the result. The exit code is 1 only when every row failed.",
     examples: ["banana bulk-import-expenses --file ./expenses.json"],
     options: {
       file: {
         type: "string",
-        description:
-          "Path to a JSON file containing an array of expense objects",
+        description: `Path to a JSON file containing an array of expense objects. Accepted row fields: ${IMPORT_ROW_FIELDS.join(", ")}. Required: payerId, description, amount, splitMode, participantIds. ${DATE_FIELD_HELP} ${CATEGORY_FIELD_HELP}`,
         required: true,
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -881,11 +1043,11 @@ export const expenseCommands: Command[] = [
         categoryId?: string | null;
       };
 
-      let rows: ExpenseRow[];
+      let parsed: unknown;
       try {
         const raw = readFileSync(String(opts.file), "utf8");
-        rows = JSON.parse(raw) as ExpenseRow[];
-        if (!Array.isArray(rows)) {
+        parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
           return error(
             "invalid_option",
             "JSON file must contain an array of expense objects",
@@ -900,6 +1062,17 @@ export const expenseCommands: Command[] = [
         );
       }
 
+      let rows: ExpenseRow[];
+      try {
+        rows = normalizeBulkRows<ExpenseRow>(parsed, IMPORT_ROW_FIELDS);
+      } catch (e) {
+        return error(
+          "invalid_option",
+          e instanceof Error ? e.message : String(e),
+          "bulk-import-expenses"
+        );
+      }
+
       return run("bulk-import-expenses", async () => {
         const chatId = await resolveChatId(
           trpc,
@@ -907,21 +1080,30 @@ export const expenseCommands: Command[] = [
         );
         const notify = Boolean(opts.notify);
 
+        const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
+
+        const callerId = await getCallerId(trpc);
+        const creatorIds = rows.map((row) =>
+          creatorFor(callerId, row.creatorId)
+        );
+
         const bulkResult = await trpc.expense.createExpensesBulk.mutate({
           chatId,
-          expenses: rows.map((row) => ({
+          expenses: rows.map((row, i) => ({
             payerId: row.payerId,
-            creatorId: row.creatorId,
+            creatorId: creatorIds[i],
             description: row.description,
             amount: row.amount,
             currency: row.currency,
             splitMode: row.splitMode,
             participantIds: row.participantIds,
             customSplits: row.customSplits,
-            date: row.date ? new Date(row.date) : undefined,
+            date: dates[i],
             categoryId: row.categoryId,
           })),
         });
+
+        throwIfNoneSaved(bulkResult);
 
         let summary: { sent: boolean; messageId: number | null } | undefined;
         if (notify && bulkResult.succeeded > 0) {
@@ -965,7 +1147,7 @@ export const expenseCommands: Command[] = [
     description:
       "Update multiple expenses from a JSON file. Each row is a partial update keyed by expenseId.",
     agentGuidance:
-      "Use this to update many expenses at once (e.g. retagging categories). Each row only needs `expenseId` plus the fields you want to change; omitted fields keep their current values. Rows are processed in parallel on the server and failures are reported per-row — the batch does not abort on the first error. Per-row Telegram notifications are suppressed; pass `--notify` to emit a single condensed summary message after the batch.",
+      "Use this to update many expenses at once (e.g. retagging categories). Each row only needs `expenseId` plus the fields you want to change; omitted fields keep their current values. Rows are processed in parallel on the server and failures are reported per-row — the batch does not abort on the first error, so check `failed` in the result. The exit code is 1 only when every row failed. Per-row Telegram notifications are suppressed; pass `--notify` to emit a single condensed summary message after the batch.",
     examples: [
       "banana bulk-update-expenses --file ./updates.json",
       "banana bulk-update-expenses --file ./updates.json --notify",
@@ -973,12 +1155,12 @@ export const expenseCommands: Command[] = [
     options: {
       file: {
         type: "string",
-        description:
-          "Path to a JSON file containing an array of expense update objects (each with `expenseId` + any fields to change)",
+        description: `Path to a JSON file containing an array of expense update objects (each with \`expenseId\` + any fields to change). Accepted row fields: ${UPDATE_ROW_FIELDS.join(", ")}. ${DATE_FIELD_HELP} ${CATEGORY_FIELD_HELP} Leave both out to keep the current category.`,
         required: true,
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -1009,14 +1191,14 @@ export const expenseCommands: Command[] = [
         participantIds?: number[];
         customSplits?: { userId: number; amount: number }[];
         date?: string;
-        category?: string | null;
+        categoryId?: string | null;
       };
 
-      let rows: UpdateRow[];
+      let parsed: unknown;
       try {
         const raw = readFileSync(String(opts.file), "utf8");
-        rows = JSON.parse(raw) as UpdateRow[];
-        if (!Array.isArray(rows)) {
+        parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
           return error(
             "invalid_option",
             "JSON file must contain an array of expense update objects",
@@ -1031,6 +1213,17 @@ export const expenseCommands: Command[] = [
         );
       }
 
+      let rows: UpdateRow[];
+      try {
+        rows = normalizeBulkRows<UpdateRow>(parsed, UPDATE_ROW_FIELDS);
+      } catch (e) {
+        return error(
+          "invalid_option",
+          e instanceof Error ? e.message : String(e),
+          "bulk-update-expenses"
+        );
+      }
+
       return run("bulk-update-expenses", async () => {
         const chatId = await resolveChatId(
           trpc,
@@ -1038,15 +1231,20 @@ export const expenseCommands: Command[] = [
         );
         const notify = Boolean(opts.notify);
 
-        // Translate CLI-friendly row shape → server's update schema.
-        // `category` (CLI) → `categoryId` (server): omit = leave unchanged,
-        // "none"/null = clear, string = set.
+        // Translate row shape → server's update schema. For categoryId:
+        // absent = leave unchanged, null = clear, string = set.
         type BulkUpdateInput = Parameters<
           typeof trpc.expense.updateExpensesBulk.mutate
         >[0];
         type BulkUpdateRow = BulkUpdateInput["expenses"][number];
+        const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
+        // Only checked. The API keeps the old author unless told otherwise.
+        if (rows.some((row) => row.creatorId !== undefined)) {
+          const callerId = await getCallerId(trpc);
+          for (const row of rows) creatorFor(callerId, row.creatorId);
+        }
         const expenses: BulkUpdateRow[] = rows.map((row, i) => {
-          if (!row || typeof row.expenseId !== "string" || !row.expenseId) {
+          if (typeof row.expenseId !== "string" || !row.expenseId) {
             throw new Error(`row ${i}: missing expenseId`);
           }
           const out: BulkUpdateRow = { expenseId: row.expenseId };
@@ -1060,27 +1258,18 @@ export const expenseCommands: Command[] = [
             out.participantIds = row.participantIds;
           if (row.customSplits !== undefined)
             out.customSplits = row.customSplits;
-          if (row.date !== undefined) {
-            const d = new Date(row.date);
-            if (Number.isNaN(d.getTime())) {
-              throw new Error(`row ${i}: date must be a valid ISO 8601 string`);
-            }
-            out.date = d;
-          }
-          if (row.category !== undefined) {
-            out.categoryId =
-              row.category === null || row.category === "none"
-                ? null
-                : row.category;
-          }
+          if (dates[i] !== undefined) out.date = dates[i];
+          if (row.categoryId !== undefined) out.categoryId = row.categoryId;
           return out;
         });
 
-        return trpc.expense.updateExpensesBulk.mutate({
+        const bulkResult = await trpc.expense.updateExpensesBulk.mutate({
           chatId,
           expenses,
           sendNotification: notify,
         });
+        throwIfNoneSaved(bulkResult);
+        return bulkResult;
       });
     },
   },

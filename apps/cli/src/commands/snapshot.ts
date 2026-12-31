@@ -1,5 +1,6 @@
 import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
+import { resolveCreatorId } from "../caller.js";
 import { run, error } from "../output.js";
 
 export const snapshotCommands: Command[] = [
@@ -11,6 +12,7 @@ export const snapshotCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -60,18 +62,21 @@ export const snapshotCommands: Command[] = [
       "Create an expense snapshot combining multiple specific expenses",
     agentGuidance: "Use this to group expenses together.",
     examples: [
-      "banana create-snapshot --creator-id 123 --title 'Trip to Japan' --expense-ids 'id1,id2'",
+      "banana create-snapshot --title 'Trip to Japan' --expense-ids 'id1,id2'",
     ],
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID",
         required: false,
       },
       "creator-id": {
         type: "string",
-        description: "The user ID creating the snapshot",
-        required: true,
+        format: "id",
+        description:
+          "The user ID creating the snapshot. Leave it out with a user-level API key: it is always that user",
+        required: false,
       },
       title: { type: "string", description: "Snapshot title", required: true },
       "expense-ids": {
@@ -81,13 +86,11 @@ export const snapshotCommands: Command[] = [
       },
     },
     execute: (opts, trpc) => {
-      if (!opts["creator-id"])
-        return error(
-          "missing_option",
-          "--creator-id is required",
-          "create-snapshot"
-        );
-      if (Number.isNaN(Number(opts["creator-id"])))
+      const givenCreator =
+        opts["creator-id"] === undefined
+          ? undefined
+          : Number(opts["creator-id"]);
+      if (Number.isNaN(givenCreator))
         return error(
           "invalid_option",
           "--creator-id must be a valid number",
@@ -111,9 +114,15 @@ export const snapshotCommands: Command[] = [
           trpc,
           opts["chat-id"] as string | undefined
         );
+        const creatorId = await resolveCreatorId(trpc, givenCreator);
+        if (creatorId === undefined) {
+          throw new Error(
+            "--creator-id is required, because this API key does not belong to a person"
+          );
+        }
         return trpc.snapshot.create.mutate({
           chatId,
-          creatorId: Number(opts["creator-id"]),
+          creatorId,
           title: String(opts.title),
           expenseIds: String(opts["expense-ids"])
             .split(",")
@@ -138,6 +147,7 @@ export const snapshotCommands: Command[] = [
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID",
         required: false,
       },

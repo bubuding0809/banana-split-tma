@@ -26,6 +26,9 @@ describe("parse helpers", () => {
 
   it("parses comma-separated numeric IDs", () => {
     expect(parseCommaSeparatedNumbers("1, 2,3", "participantIds")).toEqual([1, 2, 3]);
+    expect(() => parseCommaSeparatedNumbers("1,2,", "participantIds")).toThrow(
+      "participantIds must be comma-separated numbers",
+    );
     expect(() => parseCommaSeparatedNumbers("1, nope", "participantIds")).toThrow(
       "participantIds must be comma-separated numbers",
     );

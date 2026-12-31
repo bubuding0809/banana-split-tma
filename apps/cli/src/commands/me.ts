@@ -1,5 +1,5 @@
 import type { Command } from "./types.js";
-import { run, error } from "../output.js";
+import { run, error, success } from "../output.js";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -62,12 +62,14 @@ export const meCommands: Command[] = [
     agentGuidance:
       "Use this to answer 'how much do I owe / am I owed per person across all groups?' in one call. Returns aggregated net balances grouped by counterparty, converted to a single base currency. Does not work with chat-scoped API keys.",
     examples: [
-      "banana me list-counterparty-balances",
-      "banana me list-counterparty-balances --base SGD",
+      "banana list-counterparty-balances",
+      "banana list-counterparty-balances --base-currency SGD",
     ],
     options: {
-      base: {
+      "base-currency": {
+        aliases: ["base"],
         type: "string",
+        format: "currency",
         description:
           "ISO 4217 base currency (defaults to your stored baseCurrency)",
       },
@@ -75,7 +77,9 @@ export const meCommands: Command[] = [
     execute: (opts, trpc) =>
       run("list-counterparty-balances", async () =>
         trpc.expenseShare.getMyCounterpartyBalances.query(
-          opts.base ? { baseCurrency: String(opts.base) } : {}
+          opts["base-currency"]
+            ? { baseCurrency: String(opts["base-currency"]) }
+            : {}
         )
       ),
   },
@@ -87,12 +91,14 @@ export const meCommands: Command[] = [
     agentGuidance:
       "Use this to clear all shared balances with a specific counterparty across every group in one transaction. Without --yes, prints a preview and exits. With --yes, writes one Settlement row per non-zero (chat, currency) bucket. Does not work with chat-scoped API keys.",
     examples: [
-      "banana me settle-all-with --user 123456789",
-      "banana me settle-all-with --user 123456789 --yes",
+      "banana settle-all-with --user-id 123456789",
+      "banana settle-all-with --user-id 123456789 --yes",
     ],
     options: {
-      user: {
+      "user-id": {
+        aliases: ["user"],
         type: "string",
+        format: "id",
         description: "Counterparty user ID",
         required: true,
       },
@@ -102,13 +108,17 @@ export const meCommands: Command[] = [
       },
     },
     execute: async (opts, trpc) => {
-      if (!opts.user)
-        return error("missing_option", "--user required", "settle-all-with");
-      const counterpartyUserId = Number(opts.user);
+      if (!opts["user-id"])
+        return error(
+          "missing_option",
+          "--user-id is required",
+          "settle-all-with"
+        );
+      const counterpartyUserId = Number(opts["user-id"]);
       if (!Number.isFinite(counterpartyUserId)) {
         return error(
           "invalid_option",
-          "--user must be a numeric Telegram user id",
+          "--user-id must be a numeric Telegram user id",
           "settle-all-with"
         );
       }
@@ -126,11 +136,11 @@ export const meCommands: Command[] = [
             "No outstanding balance with that user",
             "settle-all-with"
           );
-        console.log(JSON.stringify(cp, null, 2));
-        console.log(
-          `\nRe-run with --yes to confirm settling ${cp.groups.length} bucket(s).`
-        );
-        process.exit(0);
+        return success({
+          preview: true,
+          message: `Nothing was saved. Re-run with --yes to settle ${cp.groups.length} balance(s).`,
+          ...cp,
+        });
       }
       return run("settle-all-with", async () =>
         trpc.expenseShare.settleAllWithUser.mutate({ counterpartyUserId })

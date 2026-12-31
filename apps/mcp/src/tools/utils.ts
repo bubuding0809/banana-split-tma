@@ -80,8 +80,9 @@ export function readableMessage(message: string): string {
  */
 export function readableInput<T extends z.ZodRawShape>(
   shape: T
-): z.ZodObject<T> {
-  const schema = z.object(shape);
+): z.ZodObject<T, "strict"> {
+  // Strict, or a misspelt input would be dropped and the call still succeed.
+  const schema = z.object(shape).strict();
   const check = schema.safeParseAsync;
   schema.safeParseAsync = async (...args) => {
     const result = await check(...args);

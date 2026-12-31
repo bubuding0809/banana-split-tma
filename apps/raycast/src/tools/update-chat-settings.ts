@@ -1,5 +1,6 @@
 import { Tool } from "@raycast/api";
 import { runTool } from "../lib/tools/run-tool";
+import { parseBoolean } from "../lib/tools/parse";
 import { resolveChatId } from "../lib/tools/scope";
 
 type Input = {
@@ -52,18 +53,20 @@ export default async function tool(input: Input) {
     } = { chatId };
 
     if (input.debtSimplification !== undefined) {
-      updateData.debtSimplificationEnabled = input.debtSimplification === "true";
+      updateData.debtSimplificationEnabled = parseBoolean(input.debtSimplification, "debtSimplification");
     }
     if (input.baseCurrency !== undefined) updateData.baseCurrency = input.baseCurrency;
     if (input.notifyOnExpense !== undefined) {
-      updateData.notifyOnExpense = input.notifyOnExpense === "true";
+      updateData.notifyOnExpense = parseBoolean(input.notifyOnExpense, "notifyOnExpense");
     }
     if (input.notifyOnExpenseUpdate !== undefined) {
-      updateData.notifyOnExpenseUpdate = input.notifyOnExpenseUpdate === "true";
+      updateData.notifyOnExpenseUpdate = parseBoolean(input.notifyOnExpenseUpdate, "notifyOnExpenseUpdate");
     }
     if (input.notifyOnSettlement !== undefined) {
-      updateData.notifyOnSettlement = input.notifyOnSettlement === "true";
+      updateData.notifyOnSettlement = parseBoolean(input.notifyOnSettlement, "notifyOnSettlement");
     }
+
+    if (Object.keys(updateData).length === 1) throw new Error("At least one setting to update is required");
 
     return trpc.chat.updateChat.mutate(updateData);
   });

@@ -1,7 +1,10 @@
 import { Tool } from "@raycast/api";
+import { creatorFor, getCallerId } from "../lib/tools/caller";
+import { groupTimezone, readRowDates } from "../lib/tools/dates";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
-import { parseJsonArray, requireField } from "../lib/tools/parse";
+import { UPDATE_ROW_FIELDS, normalizeBulkRows } from "../lib/tools/bulk-rows";
+import { describeBoolean, parseBoolean, parseJsonArray, requireField } from "../lib/tools/parse";
 import type { ExpenseSplitMode } from "../lib/tools/expense-update";
 
 type UpdateRow = {
@@ -15,11 +18,14 @@ type UpdateRow = {
   participantIds?: number[];
   customSplits?: { userId: number; amount: number }[];
   date?: string;
-  category?: string | null;
+  categoryId?: string | null;
 };
 
 type Input = {
-  /** JSON array of partial updates (each needs expenseId) */
+  /**
+   * JSON array of partial updates. Each needs expenseId, plus only the fields to change: payerId, creatorId,
+   * description, amount, currency, splitMode, participantIds, customSplits, date, category or categoryId
+   */
   json: string;
   chatId?: string;
   /** Send condensed Telegram summary after batch (true/false) */
@@ -36,19 +42,28 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   }
   return {
     message: `Update ${count} expense(s)? Per-row notifications suppressed unless notify is true.`,
-    info: [{ name: "Notify summary", value: input.notify ? "yes" : "no" }],
+    info: [{ name: "Notify summary", value: describeBoolean(input.notify) }],
   };
 };
 
 /** Bulk update expenses from a JSON array. */
 export default async function tool(input: Input) {
   return withToolErrors("bulk-update-expenses", input, async () => {
-    const rows = parseJsonArray<UpdateRow>(requireField(input.json, "json"), "json");
-    const notify = input.notify === "true";
+    const rows = normalizeBulkRows<UpdateRow>(
+      parseJsonArray<unknown>(requireField(input.json, "json"), "json"),
+      UPDATE_ROW_FIELDS,
+    );
+    const notify = input.notify !== undefined && parseBoolean(input.notify, "notify");
 
     return runTool("bulk-update-expenses", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
 
+      // Only checked. The API keeps the old author unless told otherwise.
+      if (rows.some((row) => row.creatorId !== undefined)) {
+        const callerId = await getCallerId(trpc);
+        for (const row of rows) creatorFor(callerId, row.creatorId);
+      }
+      const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
       const expenses = rows.map((row, i) => {
         if (!row?.expenseId) throw new Error(`row ${i}: missing expenseId`);
         const out: Record<string, unknown> = { expenseId: row.expenseId };
@@ -60,16 +75,8 @@ export default async function tool(input: Input) {
         if (row.splitMode !== undefined) out.splitMode = row.splitMode;
         if (row.participantIds !== undefined) out.participantIds = row.participantIds;
         if (row.customSplits !== undefined) out.customSplits = row.customSplits;
-        if (row.date !== undefined) {
-          const d = new Date(row.date);
-          if (Number.isNaN(d.getTime())) {
-            throw new Error(`row ${i}: date must be valid ISO 8601`);
-          }
-          out.date = d;
-        }
-        if (row.category !== undefined) {
-          out.categoryId = row.category === null || row.category === "none" ? null : row.category;
-        }
+        if (dates[i] !== undefined) out.date = dates[i];
+        if (row.categoryId !== undefined) out.categoryId = row.categoryId;
         return out;
       });
 

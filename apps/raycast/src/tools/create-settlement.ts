@@ -1,12 +1,13 @@
 import { Tool } from "@raycast/api";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
+import { announcement, assertCallerIsParty, getAccessibleChat } from "../lib/tools/caller";
 import { resolveChatId } from "../lib/tools/scope";
 import { parseNumber, parsePositiveNumber, requireField } from "../lib/tools/parse";
 
 type Input = {
   /** Numeric chat ID (optional if API key is chat-scoped) */
   chatId?: string;
-  /** User paying the debt */
+  /** User paying the debt. The user has to be the sender or the receiver */
   senderId: string;
   /** User receiving payment */
   receiverId: string;
@@ -36,10 +37,8 @@ export default async function tool(input: Input) {
 
     return runTool("create-settlement", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
-      const chat = await trpc.chat.getChat.query({ chatId });
-      const members = chat.members ?? [];
-      const creditor = members.find((m: { id: number }) => m.id === receiverId);
-      const debtor = members.find((m: { id: number }) => m.id === senderId);
+      await assertCallerIsParty(trpc, [senderId, receiverId]);
+      const chat = await getAccessibleChat(trpc, chatId);
 
       return trpc.settlement.createSettlement.mutate({
         chatId,
@@ -49,10 +48,7 @@ export default async function tool(input: Input) {
         currency: input.currency,
         description: input.description,
         sendNotification: true,
-        creditorName: creditor?.firstName ?? `User ${receiverId}`,
-        creditorUsername: creditor?.username ?? undefined,
-        debtorName: debtor?.firstName ?? `User ${senderId}`,
-        threadId: chat.threadId ?? undefined,
+        ...announcement(chat, senderId, receiverId),
       });
     });
   });

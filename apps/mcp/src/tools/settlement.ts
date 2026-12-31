@@ -139,10 +139,12 @@ export function registerSettlementTools(server: McpServer, trpc: TrpcClient) {
         receiver_id: input.userId("Who was owed the money"),
         balances: z
           .array(
-            z.object({
-              currency: input.currency("Currency of this balance"),
-              amount: input.amount("Amount paid in this currency."),
-            })
+            z
+              .object({
+                currency: input.currency("Currency of this balance"),
+                amount: input.amount("Amount paid in this currency."),
+              })
+              .strict()
           )
           .min(1)
           .optional()

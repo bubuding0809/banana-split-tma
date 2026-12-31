@@ -610,24 +610,34 @@ describe("access", () => {
 
   it.each([
     ["banana_create_expense", newExpense],
-    ["banana_bulk_import_expenses", null],
-    ["banana_bulk_update_expenses", null],
+    [
+      "banana_bulk_import_expenses",
+      { expenses: [{ ...newExpense, creator_id: 2 }] },
+    ],
+    [
+      "banana_bulk_update_expenses",
+      { expenses: [{ expense_id: UUID, amount: 5, creator_id: 2 }] },
+    ],
     ["banana_create_snapshot", { title: "Trip", expense_ids: [UUID] }],
   ])("%s does not let a user act as somebody else", async (tool, args) => {
     const t = await connect(asAlice);
     const result = await t.call(tool, {
       chat_id: GROUP,
-      ...(args
-        ? { ...args, creator_id: 2 }
-        : { expenses: [{ ...newExpense, expense_id: UUID, creator_id: 2 }] }),
+      ...("expenses" in args ? args : { ...args, creator_id: 2 }),
     });
     expect(result.text).toContain("creator_id must be your own user ID (1)");
     expect(t.mutations()).toEqual([]);
   });
 
   it.each([
-    ["banana_create_settlement", { sender_id: 2, receiver_id: 3, amount: 5 }],
-    ["banana_settle_all_debts", { sender_id: 2, receiver_id: 3 }],
+    [
+      "banana_create_settlement",
+      { chat_id: GROUP, sender_id: 2, receiver_id: 3, amount: 5 },
+    ],
+    [
+      "banana_settle_all_debts",
+      { chat_id: GROUP, sender_id: 2, receiver_id: 3 },
+    ],
     [
       "banana_create_transfer",
       {
@@ -641,7 +651,7 @@ describe("access", () => {
     ],
   ])("%s refuses debts between two other people", async (tool, args) => {
     const t = await connect(asAlice);
-    const result = await t.call(tool, { chat_id: GROUP, ...args });
+    const result = await t.call(tool, args);
     expect(result.text).toContain("debts you are part of");
     expect(t.mutations()).toEqual([]);
   });
