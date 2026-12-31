@@ -7,10 +7,14 @@ export const reminderCommands: Command[] = [
     name: "send-group-reminder",
     description:
       "Send a reminder message to a Telegram group about outstanding debts",
+    agentGuidance:
+      "Posts in the Telegram group, so confirm with the user first.",
+    examples: ["banana send-group-reminder --chat-id 123456789"],
     options: {
       "chat-id": {
         type: "string",
-        description: "The numeric chat ID (optional if API key is chat-scoped)",
+        format: "id",
+        description: "The numeric chat ID. Reminders need a user-level API key",
       },
     },
     execute: (opts, trpc) =>
@@ -28,18 +32,27 @@ export const reminderCommands: Command[] = [
   {
     name: "send-debt-reminder",
     description: "Send an individual debt reminder message in a Telegram group",
+    agentGuidance:
+      "Posts in the Telegram group, so confirm with the user first. The amount is posted as you give it, so take it from get-debts or get-simplified-debts, and always pass --currency.",
+    examples: [
+      "banana send-debt-reminder --chat-id 123456789 --debtor-user-id 123 --debtor-name Bob --creditor-name Alice --amount 50 --currency SGD",
+    ],
     options: {
       "chat-id": {
         type: "string",
-        description: "The numeric chat ID (optional if API key is chat-scoped)",
+        format: "id",
+        description: "The numeric chat ID. Reminders need a user-level API key",
       },
       "debtor-user-id": {
         type: "string",
+        format: "id",
         description: "The numeric user ID of the debtor",
+        required: true,
       },
       "debtor-name": {
         type: "string",
         description: "The name of the debtor",
+        required: true,
       },
       "debtor-username": {
         type: "string",
@@ -48,17 +61,23 @@ export const reminderCommands: Command[] = [
       "creditor-name": {
         type: "string",
         description: "The name of the creditor",
+        required: true,
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "The amount owed",
+        required: true,
       },
       currency: {
         type: "string",
-        description: "The 3-letter currency code",
+        format: "currency",
+        description:
+          "The 3-letter currency code. Always pass it: the default may not be the currency of the debt",
       },
       "thread-id": {
         type: "string",
+        format: "id",
         description: "The message thread ID (optional)",
       },
     },

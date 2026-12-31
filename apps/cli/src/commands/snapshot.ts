@@ -11,6 +11,7 @@ export const snapshotCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -65,11 +66,13 @@ export const snapshotCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID",
         required: false,
       },
       "creator-id": {
         type: "string",
+        format: "id",
         description: "The user ID creating the snapshot",
         required: true,
       },
@@ -138,6 +141,7 @@ export const snapshotCommands: Command[] = [
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID",
         required: false,
       },

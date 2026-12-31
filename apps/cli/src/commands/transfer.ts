@@ -12,6 +12,7 @@ export const transferCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -69,32 +70,39 @@ export const transferCommands: Command[] = [
     options: {
       "from-chat": {
         type: "string",
+        format: "id",
         description: "Source chat ID — the chat where the debt is removed",
         required: true,
       },
       "to-chat": {
         type: "string",
+        format: "id",
         description: "Target chat ID — the chat where the debt is added",
         required: true,
       },
       debtor: {
         type: "string",
+        format: "id",
         description: "User ID of the person who owes the money",
         required: true,
       },
       creditor: {
         type: "string",
+        format: "id",
         description: "User ID of the person who is owed the money",
         required: true,
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "The amount of debt to transfer",
         required: true,
       },
       currency: {
         type: "string",
-        description: "3-letter currency code (defaults to SGD)",
+        format: "currency",
+        description:
+          "3-letter currency code. Always pass it: the default may not be the currency of the debt",
         required: false,
       },
       description: {
@@ -164,6 +172,7 @@ export const transferCommands: Command[] = [
     options: {
       user: {
         type: "string",
+        format: "id",
         description: "Only debts with this user ID (defaults to everyone)",
         required: false,
       },

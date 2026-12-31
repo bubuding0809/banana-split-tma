@@ -66,6 +66,10 @@ export default async function tool(input: Input) {
       patch.categoryId = input.category === "none" ? null : input.category;
     }
 
+    if (!Object.keys(patch).some((key) => key !== "expenseId" && key !== "creatorId")) {
+      throw new Error("At least one field to update is required");
+    }
+
     return runTool("update-expense", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
       return applyExpensePartialUpdate(patch, trpc, chatId);

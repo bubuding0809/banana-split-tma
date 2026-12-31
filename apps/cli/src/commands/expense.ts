@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
 import { run, error } from "../output.js";
+import { ResultError } from "../errors.js";
 import { BASE_CATEGORIES } from "@repo/categories";
 
 type ExpenseSplitMode = "EQUAL" | "EXACT" | "PERCENTAGE" | "SHARES";
@@ -133,6 +134,16 @@ function normalizeBulkRows<Row extends { categoryId?: string | null }>(
   });
 }
 
+/** A batch in which every row failed must not look like success. */
+function throwIfNoneSaved(result: { total: number; failed: number }): void {
+  if (result.total > 0 && result.failed === result.total) {
+    throw new ResultError(
+      `Nothing was saved: all ${result.total} row(s) failed. See result.results for the reason of each`,
+      result
+    );
+  }
+}
+
 export const expenseCommands: Command[] = [
   {
     name: "list-expenses",
@@ -147,16 +158,19 @@ export const expenseCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "Filter by 3-letter currency code (e.g. USD)",
         required: false,
       },
       category: {
         type: "string",
+        format: "category",
         description:
           "Filter expenses by category id (base:<slug> or chat:<uuid>). Pass 'none' to filter to uncategorized expenses.",
         required: false,
@@ -237,9 +251,13 @@ export const expenseCommands: Command[] = [
         );
       }
       return run("get-expense", async () => {
-        return trpc.expense.getExpenseDetails.query({
-          expenseId: String(opts["expense-id"]),
+        const expenseId = String(opts["expense-id"]);
+        const expense = await trpc.expense.getExpenseDetails.query({
+          expenseId,
         });
+        // The API answers with null for an ID it does not know.
+        if (!expense) throw new Error(`expense ${expenseId} not found`);
+        return expense;
       });
     },
   },
@@ -258,16 +276,19 @@ export const expenseCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       "payer-id": {
         type: "string",
+        format: "id",
         description: "The user ID who paid the expense",
         required: true,
       },
       "creator-id": {
         type: "string",
+        format: "id",
         description: "The user ID creating the expense (defaults to payer-id)",
         required: false,
       },
@@ -278,21 +299,25 @@ export const expenseCommands: Command[] = [
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "The total amount of the expense",
         required: true,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code (defaults to chat base currency)",
         required: false,
       },
       "split-mode": {
         type: "string",
+        choices: ["EQUAL", "EXACT", "PERCENTAGE", "SHARES"],
         description: "How to split: EQUAL, EXACT, PERCENTAGE, or SHARES",
         required: true,
       },
       "participant-ids": {
         type: "string",
+        format: "ids",
         description: "Comma-separated user IDs participating in the split",
         required: true,
       },
@@ -310,12 +335,14 @@ export const expenseCommands: Command[] = [
       },
       category: {
         type: "string",
+        format: "category",
         description:
           "Category id (e.g. base:food or chat:<uuid>). Run list-categories to see options.",
         required: false,
       },
       "recurrence-frequency": {
         type: "string",
+        choices: ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"],
         description:
           "Set to DAILY, WEEKLY, MONTHLY, or YEARLY to create a recurring template",
         required: false,
@@ -574,7 +601,10 @@ export const expenseCommands: Command[] = [
             | "SHARES",
           participantIds,
           customSplits,
-          categoryId: opts.category ? String(opts.category) : undefined,
+          categoryId:
+            opts.category && opts.category !== "none"
+              ? String(opts.category)
+              : undefined,
           sendNotification: true,
         };
 
@@ -607,16 +637,19 @@ export const expenseCommands: Command[] = [
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       "payer-id": {
         type: "string",
+        format: "id",
         description: "The user ID who paid the expense",
         required: false,
       },
       "creator-id": {
         type: "string",
+        format: "id",
         description: "The user ID creating the update",
         required: false,
       },
@@ -627,21 +660,25 @@ export const expenseCommands: Command[] = [
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "The total amount of the expense",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code",
         required: false,
       },
       "split-mode": {
         type: "string",
+        choices: ["EQUAL", "EXACT", "PERCENTAGE", "SHARES"],
         description: "How to split: EQUAL, EXACT, PERCENTAGE, or SHARES",
         required: false,
       },
       "participant-ids": {
         type: "string",
+        format: "ids",
         description: "Comma-separated user IDs participating in the split",
         required: false,
       },
@@ -659,6 +696,7 @@ export const expenseCommands: Command[] = [
       },
       category: {
         type: "string",
+        format: "category",
         description:
           "Category id (base:<slug> or chat:<uuid>). Pass 'none' to clear. Omit to leave unchanged.",
         required: false,
@@ -750,6 +788,11 @@ export const expenseCommands: Command[] = [
           patch.categoryId = raw === "none" ? null : raw;
         }
 
+        const { expenseId: _id, creatorId: _creator, ...changes } = patch;
+        if (Object.keys(changes).length === 0) {
+          throw new Error("At least one field to update is required");
+        }
+
         const chatId = await resolveChatId(
           trpc,
           opts["chat-id"] as string | undefined
@@ -770,21 +813,25 @@ export const expenseCommands: Command[] = [
     options: {
       "main-user-id": {
         type: "string",
+        format: "id",
         description: "The user whose perspective to calculate from",
         required: true,
       },
       "target-user-id": {
         type: "string",
+        format: "id",
         description: "The other user in the balance calculation",
         required: true,
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code (e.g. USD) — required",
         required: true,
       },
@@ -835,11 +882,13 @@ export const expenseCommands: Command[] = [
     options: {
       "user-id": {
         type: "string",
+        format: "id",
         description: "The user ID to check totals for",
         required: true,
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -899,7 +948,7 @@ export const expenseCommands: Command[] = [
     description:
       "Import multiple expenses from a JSON file containing an array of expense objects.",
     agentGuidance:
-      "Use this when migrating data or adding many expenses at once. Row fields are camelCase JSON keys, not create-expense flags; see the `file` option for the full list.",
+      "Use this when migrating data or adding many expenses at once. Row fields are camelCase JSON keys, not create-expense flags; see the `file` option for the full list. Some rows can fail while others are saved, so check `failed` in the result. The exit code is 1 only when every row failed.",
     examples: ["banana bulk-import-expenses --file ./expenses.json"],
     options: {
       file: {
@@ -909,6 +958,7 @@ export const expenseCommands: Command[] = [
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -994,6 +1044,8 @@ export const expenseCommands: Command[] = [
           })),
         });
 
+        throwIfNoneSaved(bulkResult);
+
         let summary: { sent: boolean; messageId: number | null } | undefined;
         if (notify && bulkResult.succeeded > 0) {
           // Join server response (final amount/currency/categoryId) with
@@ -1036,7 +1088,7 @@ export const expenseCommands: Command[] = [
     description:
       "Update multiple expenses from a JSON file. Each row is a partial update keyed by expenseId.",
     agentGuidance:
-      "Use this to update many expenses at once (e.g. retagging categories). Each row only needs `expenseId` plus the fields you want to change; omitted fields keep their current values. Rows are processed in parallel on the server and failures are reported per-row — the batch does not abort on the first error. Per-row Telegram notifications are suppressed; pass `--notify` to emit a single condensed summary message after the batch.",
+      "Use this to update many expenses at once (e.g. retagging categories). Each row only needs `expenseId` plus the fields you want to change; omitted fields keep their current values. Rows are processed in parallel on the server and failures are reported per-row — the batch does not abort on the first error, so check `failed` in the result. The exit code is 1 only when every row failed. Per-row Telegram notifications are suppressed; pass `--notify` to emit a single condensed summary message after the batch.",
     examples: [
       "banana bulk-update-expenses --file ./updates.json",
       "banana bulk-update-expenses --file ./updates.json --notify",
@@ -1049,6 +1101,7 @@ export const expenseCommands: Command[] = [
       },
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -1151,11 +1204,13 @@ export const expenseCommands: Command[] = [
           return out;
         });
 
-        return trpc.expense.updateExpensesBulk.mutate({
+        const bulkResult = await trpc.expense.updateExpensesBulk.mutate({
           chatId,
           expenses,
           sendNotification: notify,
         });
+        throwIfNoneSaved(bulkResult);
+        return bulkResult;
       });
     },
   },

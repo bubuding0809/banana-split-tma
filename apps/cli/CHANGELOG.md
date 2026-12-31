@@ -4,6 +4,27 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-31
+
+### Changed
+
+- Input that used to be ignored or guessed at is now an error, and nothing is sent. Scripts that relied on it need a fix:
+  - Unknown options, e.g. `--categoryId` (the error names the closest option), stray words, and options given twice.
+  - Options without a value. `--amount` with nothing after it used to send an amount of 1.
+  - `yes`, `1` and similar for true/false settings. They used to turn the setting off.
+  - Values that are not a number, ID, 3-letter currency code, split mode or category ID where one is needed.
+  - `update-expense` and `update-chat-settings` with nothing to change.
+- `bulk-import-expenses` and `bulk-update-expenses` exit with code 1 when every row failed. The rows are in the error under `result`.
+- `get-expense` exits with code 1 for an ID that does not exist. It used to print `null`.
+- The preview of `settle-all-with` is one JSON object, with `preview: true` and a `message`.
+- Currency codes, split modes and true/false can be typed in any case.
+
+### Fixed
+
+- Large results are no longer cut off when the output goes to a pipe.
+- `banana help <command>` and `banana <command> --help` name the unknown command, and suggest the closest one.
+- The help and the agent skill no longer show commands and options that do not exist, e.g. `banana me settle-all-with`, `create-snapshot --name` and `settle-all-debts --currency`.
+
 ## [0.20.0] - 2026-12-31
 
 ### Changed
