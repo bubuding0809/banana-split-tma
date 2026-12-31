@@ -58,7 +58,7 @@ banana list-chats
 banana get-chat
 
 # Get debts
-banana get-debts --currency SGD
+banana get-debts --currencies SGD
 
 # Get simplified debts
 banana get-simplified-debts --currency SGD
@@ -95,7 +95,7 @@ banana undo-combine-debts --batch-id <batchId>
 
 # Reminders
 banana send-group-reminder
-banana send-debt-reminder --debtor-user-id 123 --debtor-name "John Doe" --creditor-name "Jane Smith" --amount 50 --currency SGD
+banana send-debt-reminder --debtor-id 123
 
 # Snapshots
 banana list-snapshots
@@ -158,6 +158,8 @@ banana get-exchange-rate --base-currency USD --target-currency SGD
 banana get-chat
 # {"error":"auth_error","message":"No API key found..."}
 ```
+
+Input that the CLI does not understand, such as an unknown option or an option without a value, is an error, and nothing is sent.
 
 Run `banana help` to get a machine-readable JSON schema of all commands and their options.
 

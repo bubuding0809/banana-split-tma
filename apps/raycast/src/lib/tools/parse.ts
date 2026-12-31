@@ -20,11 +20,29 @@ export function parsePositiveNumber(value: string | number, field: string): numb
 }
 
 export function parseCommaSeparatedNumbers(value: string, field: string): number[] {
-  const ids = value.split(",").map((s) => Number(s.trim()));
-  if (ids.some(Number.isNaN)) {
+  const parts = value.split(",").map((s) => s.trim());
+  const ids = parts.map(Number);
+  // Number("") is 0, so "1,2," would add a user 0.
+  if (parts.includes("") || ids.some(Number.isNaN)) {
     throw new Error(`${field} must be comma-separated numbers`);
   }
   return ids;
+}
+
+/** Raycast AI passes booleans as text. Anything unclear is an error, not "false". */
+export function parseBoolean(value: string | boolean, field: string): boolean {
+  const text = String(value).trim().toLowerCase();
+  if (text !== "true" && text !== "false") {
+    throw new Error(`${field} must be true or false, not "${value}"`);
+  }
+  return text === "true";
+}
+
+/** For confirmations, which show the value before the tool checks it. */
+export function describeBoolean(value: string | boolean | undefined): string {
+  if (value === undefined) return "no";
+  const text = String(value).trim().toLowerCase();
+  return text === "true" ? "yes" : text === "false" ? "no" : `not valid: ${value}`;
 }
 
 export function parseJsonArray<T>(value: string, field: string): T[] {

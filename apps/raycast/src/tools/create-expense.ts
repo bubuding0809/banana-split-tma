@@ -1,4 +1,6 @@
 import { Tool } from "@raycast/api";
+import { DATE_FORMAT, groupTimezone, isDate, readDate, weekdayIn } from "../lib/tools/dates";
+import { resolveCreatorId } from "../lib/tools/caller";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
 import { parseCommaSeparatedNumbers, parseJsonArray, parsePositiveNumber, requireField } from "../lib/tools/parse";
@@ -8,7 +10,7 @@ type Input = {
   chatId?: string;
   /** User ID who paid */
   payerId: string;
-  /** User ID creating the expense (defaults to payerId) */
+  /** User ID creating the expense. Leave out: it is the user */
   creatorId?: string;
   /** Short description (max 60 chars) */
   description: string;
@@ -22,7 +24,7 @@ type Input = {
   participantIds: string;
   /** JSON array for non-EQUAL splits: [{"userId":123,"amount":30}] */
   customSplits?: string;
-  /** ISO 8601 date (defaults to now) */
+  /** A day in the group's timezone (2026-03-04), or an ISO 8601 time. Defaults to now */
   date?: string;
   /** Category id (base:food or chat:<uuid>) */
   category?: string;
@@ -31,7 +33,9 @@ type Input = {
   recurrenceInterval?: string;
   /** Comma-separated weekdays for weekly (MON,WED) */
   recurrenceWeekdays?: string;
+  /** Last day it may repeat (2026-03-04) */
   recurrenceEndDate?: string;
+  /** IANA timezone for the schedule (defaults to the group's timezone) */
   recurrenceTimezone?: string;
 };
 
@@ -57,18 +61,14 @@ export default async function tool(input: Input) {
       requireField(input.participantIds, "participantIds"),
       "participantIds",
     );
-    const creatorId = input.creatorId ? parsePositiveNumber(input.creatorId, "creatorId") : payerId;
+    const creatorId = input.creatorId ? parsePositiveNumber(input.creatorId, "creatorId") : undefined;
 
     let customSplits: { userId: number; amount: number }[] | undefined;
     if (input.customSplits) {
       customSplits = parseJsonArray<{ userId: number; amount: number }>(input.customSplits, "customSplits");
     }
 
-    let date: Date | undefined;
-    if (input.date) {
-      date = new Date(input.date);
-      if (Number.isNaN(date.getTime())) throw new Error("date must be a valid ISO 8601 string");
-    }
+    if (input.date && !isDate(input.date)) throw new Error(`date must be ${DATE_FORMAT}`);
 
     const frequency = input.recurrenceFrequency?.toUpperCase();
     let recurrenceParams:
@@ -76,8 +76,6 @@ export default async function tool(input: Input) {
           frequency: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
           interval: number;
           weekdays: ("SUN" | "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT")[];
-          endDate?: Date;
-          timezone: string;
         }
       | undefined;
 
@@ -89,7 +87,6 @@ export default async function tool(input: Input) {
     }
 
     if (frequency) {
-      const timezone = input.recurrenceTimezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(frequency)) {
         throw new Error("recurrenceFrequency must be DAILY, WEEKLY, MONTHLY, or YEARLY");
       }
@@ -105,38 +102,26 @@ export default async function tool(input: Input) {
         if (weekdays.some((w) => !valid.includes(w))) {
           throw new Error("recurrenceWeekdays must be SUN,MON,...");
         }
-      } else if (frequency === "WEEKLY") {
-        const baseDate = date ?? new Date();
-        const DAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-        weekdays = [DAY_NAMES[baseDate.getDay()]!];
       }
 
-      let endDate: Date | undefined;
-      if (input.recurrenceEndDate) {
-        endDate = new Date(input.recurrenceEndDate);
-        if (Number.isNaN(endDate.getTime())) {
-          throw new Error("recurrenceEndDate must be valid ISO 8601");
-        }
-        const baseDate = date ?? new Date();
-        if (endDate < baseDate) {
-          throw new Error("recurrenceEndDate cannot be before expense date");
-        }
+      if (input.recurrenceEndDate && !isDate(input.recurrenceEndDate)) {
+        throw new Error(`recurrenceEndDate must be ${DATE_FORMAT}`);
       }
 
       recurrenceParams = {
         frequency: frequency as "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY",
         interval,
         weekdays: (weekdays ?? []) as ("SUN" | "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT")[],
-        endDate,
-        timezone,
       };
     }
 
     return runTool("create-expense", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
+      const timezone = groupTimezone(trpc, chatId);
+      const date = input.date ? await readDate(input.date, timezone) : undefined;
       const payload = {
         chatId,
-        creatorId,
+        creatorId: (await resolveCreatorId(trpc, creatorId)) ?? payerId,
         payerId,
         description,
         amount,
@@ -150,9 +135,20 @@ export default async function tool(input: Input) {
       };
 
       if (recurrenceParams) {
+        const scheduleTimezone = input.recurrenceTimezone || (await timezone());
+        const firstDate = date ?? new Date();
+        const endDate = input.recurrenceEndDate
+          ? await readDate(input.recurrenceEndDate, async () => scheduleTimezone, { endOfDay: true })
+          : undefined;
+        if (endDate && endDate < firstDate) throw new Error("recurrenceEndDate cannot be before expense date");
+        // A weekly expense without weekdays repeats on that of the first one.
+        const weekdays =
+          recurrenceParams.frequency === "WEEKLY" && recurrenceParams.weekdays.length === 0
+            ? [weekdayIn(firstDate, scheduleTimezone) as (typeof recurrenceParams.weekdays)[number]]
+            : recurrenceParams.weekdays;
         return trpc.expense.createExpenseWithRecurrence.mutate({
           expense: payload,
-          recurrence: recurrenceParams,
+          recurrence: { ...recurrenceParams, weekdays, endDate, timezone: scheduleTimezone },
         });
       }
       return trpc.expense.createExpense.mutate(payload);

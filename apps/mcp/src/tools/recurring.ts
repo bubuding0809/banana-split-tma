@@ -31,6 +31,7 @@ export const recurrenceInput = z
         "IANA timezone for the schedule, e.g. 'Asia/Singapore'. Defaults to the group's timezone."
       ),
   })
+  .strict()
   .describe(
     "Only for an expense that repeats. The first one is recorded now, later ones automatically."
   );

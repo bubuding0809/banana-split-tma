@@ -33,18 +33,9 @@ const RENAMED_OPTIONS: Record<string, Record<string, string>> = {
   // Chat clients have no files to point at, so the rows are the input.
   "bulk-import-expenses": { file: "expenses" },
   "bulk-update-expenses": { file: "expenses" },
-  "list-counterparty-balances": { base: "base_currency" },
-  "settle-all-with": { user: "user_id", yes: "confirm" },
-  "create-transfer": {
-    "from-chat": "from_chat_id",
-    "to-chat": "to_chat_id",
-    debtor: "debtor_id",
-    creditor: "creditor_id",
-  },
-  "send-debt-reminder": {
-    "debtor-user-id": "debtor_id",
-    "creditor-name": "creditor_id",
-  },
+  "settle-all-with": { yes: "confirm" },
+  "get-combine-plan": { "user-id": "user" },
+  "settle-all-debts": { yes: "confirm" },
 };
 
 /** CLI options that the tool leaves out on purpose. */
@@ -52,12 +43,13 @@ const EXCLUDED_OPTIONS: Record<string, string[]> = {
   // The expense and the snapshot already say which group they are in.
   "update-expense": ["chat-id"],
   "update-snapshot": ["chat-id"],
-  // Looked up from the group's members.
+  // Only accepted for old scripts. Looked up from the group's members.
   "settle-all-debts": ["creditor-name", "debtor-name"],
-  // Looked up as well. The API would post any name and amount it is given.
+  // The same, and the amount is what is owed now.
   "send-debt-reminder": [
     "debtor-name",
     "debtor-username",
+    "creditor-name",
     "amount",
     "thread-id",
   ],

@@ -19,6 +19,18 @@ vi.mock("../scope.js", () => ({
   ),
 }));
 
+// Who may do what is tested in own-debts.test.ts.
+vi.mock("../caller.js", async (original) => ({
+  ...(await original<typeof import("../caller.js")>()),
+  getCallerId: async () => null,
+  resolveCreatorId: async (_trpc: unknown, id?: number) => id,
+  assertCallerIsParty: async () => {},
+  getAccessibleChat: (
+    trpc: { chat: { getChat: { query: (input: unknown) => unknown } } },
+    chatId: number
+  ) => trpc.chat.getChat.query({ chatId }),
+}));
+
 describe("transfer commands", () => {
   it("list-transfers calls trpc.debtTransfer.getAllByChat", async () => {
     const cmd = transferCommands.find((c) => c.name === "list-transfers");
@@ -62,34 +74,44 @@ describe("transfer commands (create)", () => {
 
     expect(await cmd?.execute({}, trpcMock)).toMatchObject({
       code: "missing_option",
-      message: "--from-chat is required",
-    });
-
-    expect(await cmd?.execute({ "from-chat": "100" }, trpcMock)).toMatchObject({
-      code: "missing_option",
-      message: "--to-chat is required",
+      message: "--from-chat-id is required",
     });
 
     expect(
-      await cmd?.execute({ "from-chat": "100", "to-chat": "200" }, trpcMock)
+      await cmd?.execute({ "from-chat-id": "100" }, trpcMock)
     ).toMatchObject({
       code: "missing_option",
-      message: "--debtor is required",
+      message: "--to-chat-id is required",
     });
 
     expect(
       await cmd?.execute(
-        { "from-chat": "100", "to-chat": "200", debtor: "2" },
+        { "from-chat-id": "100", "to-chat-id": "200" },
         trpcMock
       )
     ).toMatchObject({
       code: "missing_option",
-      message: "--creditor is required",
+      message: "--debtor-id is required",
     });
 
     expect(
       await cmd?.execute(
-        { "from-chat": "100", "to-chat": "200", debtor: "2", creditor: "3" },
+        { "from-chat-id": "100", "to-chat-id": "200", "debtor-id": "2" },
+        trpcMock
+      )
+    ).toMatchObject({
+      code: "missing_option",
+      message: "--creditor-id is required",
+    });
+
+    expect(
+      await cmd?.execute(
+        {
+          "from-chat-id": "100",
+          "to-chat-id": "200",
+          "debtor-id": "2",
+          "creditor-id": "3",
+        },
         trpcMock
       )
     ).toMatchObject({
@@ -107,10 +129,10 @@ describe("transfer commands (create)", () => {
 
     await cmd?.execute(
       {
-        "from-chat": "100",
-        "to-chat": "200",
-        debtor: "2",
-        creditor: "3",
+        "from-chat-id": "100",
+        "to-chat-id": "200",
+        "debtor-id": "2",
+        "creditor-id": "3",
         amount: "71.79",
         currency: "SGD",
         description: "Trip consolidation",
@@ -138,10 +160,10 @@ describe("transfer commands (create)", () => {
 
     await cmd?.execute(
       {
-        "from-chat": "100",
-        "to-chat": "200",
-        debtor: "2",
-        creditor: "3",
+        "from-chat-id": "100",
+        "to-chat-id": "200",
+        "debtor-id": "2",
+        "creditor-id": "3",
         amount: "10",
       },
       trpcMock
@@ -188,13 +210,13 @@ describe("combine debts", () => {
       parts: [],
       lastCombine: last,
     });
-    await command("get-combine-plan").execute({ user: "7" }, trpc);
+    await command("get-combine-plan").execute({ "user-id": "7" }, trpc);
     expect(calls.getCombinePlan).toHaveBeenLastCalledWith({
       counterpartyUserId: 7,
     });
     expect(calls.combineDebts).not.toHaveBeenCalled();
     expect(
-      await command("get-combine-plan").execute({ user: "sam" }, trpc)
+      await command("get-combine-plan").execute({ "user-id": "sam" }, trpc)
     ).toMatchObject({ code: "invalid_option" });
   });
 

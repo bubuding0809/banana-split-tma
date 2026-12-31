@@ -431,7 +431,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       inputSchema: {
         chat_id: input.chatId,
         expenses: z
-          .array(z.object(newExpense))
+          .array(z.object(newExpense).strict())
           .min(1)
           .max(MAX_BULK_ROWS)
           .describe("The expenses to record."),
@@ -512,7 +512,7 @@ export function registerExpenseTools(server: McpServer, trpc: TrpcClient) {
       inputSchema: {
         chat_id: input.chatId,
         expenses: z
-          .array(z.object(expenseChanges))
+          .array(z.object(expenseChanges).strict())
           .min(1)
           .max(MAX_BULK_ROWS)
           .describe("The changes, one row for each expense."),

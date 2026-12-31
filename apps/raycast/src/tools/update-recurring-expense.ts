@@ -1,4 +1,5 @@
 import { Tool } from "@raycast/api";
+import { DATE_FORMAT, isDate, readDate } from "../lib/tools/dates";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { parsePositiveNumber, requireField } from "../lib/tools/parse";
 
@@ -11,7 +12,7 @@ type Input = {
   interval?: string;
   /** Comma-separated weekdays (MON,WED) */
   weekdays?: string;
-  /** ISO end date or "none" to clear */
+  /** Last day it may repeat (2026-03-04), or "none" to clear */
   endDate?: string;
 };
 
@@ -65,15 +66,13 @@ export default async function tool(input: Input) {
       }
       payload.weekdays = days as ("SUN" | "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT")[];
     }
+    let newEndDate: string | undefined;
     if (input.endDate !== undefined) {
       if (input.endDate.toLowerCase() === "none") {
         payload.endDate = null;
       } else {
-        const ed = new Date(input.endDate);
-        if (Number.isNaN(ed.getTime())) {
-          throw new Error("endDate must be valid ISO date or 'none'");
-        }
-        payload.endDate = ed;
+        if (!isDate(input.endDate)) throw new Error(`endDate must be ${DATE_FORMAT}, or 'none'`);
+        newEndDate = input.endDate;
       }
     }
 
@@ -89,6 +88,15 @@ export default async function tool(input: Input) {
       throw new Error("At least one field to update is required");
     }
 
-    return runTool("update-recurring-expense", input, (trpc) => trpc.expense.recurring.update.mutate(payload));
+    return runTool("update-recurring-expense", input, async (trpc) => {
+      if (newEndDate) {
+        payload.endDate = await readDate(
+          newEndDate,
+          async () => (await trpc.expense.recurring.get.query({ templateId })).timezone,
+          { endOfDay: true },
+        );
+      }
+      return trpc.expense.recurring.update.mutate(payload);
+    });
   });
 }

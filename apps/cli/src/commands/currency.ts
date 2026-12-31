@@ -13,11 +13,13 @@ export const currencyCommands: Command[] = [
     options: {
       "base-currency": {
         type: "string",
+        format: "currency",
         description: "The source currency code (e.g. USD)",
         required: true,
       },
       "target-currency": {
         type: "string",
+        format: "currency",
         description: "The target currency code (e.g. SGD)",
         required: true,
       },

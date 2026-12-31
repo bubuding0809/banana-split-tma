@@ -4,6 +4,83 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-31
+
+### Changed
+
+- People, groups and currencies have the same option names everywhere. The old names keep working, and `--help` lists them under `oldNames`.
+  - `create-transfer`: `--from-chat-id`, `--to-chat-id`, `--debtor-id` and `--creditor-id` (were `--from-chat`, `--to-chat`, `--debtor`, `--creditor`).
+  - `send-debt-reminder`: `--debtor-id` (was `--debtor-user-id`).
+  - `settle-all-with` and `get-combine-plan`: `--user-id` (was `--user`).
+  - `list-counterparty-balances`: `--base-currency` (was `--base`).
+- Giving an old and a new name of the same option is an error.
+
+## [0.23.0] - 2026-12-31
+
+### Added
+
+- `settle-all-debts` without `--balances` previews everything the sender owes the receiver, and `--yes` saves it.
+- `send-debt-reminder --creditor-id`, for keys that do not belong to a person.
+
+### Changed
+
+- With a user-level API key, these only work for the user's own debts, as in the MCP:
+  - `create-settlement`, `settle-all-debts` and `create-transfer` need the user to be one of the two people.
+  - `send-debt-reminder` is only for money owed to the user.
+- `send-debt-reminder` looks up the names, the topic and the amount, and only needs `--debtor-user-id`. `--amount` is refused if it is not what is owed now. The result is an object with `messageId`, `amount` and `currency` instead of only the message ID.
+- `--debtor-name`, `--debtor-username`, `--creditor-name` and `--thread-id` are still accepted but no longer used, here and in `settle-all-debts`. The result has a `note` that says so.
+- With a user-level API key, the creator of an expense or snapshot is always the user. It used to be the payer unless `--creator-id` was given. Any other `--creator-id`, or `creatorId` in a bulk file, is refused.
+- `create-snapshot` no longer needs `--creator-id` with a user-level API key.
+- Settlements and reminders are refused for a group the user is not in.
+
+## [0.22.0] - 2026-12-31
+
+### Changed
+
+- A weekly or other recurring expense runs in the group's timezone unless `--recurrence-timezone` is given. It used to take the timezone of the computer that ran the command.
+- Dates must be `YYYY-MM-DD` or an ISO 8601 time. Other spellings, e.g. `4 Mar 2026`, and days that do not exist, e.g. `2026-02-31`, are errors.
+- A time without an offset is read in the group's timezone, not in that of the computer.
+
+### Fixed
+
+- A plain day, e.g. `--date 2026-03-04`, is that day in the group's timezone. It used to be midnight in UTC, so in Singapore today was refused as a future date until 8 AM.
+- `--recurrence-end-date` and `--end-date` include the whole last day. In Singapore they used to end at 8 AM, before the expense is recorded at 9 AM, so the last one was lost.
+- A weekly expense without `--recurrence-weekdays` repeats on the weekday of its date in the group's timezone.
+- `bulk-update-expenses` no longer reads a `date` of `null` as 1 January 1970. It leaves the date as it is.
+
+## [0.21.0] - 2026-12-31
+
+### Changed
+
+- Input that used to be ignored or guessed at is now an error, and nothing is sent. Scripts that relied on it need a fix:
+  - Unknown options, e.g. `--categoryId` (the error names the closest option), stray words, and options given twice.
+  - Options without a value. `--amount` with nothing after it used to send an amount of 1.
+  - `yes`, `1` and similar for true/false settings. They used to turn the setting off.
+  - Values that are not a number, ID, 3-letter currency code, split mode or category ID where one is needed.
+  - `update-expense` and `update-chat-settings` with nothing to change.
+- `bulk-import-expenses` and `bulk-update-expenses` exit with code 1 when every row failed. The rows are in the error under `result`.
+- `get-expense` exits with code 1 for an ID that does not exist. It used to print `null`.
+- The preview of `settle-all-with` is one JSON object, with `preview: true` and a `message`.
+- Currency codes, split modes and true/false can be typed in any case.
+
+### Fixed
+
+- Large results are no longer cut off when the output goes to a pipe.
+- `banana help <command>` and `banana <command> --help` name the unknown command, and suggest the closest one.
+- The help and the agent skill no longer show commands and options that do not exist, e.g. `banana me settle-all-with`, `create-snapshot --name` and `settle-all-debts --currency`.
+
+## [0.20.0] - 2026-12-31
+
+### Changed
+
+- `bulk-import-expenses` and `bulk-update-expenses` now reject a row that has an unknown field, before anything is saved, e.g. `row 3: unknown field "categry"` (rows count from 0). These fields used to be ignored silently, so a file with extra keys such as `chatId`, or rows copied from `list-expenses`, must now be trimmed to the accepted fields first.
+- The help of both commands lists the accepted row fields. The import help no longer says that rows mirror the `create-expense` options.
+
+### Fixed
+
+- `bulk-import-expenses` and `bulk-update-expenses` now both accept `category` and `categoryId` in a row. Import used to drop `category` and update used to drop `categoryId`, while still reporting success or `noop`. A row where the two differ is an error.
+- `"none"` now means no category in `bulk-import-expenses` too, the same as `null`.
+
 ## [0.19.0] - 2026-12-28
 
 ### Added
