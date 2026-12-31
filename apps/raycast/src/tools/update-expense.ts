@@ -1,4 +1,5 @@
 import { Tool } from "@raycast/api";
+import { DATE_FORMAT, groupTimezone, isDate, readDate } from "../lib/tools/dates";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
 import { applyExpensePartialUpdate, type ExpenseSplitMode, type ExpenseUpdatePatch } from "../lib/tools/expense-update";
@@ -18,6 +19,7 @@ type Input = {
   /** Comma-separated participant user IDs */
   participantIds?: string;
   customSplits?: string;
+  /** A day in the group's timezone (2026-03-04), or an ISO 8601 time */
   date?: string;
   /** Category id, or "none" to clear */
   category?: string;
@@ -58,20 +60,19 @@ export default async function tool(input: Input) {
       patch.customSplits = parseJsonArray<{ userId: number; amount: number }>(input.customSplits, "customSplits");
     }
     if (input.date !== undefined) {
-      const date = new Date(input.date);
-      if (Number.isNaN(date.getTime())) throw new Error("date must be valid ISO 8601");
-      patch.date = date;
+      if (!isDate(input.date)) throw new Error(`date must be ${DATE_FORMAT}`);
     }
     if (input.category !== undefined) {
       patch.categoryId = input.category === "none" ? null : input.category;
     }
 
-    if (!Object.keys(patch).some((key) => key !== "expenseId" && key !== "creatorId")) {
+    if (!Object.keys(patch).some((key) => key !== "expenseId" && key !== "creatorId") && !input.date) {
       throw new Error("At least one field to update is required");
     }
 
     return runTool("update-expense", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
+      if (input.date) patch.date = await readDate(input.date, groupTimezone(trpc, chatId));
       return applyExpensePartialUpdate(patch, trpc, chatId);
     });
   });

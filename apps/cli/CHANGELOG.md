@@ -4,6 +4,21 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-31
+
+### Changed
+
+- A weekly or other recurring expense runs in the group's timezone unless `--recurrence-timezone` is given. It used to take the timezone of the computer that ran the command.
+- Dates must be `YYYY-MM-DD` or an ISO 8601 time. Other spellings, e.g. `4 Mar 2026`, and days that do not exist, e.g. `2026-02-31`, are errors.
+- A time without an offset is read in the group's timezone, not in that of the computer.
+
+### Fixed
+
+- A plain day, e.g. `--date 2026-03-04`, is that day in the group's timezone. It used to be midnight in UTC, so in Singapore today was refused as a future date until 8 AM.
+- `--recurrence-end-date` and `--end-date` include the whole last day. In Singapore they used to end at 8 AM, before the expense is recorded at 9 AM, so the last one was lost.
+- A weekly expense without `--recurrence-weekdays` repeats on the weekday of its date in the group's timezone.
+- `bulk-update-expenses` no longer reads a `date` of `null` as 1 January 1970. It leaves the date as it is.
+
 ## [0.21.0] - 2026-12-31
 
 ### Changed
