@@ -63,6 +63,10 @@ describe("examples in the help, the skill and the README", () => {
     const command = COMMANDS.find((c) => c.name === name);
     expect(command, `unknown command ${name}`).toBeDefined();
     parseOptions(args, { ...command!.options, ...GLOBALS });
+    const oldNames = Object.values(command!.options).flatMap((o) =>
+      (o.aliases ?? []).map((alias) => `--${alias}`)
+    );
+    expect(args.filter((arg) => oldNames.includes(arg))).toEqual([]);
   });
 
   it("finds the examples", () => {
@@ -119,6 +123,58 @@ describe("every command refuses input it does not know", () => {
           /^(chat|user|payer|creator|sender|receiver|thread)-id$|user-id$|amount|currency|currencies/
         );
       }
+    }
+  });
+});
+
+describe("option names", () => {
+  it("call a person or group …-id, and a currency …currency", () => {
+    for (const { name, options } of COMMANDS) {
+      for (const [option, { format }] of Object.entries(options)) {
+        if (format === "id") expect(option, name).toMatch(/-id$/);
+        if (format === "currency") expect(option, name).toMatch(/currency$/);
+      }
+    }
+  });
+
+  it.each([
+    [
+      "create-transfer",
+      "--from-chat -1 --to-chat -2 --debtor 3 --creditor 4 --amount 5",
+      "--from-chat-id -1 --to-chat-id -2 --debtor-id 3 --creditor-id 4 --amount 5",
+    ],
+    ["send-debt-reminder", "--debtor-user-id 3", "--debtor-id 3"],
+    ["settle-all-with", "--user 3 --yes", "--user-id 3 --yes"],
+    ["get-combine-plan", "--user=3", "--user-id=3"],
+    ["list-counterparty-balances", "--base sgd", "--base-currency SGD"],
+  ])("%s still takes %s", (name, old, now) => {
+    const { options } = COMMANDS.find((c) => c.name === name)!;
+    const read = (line: string) => parseOptions(line.split(" "), options);
+    expect(read(old)).toEqual(read(now));
+    expect(Object.keys(read(old))).not.toHaveLength(0);
+  });
+
+  it("refuses an old and a new name together", () => {
+    const { options } = COMMANDS.find((c) => c.name === "settle-all-with")!;
+    expect(() =>
+      parseOptions(["--user", "1", "--user-id", "2"], options)
+    ).toThrow("--user and --user-id are the same option. Give only --user-id.");
+  });
+
+  it("checks the value of an old name", () => {
+    const { options } = COMMANDS.find((c) => c.name === "settle-all-with")!;
+    expect(() => parseOptions(["--user", "sam"], options)).toThrow(
+      "--user must be a numeric ID"
+    );
+  });
+
+  it("no old name is also a new one", () => {
+    for (const { name, options } of COMMANDS) {
+      const all = Object.entries(options).flatMap(([option, { aliases }]) => [
+        option,
+        ...(aliases ?? []),
+      ]);
+      expect(new Set(all).size, name).toBe(all.length);
     }
   });
 });

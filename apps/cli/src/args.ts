@@ -126,11 +126,19 @@ export function parseOptions(
   args: string[],
   options: Record<string, CommandOption>
 ): Values {
+  const newNames = new Map(
+    Object.entries(options).flatMap(([name, { aliases = [] }]) =>
+      [name, ...aliases].map((typed) => [typed, name] as const)
+    )
+  );
   // Not strict, because Node's own errors do not say which name was meant.
   const { tokens } = parseArgs({
     args,
     options: Object.fromEntries(
-      Object.entries(options).map(([name, { type }]) => [name, { type }])
+      [...newNames].map(([typed, name]) => [
+        typed,
+        { type: options[name]!.type },
+      ])
     ),
     strict: false,
     tokens: true,
@@ -138,6 +146,7 @@ export function parseOptions(
 
   const names = Object.keys(options);
   const values: Values = {};
+  const typedAs: Record<string, string> = {};
   for (const token of tokens) {
     if (token.kind === "option-terminator") continue;
     if (token.kind === "positional") {
@@ -147,10 +156,9 @@ export function parseOptions(
       );
     }
 
-    const option = Object.hasOwn(options, token.name)
-      ? options[token.name]
-      : undefined;
-    if (!option) {
+    const name = newNames.get(token.name);
+    const option = name === undefined ? undefined : options[name];
+    if (name === undefined || !option) {
       const meant = closest(token.name, names);
       const hint = meant ? ` Did you mean --${meant}?` : "";
       const accepted = names.map((n) => `--${n}`).join(", ") || "none";
@@ -159,12 +167,16 @@ export function parseOptions(
         `Unknown option ${token.rawName}.${hint} Accepted options: ${accepted}`
       );
     }
-    if (Object.hasOwn(values, token.name)) {
+    if (Object.hasOwn(values, name)) {
+      const both = [typedAs[name], token.name];
       throw new ArgsError(
         "invalid_option",
-        `--${token.name} is given more than once`
+        both[0] === both[1]
+          ? `--${token.name} is given more than once`
+          : `--${both.join(" and --")} are the same option. Give only --${name}.`
       );
     }
+    typedAs[name] = token.name;
 
     if (option.type === "boolean") {
       if (token.value !== undefined) {
@@ -173,7 +185,7 @@ export function parseOptions(
           `--${token.name} takes no value. Leave it out to turn it off.`
         );
       }
-      values[token.name] = true;
+      values[name] = true;
       continue;
     }
 
@@ -197,11 +209,11 @@ export function parseOptions(
           `--${token.name} must be one of ${option.choices.join(", ")}, not "${token.value}"`
         );
       }
-      values[token.name] = typed;
+      values[name] = typed;
       continue;
     }
     if (!option.format) {
-      values[token.name] = token.value;
+      values[name] = token.value;
       continue;
     }
     const { expected, read } = FORMATS[option.format];
@@ -212,7 +224,7 @@ export function parseOptions(
         `--${token.name} must be ${expected}, not "${token.value}"`
       );
     }
-    values[token.name] = value;
+    values[name] = value;
   }
 
   for (const name of names) {

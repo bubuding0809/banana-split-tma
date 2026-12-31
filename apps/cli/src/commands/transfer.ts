@@ -66,28 +66,32 @@ export const transferCommands: Command[] = [
     agentGuidance:
       "Use this to relocate a balance across groups (e.g. shift what Sean owes Ruoqian from one trip ledger to another) without polluting either user's spending metrics. The debtor must already owe the creditor at least the amount in the source chat. Requires a user-level API key: the user has to be the debtor or the creditor, and both chats are membership-checked.",
     examples: [
-      "banana create-transfer --from-chat 100 --to-chat 200 --debtor 2 --creditor 3 --amount 71.79 --currency SGD",
+      "banana create-transfer --from-chat-id 100 --to-chat-id 200 --debtor-id 2 --creditor-id 3 --amount 71.79 --currency SGD",
     ],
     options: {
-      "from-chat": {
+      "from-chat-id": {
+        aliases: ["from-chat"],
         type: "string",
         format: "id",
         description: "Source chat ID — the chat where the debt is removed",
         required: true,
       },
-      "to-chat": {
+      "to-chat-id": {
+        aliases: ["to-chat"],
         type: "string",
         format: "id",
         description: "Target chat ID — the chat where the debt is added",
         required: true,
       },
-      debtor: {
+      "debtor-id": {
+        aliases: ["debtor"],
         type: "string",
         format: "id",
         description: "User ID of the person who owes the money",
         required: true,
       },
-      creditor: {
+      "creditor-id": {
+        aliases: ["creditor"],
         type: "string",
         format: "id",
         description: "User ID of the person who is owed the money",
@@ -113,31 +117,31 @@ export const transferCommands: Command[] = [
       },
     },
     execute: (opts, trpc) => {
-      if (!opts["from-chat"]) {
+      if (!opts["from-chat-id"]) {
         return error(
           "missing_option",
-          "--from-chat is required",
+          "--from-chat-id is required",
           "create-transfer"
         );
       }
-      if (!opts["to-chat"]) {
+      if (!opts["to-chat-id"]) {
         return error(
           "missing_option",
-          "--to-chat is required",
+          "--to-chat-id is required",
           "create-transfer"
         );
       }
-      if (!opts.debtor) {
+      if (!opts["debtor-id"]) {
         return error(
           "missing_option",
-          "--debtor is required",
+          "--debtor-id is required",
           "create-transfer"
         );
       }
-      if (!opts.creditor) {
+      if (!opts["creditor-id"]) {
         return error(
           "missing_option",
-          "--creditor is required",
+          "--creditor-id is required",
           "create-transfer"
         );
       }
@@ -150,12 +154,12 @@ export const transferCommands: Command[] = [
       }
 
       return run("create-transfer", async () => {
-        const debtorId = Number(opts.debtor);
-        const creditorId = Number(opts.creditor);
+        const debtorId = Number(opts["debtor-id"]);
+        const creditorId = Number(opts["creditor-id"]);
         await assertCallerIsParty(trpc, [debtorId, creditorId]);
         return trpc.debtTransfer.createTransfer.mutate({
-          sourceChatId: Number(opts["from-chat"]),
-          targetChatId: Number(opts["to-chat"]),
+          sourceChatId: Number(opts["from-chat-id"]),
+          targetChatId: Number(opts["to-chat-id"]),
           debtorId,
           creditorId,
           amount: Number(opts.amount),
@@ -172,9 +176,13 @@ export const transferCommands: Command[] = [
       "Suggest how to bring your debts with each person together in one group you use. Changes nothing",
     agentGuidance:
       "Use this when someone has debts with the same person in several groups. `parts` has the debts per person and currency, `before` and `after` (`net` > 0 is owed to the caller, < 0 is owed by the caller). Show those to the user in words and get an explicit go-ahead, then pass `planId` to combine-debts. `planId` is null when there is nothing to combine. `lastCombine` is the caller's latest combine of the last day, with the `batchId` for undo-combine-debts. Requires a user-level API key.",
-    examples: ["banana get-combine-plan", "banana get-combine-plan --user 123"],
+    examples: [
+      "banana get-combine-plan",
+      "banana get-combine-plan --user-id 123",
+    ],
     options: {
-      user: {
+      "user-id": {
+        aliases: ["user"],
         type: "string",
         format: "id",
         description: "Only debts with this user ID (defaults to everyone)",
@@ -182,11 +190,12 @@ export const transferCommands: Command[] = [
       },
     },
     execute: (opts, trpc) => {
-      const user = opts.user === undefined ? undefined : Number(opts.user);
+      const user =
+        opts["user-id"] === undefined ? undefined : Number(opts["user-id"]);
       if (user !== undefined && !Number.isSafeInteger(user)) {
         return error(
           "invalid_option",
-          "--user must be a numeric Telegram user id",
+          "--user-id must be a numeric Telegram user id",
           "get-combine-plan"
         );
       }

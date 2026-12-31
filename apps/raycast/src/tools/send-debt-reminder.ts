@@ -9,7 +9,7 @@ type Input = {
   /** Numeric chat ID (optional if API key is chat-scoped) */
   chatId?: string;
   /** Telegram user ID of the person to remind. Their name and what they owe are looked up */
-  debtorUserId: string;
+  debtorId: string;
   /** User ID of the person who is owed the money. Leave out: it is the user */
   creditorId?: string;
   /** Which debt to mention (3-letter currency). Only needed if they owe in several currencies */
@@ -18,7 +18,7 @@ type Input = {
 
 /** The reminder as it will be posted. Everything in it is looked up. */
 async function readReminder(trpc: BananaTrpcClient, input: Input) {
-  const debtorId = parsePositiveNumber(requireField(input.debtorUserId, "debtorUserId"), "debtorUserId");
+  const debtorId = parsePositiveNumber(requireField(input.debtorId, "debtorId"), "debtorId");
   const chatId = await resolveChatId(trpc, input.chatId);
   const callerId = await getCallerId(trpc);
   const creditorId = input.creditorId ? parsePositiveNumber(input.creditorId, "creditorId") : callerId;
@@ -72,7 +72,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     };
   } catch {
     // Still ask. If the reminder can't be sent, the tool says why.
-    return { message: `Send a debt reminder to user ${input.debtorUserId}? The group will see it.` };
+    return { message: `Send a debt reminder to user ${input.debtorId}? The group will see it.` };
   }
 };
 
