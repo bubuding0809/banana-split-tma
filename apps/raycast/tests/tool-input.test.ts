@@ -27,6 +27,7 @@ beforeEach(() => {
   }
   updateChat.mockResolvedValue({ ok: true });
   mocks.getTrpcClient.mockReturnValue({
+    apiKey: { getScope: { query: async () => ({ scoped: true, chatId: -100 }) } },
     expense: { createExpensesBulk: { mutate: createExpensesBulk }, updateExpensesBulk: { mutate: updateExpensesBulk } },
     chat: { updateChat: { mutate: updateChat } },
   });

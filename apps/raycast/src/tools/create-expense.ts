@@ -1,5 +1,6 @@
 import { Tool } from "@raycast/api";
 import { DATE_FORMAT, groupTimezone, isDate, readDate, weekdayIn } from "../lib/tools/dates";
+import { resolveCreatorId } from "../lib/tools/caller";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
 import { parseCommaSeparatedNumbers, parseJsonArray, parsePositiveNumber, requireField } from "../lib/tools/parse";
@@ -9,7 +10,7 @@ type Input = {
   chatId?: string;
   /** User ID who paid */
   payerId: string;
-  /** User ID creating the expense (defaults to payerId) */
+  /** User ID creating the expense. Leave out: it is the user */
   creatorId?: string;
   /** Short description (max 60 chars) */
   description: string;
@@ -60,7 +61,7 @@ export default async function tool(input: Input) {
       requireField(input.participantIds, "participantIds"),
       "participantIds",
     );
-    const creatorId = input.creatorId ? parsePositiveNumber(input.creatorId, "creatorId") : payerId;
+    const creatorId = input.creatorId ? parsePositiveNumber(input.creatorId, "creatorId") : undefined;
 
     let customSplits: { userId: number; amount: number }[] | undefined;
     if (input.customSplits) {
@@ -120,7 +121,7 @@ export default async function tool(input: Input) {
       const date = input.date ? await readDate(input.date, timezone) : undefined;
       const payload = {
         chatId,
-        creatorId,
+        creatorId: (await resolveCreatorId(trpc, creatorId)) ?? payerId,
         payerId,
         description,
         amount,

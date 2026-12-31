@@ -1,4 +1,5 @@
 import { Tool } from "@raycast/api";
+import { creatorFor, getCallerId } from "../lib/tools/caller";
 import { groupTimezone, readRowDates } from "../lib/tools/dates";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
@@ -57,11 +58,13 @@ export default async function tool(input: Input) {
       const chatId = await resolveChatId(trpc, input.chatId);
 
       const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
+      const callerId = await getCallerId(trpc);
+      const creatorIds = rows.map((row) => creatorFor(callerId, row.creatorId));
       const bulkResult = await trpc.expense.createExpensesBulk.mutate({
         chatId,
         expenses: rows.map((row, i) => ({
           payerId: row.payerId,
-          creatorId: row.creatorId,
+          creatorId: creatorIds[i],
           description: row.description,
           amount: row.amount,
           currency: row.currency,

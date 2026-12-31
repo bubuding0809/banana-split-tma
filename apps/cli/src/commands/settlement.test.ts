@@ -20,6 +20,18 @@ vi.mock("../scope.js", () => ({
   }),
 }));
 
+// Who may do what is tested in own-debts.test.ts.
+vi.mock("../caller.js", async (original) => ({
+  ...(await original<typeof import("../caller.js")>()),
+  getCallerId: async () => null,
+  resolveCreatorId: async (_trpc: unknown, id?: number) => id,
+  assertCallerIsParty: async () => {},
+  getAccessibleChat: (
+    trpc: { chat: { getChat: { query: (input: unknown) => unknown } } },
+    chatId: number
+  ) => trpc.chat.getChat.query({ chatId }),
+}));
+
 describe("settlement commands", () => {
   it("list-settlements should call trpc.settlement.getSettlementByChat", async () => {
     const cmd = settlementCommands.find((c) => c.name === "list-settlements");
@@ -129,11 +141,9 @@ describe("settlement commands", () => {
       message: "--sender-id is required",
     });
 
-    expect(
-      await cmd?.execute({ "sender-id": "1", "receiver-id": "2" }, trpcMock)
-    ).toMatchObject({
+    expect(await cmd?.execute({ "sender-id": "1" }, trpcMock)).toMatchObject({
       code: "missing_option",
-      message: "--balances is required",
+      message: "--receiver-id is required",
     });
   });
 

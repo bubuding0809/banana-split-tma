@@ -33,6 +33,7 @@ beforeEach(() => {
   vi.mocked(getPreferenceValues).mockReturnValue({ apiKey: "banana-key" });
   for (const mutate of Object.values(save)) mutate.mockResolvedValue({});
   mocks.getTrpcClient.mockReturnValue({
+    apiKey: { getScope: { query: async () => ({ scoped: true }) } },
     chat: { getChat: { query: async () => ({ timezone: "Asia/Tokyo" }) } },
     expense: {
       createExpense: { mutate: save.create },

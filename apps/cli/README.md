@@ -95,7 +95,7 @@ banana undo-combine-debts --batch-id <batchId>
 
 # Reminders
 banana send-group-reminder
-banana send-debt-reminder --debtor-user-id 123 --debtor-name "John Doe" --creditor-name "Jane Smith" --amount 50 --currency SGD
+banana send-debt-reminder --debtor-user-id 123
 
 # Snapshots
 banana list-snapshots

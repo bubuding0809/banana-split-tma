@@ -66,6 +66,7 @@ describe("commands", () => {
   const createRecurring = vi.fn();
   const updateRecurring = vi.fn();
   const trpc = {
+    apiKey: { getScope: { query: async () => ({ scoped: true }) } },
     chat: { getChat: { query: getChat } },
     expense: {
       createExpense: { mutate: create },

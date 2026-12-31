@@ -1,4 +1,5 @@
 import { Tool } from "@raycast/api";
+import { creatorFor, getCallerId } from "../lib/tools/caller";
 import { groupTimezone, readRowDates } from "../lib/tools/dates";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
@@ -57,6 +58,11 @@ export default async function tool(input: Input) {
     return runTool("bulk-update-expenses", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
 
+      // Only checked. The API keeps the old author unless told otherwise.
+      if (rows.some((row) => row.creatorId !== undefined)) {
+        const callerId = await getCallerId(trpc);
+        for (const row of rows) creatorFor(callerId, row.creatorId);
+      }
       const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
       const expenses = rows.map((row, i) => {
         if (!row?.expenseId) throw new Error(`row ${i}: missing expenseId`);

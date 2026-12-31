@@ -20,6 +20,18 @@ vi.mock("../scope.js", () => ({
   }),
 }));
 
+// Who may do what is tested in own-debts.test.ts.
+vi.mock("../caller.js", async (original) => ({
+  ...(await original<typeof import("../caller.js")>()),
+  getCallerId: async () => null,
+  resolveCreatorId: async (_trpc: unknown, id?: number) => id,
+  assertCallerIsParty: async () => {},
+  getAccessibleChat: (
+    trpc: { chat: { getChat: { query: (input: unknown) => unknown } } },
+    chatId: number
+  ) => trpc.chat.getChat.query({ chatId }),
+}));
+
 describe("snapshot commands", () => {
   it("list-snapshots should call trpc.snapshot.getByChat", async () => {
     const cmd = snapshotCommands.find((c) => c.name === "list-snapshots");
@@ -58,7 +70,7 @@ describe("snapshot commands", () => {
 
     expect(await cmd?.execute({}, trpcMock)).toMatchObject({
       code: "missing_option",
-      message: "--creator-id is required",
+      message: "--title is required",
     });
 
     expect(await cmd?.execute({ "creator-id": "1" }, trpcMock)).toMatchObject({
