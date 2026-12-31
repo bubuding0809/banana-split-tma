@@ -8,7 +8,8 @@ export type OptionFormat =
   | "currency"
   | "currencies"
   | "boolean"
-  | "category";
+  | "category"
+  | "date";
 
 export interface CommandOption {
   type: "string" | "boolean";

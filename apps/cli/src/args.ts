@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { DATE_FORMAT, isDate } from "./dates.js";
 import type { CommandOption, OptionFormat } from "./commands/types.js";
 
 type Values = Record<string, string | boolean>;
@@ -104,6 +105,10 @@ const FORMATS: Record<
       const value = v.trim().toLowerCase();
       return value === "true" || value === "false" ? value : undefined;
     },
+  },
+  date: {
+    expected: DATE_FORMAT,
+    read: (v) => (isDate(v) ? v.trim() : undefined),
   },
   category: {
     expected: "base:<slug>, chat:<uuid> or none (see list-categories)",

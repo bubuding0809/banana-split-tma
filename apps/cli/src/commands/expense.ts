@@ -3,6 +3,13 @@ import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
 import { run, error } from "../output.js";
 import { ResultError } from "../errors.js";
+import {
+  DATE_FORMAT,
+  groupTimezone,
+  isDate,
+  readDate,
+  weekdayIn,
+} from "../dates.js";
 import { BASE_CATEGORIES } from "@repo/categories";
 
 type ExpenseSplitMode = "EQUAL" | "EXACT" | "PERCENTAGE" | "SHARES";
@@ -89,6 +96,9 @@ const IMPORT_ROW_FIELDS = [
 
 const UPDATE_ROW_FIELDS = ["expenseId", ...IMPORT_ROW_FIELDS] as const;
 
+const DATE_FIELD_HELP =
+  "`date` is a day in the group's timezone (e.g. 2026-03-04) or an ISO 8601 time.";
+
 const CATEGORY_FIELD_HELP =
   '`category` and `categoryId` mean the same thing: a category id (base:<slug> or chat:<uuid>), or null/"none" for no category. A row with two different values, or with any other field, is rejected before anything is saved.';
 
@@ -132,6 +142,24 @@ function normalizeBulkRows<Row extends { categoryId?: string | null }>(
       ? { ...rest, categoryId: given[0] }
       : rest) as unknown as Row;
   });
+}
+
+/** The date of each row, or an error that names the first bad one. */
+async function readRowDates(
+  rows: { date?: string }[],
+  timezone: () => Promise<string>
+): Promise<(Date | undefined)[]> {
+  const dates: (Date | undefined)[] = [];
+  for (const [i, { date }] of rows.entries()) {
+    // Exports often write a missing date as null.
+    if (date === undefined || date === null) {
+      dates.push(undefined);
+      continue;
+    }
+    if (!isDate(date)) throw new Error(`row ${i}: date must be ${DATE_FORMAT}`);
+    dates.push(await readDate(date, timezone));
+  }
+  return dates;
 }
 
 /** A batch in which every row failed must not look like success. */
@@ -329,8 +357,9 @@ export const expenseCommands: Command[] = [
       },
       date: {
         type: "string",
+        format: "date",
         description:
-          "ISO 8601 date string (e.g. 2026-03-04 or 2026-03-04T10:00:00Z). Defaults to now.",
+          "A day in the group's timezone (e.g. 2026-03-04), or an ISO 8601 time (e.g. 2026-03-04T10:00:00Z). Defaults to now.",
         required: false,
       },
       category: {
@@ -360,13 +389,15 @@ export const expenseCommands: Command[] = [
       },
       "recurrence-end-date": {
         type: "string",
-        description: "ISO 8601 end date for the recurrence",
+        format: "date",
+        description:
+          "Last day it may repeat (YYYY-MM-DD), in the timezone of the schedule",
         required: false,
       },
       "recurrence-timezone": {
         type: "string",
         description:
-          "Timezone for the schedule (defaults to system local timezone)",
+          "IANA timezone for the schedule, e.g. Asia/Singapore (defaults to the group's timezone)",
         required: false,
       },
     },
@@ -463,22 +494,20 @@ export const expenseCommands: Command[] = [
         }
       }
 
-      let date: Date | undefined;
-      if (opts.date) {
-        date = new Date(String(opts.date));
-        if (Number.isNaN(date.getTime())) {
-          return error(
-            "invalid_option",
-            "--date must be a valid ISO 8601 date string",
-            "create-expense"
-          );
-        }
+      if (opts.date && !isDate(opts.date)) {
+        return error(
+          "invalid_option",
+          `--date must be ${DATE_FORMAT}`,
+          "create-expense"
+        );
       }
 
       const frequency = opts["recurrence-frequency"]
         ? String(opts["recurrence-frequency"]).toUpperCase()
         : undefined;
-      let recurrenceParams: any = undefined;
+      let recurrenceParams:
+        | { frequency: string; interval: number; weekdays: string[] }
+        | undefined;
 
       if (
         !frequency &&
@@ -495,10 +524,6 @@ export const expenseCommands: Command[] = [
       }
 
       if (frequency) {
-        const timezone =
-          (opts["recurrence-timezone"] as string) ||
-          Intl.DateTimeFormat().resolvedOptions().timeZone;
-
         if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(frequency)) {
           return error(
             "invalid_option",
@@ -543,40 +568,23 @@ export const expenseCommands: Command[] = [
               "create-expense"
             );
           }
-        } else if (frequency === "WEEKLY") {
-          // Default to current day if WEEKLY and no weekdays provided
-          const baseDate = date || new Date();
-          const DAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-          weekdays = [DAY_NAMES[baseDate.getDay()]!];
         }
 
-        let endDate: Date | undefined;
-        if (opts["recurrence-end-date"]) {
-          endDate = new Date(String(opts["recurrence-end-date"]));
-          if (Number.isNaN(endDate.getTime())) {
-            return error(
-              "invalid_option",
-              "--recurrence-end-date must be a valid ISO 8601 date string",
-              "create-expense"
-            );
-          }
-
-          const baseDate = date || new Date();
-          if (endDate < baseDate) {
-            return error(
-              "invalid_option",
-              "--recurrence-end-date cannot be before the expense date",
-              "create-expense"
-            );
-          }
+        if (
+          opts["recurrence-end-date"] &&
+          !isDate(opts["recurrence-end-date"])
+        ) {
+          return error(
+            "invalid_option",
+            `--recurrence-end-date must be ${DATE_FORMAT}`,
+            "create-expense"
+          );
         }
 
         recurrenceParams = {
           frequency,
           interval,
           weekdays: weekdays ?? [],
-          endDate,
-          timezone,
         };
       }
 
@@ -585,6 +593,11 @@ export const expenseCommands: Command[] = [
           trpc,
           opts["chat-id"] as string | undefined
         );
+
+        const timezone = groupTimezone(trpc, chatId);
+        const date = opts.date
+          ? await readDate(String(opts.date), timezone)
+          : undefined;
 
         const payload = {
           chatId,
@@ -609,9 +622,40 @@ export const expenseCommands: Command[] = [
         };
 
         if (recurrenceParams) {
+          const scheduleTimezone = opts["recurrence-timezone"]
+            ? String(opts["recurrence-timezone"])
+            : await timezone();
+          const firstDate = date ?? new Date();
+          const endDate = opts["recurrence-end-date"]
+            ? await readDate(
+                String(opts["recurrence-end-date"]),
+                async () => scheduleTimezone,
+                { endOfDay: true }
+              )
+            : undefined;
+          if (endDate && endDate < firstDate) {
+            throw new Error(
+              "--recurrence-end-date cannot be before the expense date"
+            );
+          }
+          const { frequency, interval, weekdays } = recurrenceParams;
+          // A weekly expense without weekdays repeats on that of the first one.
+          const days =
+            frequency === "WEEKLY" && weekdays.length === 0
+              ? [weekdayIn(firstDate, scheduleTimezone)]
+              : weekdays;
+          type Recurrence = Parameters<
+            typeof trpc.expense.createExpenseWithRecurrence.mutate
+          >[0]["recurrence"];
           return trpc.expense.createExpenseWithRecurrence.mutate({
             expense: payload,
-            recurrence: recurrenceParams,
+            recurrence: {
+              frequency: frequency as Recurrence["frequency"],
+              interval,
+              weekdays: days as Recurrence["weekdays"],
+              endDate,
+              timezone: scheduleTimezone,
+            },
           });
         }
 
@@ -690,8 +734,9 @@ export const expenseCommands: Command[] = [
       },
       date: {
         type: "string",
+        format: "date",
         description:
-          "ISO 8601 date string (e.g. 2026-03-04 or 2026-03-04T10:00:00Z)",
+          "A day in the group's timezone (e.g. 2026-03-04), or an ISO 8601 time (e.g. 2026-03-04T10:00:00Z)",
         required: false,
       },
       category: {
@@ -775,12 +820,8 @@ export const expenseCommands: Command[] = [
           }
         }
 
-        if (opts.date) {
-          const date = new Date(String(opts.date));
-          if (Number.isNaN(date.getTime())) {
-            throw new Error("--date must be a valid ISO 8601 date string");
-          }
-          patch.date = date;
+        if (opts.date && !isDate(opts.date)) {
+          throw new Error(`--date must be ${DATE_FORMAT}`);
         }
 
         if (opts.category !== undefined) {
@@ -789,7 +830,7 @@ export const expenseCommands: Command[] = [
         }
 
         const { expenseId: _id, creatorId: _creator, ...changes } = patch;
-        if (Object.keys(changes).length === 0) {
+        if (Object.keys(changes).length === 0 && !opts.date) {
           throw new Error("At least one field to update is required");
         }
 
@@ -797,6 +838,13 @@ export const expenseCommands: Command[] = [
           trpc,
           opts["chat-id"] as string | undefined
         );
+
+        if (opts.date) {
+          patch.date = await readDate(
+            String(opts.date),
+            groupTimezone(trpc, chatId)
+          );
+        }
 
         return applyExpensePartialUpdate(patch, trpc, chatId);
       });
@@ -953,7 +1001,7 @@ export const expenseCommands: Command[] = [
     options: {
       file: {
         type: "string",
-        description: `Path to a JSON file containing an array of expense objects. Accepted row fields: ${IMPORT_ROW_FIELDS.join(", ")}. Required: payerId, description, amount, splitMode, participantIds. ${CATEGORY_FIELD_HELP}`,
+        description: `Path to a JSON file containing an array of expense objects. Accepted row fields: ${IMPORT_ROW_FIELDS.join(", ")}. Required: payerId, description, amount, splitMode, participantIds. ${DATE_FIELD_HELP} ${CATEGORY_FIELD_HELP}`,
         required: true,
       },
       "chat-id": {
@@ -1028,9 +1076,11 @@ export const expenseCommands: Command[] = [
         );
         const notify = Boolean(opts.notify);
 
+        const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
+
         const bulkResult = await trpc.expense.createExpensesBulk.mutate({
           chatId,
-          expenses: rows.map((row) => ({
+          expenses: rows.map((row, i) => ({
             payerId: row.payerId,
             creatorId: row.creatorId,
             description: row.description,
@@ -1039,7 +1089,7 @@ export const expenseCommands: Command[] = [
             splitMode: row.splitMode,
             participantIds: row.participantIds,
             customSplits: row.customSplits,
-            date: row.date ? new Date(row.date) : undefined,
+            date: dates[i],
             categoryId: row.categoryId,
           })),
         });
@@ -1096,7 +1146,7 @@ export const expenseCommands: Command[] = [
     options: {
       file: {
         type: "string",
-        description: `Path to a JSON file containing an array of expense update objects (each with \`expenseId\` + any fields to change). Accepted row fields: ${UPDATE_ROW_FIELDS.join(", ")}. ${CATEGORY_FIELD_HELP} Leave both out to keep the current category.`,
+        description: `Path to a JSON file containing an array of expense update objects (each with \`expenseId\` + any fields to change). Accepted row fields: ${UPDATE_ROW_FIELDS.join(", ")}. ${DATE_FIELD_HELP} ${CATEGORY_FIELD_HELP} Leave both out to keep the current category.`,
         required: true,
       },
       "chat-id": {
@@ -1178,6 +1228,7 @@ export const expenseCommands: Command[] = [
           typeof trpc.expense.updateExpensesBulk.mutate
         >[0];
         type BulkUpdateRow = BulkUpdateInput["expenses"][number];
+        const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
         const expenses: BulkUpdateRow[] = rows.map((row, i) => {
           if (typeof row.expenseId !== "string" || !row.expenseId) {
             throw new Error(`row ${i}: missing expenseId`);
@@ -1193,13 +1244,7 @@ export const expenseCommands: Command[] = [
             out.participantIds = row.participantIds;
           if (row.customSplits !== undefined)
             out.customSplits = row.customSplits;
-          if (row.date !== undefined) {
-            const d = new Date(row.date);
-            if (Number.isNaN(d.getTime())) {
-              throw new Error(`row ${i}: date must be a valid ISO 8601 string`);
-            }
-            out.date = d;
-          }
+          if (dates[i] !== undefined) out.date = dates[i];
           if (row.categoryId !== undefined) out.categoryId = row.categoryId;
           return out;
         });

@@ -1,4 +1,5 @@
 import { Tool } from "@raycast/api";
+import { groupTimezone, readRowDates } from "../lib/tools/dates";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
 import { IMPORT_ROW_FIELDS, normalizeBulkRows } from "../lib/tools/bulk-rows";
@@ -55,9 +56,10 @@ export default async function tool(input: Input) {
     return runTool("bulk-import-expenses", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
 
+      const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
       const bulkResult = await trpc.expense.createExpensesBulk.mutate({
         chatId,
-        expenses: rows.map((row) => ({
+        expenses: rows.map((row, i) => ({
           payerId: row.payerId,
           creatorId: row.creatorId,
           description: row.description,
@@ -66,7 +68,7 @@ export default async function tool(input: Input) {
           splitMode: row.splitMode,
           participantIds: row.participantIds,
           customSplits: row.customSplits,
-          date: row.date ? new Date(row.date) : undefined,
+          date: dates[i],
           categoryId: row.categoryId,
         })),
       });

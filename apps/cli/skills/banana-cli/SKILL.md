@@ -7,7 +7,7 @@ description: >
   expense splitting, shared costs, or bill splitting.
 metadata:
   author: banananasplitz
-  version: "0.21.0"
+  version: "0.22.0"
 ---
 
 # Banana Split CLI
@@ -49,6 +49,13 @@ The CLI refuses input it does not understand, before anything is sent. This cove
 - A value that starts with `--` needs an equals sign: `--description=--draft`.
 - Switches such as `--notify` and `--yes` take no value. Settings such as `--notify-on-expense` need `true` or `false`.
 - `bulk-import-expenses` and `bulk-update-expenses` can save some rows and fail on others with exit code 0, so check `failed` in the result. If every row failed, the exit code is 1 and the error has the rows under `result`.
+
+### Dates
+
+- A plain day such as `--date 2026-03-04` is that day in the group's timezone (`timezone` in `get-chat`, `Asia/Singapore` when null). This goes for `date` in bulk rows too.
+- `--recurrence-end-date` and `--end-date` are the last day the expense may repeat, in the timezone of the schedule. That is the group's, unless `--recurrence-timezone` says otherwise.
+- A full time needs an offset to be exact: `2026-03-04T10:00:00Z` or `2026-03-04T18:00:00+08:00`. Without one it is read in the group's timezone.
+- Dates in the output are in UTC. In a group in Singapore, 4 March is printed as `2026-03-03T16:00:00.000Z`.
 
 ## Command Reference
 
@@ -200,7 +207,7 @@ Import multiple expenses at once from a JSON file.
 #     "participantIds": [12345, 67890],
 #     "splitMode": "EQUAL",
 #     "category": "base:food",
-#     "date": "2024-03-15T12:00:00Z"
+#     "date": "2024-03-15"
 #   }
 # ]
 

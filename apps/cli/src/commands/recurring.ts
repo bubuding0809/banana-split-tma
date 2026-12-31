@@ -1,6 +1,7 @@
 import type { Command } from "./types.js";
 import { resolveChatId } from "../scope.js";
 import { run, error } from "../output.js";
+import { DATE_FORMAT, isDate, readDate } from "../dates.js";
 
 export const recurringCommands: Command[] = [
   {
@@ -98,7 +99,8 @@ export const recurringCommands: Command[] = [
       },
       "end-date": {
         type: "string",
-        description: "ISO 8601 end date (use 'none' to clear)",
+        description:
+          "Last day it may repeat (YYYY-MM-DD), in the timezone of the schedule. Use 'none' to clear",
         required: false,
       },
     },
@@ -188,19 +190,19 @@ export const recurringCommands: Command[] = [
         )[];
       }
 
+      let newEndDate: string | undefined;
       if (opts["end-date"] !== undefined) {
         if (String(opts["end-date"]).toLowerCase() === "none") {
           payload.endDate = null;
         } else {
-          const ed = new Date(String(opts["end-date"]));
-          if (Number.isNaN(ed.getTime())) {
+          if (!isDate(opts["end-date"])) {
             return error(
               "invalid_option",
-              "--end-date must be a valid ISO date or 'none'",
+              `--end-date must be ${DATE_FORMAT}, or 'none'`,
               "update-recurring-expense"
             );
           }
-          payload.endDate = ed;
+          newEndDate = String(opts["end-date"]);
         }
       }
 
@@ -221,6 +223,15 @@ export const recurringCommands: Command[] = [
       }
 
       return run("update-recurring-expense", async () => {
+        if (newEndDate) {
+          const { templateId } = payload;
+          payload.endDate = await readDate(
+            newEndDate,
+            async () =>
+              (await trpc.expense.recurring.get.query({ templateId })).timezone,
+            { endOfDay: true }
+          );
+        }
         return trpc.expense.recurring.update.mutate(payload);
       });
     },

@@ -1,4 +1,5 @@
 import { Tool } from "@raycast/api";
+import { groupTimezone, readRowDates } from "../lib/tools/dates";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
 import { UPDATE_ROW_FIELDS, normalizeBulkRows } from "../lib/tools/bulk-rows";
@@ -56,6 +57,7 @@ export default async function tool(input: Input) {
     return runTool("bulk-update-expenses", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);
 
+      const dates = await readRowDates(rows, groupTimezone(trpc, chatId));
       const expenses = rows.map((row, i) => {
         if (!row?.expenseId) throw new Error(`row ${i}: missing expenseId`);
         const out: Record<string, unknown> = { expenseId: row.expenseId };
@@ -67,13 +69,7 @@ export default async function tool(input: Input) {
         if (row.splitMode !== undefined) out.splitMode = row.splitMode;
         if (row.participantIds !== undefined) out.participantIds = row.participantIds;
         if (row.customSplits !== undefined) out.customSplits = row.customSplits;
-        if (row.date !== undefined) {
-          const d = new Date(row.date);
-          if (Number.isNaN(d.getTime())) {
-            throw new Error(`row ${i}: date must be valid ISO 8601`);
-          }
-          out.date = d;
-        }
+        if (dates[i] !== undefined) out.date = dates[i];
         if (row.categoryId !== undefined) out.categoryId = row.categoryId;
         return out;
       });

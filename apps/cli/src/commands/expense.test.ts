@@ -173,6 +173,9 @@ describe("expense commands", () => {
     const cmd = expenseCommands.find((c) => c.name === "create-expense");
     const mutateMock = vi.fn().mockResolvedValue({ id: "new-exp" });
     const trpcMock = {
+      chat: {
+        getChat: { query: vi.fn().mockResolvedValue({ timezone: null }) },
+      },
       expense: { createExpense: { mutate: mutateMock } },
     } as any;
 
@@ -192,7 +195,7 @@ describe("expense commands", () => {
 
     expect(mutateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        date: new Date("2026-03-04"),
+        date: new Date("2026-03-04T00:00:00+08:00"),
         description: "ntuc",
         amount: 10.88,
       })
@@ -217,7 +220,7 @@ describe("expense commands", () => {
 
     expect(result).toMatchObject({
       code: "invalid_option",
-      message: "--date must be a valid ISO 8601 date string",
+      message: expect.stringContaining("--date must be YYYY-MM-DD"),
     });
   });
 
@@ -556,15 +559,17 @@ describe("expense commands", () => {
       results: [],
     });
     const trpcMock = {
+      chat: {
+        getChat: { query: vi.fn().mockResolvedValue({ timezone: null }) },
+      },
       expense: { createExpensesBulk: { mutate: mutateMock } },
     } as any;
 
     await cmd?.execute({ file: "expenses.json" }, trpcMock);
 
     const call = mutateMock.mock.calls[0][0];
-    expect(call.expenses[0].date).toBeInstanceOf(Date);
-    expect(call.expenses[0].date.toISOString().startsWith("2026-03-04")).toBe(
-      true
+    expect(call.expenses[0].date).toEqual(
+      new Date("2026-03-04T00:00:00+08:00")
     );
   });
 
@@ -709,7 +714,7 @@ describe("expense commands", () => {
 
     expect(result).toMatchObject({
       code: "api_error",
-      message: "row 0: date must be a valid ISO 8601 string",
+      message: expect.stringContaining("row 0: date must be YYYY-MM-DD"),
     });
     expect(bulkMutate).not.toHaveBeenCalled();
   });
@@ -1016,7 +1021,7 @@ describe("expense commands", () => {
 
     expect(result).toMatchObject({
       code: "api_error",
-      message: "--date must be a valid ISO 8601 date string",
+      message: expect.stringContaining("--date must be YYYY-MM-DD"),
     });
   });
 
