@@ -81,8 +81,8 @@ os.remove("temp.json")
 | `update-recurring-expense`      | `--template-id` (required); `--amount`, `--description`, `--frequency`, `--interval`, `--weekdays`, `--end-date`                                                                                                                                                                                                  | Update the schedule or locked details of an active template                                                                                                                                                              |
 | `cancel-recurring-expense`      | `--template-id` (required)                                                                                                                                                                                                                                                                                        | Cancel an active recurring template                                                                                                                                                                                      |
 | `list-categories`               | `--chat-id`                                                                                                                                                                                                                                                                                                       | List base + custom categories available in a chat (with `id`, `emoji`, `title`, `kind`, `hidden`, `sortOrder`)                                                                                                           |
-| `bulk-import-expenses`          | `--file` (required); `--chat-id`, `--notify`                                                                                                                                                                                                                                                                      | Import multiple expenses from JSON file. Per-row Telegram notifications are always silent; pass `--notify` for a single condensed summary message after the batch.                                                       |
-| `bulk-update-expenses`          | `--file` (required); `--chat-id`, `--notify`                                                                                                                                                                                                                                                                      | Update multiple expenses from JSON file; each row is a partial update keyed by `expenseId`. Per-row notifications are suppressed; pass `--notify` for a single condensed summary message. Failures are reported per-row. |
+| `bulk-import-expenses`          | `--file` (required); `--chat-id`, `--notify`                                                                                                                                                                                                                                                                      | Import multiple expenses from JSON file (see "Bulk row fields"). Per-row Telegram notifications are always silent; pass `--notify` for a single condensed summary message after the batch.                               |
+| `bulk-update-expenses`          | `--file` (required); `--chat-id`, `--notify`                                                                                                                                                                                                                                                                      | Update several expenses from JSON file; each row is a partial update keyed by `expenseId` (see "Bulk row fields"). Per-row notifications are suppressed; pass `--notify` for one summary. Failures are reported per-row. |
 | `get-net-share`                 | `--main-user-id`, `--target-user-id`, `--currency` (all required); `--chat-id`                                                                                                                                                                                                                                    | Balance between two users                                                                                                                                                                                                |
 | `get-totals`                    | `--user-id` (required); `--chat-id`                                                                                                                                                                                                                                                                               | Total borrowed/lent for a user                                                                                                                                                                                           |
 | `list-my-balances`              | —                                                                                                                                                                                                                                                                                                                 | Outstanding balances across all chats — user-level API key only. Returns per-currency net and counterparties.                                                                                                            |
@@ -202,9 +202,10 @@ Import multiple expenses at once from a JSON file.
 #   {
 #     "description": "Lunch",
 #     "amount": 25.5,
-#     "payerId": "12345",
-#     "participantIds": ["12345", "67890"],
+#     "payerId": 12345,
+#     "participantIds": [12345, 67890],
 #     "splitMode": "EQUAL",
+#     "category": "base:food",
 #     "date": "2024-03-15T12:00:00Z"
 #   }
 # ]
@@ -212,6 +213,29 @@ Import multiple expenses at once from a JSON file.
 # 2. Run the import command
 banana bulk-import-expenses --file data.json
 ```
+
+### Bulk Update Expenses
+
+Change many expenses at once, e.g. to set categories. Each row needs `expenseId` plus only the fields to change.
+
+```bash
+# updates.json:
+# [
+#   { "expenseId": "<uuid>", "category": "base:food" },
+#   { "expenseId": "<uuid>", "category": null }
+# ]
+banana bulk-update-expenses --file updates.json
+```
+
+### Bulk row fields
+
+Both bulk commands accept these fields in a row: `payerId`, `creatorId`, `description`, `amount`, `currency`, `splitMode`, `participantIds`, `customSplits`, `date`, `category`, `categoryId`. `bulk-update-expenses` also needs `expenseId`.
+
+- For `bulk-import-expenses`, `payerId`, `description`, `amount`, `splitMode` and `participantIds` are required.
+- User IDs are numbers here, not strings.
+- `category` and `categoryId` mean the same thing: an id from `list-categories`, or `null` or `"none"` for no category. A row with two different values is an error.
+- In `bulk-update-expenses`, leave both out to keep the current category.
+- Any other field is an error, e.g. `row 3: unknown field "categry"`, and nothing in the file is saved. Rows count from 0. Don't paste `list-expenses` rows as they are: they have extra fields such as `id`, `chatId` and `shares`. Pick only the fields above.
 
 ### Log a Group Meal
 
