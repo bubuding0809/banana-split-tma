@@ -72,6 +72,67 @@ async function applyExpensePartialUpdate(
   });
 }
 
+const IMPORT_ROW_FIELDS = [
+  "payerId",
+  "creatorId",
+  "description",
+  "amount",
+  "currency",
+  "splitMode",
+  "participantIds",
+  "customSplits",
+  "date",
+  "category",
+  "categoryId",
+] as const;
+
+const UPDATE_ROW_FIELDS = ["expenseId", ...IMPORT_ROW_FIELDS] as const;
+
+const CATEGORY_FIELD_HELP =
+  '`category` and `categoryId` mean the same thing: a category id (base:<slug> or chat:<uuid>), or null/"none" for no category. A row with two different values, or with any other field, is rejected before anything is saved.';
+
+/**
+ * Check the rows of a bulk JSON file and settle on one category field.
+ *
+ * Throws on the first row that is not an object, has a field outside
+ * `acceptedFields`, or has a `category` that disagrees with its `categoryId`.
+ * In the returned rows only `categoryId` is left: absent when the row named
+ * no category field, null for null/"none", otherwise the id. Row numbers
+ * start at 0, like `results[].index` in the command output.
+ */
+function normalizeBulkRows<Row extends { categoryId?: string | null }>(
+  rows: unknown[],
+  acceptedFields: readonly string[]
+): Row[] {
+  return rows.map((row, i) => {
+    if (row === null || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error(`row ${i}: must be a JSON object`);
+    }
+    const unknownField = Object.keys(row).find(
+      (key) => !acceptedFields.includes(key)
+    );
+    if (unknownField !== undefined) {
+      throw new Error(
+        `row ${i}: unknown field "${unknownField}". Accepted fields: ${acceptedFields.join(", ")}`
+      );
+    }
+
+    const { category, categoryId, ...rest } = row as Record<string, unknown>;
+    const given = [category, categoryId]
+      .filter((value) => value !== undefined)
+      .map((value) => (value === "none" ? null : value));
+    if (given.length === 2 && given[0] !== given[1]) {
+      throw new Error(
+        `row ${i}: "category" and "categoryId" have different values. Use only one of them`
+      );
+    }
+    // Field types are left to the server's schema.
+    return (given.length > 0
+      ? { ...rest, categoryId: given[0] }
+      : rest) as unknown as Row;
+  });
+}
+
 export const expenseCommands: Command[] = [
   {
     name: "list-expenses",
@@ -836,15 +897,14 @@ export const expenseCommands: Command[] = [
   {
     name: "bulk-import-expenses",
     description:
-      "Import multiple expenses from a JSON file. Each entry mirrors create-expense options.",
+      "Import multiple expenses from a JSON file containing an array of expense objects.",
     agentGuidance:
-      "Use this when migrating data or adding many expenses at once.",
+      "Use this when migrating data or adding many expenses at once. Row fields are camelCase JSON keys, not create-expense flags; see the `file` option for the full list.",
     examples: ["banana bulk-import-expenses --file ./expenses.json"],
     options: {
       file: {
         type: "string",
-        description:
-          "Path to a JSON file containing an array of expense objects",
+        description: `Path to a JSON file containing an array of expense objects. Accepted row fields: ${IMPORT_ROW_FIELDS.join(", ")}. Required: payerId, description, amount, splitMode, participantIds. ${CATEGORY_FIELD_HELP}`,
         required: true,
       },
       "chat-id": {
@@ -881,11 +941,11 @@ export const expenseCommands: Command[] = [
         categoryId?: string | null;
       };
 
-      let rows: ExpenseRow[];
+      let parsed: unknown;
       try {
         const raw = readFileSync(String(opts.file), "utf8");
-        rows = JSON.parse(raw) as ExpenseRow[];
-        if (!Array.isArray(rows)) {
+        parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
           return error(
             "invalid_option",
             "JSON file must contain an array of expense objects",
@@ -896,6 +956,17 @@ export const expenseCommands: Command[] = [
         return error(
           "invalid_option",
           `Failed to read/parse file: ${e instanceof Error ? e.message : String(e)}`,
+          "bulk-import-expenses"
+        );
+      }
+
+      let rows: ExpenseRow[];
+      try {
+        rows = normalizeBulkRows<ExpenseRow>(parsed, IMPORT_ROW_FIELDS);
+      } catch (e) {
+        return error(
+          "invalid_option",
+          e instanceof Error ? e.message : String(e),
           "bulk-import-expenses"
         );
       }
@@ -973,8 +1044,7 @@ export const expenseCommands: Command[] = [
     options: {
       file: {
         type: "string",
-        description:
-          "Path to a JSON file containing an array of expense update objects (each with `expenseId` + any fields to change)",
+        description: `Path to a JSON file containing an array of expense update objects (each with \`expenseId\` + any fields to change). Accepted row fields: ${UPDATE_ROW_FIELDS.join(", ")}. ${CATEGORY_FIELD_HELP} Leave both out to keep the current category.`,
         required: true,
       },
       "chat-id": {
@@ -1009,14 +1079,14 @@ export const expenseCommands: Command[] = [
         participantIds?: number[];
         customSplits?: { userId: number; amount: number }[];
         date?: string;
-        category?: string | null;
+        categoryId?: string | null;
       };
 
-      let rows: UpdateRow[];
+      let parsed: unknown;
       try {
         const raw = readFileSync(String(opts.file), "utf8");
-        rows = JSON.parse(raw) as UpdateRow[];
-        if (!Array.isArray(rows)) {
+        parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
           return error(
             "invalid_option",
             "JSON file must contain an array of expense update objects",
@@ -1031,6 +1101,17 @@ export const expenseCommands: Command[] = [
         );
       }
 
+      let rows: UpdateRow[];
+      try {
+        rows = normalizeBulkRows<UpdateRow>(parsed, UPDATE_ROW_FIELDS);
+      } catch (e) {
+        return error(
+          "invalid_option",
+          e instanceof Error ? e.message : String(e),
+          "bulk-update-expenses"
+        );
+      }
+
       return run("bulk-update-expenses", async () => {
         const chatId = await resolveChatId(
           trpc,
@@ -1038,15 +1119,14 @@ export const expenseCommands: Command[] = [
         );
         const notify = Boolean(opts.notify);
 
-        // Translate CLI-friendly row shape → server's update schema.
-        // `category` (CLI) → `categoryId` (server): omit = leave unchanged,
-        // "none"/null = clear, string = set.
+        // Translate row shape → server's update schema. For categoryId:
+        // absent = leave unchanged, null = clear, string = set.
         type BulkUpdateInput = Parameters<
           typeof trpc.expense.updateExpensesBulk.mutate
         >[0];
         type BulkUpdateRow = BulkUpdateInput["expenses"][number];
         const expenses: BulkUpdateRow[] = rows.map((row, i) => {
-          if (!row || typeof row.expenseId !== "string" || !row.expenseId) {
+          if (typeof row.expenseId !== "string" || !row.expenseId) {
             throw new Error(`row ${i}: missing expenseId`);
           }
           const out: BulkUpdateRow = { expenseId: row.expenseId };
@@ -1067,12 +1147,7 @@ export const expenseCommands: Command[] = [
             }
             out.date = d;
           }
-          if (row.category !== undefined) {
-            out.categoryId =
-              row.category === null || row.category === "none"
-                ? null
-                : row.category;
-          }
+          if (row.categoryId !== undefined) out.categoryId = row.categoryId;
           return out;
         });
 
