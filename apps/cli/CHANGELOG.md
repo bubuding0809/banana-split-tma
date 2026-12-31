@@ -4,6 +4,8 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-31
+
 ### Changed
 
 - `bulk-import-expenses` and `bulk-update-expenses` now reject a row that has an unknown field, before anything is saved, e.g. `row 3: unknown field "categry"` (rows count from 0). These fields used to be ignored silently, so a file with extra keys such as `chatId`, or rows copied from `list-expenses`, must now be trimmed to the accepted fields first.
