@@ -115,6 +115,7 @@ const reminder = (chatId: number) => ({
   debtorName: "B",
   creditorName: "A",
   amount: 5,
+  currency: "SGD",
 });
 
 beforeEach(() => {

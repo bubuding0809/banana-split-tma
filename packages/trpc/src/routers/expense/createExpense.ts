@@ -37,6 +37,7 @@ export const inputSchema = z.object({
     ),
   currency: z
     .string()
+    .toUpperCase()
     .optional()
     .refine((val) => !val || validateCurrency(val), "Invalid currency code"),
   splitMode: z.nativeEnum(SplitMode),

@@ -28,7 +28,7 @@ export type BatchSummaryChangedField = (typeof CHANGED_FIELDS)[number];
 const summaryItemSchema = z.object({
   description: z.string().min(1),
   amount: z.number().nonnegative(),
-  currency: z.string().length(3),
+  currency: z.string().toUpperCase().length(3),
   categoryId: z.string().nullable().optional(),
   payerId: z
     .number()

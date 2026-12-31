@@ -1052,27 +1052,34 @@ describe("bulk update", () => {
     ]);
   });
 
-  it("admits when the API ignored a change of date or currency", async () => {
+  it("tells saved, unchanged and failed rows apart", async () => {
     const t = await connect({
       ...asAlice,
       [path]: {
-        total: 2,
-        succeeded: 0,
-        noop: 2,
-        failed: 0,
-        results: [row(0, "noop"), row(1, "noop")],
+        total: 3,
+        succeeded: 1,
+        noop: 1,
+        failed: 1,
+        results: [
+          row(0, "success"),
+          row(1, "noop"),
+          { index: 2, status: "error", expenseId: "x", error: "not found" },
+        ],
       },
     });
-    const { text } = await t.call("banana_bulk_update_expenses", {
+    const { text, isError } = await t.call("banana_bulk_update_expenses", {
       chat_id: GROUP,
       expenses: [
         { expense_id: UUID, currency: "SGD" },
         { expense_id: UUID_2, date: "2026-03-04" },
+        { expense_id: "x", amount: 5 },
       ],
     });
+    expect(isError).toBe(false);
+    expect(text).toContain("Updated 1 of 3");
     expect(text).toContain("1 already up to date, 1 not saved");
-    expect(text).toContain("Row 0: NOT SAVED");
     expect(text).toContain("Row 1: already up to date");
+    expect(text).toContain("Row 2: FAILED");
   });
 
   it("refuses the same expense twice", async () => {

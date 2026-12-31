@@ -6,6 +6,7 @@ import {
   inputSchema as createExpenseInputSchema,
   createExpenseHandler,
 } from "./createExpense.js";
+import { getBaseCurrency } from "../../utils/chatValidation.js";
 import { createRecurringScheduleHandler } from "../aws/createRecurringSchedule.js";
 import {
   buildRecurringExpenseScheduleName,
@@ -57,6 +58,11 @@ export default protectedProcedure
       });
     }
 
+    // Settled once, so that the template and today's expense cannot differ.
+    const currency =
+      input.expense.currency ||
+      (await getBaseCurrency(ctx.db, input.expense.chatId));
+
     const anchorDate = input.expense.date ?? new Date();
     // Extract day-of-month / month in the chat's timezone — using
     // getUTCDate()/getUTCMonth() is wrong for non-UTC timezones because
@@ -103,7 +109,7 @@ export default protectedProcedure
         payerId: input.expense.payerId,
         description: input.expense.description,
         amount: input.expense.amount,
-        currency: input.expense.currency ?? "SGD",
+        currency,
         splitMode: input.expense.splitMode,
         participantIds: input.expense.participantIds,
         customSplits: toStoredSplits(input.expense.customSplits),
@@ -130,6 +136,7 @@ export default protectedProcedure
       expense = await createExpenseHandler(
         {
           ...input.expense,
+          currency,
           sendNotification: input.expense.sendNotification,
           recurringTemplateId: template.id,
         },

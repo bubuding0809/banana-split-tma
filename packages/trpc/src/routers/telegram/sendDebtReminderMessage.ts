@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Logger } from "@repo/logger";
-import { protectedProcedure, trpcLogger } from "../../trpc.js";
+import { protectedProcedure, trpcLogger, type Db } from "../../trpc.js";
 import {
   assertChatAccess,
   assertNotChatScoped,
 } from "../../middleware/chatScope.js";
 import type { Api } from "grammy";
+import { getBaseCurrency } from "../../utils/chatValidation.js";
 import { mentionMarkdown, escapeMarkdown } from "../../utils/telegram.js";
 import { formatCurrencyWithCode } from "../../utils/financial.js";
 
@@ -19,18 +20,23 @@ const inputSchema = z.object({
   amount: z.number().positive("Amount must be positive"),
   currency: z
     .string()
+    .toUpperCase()
     .length(3, "Currency must be a 3-letter code")
-    .default("SGD"),
+    .optional()
+    .describe("Defaults to the base currency of the chat"),
   threadId: z.number().optional(),
 });
 
 export const sendDebtReminderMessageHandler = async (
   input: z.infer<typeof inputSchema>,
+  db: Db,
   teleBot: Api,
   log: Logger = trpcLogger
 ) => {
+  const currency =
+    input.currency ?? (await getBaseCurrency(db, BigInt(input.chatId)));
   const formattedAmount = escapeMarkdown(
-    formatCurrencyWithCode(input.amount, input.currency),
+    formatCurrencyWithCode(input.amount, currency),
     2
   );
 
@@ -72,5 +78,5 @@ export default protectedProcedure
   .mutation(async ({ input, ctx }) => {
     assertNotChatScoped(ctx.session);
     await assertChatAccess(ctx.session, ctx.db, input.chatId);
-    return sendDebtReminderMessageHandler(input, ctx.teleBot, ctx.log);
+    return sendDebtReminderMessageHandler(input, ctx.db, ctx.teleBot, ctx.log);
   });

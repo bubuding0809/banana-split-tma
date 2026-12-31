@@ -21,6 +21,7 @@ const inputSchema = z.object({
   amount: z.number().positive("Amount must be positive"),
   currency: z
     .string()
+    .toUpperCase()
     .length(3, "Currency must be a 3-letter code")
     .default("SGD"),
   description: z.string().optional(),

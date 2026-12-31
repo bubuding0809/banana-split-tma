@@ -21,6 +21,7 @@ export const inputSchema = z.object({
     z.object({
       currency: z
         .string()
+        .toUpperCase()
         .refine((val) => validateCurrency(val), "Invalid currency code"),
       amount: z.number(),
     })

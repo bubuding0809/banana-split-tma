@@ -21,6 +21,7 @@ interface DbOpts {
     currency: string;
   }[];
   transfers?: unknown[];
+  baseCurrency?: string;
 }
 
 function makeDb(opts: DbOpts) {
@@ -39,10 +40,11 @@ function makeDb(opts: DbOpts) {
         select,
       }: {
         where: { id: bigint };
-        select: { members: { where: { id: { in: bigint[] } } } };
+        select: { members?: { where: { id: { in: bigint[] } } } };
       }) => {
         const members = membersByChat[where.id.toString()];
         if (!members) return null;
+        if (!select.members) return { baseCurrency: opts.baseCurrency };
         const wanted = select.members.where.id.in.map(String);
         return {
           members: members.filter((m) => wanted.includes(m.id.toString())),
@@ -116,6 +118,29 @@ describe("createTransferHandler", () => {
     expect(result.sourceCurrency).toBe("SGD");
     expect(result.targetAmount).toBe(50);
     expect(result.targetCurrency).toBe("SGD");
+  });
+
+  it("uses the source chat's currency when none is given", async () => {
+    const db = makeDb({
+      membersByChat: allMembers,
+      baseCurrency: "JPY",
+      shares: [
+        {
+          userId: 2n,
+          amount: new Decimal(60),
+          expense: { payerId: 3n, currency: "JPY" },
+        },
+      ],
+    });
+    const result = await createTransferHandler(
+      baseInput({ currency: undefined }),
+      db,
+      silentLog
+    );
+    expect(result).toMatchObject({
+      sourceCurrency: "JPY",
+      targetCurrency: "JPY",
+    });
   });
 
   it("rejects when the debtor does not owe enough in the source chat", async () => {

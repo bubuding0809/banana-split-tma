@@ -39,3 +39,15 @@ export async function assertUsersInChat(
     });
   }
 }
+
+/** The currency to use for a chat when the caller names none. */
+export async function getBaseCurrency(db: Db, chatId: bigint): Promise<string> {
+  const chat = await db.chat.findUnique({
+    where: { id: chatId },
+    select: { baseCurrency: true },
+  });
+  if (!chat) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Chat not found" });
+  }
+  return chat.baseCurrency;
+}

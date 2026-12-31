@@ -6,6 +6,7 @@ const inputSchema = z.object({
   chatId: z.number(),
   currency: z
     .string()
+    .toUpperCase()
     .min(3)
     .max(3, { message: "Currency code must be 3 characters long" })
     .optional(),

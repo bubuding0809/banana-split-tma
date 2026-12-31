@@ -6,7 +6,7 @@ import { legFor } from "../../utils/transferLegs.js";
 
 const inputSchema = z.object({
   chatId: z.number(),
-  currencies: z.array(z.string().min(3).max(3)).optional(),
+  currencies: z.array(z.string().toUpperCase().min(3).max(3)).optional(),
 });
 
 export interface BulkDebtResult {

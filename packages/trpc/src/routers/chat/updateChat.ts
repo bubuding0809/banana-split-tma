@@ -4,6 +4,7 @@ import { type Logger } from "@repo/logger";
 import { Db, protectedProcedure, trpcLogger } from "../../trpc.js";
 import { ChatType } from "@dko/database";
 import type { Api } from "grammy";
+import { validateCurrency } from "../../utils/currencyApi.js";
 import { assertChatAccess } from "../../middleware/chatScope.js";
 import {
   sendSimplifyNotice,
@@ -19,7 +20,11 @@ export const inputSchema = z.object({
   title: z.string().optional(),
   photo: z.string().optional(),
   type: z.nativeEnum(ChatType).optional(),
-  baseCurrency: z.string().optional(),
+  baseCurrency: z
+    .string()
+    .toUpperCase()
+    .refine(validateCurrency, "Invalid currency code")
+    .optional(),
   debtSimplificationEnabled: z.boolean().optional(),
   notifyOnExpense: z.boolean().optional(),
   notifyOnExpenseUpdate: z.boolean().optional(),
