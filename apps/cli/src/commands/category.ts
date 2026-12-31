@@ -15,6 +15,7 @@ export const categoryCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },

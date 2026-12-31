@@ -1,6 +1,21 @@
+import { ResultError } from "./errors.js";
+
 /** Custom replacer: BigInt → string for JSON serialization */
 function replacer(_key: string, value: unknown): unknown {
   return typeof value === "bigint" ? value.toString() : value;
+}
+
+/**
+ * Make writes to a pipe wait until they are done. Otherwise `process.exit`
+ * right after printing cuts off output that is larger than the pipe's buffer.
+ */
+export function writeInFull(): void {
+  for (const stream of [process.stdout, process.stderr]) {
+    const { _handle: handle } = stream as unknown as {
+      _handle?: { setBlocking?: (blocking: boolean) => void };
+    };
+    handle?.setBlocking?.(true);
+  }
 }
 
 /** Print success result as JSON to stdout. Exit 0. */
@@ -19,11 +34,13 @@ export function error(
     | "unknown_command"
     | "unexpected_error",
   message: string,
-  command?: string
+  command?: string,
+  result?: unknown
 ): never {
-  const obj: Record<string, string> = { error: category, message };
+  const obj: Record<string, unknown> = { error: category, message };
   if (command) obj.command = command;
-  console.error(JSON.stringify(obj, null, 2));
+  if (result !== undefined) obj.result = result;
+  console.error(JSON.stringify(obj, replacer, 2));
   process.exit(1);
 }
 
@@ -37,6 +54,7 @@ export async function run(
     return success(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return error("api_error", message, command);
+    const details = err instanceof ResultError ? err.result : undefined;
+    return error("api_error", message, command, details);
   }
 }

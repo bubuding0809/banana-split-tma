@@ -51,7 +51,11 @@ export const participantIds = z
   );
 
 export const customSplits = z
-  .array(z.object({ userId: z.number().int(), amount: z.number().positive() }))
+  .array(
+    z
+      .object({ userId: z.number().int(), amount: z.number().positive() })
+      .strict()
+  )
   .describe(
     "One entry for each participant. EXACT: amounts of money that add up to the total. PERCENTAGE: percentages that add up to 100. SHARES: number of shares."
   );

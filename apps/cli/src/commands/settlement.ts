@@ -11,11 +11,13 @@ export const settlementCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "Filter by 3-letter currency code",
         required: false,
       },
@@ -44,26 +46,31 @@ export const settlementCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       "sender-id": {
         type: "string",
+        format: "id",
         description: "The user ID who is paying the debt",
         required: true,
       },
       "receiver-id": {
         type: "string",
+        format: "id",
         description: "The user ID who is receiving the payment",
         required: true,
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "The amount being paid",
         required: true,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code (defaults to chat base currency)",
         required: false,
       },
@@ -171,16 +178,19 @@ export const settlementCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       "sender-id": {
         type: "string",
+        format: "id",
         description: "The user ID paying the debt",
         required: true,
       },
       "receiver-id": {
         type: "string",
+        format: "id",
         description: "The user ID receiving the payment",
         required: true,
       },

@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { chatCommands } from "./commands/chat.js";
 import { expenseCommands } from "./commands/expense.js";
@@ -11,10 +10,11 @@ import { reminderCommands } from "./commands/reminder.js";
 import { meCommands } from "./commands/me.js";
 import { categoryCommands } from "./commands/category.js";
 import { recurringCommands } from "./commands/recurring.js";
-import type { Command } from "./commands/types.js";
+import type { Command, CommandOption } from "./commands/types.js";
 import { resolveApiKey, resolveApiUrl, writeConfigFile } from "./config.js";
 import { createTrpcClient } from "./client.js";
-import { success, error } from "./output.js";
+import { ArgsError, closest, parseOptions } from "./args.js";
+import { success, error, writeInFull } from "./output.js";
 
 const ALL_COMMANDS: Command[] = [
   ...chatCommands,
@@ -29,6 +29,8 @@ const ALL_COMMANDS: Command[] = [
   ...recurringCommands,
 ];
 
+const SETUP_COMMANDS = ["help", "login", "install-skill"];
+
 const GLOBAL_OPTIONS = {
   "api-key": {
     type: "string" as const,
@@ -36,6 +38,33 @@ const GLOBAL_OPTIONS = {
   },
   "api-url": { type: "string" as const, description: "Override API base URL" },
 };
+
+/** Reads the options of a command, or prints what is wrong with them. */
+function readOptions(
+  command: string,
+  args: string[],
+  options: Record<string, CommandOption>
+) {
+  try {
+    return parseOptions(args, options);
+  } catch (err) {
+    if (err instanceof ArgsError) {
+      return error(err.category, err.message, command);
+    }
+    throw err;
+  }
+}
+
+function unknownCommand(name: string, next?: string): never {
+  const names = [...SETUP_COMMANDS, ...ALL_COMMANDS.map((cmd) => cmd.name)];
+  // `banana me list-my-balances`: the word after it is the command.
+  const meant = next && names.includes(next) ? next : closest(name, names);
+  const hint = meant ? ` Did you mean ${meant}?` : "";
+  return error(
+    "unknown_command",
+    `Unknown command: ${name}.${hint} Run 'banana help' to see available commands.`
+  );
+}
 
 function showHelp(): never {
   const commands = ALL_COMMANDS.map((cmd) => ({
@@ -72,14 +101,7 @@ function showHelp(): never {
 }
 
 function handleLogin(args: string[]): never {
-  const { values } = parseArgs({
-    args,
-    options: {
-      "api-key": { type: "string" },
-      "api-url": { type: "string" },
-    },
-    strict: false,
-  });
+  const values = readOptions("login", args, GLOBAL_OPTIONS);
 
   const apiKey = values["api-key"] as string | undefined;
   if (!apiKey) {
@@ -113,6 +135,7 @@ function handleInstallSkill(): never {
 }
 
 async function main(): Promise<never> {
+  writeInFull();
   const args = process.argv.slice(2);
   const commandName = args[0];
 
@@ -148,7 +171,15 @@ async function main(): Promise<never> {
         })),
       });
     }
-    // If command not found, let it fall through to the unknown command error below
+    if (targetCommandName && !SETUP_COMMANDS.includes(targetCommandName)) {
+      return unknownCommand(
+        targetCommandName,
+        args[args.indexOf(targetCommandName) + 1]
+      );
+    }
+    if (commandName !== "login" && commandName !== "install-skill") {
+      return showHelp();
+    }
   }
 
   // Handle login separately (no auth needed)
@@ -158,23 +189,24 @@ async function main(): Promise<never> {
 
   // Handle install-skill (no auth needed)
   if (commandName === "install-skill") {
+    readOptions("install-skill", args.slice(1), {});
     return handleInstallSkill();
   }
 
   // --- Regular command dispatch ---
-  const commandArgs = args.slice(1);
+  const command = ALL_COMMANDS.find((cmd) => cmd.name === commandName);
+  if (!command) return unknownCommand(commandName, args[1]);
 
-  // Parse global options first to extract api-key and api-url
-  const { values: globalValues } = parseArgs({
-    args: commandArgs,
-    options: {
-      "api-key": { type: "string" },
-      "api-url": { type: "string" },
-    },
-    strict: false,
+  const {
+    "api-key": apiKeyFlag,
+    "api-url": apiUrlFlag,
+    ...commandValues
+  } = readOptions(command.name, args.slice(1), {
+    ...command.options,
+    ...GLOBAL_OPTIONS,
   });
 
-  const apiKey = resolveApiKey(globalValues["api-key"] as string | undefined);
+  const apiKey = resolveApiKey(apiKeyFlag as string | undefined);
   if (!apiKey) {
     return error(
       "auth_error",
@@ -182,36 +214,7 @@ async function main(): Promise<never> {
     );
   }
 
-  const apiUrl = resolveApiUrl(globalValues["api-url"] as string | undefined);
-
-  // Find matching command
-  const command = ALL_COMMANDS.find((cmd) => cmd.name === commandName);
-  if (!command) {
-    return error(
-      "unknown_command",
-      `Unknown command: ${commandName}. Run 'banana help' to see available commands.`
-    );
-  }
-
-  // Build parseArgs options config from command's options + global options
-  const optionsConfig: Record<string, { type: "string" | "boolean" }> = {};
-  for (const [name, opt] of Object.entries(command.options)) {
-    optionsConfig[name] = { type: opt.type };
-  }
-  // Add global options
-  optionsConfig["api-key"] = { type: "string" };
-  optionsConfig["api-url"] = { type: "string" };
-
-  const { values } = parseArgs({
-    args: commandArgs,
-    options: optionsConfig,
-    strict: false,
-  });
-
-  // Remove global options from parsed values before passing to command
-  const commandValues = { ...values };
-  delete commandValues["api-key"];
-  delete commandValues["api-url"];
+  const apiUrl = resolveApiUrl(apiUrlFlag as string | undefined);
 
   const trpc = createTrpcClient(apiKey, apiUrl);
 

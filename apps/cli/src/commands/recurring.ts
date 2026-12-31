@@ -12,6 +12,7 @@ export const recurringCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID",
         required: false,
       },
@@ -70,6 +71,7 @@ export const recurringCommands: Command[] = [
       },
       amount: {
         type: "string",
+        format: "amount",
         description: "New total amount",
         required: false,
       },
@@ -80,6 +82,7 @@ export const recurringCommands: Command[] = [
       },
       frequency: {
         type: "string",
+        choices: ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"],
         description: "DAILY, WEEKLY, MONTHLY, or YEARLY",
         required: false,
       },

@@ -1,7 +1,8 @@
 import { Tool } from "@raycast/api";
 import { runTool, withToolErrors } from "../lib/tools/run-tool";
 import { resolveChatId } from "../lib/tools/scope";
-import { parseJsonArray, requireField } from "../lib/tools/parse";
+import { IMPORT_ROW_FIELDS, normalizeBulkRows } from "../lib/tools/bulk-rows";
+import { describeBoolean, parseBoolean, parseJsonArray, requireField } from "../lib/tools/parse";
 
 type ExpenseRow = {
   payerId: number;
@@ -17,7 +18,10 @@ type ExpenseRow = {
 };
 
 type Input = {
-  /** JSON array of expense objects (same shape as create-expense rows) */
+  /**
+   * JSON array of expense objects with only these fields: payerId, description,
+   * amount, splitMode, participantIds (required), creatorId, currency, customSplits, date, category or categoryId
+   */
   json: string;
   /** Numeric chat ID (optional if API key is chat-scoped) */
   chatId?: string;
@@ -35,15 +39,18 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   }
   return {
     message: `Import ${count} expense(s)? Per-row notifications are silent unless notify is true.`,
-    info: [{ name: "Notify summary", value: input.notify ? "yes" : "no" }],
+    info: [{ name: "Notify summary", value: describeBoolean(input.notify) }],
   };
 };
 
 /** Bulk import expenses from a JSON array. */
 export default async function tool(input: Input) {
   return withToolErrors("bulk-import-expenses", input, async () => {
-    const rows = parseJsonArray<ExpenseRow>(requireField(input.json, "json"), "json");
-    const notify = input.notify === "true";
+    const rows = normalizeBulkRows<ExpenseRow>(
+      parseJsonArray<unknown>(requireField(input.json, "json"), "json"),
+      IMPORT_ROW_FIELDS,
+    );
+    const notify = input.notify !== undefined && parseBoolean(input.notify, "notify");
 
     return runTool("bulk-import-expenses", input, async (trpc) => {
       const chatId = await resolveChatId(trpc, input.chatId);

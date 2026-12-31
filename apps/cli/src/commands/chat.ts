@@ -41,6 +41,7 @@ export const chatCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -64,11 +65,13 @@ export const chatCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       currencies: {
         type: "string",
+        format: "currencies",
         description:
           "Comma-separated 3-letter currency codes to filter by (e.g. USD,SGD)",
         required: false,
@@ -99,11 +102,13 @@ export const chatCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       currency: {
         type: "string",
+        format: "currency",
         description: "3-letter currency code (e.g. USD, SGD) — required",
         required: true,
       },
@@ -142,32 +147,38 @@ export const chatCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
       "debt-simplification": {
         type: "string",
+        format: "boolean",
         description: "Enable/disable debt simplification (true/false)",
         required: false,
       },
       "base-currency": {
         type: "string",
+        format: "currency",
         description: "Update default 3-letter currency code (e.g. USD)",
         required: false,
       },
       "notify-on-expense": {
         type: "string",
+        format: "boolean",
         description: "Notify the chat when an expense is added (true/false)",
         required: false,
       },
       "notify-on-expense-update": {
         type: "string",
+        format: "boolean",
         description:
           "Notify the chat when an expense is edited. Also overrides bulk-update-expenses summary notifications (true/false).",
         required: false,
       },
       "notify-on-settlement": {
         type: "string",
+        format: "boolean",
         description:
           "Notify the chat when a settlement is recorded (true/false)",
         required: false,
@@ -209,6 +220,10 @@ export const chatCommands: Command[] = [
             String(opts["notify-on-settlement"]) === "true";
         }
 
+        if (Object.keys(updateData).length === 1) {
+          throw new Error("At least one setting to update is required");
+        }
+
         return trpc.chat.updateChat.mutate(updateData);
       }),
   },
@@ -218,7 +233,7 @@ export const chatCommands: Command[] = [
     description:
       "Add an existing Banana Splitz user to a chat/group by Telegram username or numeric user ID",
     agentGuidance:
-      "Use this when asked to add someone to a group. The person must already be a Banana Splitz user (have opened the bot or mini app once); otherwise they have to join via the bot/mini app themselves. Prefer --user-id when you know it; --username is case-insensitive and the leading @ is optional. Provide exactly one of the two.",
+      "Use this when asked to add someone to a group. The person must already be a Banana Splitz user (have opened the bot or mini app once); otherwise they have to join via the bot/mini app themselves. Use --username: it is case-insensitive and the leading @ is optional. With a personal API key, --user-id only works for adding yourself. Provide exactly one of the two.",
     examples: [
       "banana add-member --chat-id 123456789 --username chastina",
       "banana add-member --chat-id 123456789 --user-id 987654321",
@@ -226,6 +241,7 @@ export const chatCommands: Command[] = [
     options: {
       "chat-id": {
         type: "string",
+        format: "id",
         description: "The numeric chat ID (optional if API key is chat-scoped)",
         required: false,
       },
@@ -236,6 +252,7 @@ export const chatCommands: Command[] = [
       },
       "user-id": {
         type: "string",
+        format: "id",
         description: "Numeric Telegram user ID of the user to add",
         required: false,
       },
