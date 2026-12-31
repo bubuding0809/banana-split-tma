@@ -4,6 +4,17 @@ All notable changes to `@banananasplitz/cli` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-31
+
+### Changed
+
+- People, groups and currencies have the same option names everywhere. The old names keep working, and `--help` lists them under `oldNames`.
+  - `create-transfer`: `--from-chat-id`, `--to-chat-id`, `--debtor-id` and `--creditor-id` (were `--from-chat`, `--to-chat`, `--debtor`, `--creditor`).
+  - `send-debt-reminder`: `--debtor-id` (was `--debtor-user-id`).
+  - `settle-all-with` and `get-combine-plan`: `--user-id` (was `--user`).
+  - `list-counterparty-balances`: `--base-currency` (was `--base`).
+- Giving an old and a new name of the same option is an error.
+
 ## [0.23.0] - 2026-12-31
 
 ### Added

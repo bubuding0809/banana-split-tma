@@ -95,7 +95,7 @@ banana undo-combine-debts --batch-id <batchId>
 
 # Reminders
 banana send-group-reminder
-banana send-debt-reminder --debtor-user-id 123
+banana send-debt-reminder --debtor-id 123
 
 # Snapshots
 banana list-snapshots

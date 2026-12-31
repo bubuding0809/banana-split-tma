@@ -166,6 +166,7 @@ async function main(): Promise<never> {
           name: `--${name}`,
           type: opt.type,
           description: opt.description,
+          oldNames: opt.aliases?.map((alias) => `--${alias}`),
           required: opt.required,
           default: opt.default,
         })),

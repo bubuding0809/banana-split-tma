@@ -100,8 +100,8 @@ function setup(replies: Record<string, unknown>) {
 const between = (from: string, to: string) => ({
   settle: { "chat-id": GROUP, "sender-id": from, "receiver-id": to },
   transfer: {
-    ...{ "from-chat": "-100", "to-chat": "-200", currency: "SGD" },
-    ...{ debtor: from, creditor: to, amount: "5" },
+    ...{ "from-chat-id": "-100", "to-chat-id": "-200", currency: "SGD" },
+    ...{ "debtor-id": from, "creditor-id": to, amount: "5" },
   },
 });
 const attempts = (from: string, to: string) =>
@@ -216,7 +216,7 @@ describe("settle-all-debts without balances", () => {
 });
 
 describe("send-debt-reminder", () => {
-  const remind = { "chat-id": GROUP, "debtor-user-id": BOB! };
+  const remind = { "chat-id": GROUP, "debtor-id": BOB! };
 
   it("looks up the names, amount and topic", async () => {
     const { run, saved } = setup(personal);
@@ -255,10 +255,10 @@ describe("send-debt-reminder", () => {
 
   it.each([
     [{ amount: "50" }, "Bob owes 40 SGD now, not 50"],
-    [{ "debtor-user-id": "3" }, "5 SGD, 900 JPY. Choose one with --currency"],
+    [{ "debtor-id": "3" }, "5 SGD, 900 JPY. Choose one with --currency"],
     [{ currency: "USD" }, "Bob owes Alice nothing in USD"],
     [{ "creditor-id": "3" }, "money they owe you"],
-    [{ "debtor-user-id": "9" }, "members of this chat"],
+    [{ "debtor-id": "9" }, "members of this chat"],
     [{ "chat-id": "-999" }, "No group with ID -999"],
   ])("refuses %j", async (opts, message) => {
     const { run, saved } = setup(personal);

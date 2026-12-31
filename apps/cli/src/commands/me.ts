@@ -63,10 +63,11 @@ export const meCommands: Command[] = [
       "Use this to answer 'how much do I owe / am I owed per person across all groups?' in one call. Returns aggregated net balances grouped by counterparty, converted to a single base currency. Does not work with chat-scoped API keys.",
     examples: [
       "banana list-counterparty-balances",
-      "banana list-counterparty-balances --base SGD",
+      "banana list-counterparty-balances --base-currency SGD",
     ],
     options: {
-      base: {
+      "base-currency": {
+        aliases: ["base"],
         type: "string",
         format: "currency",
         description:
@@ -76,7 +77,9 @@ export const meCommands: Command[] = [
     execute: (opts, trpc) =>
       run("list-counterparty-balances", async () =>
         trpc.expenseShare.getMyCounterpartyBalances.query(
-          opts.base ? { baseCurrency: String(opts.base) } : {}
+          opts["base-currency"]
+            ? { baseCurrency: String(opts["base-currency"]) }
+            : {}
         )
       ),
   },
@@ -88,11 +91,12 @@ export const meCommands: Command[] = [
     agentGuidance:
       "Use this to clear all shared balances with a specific counterparty across every group in one transaction. Without --yes, prints a preview and exits. With --yes, writes one Settlement row per non-zero (chat, currency) bucket. Does not work with chat-scoped API keys.",
     examples: [
-      "banana settle-all-with --user 123456789",
-      "banana settle-all-with --user 123456789 --yes",
+      "banana settle-all-with --user-id 123456789",
+      "banana settle-all-with --user-id 123456789 --yes",
     ],
     options: {
-      user: {
+      "user-id": {
+        aliases: ["user"],
         type: "string",
         format: "id",
         description: "Counterparty user ID",
@@ -104,13 +108,17 @@ export const meCommands: Command[] = [
       },
     },
     execute: async (opts, trpc) => {
-      if (!opts.user)
-        return error("missing_option", "--user required", "settle-all-with");
-      const counterpartyUserId = Number(opts.user);
+      if (!opts["user-id"])
+        return error(
+          "missing_option",
+          "--user-id is required",
+          "settle-all-with"
+        );
+      const counterpartyUserId = Number(opts["user-id"]);
       if (!Number.isFinite(counterpartyUserId)) {
         return error(
           "invalid_option",
-          "--user must be a numeric Telegram user id",
+          "--user-id must be a numeric Telegram user id",
           "settle-all-with"
         );
       }

@@ -43,8 +43,8 @@ export const reminderCommands: Command[] = [
     agentGuidance:
       "Posts in the Telegram group, so confirm with the user first. Only for money that is owed to the user. The names and the amount are looked up: it always says what the person really owes now. Pass --currency only if they owe in several.",
     examples: [
-      "banana send-debt-reminder --chat-id 123456789 --debtor-user-id 123",
-      "banana send-debt-reminder --chat-id 123456789 --debtor-user-id 123 --currency SGD",
+      "banana send-debt-reminder --chat-id 123456789 --debtor-id 123",
+      "banana send-debt-reminder --chat-id 123456789 --debtor-id 123 --currency SGD",
     ],
     options: {
       "chat-id": {
@@ -52,7 +52,8 @@ export const reminderCommands: Command[] = [
         format: "id",
         description: "The numeric chat ID. Reminders need a user-level API key",
       },
-      "debtor-user-id": {
+      "debtor-id": {
+        aliases: ["debtor-user-id"],
         type: "string",
         format: "id",
         description: "The user ID of the person to remind",
@@ -96,10 +97,10 @@ export const reminderCommands: Command[] = [
     },
     execute: (opts, trpc) =>
       run("send-debt-reminder", async () => {
-        if (!opts["debtor-user-id"]) {
-          throw new Error("Missing required option: --debtor-user-id");
+        if (!opts["debtor-id"]) {
+          throw new Error("Missing required option: --debtor-id");
         }
-        const debtorId = Number(opts["debtor-user-id"]);
+        const debtorId = Number(opts["debtor-id"]);
         const chatId = await resolveChatId(
           trpc,
           opts["chat-id"] as string | undefined

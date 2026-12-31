@@ -68,8 +68,8 @@ const refused: [string, () => Promise<string>, string][] = [
     () => settleAllDebts({ chatId, senderId: "2", receiverId: "3", balances }),
     "debts you are part of",
   ],
-  ["a reminder for somebody else", () => remind({ chatId, debtorUserId: "2", creditorId: "3" }), "money they owe you"],
-  ["a reminder when nothing is owed", () => remind({ chatId, debtorUserId: "3" }), "Carl owes Alice nothing"],
+  ["a reminder for somebody else", () => remind({ chatId, debtorId: "2", creditorId: "3" }), "money they owe you"],
+  ["a reminder when nothing is owed", () => remind({ chatId, debtorId: "3" }), "Carl owes Alice nothing"],
   ["a reminder in another group", () => remindGroup({ chatId: "-999" }), "No group with ID -999"],
   ["an expense by somebody else", () => createExpense({ ...expense, creatorId: "2" }), "creator must be you"],
   [
@@ -104,16 +104,16 @@ describe("with a personal key", () => {
   });
 
   it("looks up the reminder, and shows it before it is sent", async () => {
-    const shown = await confirmation({ chatId, debtorUserId: "2" });
+    const shown = await confirmation({ chatId, debtorId: "2" });
     expect(shown?.message).toBe("Send debt reminder: Bob owes 40 SGD to Alice?");
-    await remind({ chatId, debtorUserId: "2" });
+    await remind({ chatId, debtorId: "2" });
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({ debtorName: "Bob", creditorName: "Alice", amount: 40, currency: "SGD", threadId: 7 }),
     );
   });
 
   it("still asks when the reminder can't be looked up", async () => {
-    expect((await confirmation({ chatId, debtorUserId: "3" }))?.message).toContain("user 3");
+    expect((await confirmation({ chatId, debtorId: "3" }))?.message).toContain("user 3");
   });
 
   it("records the caller as the creator", async () => {

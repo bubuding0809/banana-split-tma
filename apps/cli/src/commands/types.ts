@@ -17,6 +17,8 @@ export interface CommandOption {
   /** The only values accepted. Case does not matter. */
   choices?: readonly string[];
   description: string;
+  /** Old names that still work. The command only sees the new one. */
+  aliases?: readonly string[];
   required?: boolean;
   default?: string | boolean;
 }
