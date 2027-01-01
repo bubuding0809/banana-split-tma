@@ -7,7 +7,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink, { SnapshotsPreview } from "../Snapshot/SnapshotsLink";
-import Amounts, { RollingAmount } from "./Amounts";
+import Amounts, { RollingAmount } from "./OpenAmounts";
 import CardShape from "./CardShape";
 import { ME } from "./deck";
 
