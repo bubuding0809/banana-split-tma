@@ -101,7 +101,10 @@ interface BalanceOptionProps {
   /** What it does right away. Most options open their own drawer. */
   onSelect: () => void;
   /** Left out while it would not change anything. */
-  chip?: Pick<BalanceChipProps, "name" | "change" | "done">;
+  chip?: Pick<BalanceChipProps, "name" | "change" | "done"> & {
+    /** So that the walkthrough can point at it. */
+    "data-tour"?: string;
+  };
 }
 
 /**

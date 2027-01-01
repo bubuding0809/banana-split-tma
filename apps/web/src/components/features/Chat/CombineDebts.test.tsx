@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BalanceChips from "./BalanceChips";
 import CombineDebts from "./CombineDebts";
+import { setHint } from "../Spaces/tour/tour";
 
 const { mutate, undoAll, refetch, reset, show, state } = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -127,6 +128,16 @@ describe("CombineDebts", () => {
     const chip = screen.getByRole("button", { name: "Combine 2 to 1" });
     fireEvent.click(chip);
     expect(screen.getByRole("dialog").textContent).toContain("You and Alex");
+  });
+
+  it("changes nothing when the walkthrough points at it", () => {
+    setHint("combine");
+    render(view());
+    fireEvent.click(screen.getByText("Combine 2 debts into 1"));
+    setHint(null);
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("says what goes together, then does exactly that", () => {

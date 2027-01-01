@@ -7,62 +7,57 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomeTour from "./HomeTour";
-import { isTouring, startTour } from "./tour";
+import { getHint, isTouring, startTour } from "./tour";
 
 const mocks = vi.hoisted(() => ({
-  groups: [] as object[],
-  chatId: undefined as string | undefined,
-  navigate: vi.fn(),
+  path: "/chat",
 }));
 vi.mock("../useMyGroups", () => ({
-  useMyGroups: () => ({ data: { groups: mocks.groups }, isPending: false }),
+  useMyGroups: () => ({ isPending: false }),
 }));
+vi.mock("../CardShape", () => ({ wantsCalm: () => true }));
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => mocks.navigate,
-  useParams: () => ({ chatId: mocks.chatId }),
+  useLocation: () => ({ pathname: mocks.path }),
 }));
-vi.mock("@repo/wrapped/Banana", () => ({
-  default: () => null,
-  prefersCalm: () => false,
-}));
-vi.mock("@repo/ui/telegram", () => ({
-  scrollToTop: vi.fn(),
-  useBackButton: vi.fn(),
-}));
-vi.mock("@telegram-apps/sdk-react", () => {
-  const ifAvailable = vi.fn();
-  return {
-    hapticFeedback: {
-      impactOccurred: { ifAvailable },
-      notificationOccurred: { ifAvailable },
-    },
-    initData: { user: {} },
-    useSignal: () => ({ id: 7 }),
-  };
-});
 
-const page = () => (
+interface Has {
+  groups?: boolean;
+  combine?: boolean;
+}
+const page = ({ groups = true, combine = true }: Has) => (
   <>
     <div data-tour="groups">
       <button data-space="0" />
-      <button data-space="1" />
+      {groups && <button data-space="-1" />}
     </div>
-    <div data-tour="card" />
+    <div data-tour="card">
+      <button data-tour="settings" />
+    </div>
+    {combine && <button data-tour="combine">Combine</button>}
+    <button data-tour="apps" />
     <HomeTour />
   </>
 );
-const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-const tap = (name: RegExp) =>
-  fireEvent.click(screen.getByRole("button", { name }));
+/** Opens the walkthrough, and gives a way to get to other pages. */
+const start = (has: Has = {}) => {
+  const { rerender } = render(page(has));
+  const wait = () => act(() => vi.advanceTimersByTime(1000));
+  wait();
+  return (path: string) => {
+    mocks.path = path;
+    rerender(page(has));
+    wait();
+  };
+};
+const words = () => screen.queryByRole("status")?.textContent;
 
-describe("the walkthrough of the home screen", () => {
+describe("the hints on the home screen", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(10, 10, 100, 50)
+      new DOMRect(10, 100, 100, 50)
     );
-    mocks.navigate.mockReset();
-    mocks.chatId = undefined;
+    mocks.path = "/chat";
     startTour();
   });
   afterEach(() => {
@@ -71,47 +66,41 @@ describe("the walkthrough of the home screen", () => {
     vi.restoreAllMocks();
   });
 
-  it("goes on when they did it, and never by itself", () => {
-    mocks.groups = [{}, {}];
-    const { rerender } = render(page());
-    wait(10_000);
-    expect(screen.getByText("Tap a group")).toBeTruthy();
-
-    mocks.chatId = "-1";
-    rerender(page());
-    wait(1500);
-    expect(screen.getByText("Now swipe")).toBeTruthy();
-    wait(10_000);
-    expect(screen.getByText("Now swipe")).toBeTruthy();
-
-    mocks.chatId = "-2";
-    rerender(page());
-    wait(1500);
-    expect(screen.getByText("Too many debts?")).toBeTruthy();
-    expect(mocks.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ to: "/chat" })
-    );
-  });
-
-  it("plays only the games for who has no groups", () => {
-    mocks.groups = [];
-    render(page());
-    tap(/^Combine/);
-    wait(2000);
-    tap(/^Send/);
-    wait(1200);
-    expect(isTouring()).toBe(true);
-    tap(/^Connect/);
+  it("go on when they did it", () => {
+    const open = start();
+    expect(words()).toBe("Tap to open");
+    open("/chat/-1");
+    expect(words()).toBe("Swipe to switch");
+    open("/chat/-2");
+    expect(words()).toBe("Everything together");
+    open("/chat");
+    expect(words()).toBe("One debt per friend");
+    expect(getHint()).toBe("combine");
+    fireEvent.click(screen.getByRole("button", { name: "Combine" }));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(words()).toContain("ChatGPT");
+    open("/chat/7/settings");
+    expect(words()).toBe("Here");
+    open("/chat/7/settings/apps");
     expect(isTouring()).toBe(false);
-    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ params: { chatId: "7" } })
-    );
   });
 
-  it("can be skipped", () => {
-    mocks.groups = [{}];
-    render(page());
-    tap(/^Skip/);
+  it("wait while they do something else", () => {
+    const open = start();
+    open("/chat/-1/add-expense");
+    expect(words()).toBeUndefined();
+    open("/chat");
+    expect(words()).toBe("Tap to open");
+  });
+
+  it("leave out what is not there", () => {
+    start({ groups: false, combine: false });
+    expect(words()).toContain("ChatGPT");
+  });
+
+  it("can be put away", () => {
+    start();
+    fireEvent.click(screen.getByRole("button", { name: "Hide hints" }));
     expect(isTouring()).toBe(false);
   });
 });

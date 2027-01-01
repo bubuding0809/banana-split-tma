@@ -1,298 +1,218 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, useParams } from "@tanstack/react-router";
-import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { useLocation } from "@tanstack/react-router";
+import { X } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import { useBackButton } from "@repo/ui/telegram";
-import Banana, { type BananaName, prefersCalm } from "@repo/wrapped/Banana";
-import "@repo/wrapped/title.css";
-import { Flecks } from "../../Moments/BananaPeek";
+import { wantsCalm } from "../CardShape";
 import { nudgeCard, saveKnowsSwipe } from "../swipeHint";
 import { useMyGroups } from "../useMyGroups";
-import Finger from "./Finger";
-import { AskScene, CombineScene } from "./TourScenes";
-import { endTour } from "./tour";
-import "./tour.css";
+import { endTour, setHint, type HintId } from "./tour";
 
-interface Step {
-  id: "open" | "swipe" | "combine" | "ask";
-  /** The only thing on the real page that can be touched. */
-  target?: string;
-  /** Under it, with room for the finger. */
-  below?: number;
-  banana: BananaName;
-  /** As few words as it can be. People do it, they do not read. */
+type Page = "me" | "group" | "settings" | "other";
+
+interface Hint {
+  id: HintId;
+  on: Page;
+  target: string;
   words: string;
 }
 
-const STEPS: Step[] = [
+/** In this order. One without its button on the page is left out. */
+const HINTS: Hint[] = [
   {
     id: "open",
+    on: "me",
     target: '[data-tour="groups"] [data-space]:not([data-space="0"])',
-    below: 84,
-    banana: "sparkly-eyes",
-    words: "Tap a group",
+    words: "Tap to open",
   },
   {
     id: "swipe",
+    on: "group",
     target: '[data-tour="card"]',
-    below: 28,
-    banana: "dancing",
-    words: "Now swipe",
+    words: "Swipe to switch",
   },
-  { id: "combine", banana: "loving-it", words: "Too many debts?" },
-  { id: "ask", banana: "loudspeaker", words: "Or just say it" },
+  {
+    id: "home",
+    on: "group",
+    target: '[data-tour="groups"] [data-space="0"]',
+    words: "Everything together",
+  },
+  {
+    id: "combine",
+    on: "me",
+    target: '[data-tour="combine"]',
+    words: "One debt per friend",
+  },
+  {
+    id: "settings",
+    on: "me",
+    target: '[data-tour="settings"]',
+    words: "Connect ChatGPT or Claude",
+  },
+  { id: "apps", on: "settings", target: '[data-tour="apps"]', words: "Here" },
 ];
 
-/** How far the card goes with the finger, and how often. */
-const SWIPE = { cards: 0.3, px: 110, time: 1000, wait: 700, every: 2400 };
-/** To see what they did, before the next one. */
-const JOY = 1100;
-const ROOM = 4;
-const EDGE = 6;
-const ROUND = 26;
+/** So that a page can come to rest before something points at it. */
+const REST = 700;
+/** How often the button, or the card, moves a little by itself. */
+const EVERY = 2600;
+/** Telegram's own buttons and the title are above this. */
+const TOP = 96;
+const EDGE = 12;
+const GAP = 8;
 
-interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-const boxOf = (target: string): Box | null => {
-  const rect = document.querySelector(target)?.getBoundingClientRect();
-  if (!rect?.width) return null;
-  return {
-    left: Math.max(EDGE, rect.left - ROOM),
-    top: rect.top - ROOM,
-    right: Math.min(innerWidth - EDGE, rect.right + ROOM),
-    bottom: rect.bottom + ROOM,
-  };
+const pageOf = (path: string): { page: Page; chatId?: string } => {
+  if (/\/chat\/?$/.test(path)) return { page: "me" };
+  // Your own, and not those of a group: its id is below zero.
+  if (/\/chat\/\d+\/settings\/?$/.test(path)) return { page: "settings" };
+  const chatId = /\/chat\/(-\d+)\/?$/.exec(path)?.[1];
+  return { page: chatId ? "group" : "other", chatId };
 };
 
-/** All of the screen but the box. What is cut out can be touched too. */
-const around = ({ left, top, right, bottom }: Box) => {
-  const r = Math.min(ROUND, (right - left) / 2, (bottom - top) / 2);
-  const arc = (x: number, y: number) => `a${r} ${r} 0 0 1 ${x} ${y}`;
-  return `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0ZM${left + r} ${top}H${right - r}${arc(r, r)}V${bottom - r}${arc(-r, r)}H${left + r}${arc(-r, -r)}V${top + r}${arc(r, -r)}Z")`;
+/** Where it is, if someone can see and touch it now. */
+const rectOf = (target: string) => {
+  if (document.querySelector('[role="dialog"]')) return null;
+  const rect = document.querySelector(target)?.getBoundingClientRect();
+  if (!rect?.width || rect.top < TOP || rect.bottom > innerHeight) return null;
+  return rect;
 };
 
 /**
- * Shows what is new by letting people do it: the real gestures on the real
- * page, and then a game for what would change their groups.
+ * Points at what is new, on the real pages. Nothing is covered or blocked:
+ * a hint is gone once they did it, and waits while they do something else.
  */
 const HomeTour = () => {
-  const navigate = useNavigate();
-  const { chatId } = useParams({ strict: false }) as { chatId?: string };
-  const { data, isPending } = useMyGroups();
-  const userId = useSignal(initData.user)?.id;
-  const count = data?.groups.length ?? 0;
-  const [id, setId] = useState<Step["id"]>("open");
-  const [done, setDone] = useState(false);
-  const [box, setBox] = useState<Box | null>(null);
-  const fingerRef = useRef<HTMLDivElement>(null);
-  /** The page that this step began on. */
-  const from = useRef(chatId);
-
-  // Without groups there is nothing to tap or swipe.
-  const steps = STEPS.filter(({ target }) => !target || count > 0);
-  const step = steps.find((one) => one.id === id) ?? steps[0];
-  const index = steps.indexOf(step);
-  useBackButton(endTour, { overlay: true });
+  const { pathname } = useLocation();
+  const { isPending } = useMyGroups();
+  const { page, chatId } = pageOf(pathname);
+  const [done, setDone] = useState<HintId[]>([]);
+  const [hint, setShown] = useState<Hint | null>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const last = useRef({ page, chatId });
 
   // Its own small nudge would come in between.
   useEffect(saveKnowsSwipe, []);
+  useEffect(() => () => setHint(null), []);
 
-  const next = useCallback(() => {
-    const after = steps[index + 1];
-    if (!after) return endTour();
-    from.current = chatId;
-    setDone(false);
-    setId(after.id);
-    // The games are not about the group that they ended up at.
-    if (!after.target && chatId !== undefined)
-      void navigate({ to: "/chat", search: { title: "" }, replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, steps.length, chatId, navigate]);
-
-  // * The real page ===============================================================================
+  // * What they did ===============================================================================
   useEffect(() => {
-    if (!step.target || done || chatId === from.current) return;
-    setDone(true);
-    hapticFeedback.notificationOccurred.ifAvailable("success");
-  }, [step.target, done, chatId]);
+    const from = last.current;
+    last.current = { page, chatId };
+    const did: HintId[] = [];
+    if (page === "group") did.push("open");
+    if (from.page === "group" && page === "group" && from.chatId !== chatId)
+      did.push("swipe");
+    if (from.page === "group" && page === "me") did.push("swipe", "home");
+    if (page === "settings") did.push("settings");
+    if (did.length) setDone((before) => [...new Set([...before, ...did])]);
+    // That was the last one, whether they opened it or not.
+    if (from.page === "settings" && page !== "settings") endTour();
+  }, [page, chatId]);
   useEffect(() => {
-    if (!step.target || !done) return;
-    const timer = setTimeout(next, JOY);
-    return () => clearTimeout(timer);
-  }, [step.target, done, next]);
+    const onClick = ({ target }: MouseEvent) => {
+      if ((target as Element).closest?.('[data-tour="combine"]'))
+        setDone((before) => [...before, "combine"]);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
 
-  // The page moves while its amounts load.
+  // * Which one shows =============================================================================
+  useEffect(() => {
+    setShown(null);
+    setHint(null);
+    if (isPending) return;
+    const pick = () => {
+      if (document.querySelector('[role="dialog"]')) return;
+      const next = HINTS.find(
+        ({ id, on, target }) =>
+          on === page &&
+          !done.includes(id) &&
+          document.querySelector(target)?.getBoundingClientRect().width
+      );
+      if (!next) return;
+      clearInterval(timer);
+      // Your own picture can be off the side by now.
+      document.querySelector(next.target)?.scrollIntoView?.({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "nearest",
+      });
+      setShown(next);
+      setHint(next.id);
+    };
+    const timer = setInterval(pick, REST);
+    return () => clearInterval(timer);
+  }, [page, chatId, done, isPending]);
+
+  // * Showing it ==================================================================================
   useLayoutEffect(() => {
-    const { target } = step;
-    if (isPending || !target) return setBox(null);
+    const bubble = bubbleRef.current;
+    if (!hint || !bubble) return;
     let ticket = 0;
     const follow = () => {
-      // The next page is not there yet.
-      const now = boxOf(target);
-      if (now)
-        setBox((last) =>
-          JSON.stringify(last) === JSON.stringify(now) ? last : now
-        );
       ticket = requestAnimationFrame(follow);
+      const rect = rectOf(hint.target);
+      const middle = rect ? rect.left + rect.width / 2 : 0;
+      const isSeen = rect && middle > 0 && middle < innerWidth;
+      bubble.style.visibility = isSeen ? "" : "hidden";
+      if (!isSeen) return;
+      const width = bubble.offsetWidth;
+      const left = Math.max(
+        EDGE,
+        Math.min(middle - width / 2, innerWidth - EDGE - width)
+      );
+      bubble.style.transform = `translate(${left}px, ${rect.bottom + GAP}px)`;
+      bubble.style.setProperty("--tip", `${middle - left}px`);
     };
     follow();
     return () => cancelAnimationFrame(ticket);
-  }, [isPending, step]);
+  }, [hint]);
 
-  // From the last group the only way is back.
-  const way = count > 1 ? 1 : -1;
-  const swipes = step.id === "swipe" && !done && box !== null;
   useEffect(() => {
-    if (!swipes || prefersCalm()) return;
-    const swipe = () => {
-      if (!nudgeCard(SWIPE.cards * way)) return;
-      fingerRef.current?.animate(
-        {
-          opacity: [0, 1, 1, 0],
-          transform: [
-            `translateX(${(way * SWIPE.px) / 2}px)`,
-            `translateX(${(way * SWIPE.px) / 2}px)`,
-            `translateX(${(-way * SWIPE.px) / 2}px)`,
-            `translateX(${(-way * SWIPE.px) / 2}px)`,
-          ],
-          offset: [0, 0.15, 0.6, 1],
-        },
-        { duration: SWIPE.time, easing: "ease-out" }
-      );
+    if (!hint || wantsCalm()) return;
+    const move = () => {
+      if (!rectOf(hint.target)) return;
+      if (hint.id === "swipe") return void (nudgeCard(0.2) || nudgeCard(-0.2));
+      document
+        .querySelector(hint.target)
+        ?.animate?.(
+          { scale: ["1", "1.07", "1", "1.04", "1"] },
+          { duration: 700, easing: "ease-in-out" }
+        );
     };
-    const first = setTimeout(swipe, SWIPE.wait);
-    const more = setInterval(swipe, SWIPE.every);
+    const first = setTimeout(move, 350);
+    const more = setInterval(move, EVERY);
     return () => {
       clearTimeout(first);
       clearInterval(more);
     };
-  }, [swipes, way]);
+  }, [hint]);
 
-  // Only swiping goes on from here, not the buttons on the card.
-  useEffect(() => {
-    if (step.id !== "swipe" || !step.target) return;
-    const { target } = step;
-    const stop = (event: MouseEvent) => {
-      if (!(event.target as Element).closest?.(target)) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    document.addEventListener("click", stop, true);
-    return () => document.removeEventListener("click", stop, true);
-  }, [step]);
-
-  const connect = () => {
-    endTour();
-    if (!userId) return;
-    void navigate({
-      to: "/chat/$chatId/settings/apps",
-      params: { chatId: String(userId) },
-    });
-  };
-
-  if (isPending) return null;
-  const words = (
-    <div
-      key={step.id}
-      aria-live="polite"
-      className="tour-pop flex items-center justify-center gap-2 px-4"
-    >
-      <Banana name={step.banana} className="size-[76px] flex-none" />
-      <p className="tour-title text-[30px] leading-none text-[#fffbea]">
-        {step.words}
-      </p>
-    </div>
-  );
-
+  if (!hint) return null;
   return createPortal(
     <div
-      role="dialog"
-      aria-label="What is new"
-      className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
+      ref={bubbleRef}
+      key={hint.id}
+      role="status"
+      className="pointer-events-none fixed left-0 top-0 z-10"
     >
       <div
         className={cn(
-          "starting:opacity-0 pointer-events-auto absolute inset-0 touch-none transition-[clip-path,opacity,background-color] duration-300 motion-reduce:transition-none",
-          step.target ? "bg-black/75" : "bg-[#14110a]/95"
+          "starting:opacity-0 starting:-translate-y-1 flex items-center rounded-[14px] bg-[rgb(44_44_46/0.92)] pl-3.5 text-[15px] leading-5 text-white shadow-lg transition-[opacity,translate] duration-200 dark:bg-[rgb(72_72_76/0.95)]",
+          "before:absolute before:-top-1 before:left-[var(--tip)] before:size-3 before:-translate-x-1/2 before:rotate-45 before:rounded-[2px] before:bg-inherit"
         )}
-        style={{ clipPath: box ? around(box) : undefined }}
-      />
-      {/* So that a second tap does not go anywhere. */}
-      {done && <div className="pointer-events-auto absolute inset-0" />}
-
-      {step.target && box && (
-        <>
-          {done ? (
-            <div
-              className="absolute size-0"
-              style={{
-                left: (box.left + box.right) / 2,
-                top: (box.top + box.bottom) / 2,
-              }}
-            >
-              <Flecks />
-            </div>
-          ) : (
-            <div
-              ref={fingerRef}
-              className={cn(
-                "tour-finger",
-                swipes && "opacity-0 motion-reduce:opacity-100"
-              )}
-              data-taps={step.id === "open" || undefined}
-              style={{
-                left: (box.left + box.right) / 2,
-                top: (box.top + box.bottom) / 2,
-              }}
-            >
-              <Finger />
-            </div>
-          )}
-          <div
-            className={cn(
-              "absolute inset-x-0 transition-opacity duration-200",
-              done && "opacity-0"
-            )}
-            style={{ top: box.bottom + (step.below ?? 0) }}
-          >
-            {words}
-          </div>
-        </>
-      )}
-
-      {!step.target && (
-        <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-8 pb-10">
-          {words}
-          {step.id === "combine" ? (
-            <CombineScene onDone={next} />
-          ) : (
-            <AskScene onDone={endTour} onConnect={connect} />
-          )}
-        </div>
-      )}
-
-      <button
-        type="button"
-        onClick={() => {
-          hapticFeedback.impactOccurred.ifAvailable("light");
-          endTour();
-        }}
-        className="pointer-events-auto absolute bottom-[max(14px,env(safe-area-inset-bottom))] left-4 h-11 rounded-full bg-white/15 px-5 text-[15px] font-medium text-white"
       >
-        Skip
-      </button>
+        <span className="relative py-2">{hint.words}</span>
+        <button
+          type="button"
+          aria-label="Hide hints"
+          onClick={endTour}
+          className="pointer-events-auto relative grid size-9 place-items-center text-white/55"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
     </div>,
     document.body
   );
