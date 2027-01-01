@@ -130,6 +130,15 @@ describe("paintFirst", () => {
     expect(takeEarlyTap()).toBe(false);
   });
 
+  it("forgets it after a tap on anything else, in the app too", () => {
+    open("/home", launch);
+    paintFirst();
+    tap("[data-add-expense]");
+    document.getElementById("root")!.click();
+    expect(outline()!.querySelector("[data-tapped]")).toBeNull();
+    expect(takeEarlyTap()).toBe(false);
+  });
+
   it("ignores taps elsewhere, and ones from long ago", () => {
     vi.useFakeTimers();
     open("/home", launch);

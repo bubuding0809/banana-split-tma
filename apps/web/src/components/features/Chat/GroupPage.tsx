@@ -317,8 +317,6 @@ const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
       keepScroll
       // The light behind the card goes behind everything else here.
       className="no-scrollbar relative isolate flex flex-col py-0"
-      // Another tap means the early one is no longer what they want.
-      onClickCapture={() => void takeEarlyTap()}
     >
       <SpacesTop chatId={chatId} title={chatData?.title} />
       <GroupContent key={chatId} chatId={chatId} chatData={chatData} />

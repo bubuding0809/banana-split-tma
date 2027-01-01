@@ -16,8 +16,8 @@ const showUntilReady = (outline: string) => {
   const root = document.getElementById("root");
   if (!root) return false;
   root.insertAdjacentHTML("afterend", outline);
+  document.addEventListener("click", catchEarlyTap, true);
   const shown = root.nextElementSibling;
-  shown?.addEventListener("click", (event) => catchEarlyTap(event.target));
   const remove = () => {
     observer.disconnect();
     shown?.remove();

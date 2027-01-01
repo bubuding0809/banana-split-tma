@@ -12,13 +12,20 @@ declare global {
 /** Later than this, the form would come as a surprise. */
 const MAX_WAIT_MS = 15_000;
 
-/** For clicks anywhere on the outline. */
-export const catchEarlyTap = (target: EventTarget | null) => {
+/**
+ * For every click in the page. Any other one means that the form is no longer
+ * what they want, also when it is in another group by then.
+ */
+export const catchEarlyTap = ({ target }: Event) => {
   const button =
     target instanceof Element && target.closest("[data-add-expense]");
-  if (!button) return;
-  window.expenseTappedAt = Date.now();
-  button.setAttribute("data-tapped", "");
+  if (button) {
+    window.expenseTappedAt = Date.now();
+    button.setAttribute("data-tapped", "");
+    return;
+  }
+  delete window.expenseTappedAt;
+  document.querySelector("[data-tapped]")?.removeAttribute("data-tapped");
 };
 
 /** Whether to open the form. Only says yes once. */
