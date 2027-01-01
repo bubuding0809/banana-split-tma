@@ -96,7 +96,10 @@ const TabPager = ({ side, onSwipe, left, right }: TabPagerProps) => {
       if (!isSwipe) {
         const down = Math.abs(y - start.y);
         // Scrolling up or down stays scrolling.
-        if (down > SLOP && down >= Math.abs(moved)) start = undefined;
+        if (down > SLOP && down >= Math.abs(moved)) {
+          start = undefined;
+          return;
+        }
         if (Math.abs(moved) < SLOP || Math.abs(moved) <= down) return;
         isSwipe = true;
         track.style.transition = "none";
@@ -151,8 +154,8 @@ const TabPager = ({ side, onSwipe, left, right }: TabPagerProps) => {
       <div
         ref={trackRef}
         className={cn(
-          "ease-ios flex h-full w-[200%] transition-transform duration-[350ms] motion-reduce:transition-none",
-          side === "right" && "[transform:translateX(-50%)]"
+          "ease-ios flex h-full w-[200%] transition-transform duration-350 motion-reduce:transition-none",
+          side === "right" && "transform-[translateX(-50%)]"
         )}
       >
         {(["left", "right"] as const).map((pane) => (
