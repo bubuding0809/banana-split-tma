@@ -1,6 +1,5 @@
 import { useLaunchParams } from "@telegram-apps/sdk-react";
-
-const NON_MOBILE_PLATFORMS = ["macos", "tdesktop", "weba", "web", "webk"];
+import { isPhone } from "@/firstPaint/launch";
 
 /**
  * Hook that returns a boolean indicating whether the app is launched on mobile (iOS/Android).
@@ -11,7 +10,7 @@ const NON_MOBILE_PLATFORMS = ["macos", "tdesktop", "weba", "web", "webk"];
 const useIsMobile = (): boolean => {
   const launchParams = useLaunchParams();
 
-  return !NON_MOBILE_PLATFORMS.includes(launchParams.platform);
+  return isPhone(launchParams.platform);
 };
 
 export default useIsMobile;

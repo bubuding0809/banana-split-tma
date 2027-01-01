@@ -1,4 +1,8 @@
-import { initData, retrieveLaunchParams } from "@telegram-apps/sdk-react";
+import {
+  initData,
+  retrieveLaunchParams,
+  themeParams,
+} from "@telegram-apps/sdk-react";
 import { createTRPCQueryUtils } from "@trpc/react-query";
 import { parseRawParams } from "@/hooks/useStartParams";
 import { rememberQueries } from "./remembered";
@@ -20,6 +24,8 @@ export const startInTelegram = () => {
   try {
     const { startParam } = retrieveLaunchParams();
     initData.restore();
+    // Otherwise the first page is drawn once without the colors.
+    if (!themeParams.isMounted()) themeParams.mount();
     const userId = initData.user()?.id;
     if (!userId) return;
 

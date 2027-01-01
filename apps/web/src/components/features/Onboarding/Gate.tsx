@@ -1,13 +1,19 @@
 import { type ReactNode, Suspense, lazy, useEffect, useState } from "react";
 import { initData, useSignal } from "@telegram-apps/sdk-react";
 import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
+import GroupLoadingScreen from "@/components/telegram/GroupLoadingScreen";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import { trpc } from "@/utils/trpc";
 
 // Most people never see it, and it brings its own fonts.
 const Door = lazy(() => import("./Door"));
 
-const Loading = () => <LoadingScreen>Preparing bananas</LoadingScreen>;
+const Loading = () =>
+  /^\/chat\/-\d+$/.test(location.pathname) ? (
+    <GroupLoadingScreen />
+  ) : (
+    <LoadingScreen>Preparing bananas</LoadingScreen>
+  );
 
 /**
  * Every page is behind this. It opens for people the bot can message, and for
