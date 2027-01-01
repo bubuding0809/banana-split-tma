@@ -88,6 +88,7 @@ export default function RemoveMemberSheet({
           trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId }),
           trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId }),
           trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+          trpcUtils.chat.getBulkChatDebts.invalidate({ chatId }),
         ]);
         return;
       }
@@ -96,6 +97,7 @@ export default function RemoveMemberSheet({
         trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId }),
         trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId }),
         trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+        trpcUtils.chat.getBulkChatDebts.invalidate({ chatId }),
       ]);
       onRemoved(member, false);
     },

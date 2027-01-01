@@ -35,6 +35,7 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { trpc } from "@/utils/trpc";
+import BalanceOptions from "../Chat/BalanceOptions";
 import ChatHeader from "./ChatHeader";
 
 type SubKey =
@@ -67,6 +68,9 @@ const SUB_PATHS: Record<
   apps: "/chat/$chatId/settings/apps",
   developer: "/chat/$chatId/settings/developer",
 };
+
+/** There are no balances here to move. */
+const noop = () => {};
 
 interface SettingsHubPageProps {
   chatId: number;
@@ -203,6 +207,17 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
             />
           </SectionContent>
         </Section>
+      )}
+
+      {!isPrivateChat && (
+        <BalanceOptions
+          variant="settings"
+          chatId={chatId}
+          isSimplified={chat?.debtSimplificationEnabled ?? false}
+          onStart={noop}
+          onFailed={noop}
+          onConverted={noop}
+        />
       )}
 
       {!isPrivateChat && (

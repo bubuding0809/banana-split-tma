@@ -136,6 +136,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
       utils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
       utils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
       utils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
+      utils.chat.getBulkChatDebts.invalidate({ chatId });
       utils.settlement.invalidate();
       hapticFeedback.notificationOccurred.ifAvailable("success");
       leaveTo("transaction");

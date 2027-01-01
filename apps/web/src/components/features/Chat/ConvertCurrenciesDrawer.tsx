@@ -110,6 +110,7 @@ const ConvertCurrenciesDrawer = ({
             chatId,
           }),
           trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+          trpcUtils.chat.getBulkChatDebts.invalidate({ chatId }),
         ])
       );
     },

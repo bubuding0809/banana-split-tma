@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { trpcMock } from "@/test/trpcMock";
@@ -27,16 +28,18 @@ const handlers = {
   onFailed: vi.fn(),
   onConverted: vi.fn(),
 };
-const show = () =>
+const show = (props: Partial<ComponentProps<typeof BalanceOptions>> = {}) =>
   render(
     <SnackbarProvider>
-      <BalanceOptions chatId={-100} isSimplified={false} {...handlers} />
+      <BalanceOptions
+        chatId={-100}
+        isSimplified={false}
+        {...handlers}
+        {...props}
+      />
     </SnackbarProvider>
   );
-const openOptions = () =>
-  fireEvent.click(screen.getByRole("button", { name: /Balance options/ }));
 const openSheet = async () => {
-  openOptions();
   fireEvent.click(
     await screen.findByRole("button", { name: "Convert currencies" })
   );
@@ -73,7 +76,7 @@ describe("BalanceOptions", () => {
       convertedSettlements: 1,
       convertedTransfers: 0,
     });
-    show();
+    show({ variant: "settings" });
     await openSheet();
     expect(await screen.findByText(/Every JPY amount/)).toBeDefined();
     // No amounts or rates.
@@ -109,7 +112,7 @@ describe("BalanceOptions", () => {
     trpcMock.mutations["expense.convertCurrencyBulk"] = () => {
       throw new Error("Server is down");
     };
-    show();
+    show({ variant: "settings" });
     await openSheet();
     await convert();
     expect(await screen.findByText("Server is down")).toBeDefined();
@@ -129,7 +132,7 @@ describe("BalanceOptions", () => {
     trpcMock.queries["currency.getCurrenciesWithBalance"] = [
       { currency: SGD, debtors: [], creditors: [] },
     ];
-    show();
+    show({ variant: "settings" });
     await openSheet();
     fireEvent.click(
       await screen.findByRole("button", { name: "Choose a currency" })
@@ -144,41 +147,93 @@ describe("BalanceOptions", () => {
     );
   });
 
-  it("says how the balances are shown, the usual currency last", () => {
-    show();
+  it("always offers both in the settings", () => {
+    show({ variant: "settings" });
     expect(
-      screen.getByRole("button", {
-        name: "Balance options: not simplified, JPY, SGD",
-      })
+      screen.getByRole("switch", { name: "Simplify debts" })
+    ).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Convert currencies" })
     ).toBeDefined();
   });
 
-  it("only offers to simplify when the group has no amounts", async () => {
+  it("only offers to simplify when the group has no amounts", () => {
     trpcMock.queries["currency.getCurrenciesWithBalance"] = [];
-    show();
-    openOptions();
+    show({ variant: "settings" });
     expect(
-      await screen.findByRole("switch", { name: "Simplify debts" })
+      screen.getByRole("switch", { name: "Simplify debts" })
     ).toBeDefined();
     expect(
       screen.queryByRole("button", { name: "Convert currencies" })
     ).toBeNull();
   });
 
-  it("explains simplifying before it turns it on", async () => {
-    const mutation = trpcMock.onMutation("chat.updateChat");
-    show();
-    openOptions();
-    fireEvent.click(
-      await screen.findByRole("switch", { name: "Simplify debts" })
-    );
-    expect(mutation).not.toHaveBeenCalled();
-    fireEvent.click(
-      await screen.findByRole("button", { name: /^(Simplify|Turn on|OK)/ })
-    );
-    expect(mutation).toHaveBeenCalledExactlyOnceWith({
-      chatId: -100,
-      debtSimplificationEnabled: true,
+  describe("above the balances", () => {
+    const debt = (
+      debtorId: number,
+      creditorId: number,
+      amount: number,
+      currency = "SGD"
+    ) => ({ debtorId, creditorId, amount, currency });
+    const given = (debts: ReturnType<typeof debt>[], simplified: number) => {
+      trpcMock.queries["chat.getBulkChatDebts"] = { debts };
+      trpcMock.queries["chat.getSimplifiedDebtsMultiCurrency"] = {
+        simplifiedDebts: Array.from({ length: simplified }, () => ({})),
+      };
+      trpcMock.queries["currency.getMultipleRates"] = {
+        rates: { JPY: { rate: 100 } },
+      };
+    };
+    const ME = 1;
+
+    it("says what each one gives, and counts a person once", () => {
+      given([debt(ME, 2, 30), debt(ME, 2, 2850, "JPY"), debt(2, 3, 30)], 1);
+      show();
+      expect(
+        screen.getByRole("button", { name: /1 fewer payment.*1 instead of 2/ })
+      ).toBeDefined();
+      expect(
+        screen.getByRole("button", { name: /All in SGD.*2,850 is SGD.28\.50/ })
+      ).toBeDefined();
+    });
+
+    it("shows nothing when neither changes anything", () => {
+      given([debt(ME, 2, 30)], 1);
+      const { container } = show();
+      expect(container.textContent).toBe("");
+    });
+
+    it("names the currency when your amounts go both ways", () => {
+      given([debt(ME, 2, 500, "JPY"), debt(3, ME, 900, "JPY")], 2);
+      show();
+      expect(screen.getByText("Convert: No more JPY")).toBeDefined();
+    });
+
+    it("stays while simplified, and asks before it undoes it", async () => {
+      given([debt(ME, 2, 30)], 1);
+      show({ isSimplified: true });
+      fireEvent.click(
+        screen.getByRole("button", { name: /As few payments as possible/ })
+      );
+      expect(
+        await screen.findByText(/Disable debt simplification/)
+      ).toBeDefined();
+    });
+
+    it("explains simplifying before it turns it on", async () => {
+      const mutation = trpcMock.onMutation("chat.updateChat");
+      given([debt(ME, 2, 30), debt(2, 3, 30)], 1);
+      show();
+      fireEvent.click(screen.getByRole("button", { name: /1 fewer payment/ }));
+      expect(await screen.findByText(/2 payments become 1/)).toBeDefined();
+      expect(mutation).not.toHaveBeenCalled();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Simplify debts" })
+      );
+      expect(mutation).toHaveBeenCalledExactlyOnceWith({
+        chatId: -100,
+        debtSimplificationEnabled: true,
+      });
     });
   });
 });
