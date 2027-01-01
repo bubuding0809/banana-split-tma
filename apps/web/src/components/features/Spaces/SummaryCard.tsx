@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { Settings } from "lucide-react";
 import { Section } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { SplitBar } from "@repo/ui/components/split-bar";
 import { cn } from "@repo/ui/lib/utils";
+import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
@@ -65,13 +66,17 @@ const SummaryCard = ({
   faces,
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
+  const user = useSignal(initData.user);
   const shownNet = useRollingNet(totals?.net) ?? 0;
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
     <Section className="relative mb-3">
-      <CardShape />
+      <CardShape
+        name={chatId > 0 ? (user?.firstName ?? "You") : title}
+        photoUrl={chatId > 0 ? user?.photoUrl : getChatPhotoUrl(chatId)}
+      />
       <div
         className="rounded-card relative px-4 pb-3.5 pt-3 tabular-nums"
         aria-busy={!totals && !hasError}

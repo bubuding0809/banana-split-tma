@@ -322,7 +322,7 @@ const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
   return (
     <TelegramScreen
       keepScroll
-      className="no-scrollbar relative flex flex-col py-0"
+      className="no-scrollbar relative isolate flex flex-col py-0"
     >
       <SpacesTop chatId={chatId} title={chatData?.title} />
       <GroupContent key={chatId} chatId={chatId} chatData={chatData} />
