@@ -315,7 +315,10 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
               label="Show me around"
               onClick={() => {
                 hapticFeedback.impactOccurred("light");
-                void navigate({ to: "/chat", search: { title: "", tour: true } });
+                void navigate({
+                  to: "/chat",
+                  search: { title: "", tour: true },
+                });
               }}
             />
           </SectionContent>
