@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import {
   getPointerTarget,
   getShownX,
@@ -13,9 +13,6 @@ export const wantsCalm = () =>
 /** How far the pointer sticks out of the card, and half of its width. */
 const TIP = 13;
 const HALF = 20;
-
-/** What the last card showed. Each page has its own, but it looks like one. */
-let lastNet: number | null = null;
 
 const cardPath = (
   width: number,
@@ -142,45 +139,6 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       />
     </>
   );
-};
-
-/** Counts from the last card's total to this one. */
-export const useRollingNet = (
-  net: number | undefined,
-  {
-    isPreview,
-    wasSeen,
-  }: {
-    /** The card beside this one. It leaves the count alone. */
-    isPreview: boolean;
-    /** Its total was on the screen already, when it was swiped in. */
-    wasSeen: boolean;
-  }
-) => {
-  const [isStill] = useState(isPreview || wasSeen);
-  const [shown, setShown] = useState(() =>
-    isStill || wantsCalm() ? null : lastNet
-  );
-  const isFirst = useRef(true);
-  useEffect(() => {
-    if (net === undefined || isPreview) return;
-    const from = isFirst.current && isStill ? null : lastNet;
-    isFirst.current = false;
-    if (from === null || from === net || wantsCalm()) {
-      lastNet = net;
-      setShown(null);
-      return;
-    }
-    const start = performance.now();
-    let frame = requestAnimationFrame(function roll(now) {
-      const part = Math.min(Math.max((now - start) / 550, 0), 1);
-      lastNet = part < 1 ? from + (net - from) * (1 - (1 - part) ** 4) : net;
-      setShown(part < 1 ? lastNet : null);
-      if (part < 1) frame = requestAnimationFrame(roll);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [net, isPreview, isStill]);
-  return shown ?? net;
 };
 
 export default CardShape;

@@ -11,6 +11,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@/utils/trpc";
 import { getShownX, onShownX } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
+import { stopRoll } from "./RollingAmount";
 import {
   getDeck,
   getHold,
@@ -286,6 +287,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         }
         if (Math.abs(moved) < SLOP || Math.abs(moved) <= down) return false;
         hold.isSwipe = true;
+        stopRoll();
         // From here on, so that it does not jump.
         hold.x += Math.sign(moved) * SLOP;
       }

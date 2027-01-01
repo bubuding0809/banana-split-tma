@@ -8,8 +8,9 @@ import { cn } from "@repo/ui/lib/utils";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink, { SnapshotsPreview } from "../Snapshot/SnapshotsLink";
-import CardShape, { useRollingNet } from "./CardShape";
+import CardShape from "./CardShape";
 import { ME, wasSwipedIn } from "./deck";
+import RollingAmount from "./RollingAmount";
 
 export interface BalanceTotals {
   owe: number;
@@ -72,8 +73,6 @@ const SummaryCard = ({
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
   const space = preview?.space ?? (chatId > 0 ? ME : chatId);
   const [wasSeen] = useState(() => wasSwipedIn(space));
-  const shownNet =
-    useRollingNet(totals?.net, { isPreview: !!preview, wasSeen }) ?? 0;
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
@@ -121,18 +120,19 @@ const SummaryCard = ({
             <div className="mt-1 flex h-[52px] items-baseline gap-2">
               {totals ? (
                 <>
-                  <span
+                  <RollingAmount
+                    net={net}
+                    text={formatSigned(net)}
+                    isPreview={!!preview}
+                    wasSeen={wasSeen}
                     className={cn(
                       "text-[46px] font-bold leading-[52px] tracking-tight",
                       net > 99999.99 || net < -99999.99
                         ? "text-[32px] leading-[52px]"
                         : "",
-                      balanceTone(shownNet)
+                      balanceTone(net)
                     )}
-                    data-testid="balance-net"
-                  >
-                    {formatSigned(shownNet)}
-                  </span>
+                  />
                   <span className="text-callout text-muted-foreground font-semibold">
                     {currency}
                   </span>
