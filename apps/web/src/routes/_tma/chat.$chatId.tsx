@@ -10,7 +10,7 @@ import InvalidGroupScreen from "@/components/features/Chat/InvalidChatScreen";
 import { useMyGroups } from "@/components/features/Spaces/useMyGroups";
 import NotInGroupScreen from "@/components/features/Chat/NotInGroupScreen";
 import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
-import LoadingScreen from "@/components/telegram/LoadingScreen";
+import GroupLoadingScreen from "@/components/telegram/GroupLoadingScreen";
 
 const searchSchema = z.object({
   selectedTab: z.enum(["balance", "transaction"]).catch("balance"),
@@ -153,8 +153,7 @@ function ChatIdRoute() {
     );
   if (chatQuery.data || (chatQuery.status === "pending" && isMine))
     return <GroupPage chatId={chatId} chatData={chatQuery.data} />;
-  if (chatQuery.status === "pending")
-    return <LoadingScreen>Preparing bananas</LoadingScreen>;
+  if (chatQuery.status === "pending") return <GroupLoadingScreen />;
   return (
     <LoadErrorScreen
       error={chatQuery.error}

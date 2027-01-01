@@ -13,9 +13,10 @@ import {
   useSignal,
   viewport,
 } from "@telegram-apps/sdk-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { useEarlierOpen } from "@/components/features/Wrapped/useWrappedCounts";
+import { isPhone } from "@/firstPaint/launch";
 import { cn } from "@/utils/cn";
 import { z } from "zod";
 
@@ -34,13 +35,18 @@ try {
   console.error(err);
 }
 
-const NON_MOBILE_PLATFORMS = ["macos", "tdesktop", "weba", "web", "webk"];
-
 function LayoutComponent() {
   const { title } = Route.useSearch();
   const isFullScreen = useSignal(viewport.isFullscreen);
   const isViewPortMounted = useSignal(viewport.isMounted);
   const launchParams = useLaunchParams();
+  // Keeps the room at the top from the start, so the page does not jump down
+  // when Telegram has gone full screen. Telegram before 8.0 cannot.
+  const [isFilling, setIsFilling] = useState(
+    () =>
+      isPhone(launchParams.platform) && parseFloat(launchParams.version) >= 8
+  );
+  const isFull = isFullScreen || isFilling;
   const isMiniAppMounted = useSignal(miniApp.isMounted);
   const pageColor = useSignal(themeParams.secondaryBackgroundColor);
 
@@ -48,12 +54,10 @@ function LayoutComponent() {
 
   // Try to fullscreen the viewport when the component mounts
   useEffect(() => {
-    if (
-      isViewPortMounted &&
-      !isFullScreen &&
-      !NON_MOBILE_PLATFORMS.includes(launchParams.platform)
-    ) {
-      viewport.requestFullscreen();
+    if (isViewPortMounted && !isFullScreen && isPhone(launchParams.platform)) {
+      void Promise.resolve(viewport.requestFullscreen.ifAvailable())
+        .catch(() => {})
+        .then(() => setIsFilling(false));
     }
   }, [isFullScreen, isViewPortMounted, launchParams.platform]);
 
@@ -68,9 +72,7 @@ function LayoutComponent() {
     if (!mainButton.isMounted()) mainButton.mount();
     if (!secondaryButton.isMounted()) secondaryButton.mount();
     if (!viewport.isMounted() && !viewport.isMounting())
-      void viewport.mount().catch(() => {
-        /* another mount call won the race — harmless */
-      });
+      void viewport.mount().catch(() => setIsFilling(false));
     if (!themeParams.isMounted()) themeParams.mount();
     if (!backButton.isMounted()) backButton.mount();
     if (!miniApp.isMounted()) miniApp.mount.ifAvailable();
@@ -105,7 +107,7 @@ function LayoutComponent() {
       const lp = retrieveLaunchParams();
 
       // Some versions of Telegram don't need the classes above.
-      if (NON_MOBILE_PLATFORMS.includes(lp.platform)) {
+      if (!isPhone(lp.platform)) {
         return;
       }
 
@@ -120,8 +122,8 @@ function LayoutComponent() {
   return (
     <div id="wrap">
       <div id="content">
-        {(title || isFullScreen) && (
-          <div className={cn("relative z-20", isFullScreen && "h-24")}>
+        {(title || isFull) && (
+          <div className={cn("relative z-20", isFull && "h-24")}>
             <div className="flex h-full items-center justify-center pt-12">
               <p className="text-callout text-foreground font-semibold">
                 {title}
