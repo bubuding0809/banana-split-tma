@@ -14,9 +14,23 @@ interface PageActionsProps {
   children?: ReactNode;
 }
 
-const SHAPE =
-  "shadow-lg group-has-data-[slot=floating-bar]/actions:size-12 group-has-data-[slot=floating-bar]/actions:px-0";
-const LABEL = "group-has-data-[slot=floating-bar]/actions:sr-only";
+/**
+ * Next to the month bar only the icon is left. The sizes change on this part,
+ * because the button itself has its own animation for being pressed. The bar
+ * takes the room that the buttons leave, so the two always move together.
+ */
+const ActionFace = ({ icon, label }: { icon: ReactNode; label: string }) => (
+  <span className="ease-ios h-13 android:h-12 group-has-data-shown/actions:h-12 group-has-data-shown/actions:px-[13px] flex items-center px-6 transition-[height,padding] duration-300 motion-reduce:transition-none">
+    {icon}
+    <span className="ease-ios group-has-data-shown/actions:grid-cols-[0fr] group-has-data-shown/actions:opacity-0 grid grid-cols-[1fr] transition-[grid-template-columns,opacity] duration-300 motion-reduce:transition-none">
+      <span className="min-w-0 overflow-hidden">
+        <span className="pl-2">{label}</span>
+      </span>
+    </span>
+  </span>
+);
+
+const BUTTON = "h-auto px-0 android:h-auto shadow-lg";
 
 const tap = () => hapticFeedback.impactOccurred("light");
 
@@ -41,7 +55,7 @@ const PageActions = ({
           className={cn(
             buttonVariants({ variant: "glass" }),
             "font-semibold",
-            SHAPE
+            BUTTON
           )}
           onClick={tap}
           to="/chat/$chatId/record-payment"
@@ -52,20 +66,24 @@ const PageActions = ({
             title: "💸 Record payment",
           }}
         >
-          <HandCoins className="size-[22px]" />
-          <span className={LABEL}>Pay</span>
+          <ActionFace
+            icon={<HandCoins className="size-[22px]" />}
+            label="Pay"
+          />
         </Link>
       )}
       <Link
         data-slot="button"
-        className={cn(buttonVariants(), SHAPE)}
+        className={cn(buttonVariants(), BUTTON)}
         onClick={tap}
         to="/chat/$chatId/add-expense"
         params={{ chatId: chatId.toString() }}
         search={{ prevTab: selectedTab, title: "+ Add expense" }}
       >
-        <Plus className="size-[22px]" strokeWidth={2.4} />
-        <span className={LABEL}>{canPay ? "Expense" : "Add expense"}</span>
+        <ActionFace
+          icon={<Plus className="size-[22px]" strokeWidth={2.4} />}
+          label={canPay ? "Expense" : "Add expense"}
+        />
       </Link>
     </div>
   </div>

@@ -10,7 +10,7 @@ import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
-import { ViewTabs } from "./ChatPageParts";
+import { TabPane, ViewTabs } from "./ChatPageParts";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -194,7 +194,7 @@ const UserPage = () => {
       className="no-scrollbar relative flex flex-col py-0"
     >
       {/* Scroll anchor — target for "scroll to top" on tab change */}
-      <div ref={topRef} className="absolute top-0" />
+      <div ref={topRef} className="absolute top-0 scroll-mt-24" />
 
       <SpacesTop onPoint={setPointsAt} />
       <SummaryCard
@@ -231,35 +231,36 @@ const UserPage = () => {
           onSelect={handleTabSelect}
         />
 
-        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
-          {selectedTab === "groups" && meData && (
-            <UserBalancesTab
-              initialBaseCurrency={meData.baseCurrency}
-              autoOpenCounterpartyId={openCounterpartyId}
-            />
-          )}
-          {selectedTab === "personal" && (
-            <ChatTransactionTab
-              ref={chatTransactionTabRef}
-              chatId={userId}
-              onVisibleMonthChange={handleVisibleMonthChange}
-            />
-          )}
+        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <TabPane side={selectedTab === "groups" ? "left" : "right"}>
+            {selectedTab === "groups" && meData && (
+              <UserBalancesTab
+                initialBaseCurrency={meData.baseCurrency}
+                autoOpenCounterpartyId={openCounterpartyId}
+              />
+            )}
+            {selectedTab === "personal" && (
+              <ChatTransactionTab
+                ref={chatTransactionTabRef}
+                chatId={userId}
+                onVisibleMonthChange={handleVisibleMonthChange}
+              />
+            )}
+          </TabPane>
         </div>
       </section>
 
       <PageActions chatId={userId} selectedTab={addExpenseTab}>
-        {selectedTab === "personal" && (
-          <CategoryAggregationTicker
-            chatId={userId}
-            userId={userId}
-            categoryFilters={categoryFilters}
-            categories={allCategories}
-            pickedMonthKey={pickedMonthKey}
-            onPickedMonthChange={handlePickedMonthChange}
-            onCategoryFiltersChange={handleCategoryFiltersChange}
-          />
-        )}
+        <CategoryAggregationTicker
+          isShown={selectedTab === "personal"}
+          chatId={userId}
+          userId={userId}
+          categoryFilters={categoryFilters}
+          categories={allCategories}
+          pickedMonthKey={pickedMonthKey}
+          onPickedMonthChange={handlePickedMonthChange}
+          onCategoryFiltersChange={handleCategoryFiltersChange}
+        />
       </PageActions>
     </TelegramScreen>
   );

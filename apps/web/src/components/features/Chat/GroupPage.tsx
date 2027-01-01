@@ -19,7 +19,7 @@ import SummaryCard from "../Spaces/SummaryCard";
 import { useMyGroups } from "../Spaces/useMyGroups";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import ChatBalanceTab from "./ChatBalanceTab";
-import { ViewTabs } from "./ChatPageParts";
+import { TabPane, ViewTabs } from "./ChatPageParts";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -228,7 +228,7 @@ const GroupContent = ({
   return (
     <>
       {/* Used to scroll screen to top */}
-      <div ref={topRef} className="absolute top-0" />
+      <div ref={topRef} className="absolute top-0 scroll-mt-24" />
 
       <SummaryCard
         chatId={chatId}
@@ -280,32 +280,33 @@ const GroupContent = ({
         />
 
         {/* Render selected tab */}
-        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
-          {selectedTab === "balance" && (
-            <ChatBalanceTab chatId={chatId} isSimplified={isSimplified} />
-          )}
-          {selectedTab === "transaction" && (
-            <ChatTransactionTab
-              ref={chatTransactionTabRef}
-              chatId={chatId}
-              onVisibleMonthChange={handleVisibleMonthChange}
-            />
-          )}
+        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <TabPane side={selectedTab === "balance" ? "left" : "right"}>
+            {selectedTab === "balance" && (
+              <ChatBalanceTab chatId={chatId} isSimplified={isSimplified} />
+            )}
+            {selectedTab === "transaction" && (
+              <ChatTransactionTab
+                ref={chatTransactionTabRef}
+                chatId={chatId}
+                onVisibleMonthChange={handleVisibleMonthChange}
+              />
+            )}
+          </TabPane>
         </div>
       </section>
 
       <PageActions chatId={chatId} selectedTab={selectedTab} canPay>
-        {selectedTab === "transaction" && (
-          <CategoryAggregationTicker
-            chatId={chatId}
-            userId={userId}
-            categoryFilters={categoryFilters}
-            categories={allCategories}
-            pickedMonthKey={pickedMonthKey}
-            onPickedMonthChange={handlePickedMonthChange}
-            onCategoryFiltersChange={handleCategoryFiltersChange}
-          />
-        )}
+        <CategoryAggregationTicker
+          isShown={selectedTab === "transaction"}
+          chatId={chatId}
+          userId={userId}
+          categoryFilters={categoryFilters}
+          categories={allCategories}
+          pickedMonthKey={pickedMonthKey}
+          onPickedMonthChange={handlePickedMonthChange}
+          onCategoryFiltersChange={handleCategoryFiltersChange}
+        />
       </PageActions>
     </>
   );
