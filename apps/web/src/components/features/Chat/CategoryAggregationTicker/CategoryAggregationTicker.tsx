@@ -137,7 +137,7 @@ const CategoryAggregationTicker = ({
         inert={!isShown}
         // Its width follows from the buttons beside it, see PageActions.
         className={cn(
-          "starting:opacity-0 ease-ios motion-reduce:translate-none relative inset-x-0 bottom-0 mx-0 h-12 min-h-0 min-w-0 flex-1 gap-2 overflow-hidden px-4 py-0 transition-[translate,opacity]",
+          "starting:opacity-0 ease-ios motion-reduce:translate-none liquid:rounded-full liquid:px-5 liquid:liquid-glass liquid:[--blur:blur(9px)] relative inset-x-0 bottom-0 mx-0 h-12 min-h-0 min-w-0 flex-1 gap-2 overflow-hidden px-4 py-0 transition-[translate,opacity]",
           isShown ? "duration-300" : "translate-y-4 opacity-0 duration-150"
         )}
         render={

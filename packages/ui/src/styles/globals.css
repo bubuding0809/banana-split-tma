@@ -16,6 +16,9 @@
 @custom-variant android (&:where([data-platform="android"] *));
 /* Follows Telegram, not the phone: the two can differ. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* The home screen's floating controls as clear glass, while that is on trial. */
+@custom-variant liquid (&:where([data-look="glass"] *));
 @source "..";
 
 :root,
@@ -283,6 +286,86 @@
     inset 0 -0.5px 0.5px var(--glass-edge),
     inset 0 0 0 0.5px var(--glass-ring),
     var(--glass-shadow);
+}
+
+/*
+ * Clear glass for controls that float over what scrolls. Light catches its edge
+ * at the top left and bottom right. `--bend` is set by useGlassLens.ts where the
+ * browser can bend what is behind it. Needs to be positioned, for the edge.
+ */
+@utility liquid-glass {
+  --tint: rgb(255 255 255 / 0.5);
+  --rim: rgb(255 255 255 / 1);
+  --rim-low: rgb(255 255 255 / 0.25);
+  --line: rgb(0 0 0 / 0.1);
+  --cast: 0 8px 24px rgb(0 0 0 / 0.14), 0 1px 4px rgb(0 0 0 / 0.08);
+  --blur: blur(5px);
+  background-color: var(--tint);
+  background-image: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.28),
+    transparent 45%
+  );
+  -webkit-backdrop-filter: var(--blur) saturate(1.8);
+  backdrop-filter: var(--bend,) var(--blur) saturate(1.8);
+  box-shadow:
+    inset 0 2px 5px -2px var(--rim),
+    inset 0 -3px 6px -4px var(--rim),
+    0 0 0 0.5px var(--line),
+    var(--cast);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      125deg,
+      var(--rim),
+      var(--rim-low) 35% 65%,
+      var(--rim)
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  @variant dark {
+    --tint: rgb(70 70 76 / 0.42);
+    --rim: rgb(255 255 255 / 0.6);
+    --rim-low: rgb(255 255 255 / 0.1);
+    --line: rgb(0 0 0 / 0.5);
+    --cast: 0 8px 24px rgb(0 0 0 / 0.5);
+    background-image: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.1),
+      transparent 45%
+    );
+  }
+  /* Without blur, or for people who asked for less of it, it is solid. */
+  @supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+  ) {
+    --tint: var(--glass-solid) !important;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    --tint: var(--glass-solid) !important;
+  }
+}
+
+/* The same in the main colour. Dense, so that white on it stays readable. */
+@utility liquid-glass-primary {
+  --tint: color-mix(in srgb, var(--primary) 82%, transparent) !important;
+  --rim: rgb(255 255 255 / 0.65);
+  --rim-low: rgb(255 255 255 / 0.15);
+  @supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+  ) {
+    --tint: var(--primary) !important;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    --tint: var(--primary) !important;
+  }
 }
 
 /* Popups sit over text, so they stay readable where blur is not drawn. */

@@ -20,6 +20,7 @@ import AllGroupsDrawer from "./AllGroupsDrawer";
 import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
 import SpacePicture from "./SpacePicture";
+import useGlassLens from "./useGlassLens";
 import { isOpen, type MyGroup, useMyGroups } from "./useMyGroups";
 
 /** With fewer groups that have open amounts, settled ones fill it up. */
@@ -103,6 +104,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
+  const allRef = useGlassLens<HTMLButtonElement>();
   const { ref: sentinelRef, inView } = useInView({
     initialInView: true,
     // Telegram's buttons cover this much of the page.
@@ -147,7 +149,10 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     const here = strip.querySelector<HTMLElement>("[data-here]");
     if (!here) return;
     const middle = here.offsetLeft + here.offsetWidth / 2 - strip.scrollLeft;
-    const room = Math.min(middle - 24, strip.clientWidth - FADE / 2 - middle);
+    // Without the part that goes under the All button.
+    const end =
+      strip.clientWidth - parseFloat(getComputedStyle(strip).paddingRight);
+    const room = Math.min(middle - 24, end - 10 - middle);
     setPointerTarget({
       x: strip.getBoundingClientRect().left + middle,
       seen: Math.max(0, Math.min(1, room / 16)),
@@ -230,7 +235,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
             stripLeft = stripRef.current?.scrollLeft ?? 0;
             followStrip();
           }}
-          className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
+          className="no-scrollbar liquid:-mr-[72px] liquid:pr-[76px] liquid:[mask-image:linear-gradient(to_left,transparent_14px,black_52px),linear-gradient(to_left,transparent_60px,black_84px)] liquid:[mask-size:100%_66px,100%_100%] liquid:[mask-repeat:no-repeat] relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
         >
           {spaces.flatMap((space, index) => {
             const isHere = space.chatId === chatId;
@@ -311,6 +316,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         </nav>
         {groups.length > 0 && (
           <button
+            ref={allRef}
             type="button"
             aria-label="All groups"
             aria-haspopup="dialog"
@@ -318,10 +324,10 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
               hapticFeedback.impactOccurred.ifAvailable("light");
               setShowsAll(true);
             }}
-            className="flex w-[72px] flex-none flex-col items-center gap-1.5 pt-1.5 active:opacity-70"
+            className="liquid:relative liquid:active:opacity-100 flex w-[72px] flex-none flex-col items-center gap-1.5 pt-1.5 active:opacity-70"
           >
             <span className="scale-[.86] p-[3px]">
-              <span className="bg-card text-primary grid size-[52px] place-items-center rounded-full">
+              <span className="bg-card text-primary liquid:text-foreground liquid:relative liquid:liquid-glass grid size-[52px] place-items-center rounded-full">
                 <LayoutGrid className="size-6" />
               </span>
             </span>
