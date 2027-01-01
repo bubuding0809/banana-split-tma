@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   path: "/chat",
   isPlanning: false,
   groups: [] as number[],
+  show: vi.fn(),
 }));
 vi.mock("../useMyGroups", () => ({
   useMyGroups: () => ({ data: { groups: mocks.groups }, isPending: false }),
@@ -23,6 +24,9 @@ vi.mock("@/utils/trpc", () => ({
       getCombinePlan: { useQuery: () => ({ isPending: mocks.isPlanning }) },
     },
   },
+}));
+vi.mock("@repo/ui/components/snackbar", () => ({
+  useSnackbar: () => ({ show: mocks.show }),
 }));
 vi.mock("../CardShape", () => ({ wantsCalm: () => true }));
 vi.mock("@tanstack/react-router", () => ({
@@ -116,10 +120,11 @@ describe("the hint on the home screen", () => {
     expect(words()).toBe("Swipe for your groups");
   });
 
-  it("can be put away", () => {
+  it("says where it went when it is put away", () => {
     start();
     tap("Hide hints");
     act(() => vi.advanceTimersByTime(1000));
     expect(isTouring()).toBe(false);
+    expect(mocks.show).toHaveBeenCalledOnce();
   });
 });

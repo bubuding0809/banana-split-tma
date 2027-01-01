@@ -10,6 +10,7 @@ import {
 import {
   Bell,
   Clock,
+  Compass,
   DollarSign,
   Key,
   Link2,
@@ -304,6 +305,22 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
           />
         </SectionContent>
       </Section>
+
+      {isPrivateChat && (
+        <Section>
+          <SectionContent>
+            <RowLink
+              color="purple"
+              icon={<Compass />}
+              label="Show me around"
+              onClick={() => {
+                hapticFeedback.impactOccurred("light");
+                void navigate({ to: "/chat", search: { title: "", tour: true } });
+              }}
+            />
+          </SectionContent>
+        </Section>
+      )}
     </TelegramScreen>
   );
 }

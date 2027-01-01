@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "@tanstack/react-router";
 import { X } from "lucide-react";
+import { useSnackbar } from "@repo/ui/components/snackbar";
 import { trpc } from "@/utils/trpc";
 import { wantsCalm } from "../CardShape";
 import { nudgeCard, saveKnowsSwipe } from "../swipeHint";
@@ -47,6 +48,8 @@ const FADE = 200;
 const GLIDE = 130;
 /** Telegram's own buttons and the title are above this. */
 const TOP = 96;
+/** Not the small note at the bottom, which is a dialog too. */
+const DRAWER = '[role="dialog"]:not([data-slot="snackbar"])';
 const EDGE = 12;
 const GAP = 8;
 
@@ -62,7 +65,7 @@ interface Place {
 
 /** Where the hint goes, if someone can see and touch what it points at. */
 const placeOf = (hint: HintId, width: number): Place | null => {
-  if (document.querySelector('[role="dialog"]')) return null;
+  if (document.querySelector(DRAWER)) return null;
   const rect = HINTS[hint].find()?.getBoundingClientRect();
   if (!rect?.width || rect.top < TOP || rect.bottom > innerHeight) return null;
   const middle = Math.max(
@@ -82,6 +85,7 @@ const placeOf = (hint: HintId, width: number): Place | null => {
  */
 const HomeTour = () => {
   const { pathname } = useLocation();
+  const { show } = useSnackbar();
   const { data, isPending: isLoading } = useMyGroups();
   const hasMore = (data?.groups.length ?? 0) > 1;
   // The same as the chip asks for, so it is known whether that will be there.
@@ -232,7 +236,10 @@ const HomeTour = () => {
         <button
           type="button"
           aria-label="Hide hints"
-          onClick={() => setOver(true)}
+          onClick={() => {
+            setOver(true);
+            show({ title: "Find it again in your settings" });
+          }}
           className="pointer-events-auto absolute right-0 top-0 grid size-9 place-items-center text-white/55"
         >
           <X className="size-4" />

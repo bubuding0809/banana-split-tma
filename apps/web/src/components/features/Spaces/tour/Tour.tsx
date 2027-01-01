@@ -1,15 +1,18 @@
 import { Suspense, lazy } from "react";
-import { useIsTouring } from "./tour";
+import { useTour } from "./tour";
 
 // Only for who comes from the bot's message.
 const HomeTour = lazy(() => import("./HomeTour"));
 
 /** Around all pages, because it goes from one to the other. */
-const Tour = () =>
-  useIsTouring() && (
+const Tour = () => {
+  const run = useTour();
+  if (!run) return null;
+  return (
     <Suspense>
-      <HomeTour />
+      <HomeTour key={run} />
     </Suspense>
   );
+};
 
 export default Tour;

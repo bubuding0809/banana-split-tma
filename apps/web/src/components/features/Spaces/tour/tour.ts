@@ -4,6 +4,8 @@ export type HintId = "combine" | "swipe" | "tap";
 
 /** It goes on while someone opens other pages, so it is not in the address. */
 let isOn = false;
+/** How often it started, so that it can also start again half way. */
+let run = 0;
 let hint: HintId | null = null;
 const listeners = new Set<() => void>();
 
@@ -12,7 +14,10 @@ const set = (next: boolean) => {
   hint = null;
   listeners.forEach((listener) => listener());
 };
-export const startTour = () => set(true);
+export const startTour = () => {
+  run += 1;
+  set(true);
+};
 export const endTour = () => set(false);
 export const isTouring = () => isOn;
 
@@ -22,8 +27,12 @@ export const setHint = (next: HintId | null) => {
   hint = next;
 };
 
-export const useIsTouring = () =>
-  useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
-  }, isTouring);
+/** A new number each time it starts, and 0 while it is off. */
+export const useTour = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    () => (isOn ? run : 0)
+  );
