@@ -12,7 +12,6 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { ChipButton } from "@repo/ui/components/chip-group";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import {
   Section,
@@ -27,6 +26,7 @@ import MemberAvatar from "@/components/ui/MemberAvatar";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import BananaPeek from "../Moments/BananaPeek";
+import { BalanceOption } from "./BalanceChips";
 import { balanceTone } from "./BalanceAmount";
 import { GroupAvatar } from "./MovePicture";
 import UndoCombine, { useRefreshCombined, useUndoCombine } from "./UndoCombine";
@@ -333,7 +333,6 @@ const CombineDebts = ({
 
   const offered = query.data?.moves.length ? query.data : undefined;
   const start = (of: Plan) => {
-    hapticFeedback.impactOccurred.ifAvailable("light");
     preloadBanana("loving-it");
     setPlan(of);
     setOpen(true);
@@ -354,18 +353,40 @@ const CombineDebts = ({
 
   return (
     <>
-      {offered && asChip && (
-        <ChipButton aria-haspopup="dialog" onClick={() => start(offered)}>
-          <Merge aria-hidden className="rotate-180" />
-          {titleOf(offered)}
-        </ChipButton>
+      {asChip && (
+        <BalanceOption
+          color="purple"
+          icon={<Merge className="rotate-180" />}
+          title="Combine debts"
+          caption={
+            offered
+              ? `${count(offered, "before")} debts become ${count(offered, "after")}`
+              : "Nothing to combine right now"
+          }
+          disabled={!offered}
+          onSelect={() => offered && start(offered)}
+          chip={
+            offered && {
+              name: "Combine",
+              change: [count(offered, "before"), count(offered, "after")],
+            }
+          }
+        />
       )}
       {offered && !asChip && (
         <Section>
           <SectionContent>
             <Cell
               tone="primary"
-              render={<button type="button" onClick={() => start(offered)} />}
+              render={
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticFeedback.impactOccurred.ifAvailable("light");
+                    start(offered);
+                  }}
+                />
+              }
             >
               <CellMedia>
                 <Merge aria-hidden className="size-6 rotate-180" />

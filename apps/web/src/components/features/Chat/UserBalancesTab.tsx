@@ -35,6 +35,7 @@ export default function UserBalancesTab({
   const q = trpc.expenseShare.getMyCounterpartyBalances.useQuery({
     baseCurrency: initialBaseCurrency,
   });
+  const combinePlan = trpc.debtTransfer.getCombinePlan.useQuery({});
   const utils = trpc.useUtils();
   const refresh = () => {
     void utils.debtTransfer.getCombinePlan.invalidate();
@@ -129,7 +130,7 @@ export default function UserBalancesTab({
         </Section>
       ) : (
         <>
-          <BalanceChips>
+          <BalanceChips isReady={combinePlan.isFetched}>
             <CombineDebts asChip onCombined={refresh} />
           </BalanceChips>
           <BalanceSection

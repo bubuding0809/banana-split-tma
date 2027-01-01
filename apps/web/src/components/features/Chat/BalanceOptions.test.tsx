@@ -5,10 +5,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { trpcMock } from "@/test/trpcMock";
+import BalanceChips from "./BalanceChips";
 import BalanceOptions from "./BalanceOptions";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
@@ -28,15 +28,18 @@ const handlers = {
   onFailed: vi.fn(),
   onConverted: vi.fn(),
 };
-const show = (props: Partial<ComponentProps<typeof BalanceOptions>> = {}) =>
+const options = (isSimplified = false) => (
+  <BalanceOptions chatId={-100} isSimplified={isSimplified} {...handlers} />
+);
+/** As in the settings. */
+const showRows = () => render(<SnackbarProvider>{options()}</SnackbarProvider>);
+/** As above the balances. */
+const show = (isSimplified = false) =>
   render(
     <SnackbarProvider>
-      <BalanceOptions
-        chatId={-100}
-        isSimplified={false}
-        {...handlers}
-        {...props}
-      />
+      <BalanceChips isReady note="For everyone">
+        {options(isSimplified)}
+      </BalanceChips>
     </SnackbarProvider>
   );
 const openSheet = async () => {
@@ -74,7 +77,7 @@ describe("BalanceOptions", () => {
       convertedSettlements: 1,
       convertedTransfers: 0,
     });
-    show({ variant: "settings" });
+    showRows();
     await openSheet();
     expect(await screen.findByText(/Every JPY amount/)).toBeDefined();
     // No amounts or rates.
@@ -110,7 +113,7 @@ describe("BalanceOptions", () => {
     trpcMock.mutations["expense.convertCurrencyBulk"] = () => {
       throw new Error("Server is down");
     };
-    show({ variant: "settings" });
+    showRows();
     await openSheet();
     await convert();
     expect(await screen.findByText("Server is down")).toBeDefined();
@@ -130,7 +133,7 @@ describe("BalanceOptions", () => {
     trpcMock.queries["currency.getCurrenciesWithBalance"] = [
       { currency: SGD, debtors: [], creditors: [] },
     ];
-    show({ variant: "settings" });
+    showRows();
     await openSheet();
     fireEvent.click(
       await screen.findByRole("button", { name: "Choose a currency" })
@@ -146,7 +149,7 @@ describe("BalanceOptions", () => {
   });
 
   it("always offers both in the settings", () => {
-    show({ variant: "settings" });
+    showRows();
     expect(
       screen.getByRole("switch", { name: "Simplify debts" })
     ).toBeDefined();
@@ -155,7 +158,7 @@ describe("BalanceOptions", () => {
 
   it("only offers to simplify when the group has no amounts", () => {
     trpcMock.queries["currency.getCurrenciesWithBalance"] = [];
-    show({ variant: "settings" });
+    showRows();
     expect(
       screen.getByRole("switch", { name: "Simplify debts" })
     ).toBeDefined();
@@ -185,25 +188,47 @@ describe("BalanceOptions", () => {
     it("says what each one gives, and counts a person once", async () => {
       given([debt(ME, 2, 30), debt(ME, 2, 2850, "JPY"), debt(2, 3, 30)], 1);
       show();
-      expect(simplify().textContent).toBe("Simplify: 1 fewer payment");
-      expect(simplify().getAttribute("aria-pressed")).toBe("false");
-      fireEvent.click(screen.getByRole("button", { name: "All in SGD" }));
+      expect(simplify().textContent).toBe("Simplify21");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Convert JPY to SGD" })
+      );
+      expect(await screen.findByText(/Every JPY amount/)).toBeDefined();
+    });
+
+    it("leaves only the button for all options when neither changes anything", async () => {
+      given([debt(ME, 2, 30)], 1);
+      show();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole("button", { name: "All balance options" })
+      );
       expect(
-        await screen.findByRole("button", { name: "Convert JPY to SGD" })
+        await screen.findByText("No fewer payments right now")
       ).toBeDefined();
+      expect(screen.getByText("It is all in SGD")).toBeDefined();
+      expect(screen.getByText("For everyone")).toBeDefined();
     });
 
-    it("is not there when neither changes anything", () => {
-      given([debt(ME, 2, 30)], 1);
-      const { container } = show();
-      expect(container.textContent).toBe("");
+    it("closes the drawer with all options for the one that is chosen", async () => {
+      given([debt(ME, 2, 30), debt(2, 3, 30)], 1);
+      show();
+      fireEvent.click(
+        screen.getByRole("button", { name: "All balance options" })
+      );
+      fireEvent.click(
+        await screen.findByRole("switch", { name: "Simplify debts" })
+      );
+      expect(await screen.findByText(/2 payments become 1/)).toBeDefined();
+      await waitFor(() =>
+        expect(screen.queryByText("For everyone")).toBeNull()
+      );
     });
 
-    it("is on while simplified, and asks before it undoes it", async () => {
-      given([debt(ME, 2, 30)], 1);
-      show({ isSimplified: true });
+    it("says that debts are simplified, and asks before it undoes it", async () => {
+      given([debt(ME, 2, 30), debt(2, 3, 30)], 1);
+      show(true);
+      // What is true now, not what it did.
       expect(simplify().textContent).toBe("Simplified");
-      expect(simplify().getAttribute("aria-pressed")).toBe("true");
       fireEvent.click(simplify());
       expect(
         await screen.findByText(/Disable debt simplification/)
@@ -228,13 +253,13 @@ describe("BalanceOptions", () => {
 
     it("says in the settings what converting does to your amounts", () => {
       given([debt(ME, 2, 2850, "JPY")], 1);
-      show({ variant: "settings" });
+      showRows();
       expect(screen.getByText(/2,850 becomes SGD.28\.50/)).toBeDefined();
     });
 
     it("names the currency when your amounts go both ways", () => {
       given([debt(ME, 2, 500, "JPY"), debt(3, ME, 900, "JPY")], 2);
-      show({ variant: "settings" });
+      showRows();
       expect(screen.getByText("No more JPY")).toBeDefined();
     });
   });

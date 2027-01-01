@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import BalanceChips from "./BalanceChips";
 import CombineDebts from "./CombineDebts";
 
 const { mutate, undoAll, refetch, reset, show, state } = vi.hoisted(() => ({
@@ -118,9 +119,12 @@ describe("CombineDebts", () => {
   });
 
   it("is a chip that opens the same drawer", () => {
-    render(<CombineDebts asChip onCombined={onCombined} />);
-    const chip = screen.getByRole("button", { name: "Combine 2 debts into 1" });
-    expect(chip.dataset.slot).toBe("chip-button");
+    render(
+      <BalanceChips isReady>
+        <CombineDebts asChip onCombined={onCombined} />
+      </BalanceChips>
+    );
+    const chip = screen.getByRole("button", { name: "Combine 2 to 1" });
     fireEvent.click(chip);
     expect(screen.getByRole("dialog").textContent).toContain("You and Alex");
   });

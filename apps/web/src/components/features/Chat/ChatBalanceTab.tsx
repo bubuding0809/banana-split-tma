@@ -15,6 +15,7 @@ import ChatBalanceCell, {
 } from "./ChatBalanceCell";
 import { BalanceSection } from "./ChatPageParts";
 import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
+import { useBalanceResults } from "./useBalanceResults";
 
 const idOf = ({ id }: MemberWithBalances) => id;
 const hasBalance = ({ balances }: MemberWithBalances, code: string) =>
@@ -52,6 +53,7 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     trpc.currency.getSupportedCurrencies.useQuery({});
 
   const baseCurrency = chatData?.baseCurrency ?? "SGD";
+  const { isReady } = useBalanceResults(chatId, chatData?.baseCurrency);
   const currencyMap = useMemo<CurrencyMap>(
     () => new Map((supportedCurrencies ?? []).map((c) => [c.code, c])),
     [supportedCurrencies]
@@ -227,7 +229,10 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
         simplifying === "wait" && "motion-safe:animate-thinking"
       )}
     >
-      <BalanceChips>
+      <BalanceChips
+        isReady={isReady}
+        note="These change the balances for everyone in this group."
+      >
         <BalanceOptions
           chatId={chatId}
           isSimplified={isSimplified}

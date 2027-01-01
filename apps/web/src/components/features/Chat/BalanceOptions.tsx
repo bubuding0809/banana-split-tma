@@ -1,27 +1,11 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { ArrowLeftRight, WandSparkles } from "lucide-react";
 import { useMemo, useState } from "react";
-import {
-  Cell,
-  CellAction,
-  CellCaption,
-  CellChevron,
-  CellContent,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
-import { ChipButton } from "@repo/ui/components/chip-group";
-import { IconTile } from "@repo/ui/components/icon-tile";
-import {
-  Section,
-  SectionContent,
-  SectionHeader,
-} from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
-import { Switch } from "@repo/ui/components/switch";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { BalanceOption } from "./BalanceChips";
 import ConvertCurrenciesDrawer, {
   type ConversionHandlers,
 } from "./ConvertCurrenciesDrawer";
@@ -35,18 +19,15 @@ const short = (amount: number, currency: string) =>
 interface BalanceOptionsProps extends ConversionHandlers {
   chatId: number;
   isSimplified: boolean;
-  /**
-   * `chips` go in `BalanceChips`, and only offer what changes them now.
-   * `settings` always has both.
-   */
-  variant?: "chips" | "settings";
 }
 
-/** Ways to make the group's balances simpler. Both change them for everyone. */
+/**
+ * Ways to make the group's balances simpler, for in `BalanceChips` or a list of
+ * settings. Both change them for everyone.
+ */
 const BalanceOptions = ({
   chatId,
   isSimplified,
-  variant = "chips",
   ...handlers
 }: BalanceOptionsProps) => {
   // * Hooks =======================================================================================
@@ -110,106 +91,63 @@ const BalanceOptions = ({
   const { payments, foreign, amounts } = results;
   const fewer = payments ? payments.all - payments.simplified : 0;
   const offersConvert = foreign.length > 0;
-  const opens = (drawer: NonNullable<typeof open>) => {
-    hapticFeedback.impactOccurred.ifAvailable("light");
-    setOpen(drawer);
-  };
-  const offersSimplify = isSimplified || fewer > 0;
-
-  const options = (
-    <SectionContent>
-      <Cell render={<label />}>
-        <CellMedia>
-          <IconTile color="blue">
-            <WandSparkles />
-          </IconTile>
-        </CellMedia>
-        <CellContent>
-          <CellTitle>Simplify debts</CellTitle>
-          <CellCaption>
-            {payments && fewer > 0
-              ? `${payments.simplified} ${payments.simplified === 1 ? "payment" : "payments"} instead of ${payments.all}`
-              : "No fewer payments right now"}
-          </CellCaption>
-        </CellContent>
-        <CellAction>
-          <Switch
-            aria-label="Simplify debts"
-            checked={isSimplified}
-            onCheckedChange={() => setOpen(isSimplified ? "undo" : "simplify")}
-          />
-        </CellAction>
-      </Cell>
-      {(variant === "settings" ? currencies.length > 0 : offersConvert) && (
-        <Cell
-          render={
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => opens("convert")}
-            />
-          }
-        >
-          <CellMedia>
-            <IconTile color="green">
-              <ArrowLeftRight />
-            </IconTile>
-          </CellMedia>
-          <CellContent>
-            <CellTitle>
-              {offersConvert
-                ? `Convert all to ${baseCurrency}`
-                : "Convert currencies"}
-            </CellTitle>
-            {offersConvert && (
-              <CellCaption>
-                {amounts
-                  ? `${short(amounts.from, amounts.currency)} becomes ${short(amounts.to, baseCurrency)}`
-                  : `No more ${foreign.slice(0, 2).join(", ")}${foreign.length > 2 ? ` +${foreign.length - 2}` : ""}`}
-              </CellCaption>
-            )}
-          </CellContent>
-          <CellChevron />
-        </Cell>
-      )}
-    </SectionContent>
-  );
 
   return (
     <>
-      {variant === "settings" ? (
-        <Section>
-          <SectionHeader>Balances</SectionHeader>
-          {options}
-        </Section>
-      ) : (
-        results.isReady && (
-          <>
-            {offersSimplify && (
-              <ChipButton
-                // It changes for the whole group, so both ways ask first.
-                aria-haspopup="dialog"
-                aria-pressed={isSimplified}
-                data-pressed={isSimplified || undefined}
-                onClick={() => opens(isSimplified ? "undo" : "simplify")}
-              >
-                <WandSparkles aria-hidden />
-                {fewer > 0
-                  ? `Simplify: ${fewer} fewer ${fewer === 1 ? "payment" : "payments"}`
-                  : "Simplified"}
-              </ChipButton>
-            )}
-            {offersConvert && (
-              <ChipButton
-                aria-haspopup="dialog"
-                onClick={() => opens("convert")}
-              >
-                <ArrowLeftRight aria-hidden />
-                All in {baseCurrency}
-              </ChipButton>
-            )}
-          </>
-        )
+      <BalanceOption
+        color="blue"
+        icon={<WandSparkles />}
+        title="Simplify debts"
+        caption={
+          payments && fewer > 0
+            ? `${payments.simplified} ${payments.simplified === 1 ? "payment" : "payments"} instead of ${payments.all}`
+            : "No fewer payments right now"
+        }
+        isOn={isSimplified}
+        // It changes for the whole group, so both ways ask first.
+        onSelect={() => setOpen(isSimplified ? "undo" : "simplify")}
+        chip={
+          isSimplified
+            ? { name: "Simplified", done: true }
+            : payments && fewer > 0
+              ? {
+                  name: "Simplify",
+                  change: [payments.all, payments.simplified],
+                }
+              : undefined
+        }
+      />
+      {currencies.length > 0 && (
+        <BalanceOption
+          color="green"
+          icon={<ArrowLeftRight />}
+          title={
+            offersConvert
+              ? `Convert all to ${baseCurrency}`
+              : "Convert currencies"
+          }
+          caption={
+            !offersConvert
+              ? `It is all in ${baseCurrency}`
+              : amounts
+                ? `${short(amounts.from, amounts.currency)} becomes ${short(amounts.to, baseCurrency)}`
+                : `No more ${foreign.slice(0, 2).join(", ")}${foreign.length > 2 ? ` +${foreign.length - 2}` : ""}`
+          }
+          onSelect={() => setOpen("convert")}
+          chip={
+            offersConvert
+              ? {
+                  name: "Convert",
+                  change: [
+                    foreign.length > 1
+                      ? `${foreign[0]} +${foreign.length - 1}`
+                      : foreign[0],
+                    baseCurrency,
+                  ],
+                }
+              : undefined
+          }
+        />
       )}
 
       <SimplifyDebtsDrawer

@@ -7,11 +7,11 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { ChipButton } from "@repo/ui/components/chip-group";
 import { Section, SectionContent } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Spinner } from "@repo/ui/components/spinner";
 import { trpc } from "@/utils/trpc";
+import { BalanceOption } from "./BalanceChips";
 
 /** Gets everything again that combining debts, or undoing that, changes. */
 export const useRefreshCombined = () => {
@@ -66,16 +66,24 @@ const UndoCombine = ({ batchId, onUndone, asChip }: UndoCombineProps) => {
   });
 
   if (!data || (!batchId && !data.canUndo)) return null;
-  const start = () => {
-    hapticFeedback.impactOccurred.ifAvailable("light");
-    undo.mutate({ batchId: data.batchId });
-  };
+  const caption = data.canUndo
+    ? data.count === 1
+      ? "The transfer that you combined"
+      : `The ${data.count} transfers that you combined`
+    : "Balances changed since";
+  const start = () => undo.mutate({ batchId: data.batchId });
   if (asChip)
     return (
-      <ChipButton disabled={undo.isPending} onClick={start}>
-        {undo.isPending ? <Spinner /> : <Undo2 aria-hidden />}
-        Undo combining
-      </ChipButton>
+      <BalanceOption
+        color="purple"
+        icon={<Undo2 />}
+        title="Combined"
+        caption={caption}
+        action="Undo"
+        busy={undo.isPending}
+        onSelect={start}
+        chip={{ name: "Combined", done: true }}
+      />
     );
   return (
     <Section>
@@ -85,7 +93,10 @@ const UndoCombine = ({ batchId, onUndone, asChip }: UndoCombineProps) => {
             <button
               type="button"
               disabled={!data.canUndo || undo.isPending}
-              onClick={start}
+              onClick={() => {
+                hapticFeedback.impactOccurred.ifAvailable("light");
+                start();
+              }}
             />
           }
         >
@@ -94,13 +105,7 @@ const UndoCombine = ({ batchId, onUndone, asChip }: UndoCombineProps) => {
           </CellMedia>
           <CellContent>
             <CellTitle className="text-primary">Undo all</CellTitle>
-            <CellCaption>
-              {data.canUndo
-                ? data.count === 1
-                  ? "The transfer that you combined"
-                  : `The ${data.count} transfers that you combined`
-                : "Balances changed since"}
-            </CellCaption>
+            <CellCaption>{caption}</CellCaption>
           </CellContent>
         </Cell>
       </SectionContent>

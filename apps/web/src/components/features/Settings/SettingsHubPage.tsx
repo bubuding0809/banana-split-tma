@@ -210,14 +210,18 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
       )}
 
       {!isPrivateChat && (
-        <BalanceOptions
-          variant="settings"
-          chatId={chatId}
-          isSimplified={chat?.debtSimplificationEnabled ?? false}
-          onStart={noop}
-          onFailed={noop}
-          onConverted={noop}
-        />
+        <Section>
+          <SectionHeader>Balances</SectionHeader>
+          <SectionContent>
+            <BalanceOptions
+              chatId={chatId}
+              isSimplified={chat?.debtSimplificationEnabled ?? false}
+              onStart={noop}
+              onFailed={noop}
+              onConverted={noop}
+            />
+          </SectionContent>
+        </Section>
       )}
 
       {!isPrivateChat && (
