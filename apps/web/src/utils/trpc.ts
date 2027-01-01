@@ -53,6 +53,7 @@ export const trpcClient = trpc.createClient({
   links: [
     splitLink({
       // A batch is as slow as its slowest part, and these wait for Telegram.
+      // Each link has batches of its own, so there have to be two.
       condition: ({ path }) => path.startsWith("telegram."),
       true: batchLink(),
       false: batchLink(),
