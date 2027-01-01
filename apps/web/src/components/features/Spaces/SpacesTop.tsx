@@ -30,6 +30,9 @@ export const TABS_AREA = {
   desktop: "h-[calc(100vh-48px)]",
 };
 
+/** Over this many pixels the strip fades out before the All button. */
+const FADE = 44;
+
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
 
@@ -135,8 +138,13 @@ const SpacesTop = ({ chatId, title, onPoint }: SpacesTopProps) => {
   // * Keeping the current one in view =============================================================
   const point = () => {
     const strip = stripRef.current;
-    const here = strip?.querySelector("[data-here]");
-    if (!strip || !here) return;
+    if (!strip) return;
+    // Gone at the end, so that the last picture shows in full.
+    const rest = strip.scrollWidth - strip.clientWidth - strip.scrollLeft;
+    const fade = Math.max(0, Math.min(FADE, rest));
+    strip.style.setProperty("--fade", `${fade}px`);
+    const here = strip.querySelector("[data-here]");
+    if (!here) return;
     const { left, width } = here.getBoundingClientRect();
     const box = strip.getBoundingClientRect();
     const middle = left + width / 2;
@@ -220,7 +228,7 @@ const SpacesTop = ({ chatId, title, onPoint }: SpacesTopProps) => {
             stripLeft = stripRef.current?.scrollLeft ?? 0;
             point();
           }}
-          className="no-scrollbar relative flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pt-1.5"
+          className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 pt-1.5 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
         >
           {spaces.flatMap((space, index) => {
             const isHere = space.chatId === chatId;
