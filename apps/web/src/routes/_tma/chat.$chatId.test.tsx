@@ -230,13 +230,13 @@ describe("chat.$chatId Deep Link Routing", () => {
 
 describe("chat.$chatId when the group does not load", () => {
   const refetch = vi.fn();
-  const showError = (code: string) => {
+  const showError = (code: string, data?: object) => {
     cleanup();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (useStartParams as any).mockReturnValue({ chat_id: "1234" });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (trpc.chat.getChat.useQuery as any).mockReturnValueOnce({
-      data: undefined,
+      data,
       status: "error",
       error: { data: { code } },
       isFetching: false,
@@ -256,5 +256,16 @@ describe("chat.$chatId when the group does not load", () => {
     expect(screen.getByTestId("invalid-chat")).toBeDefined();
     showError("SERVICE_UNAVAILABLE");
     expect(screen.getByTestId("load-error")).toBeDefined();
+  });
+
+  it("does not show a group from the last visit to somebody who left", () => {
+    showError("FORBIDDEN", { title: "Trip" });
+    expect(screen.getByTestId("not-in-group")).toBeDefined();
+    expect(screen.queryByTestId("group-page")).toBeNull();
+  });
+
+  it("keeps showing the group when only the check fails", () => {
+    showError("SERVICE_UNAVAILABLE", { title: "Trip" });
+    expect(screen.getByTestId("group-page")).toBeDefined();
   });
 });

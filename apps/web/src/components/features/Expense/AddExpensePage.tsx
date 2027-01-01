@@ -94,6 +94,17 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
       finish();
     },
   });
+
+  // The form can open with the currency of the last visit. Follows the group's
+  // until the user picks one.
+  const baseCurrency = chat?.baseCurrency;
+  useEffect(() => {
+    if (!baseCurrency || draft || form.getFieldMeta("currency")?.isDirty)
+      return;
+    if (form.state.values.currency !== baseCurrency)
+      form.setFieldValue("currency", baseCurrency, { dontUpdateMeta: true });
+  }, [baseCurrency, draft, form]);
+
   // For the welcome of its row in the list.
   useEffect(() => preloadBanana("loving-it"), []);
   const finishDraft = useFormDraftCache(draftKey, form);

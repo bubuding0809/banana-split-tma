@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { httpBatchLink } from "@trpc/client";
+import { httpBatchLink, splitLink } from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 import { TRPCClientError } from "@trpc/client";
 import superjson from "superjson";
@@ -36,17 +36,26 @@ function platformHeader(): Record<string, string> {
 }
 
 export const trpc = createTRPCReact<AppRouter>({});
+
+const batchLink = () =>
+  httpBatchLink({
+    url: import.meta.env.VITE_TRPC_URL ?? "/trpc",
+    transformer: superjson,
+    async headers() {
+      return {
+        Authorization: `tma ${initDataRaw()}`,
+        ...platformHeader(),
+      };
+    },
+  });
+
 export const trpcClient = trpc.createClient({
   links: [
-    httpBatchLink({
-      url: import.meta.env.VITE_TRPC_URL ?? "/trpc",
-      transformer: superjson,
-      async headers() {
-        return {
-          Authorization: `tma ${initDataRaw()}`,
-          ...platformHeader(),
-        };
-      },
+    splitLink({
+      // A batch is as slow as its slowest part, and these wait for Telegram.
+      condition: ({ path }) => path.startsWith("telegram."),
+      true: batchLink(),
+      false: batchLink(),
     }),
   ],
 });
