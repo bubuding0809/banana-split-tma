@@ -34,7 +34,7 @@ vi.mock("../Snapshot/SnapshotsLink", () => ({
 vi.stubGlobal("matchMedia", () => ({ matches: true }));
 
 beforeEach(() => {
-  setDeck({ from: 0, offset: 0 });
+  setDeck({ from: 0, offset: 0, target: 0, speed: 0 });
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300);
 });
 afterEach(() => {

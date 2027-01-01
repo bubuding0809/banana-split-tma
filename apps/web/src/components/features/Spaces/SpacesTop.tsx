@@ -28,6 +28,16 @@ const FADE = 44;
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
 
+/** How far the strip has to scroll for a picture to be in its middle. */
+const middleOf = (strip: HTMLElement, picture: HTMLElement) =>
+  Math.max(
+    0,
+    Math.min(
+      picture.offsetLeft + picture.offsetWidth / 2 - strip.clientWidth / 2,
+      strip.scrollWidth - strip.clientWidth
+    )
+  );
+
 const SpaceLink = ({
   space: { chatId, name, group },
   currency,
@@ -85,6 +95,8 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const stripRef = useRef<HTMLElement>(null);
   /** Where the strip was when the swipe began. */
   const swipeLeft = useRef<number | null>(null);
+  /** The one whose card is in the middle. Its page opens a bit later. */
+  const [near, setNear] = useState(chatId ?? ME);
   const { ref: sentinelRef, inView } = useInView({
     initialInView: true,
     // Telegram's buttons cover this much of the page.
@@ -114,36 +126,37 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
       const room = Math.min(x - 24, strip.clientWidth - FADE / 2 - x);
       return { x, seen: Math.max(0, Math.min(1, room / 16)) };
     };
-    const space = chatId ?? ME;
-    const here = at(space);
-    if (!here) return;
-    const { offset, toward } = getDeck(space);
-    const next = toward === undefined ? undefined : at(toward);
-    const part = next ? Math.abs(offset) : 0;
+    const { between } = getDeck(chatId ?? ME);
+    const here = at(between?.spaces[0] ?? chatId ?? ME);
+    const next = at(between?.spaces[1] ?? chatId ?? ME);
+    if (!here || !next) return;
+    const part = between?.part ?? 0;
     setPointerTarget({
-      x:
-        strip.getBoundingClientRect().left +
-        here.x +
-        ((next?.x ?? 0) - here.x) * part,
-      seen: here.seen + ((next?.seen ?? 0) - here.seen) * part,
+      x: strip.getBoundingClientRect().left + here.x + (next.x - here.x) * part,
+      seen: here.seen + (next.seen - here.seen) * part,
     });
   };
   /** Brings the next picture to the middle while its card is swiped in. */
   const followDeck = () => {
     const strip = stripRef.current;
-    const { offset, toward } = getDeck(chatId ?? ME);
-    const next = strip?.querySelector<HTMLElement>(`[data-space="${toward}"]`);
-    if (strip && next && offset) {
-      swipeLeft.current ??= strip.scrollLeft;
-      const end =
-        next.offsetLeft + next.offsetWidth / 2 - strip.clientWidth / 2;
-      const rest = strip.scrollWidth - strip.clientWidth;
-      const way = Math.max(0, Math.min(end, rest)) - swipeLeft.current;
-      strip.scrollLeft = swipeLeft.current + way * Math.abs(offset);
-      stripLeft = strip.scrollLeft;
-    } else {
+    const { between, offset } = getDeck(chatId ?? ME);
+    setNear(between?.spaces[between.part < 0.5 ? 0 : 1] ?? chatId ?? ME);
+    if (!strip || !between || !offset) {
       swipeLeft.current = null;
+      return followStrip();
     }
+    swipeLeft.current ??= strip.scrollLeft;
+    const leftFor = (space?: number) => {
+      const own = swipeLeft.current ?? 0;
+      const picture = strip.querySelector<HTMLElement>(
+        `[data-space="${space}"]`
+      );
+      if (!picture || space === (chatId ?? ME)) return own;
+      return middleOf(strip, picture);
+    };
+    const [left, right] = between.spaces.map(leftFor);
+    strip.scrollLeft = left + (right - left) * between.part;
+    stripLeft = strip.scrollLeft;
     followStrip();
   };
   const order = spaces.map((space) => space.chatId).join();
@@ -153,9 +166,14 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     strip.scrollLeft = stripLeft;
     swipeLeft.current = null;
     const here = strip.querySelector<HTMLElement>("[data-here]");
+    // It opened while the card is already on its way to the next one.
+    if (here && getDeck(chatId ?? ME).offset) {
+      swipeLeft.current = middleOf(strip, here);
+      return followDeck();
+    }
     if (here)
       strip.scrollTo?.({
-        left: here.offsetLeft + here.offsetWidth / 2 - strip.clientWidth / 2,
+        left: middleOf(strip, here),
         behavior: "smooth",
       });
     followStrip();
@@ -233,6 +251,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         >
           {spaces.flatMap((space, index) => {
             const isHere = space.chatId === chatId;
+            const isNear = (space.chatId ?? ME) === near;
             const net = space.group?.net ?? 0;
             const badge = shortAmount(net);
             const color = net < 0 ? "var(--destructive)" : "var(--success)";
@@ -247,7 +266,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                 <span
                   className={cn(
                     "relative transition-transform duration-300",
-                    !isHere && "scale-[.86]"
+                    !isNear && "scale-[.86]"
                   )}
                 >
                   <span
@@ -283,7 +302,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                 <span
                   className={cn(
                     "text-caption max-w-full truncate px-0.5",
-                    isHere
+                    isNear
                       ? "text-foreground font-semibold"
                       : "text-muted-foreground"
                   )}

@@ -48,7 +48,7 @@ interface CardShapeProps {
   /** The page that the card is on. */
   space: number;
   /** 1 for the card after that page's own, and -1 for the one before. */
-  slot?: -1 | 0 | 1;
+  slot?: number;
 }
 
 /** The card's shape, with a pointer that glides to the picture above. */
@@ -65,6 +65,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     let away = 0;
     let speed = 0;
     let frame = 0;
+    let drawn = "";
     const draw = () => {
       const { left, width, height } = element.getBoundingClientRect();
       const { x, seen } = getPointerTarget();
@@ -72,20 +73,23 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       const beside = Math.abs(slot - getDeck(space).offset);
       const tip = TIP * seen * Math.max(0, 1 - 2 * beside);
       if (!slot) setShownX(x + away);
-      const at = Math.min(
-        Math.max(x + away - left, radius + 12),
-        width - radius - 12
-      );
+      // Without a tip its shape stays the same, so it is not drawn again.
+      const at = tip
+        ? Math.min(Math.max(x + away - left, radius + 12), width - radius - 12)
+        : width / 2;
       const path = (edge = 0) =>
         cardPath(width, height - TIP, radius, at, tip, edge);
-      element.style.clipPath = `path("${path()}")`;
+      const outline = path();
+      if (outline === drawn) return;
+      drawn = outline;
+      element.style.clipPath = `path("${outline}")`;
       // Only the outline, or you would see the rest of it through the glass.
       for (const [{ current }, edge] of [
         [rimRef, 1.25],
         [bandRef, 5],
       ] as const)
         if (current)
-          current.style.clipPath = `path(evenodd, "${path()}${path(edge)}")`;
+          current.style.clipPath = `path(evenodd, "${outline}${path(edge)}")`;
     };
     const shownX = getShownX();
     if (!slot && shownX !== null && !wantsCalm())

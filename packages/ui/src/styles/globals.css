@@ -285,13 +285,14 @@
     var(--glass-shadow);
 }
 
-/* A card of clear glass over soft colours. Text on it stays readable. */
+/*
+ * A card of clear glass over soft colours. Text on it stays readable. It has no
+ * blur of its own: what is behind is soft already, and phones move it faster.
+ */
 @utility glass-card {
   background:
     linear-gradient(rgb(255 255 255 / 0.55), transparent 42%),
     rgb(255 255 255 / 0.56);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
   @variant dark {
     background:
       linear-gradient(rgb(255 255 255 / 0.1), transparent 42%),

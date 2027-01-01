@@ -54,7 +54,7 @@ interface SummaryCardProps {
   preview?: {
     /** The page it is on. */
     space: number;
-    slot: -1 | 1;
+    slot: number;
   };
 }
 
