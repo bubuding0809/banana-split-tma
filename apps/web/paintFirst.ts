@@ -38,7 +38,7 @@ export const paintFirst = (): Plugin => ({
       // Otherwise a change in Vite would only be noticed as a white page.
       if (!tag.test(html)) throw new Error("No main code in index.html");
       // No frames are drawn while the page is hidden, hence the timer.
-      const start = `(()=>{let s;const go=()=>{if(!s){s=1;import(${JSON.stringify(src)})}};if(paintFirst.paintFirst()){requestAnimationFrame(()=>setTimeout(go));setTimeout(go,100)}else go()})()`;
+      const start = `(()=>{let s;const go=()=>{if(!s){s=1;import(${JSON.stringify(src)})}};let shown;try{shown=paintFirst.paintFirst()}catch{}if(shown){requestAnimationFrame(()=>setTimeout(go));setTimeout(go,100)}else go()})()`;
       return {
         html: html.replace(
           tag,
@@ -48,8 +48,10 @@ export const paintFirst = (): Plugin => ({
           {
             tag: "script",
             injectTo: "body" as const,
-            children: `${code.replaceAll("</", "<\\/")}${start}`,
+            children: code.replaceAll("</", "<\\/"),
           },
+          // Apart, so the app also starts when the script above fails.
+          { tag: "script", injectTo: "body" as const, children: start },
         ],
       };
     },
