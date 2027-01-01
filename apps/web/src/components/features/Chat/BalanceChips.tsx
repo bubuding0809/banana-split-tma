@@ -13,7 +13,7 @@ const BalanceChips = ({ children }: { children: ReactNode }) => (
     <div
       role="group"
       aria-label="Balance options"
-      className="flex gap-2 overflow-x-auto px-4 pb-3 pt-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden *:flex-none"
+      className="flex gap-2 overflow-x-auto px-4 pb-3 pt-0 [scrollbar-width:none] *:flex-none [&::-webkit-scrollbar]:hidden"
     >
       {children}
     </div>
