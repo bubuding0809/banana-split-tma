@@ -21,17 +21,19 @@ interface DbOpts {
     currency: string;
   }[];
   transfers?: unknown[];
+  /** The ID of a transfer that is there already. */
+  savedId?: string;
   baseCurrency?: string;
 }
 
 function makeDb(opts: DbOpts) {
   const { membersByChat, shares = [], settlements = [], transfers = [] } = opts;
   const create = async ({ data }: { data: Stub }) => ({
-    id: "transfer-1",
     date: new Date("2026-05-29T00:00:00Z"),
     createdAt: new Date("2026-05-29T00:00:00Z"),
     updatedAt: new Date("2026-05-29T00:00:00Z"),
     ...data,
+    id: data.id ?? "transfer-1",
   });
   return {
     chat: {
@@ -61,7 +63,12 @@ function makeDb(opts: DbOpts) {
         $executeRaw: async () => 1,
         expenseShare: { findMany: async () => shares },
         settlement: { findMany: async () => settlements },
-        debtTransfer: { findMany: async () => transfers, create },
+        debtTransfer: {
+          findMany: async () => transfers,
+          findUnique: async ({ where }: { where: { id: string } }) =>
+            where.id === opts.savedId ? where : null,
+          create,
+        },
       }),
   } as never;
 }
@@ -118,6 +125,21 @@ describe("createTransferHandler", () => {
     expect(result.sourceCurrency).toBe("SGD");
     expect(result.targetAmount).toBe(50);
     expect(result.targetCurrency).toBe("SGD");
+  });
+
+  it("saves under the ID the client chose, once", async () => {
+    const id = "6f9f1c1e-6a52-4a39-9d0c-0d7a5f6f3b11";
+    const move = (opts: Partial<DbOpts>) =>
+      createTransferHandler(
+        baseInput({ id }),
+        makeDb({ membersByChat: allMembers, ...opts }),
+        silentLog
+      );
+    expect(await move({ shares: owesHundred })).toMatchObject({ id });
+    // Nothing is owed any more, because the first try moved it.
+    await expect(move({ savedId: id })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
   });
 
   it("uses the source chat's currency when none is given", async () => {
@@ -351,11 +373,11 @@ describe("createTransferHandler", () => {
     };
 
     const create = async ({ data }: { data: Stub }) => ({
-      id: "transfer-leg-scoped",
       date: new Date("2026-09-07T00:00:00Z"),
       createdAt: new Date("2026-09-07T00:00:00Z"),
       updatedAt: new Date("2026-09-07T00:00:00Z"),
       ...data,
+      id: data.id ?? "transfer-leg-scoped",
     });
 
     const db = {

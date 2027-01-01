@@ -15,6 +15,8 @@ import { afterReply, storeMessageId } from "../../utils/afterReply.js";
 import type { Api } from "grammy";
 
 export const inputSchema = z.object({
+  // Chosen by a client that shows the payment before it is saved.
+  id: z.string().uuid().optional(),
   chatId: z.number().transform((val) => BigInt(val)),
   senderId: z.number().transform((val) => BigInt(val)),
   receiverId: z.number().transform((val) => BigInt(val)),
@@ -99,6 +101,7 @@ export const createSettlementHandler = async (
     // Create the settlement
     const settlement = await db.settlement.create({
       data: {
+        id: input.id,
         chatId: input.chatId,
         senderId: input.senderId,
         receiverId: input.receiverId,
@@ -172,6 +175,20 @@ export const createSettlementHandler = async (
   } catch (error) {
     if (error instanceof TRPCError) {
       throw error;
+    }
+
+    // Sent again, because the answer to the first time got lost.
+    if (
+      input.id &&
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "This payment was already saved",
+        cause: error,
+      });
     }
 
     throw new TRPCError({

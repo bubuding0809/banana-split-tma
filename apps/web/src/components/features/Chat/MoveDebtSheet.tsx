@@ -21,7 +21,6 @@ import {
   SectionHeader,
 } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { useSnackbar } from "@repo/ui/components/snackbar";
 import { cn } from "@repo/ui/lib/utils";
 import { prefersCalm, preloadBanana } from "@repo/wrapped/Banana";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
@@ -32,9 +31,13 @@ import {
   toDecimal,
 } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { inTime, isAlreadySaved, saveOptions } from "../Saving/saveInTime";
+import { useSaveId } from "../Saving/useSaveId";
+import { useSayFailed } from "../Saving/useSayFailed";
 import { balanceTone } from "./BalanceAmount";
 import type { MoveParams } from "./deriveMoveParams";
 import MovePicture, { GroupAvatar, type MoveGroup } from "./MovePicture";
+import { useInvalidateTransfers } from "./useDeleteTransfer";
 
 /** Banana takes the amount first, */
 const LIFTS_MS = 380;
@@ -124,14 +127,15 @@ export function MoveDebtSheet({
   onOpenChange,
   onMoved,
 }: MoveDebtSheetProps) {
-  const { show } = useSnackbar();
+  const sayFailed = useSayFailed();
   const move = useLastValue(currentMove);
-  const utils = trpc.useUtils();
+  const invalidate = useInvalidateTransfers();
   const [picked, setPicked] = useState<number>();
   // Kept from here on: where it goes.
   const [running, setRunning] = useState<Target>();
   const [walking, setWalking] = useState(false);
   const [arrived, setArrived] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const targetsQuery = trpc.expenseShare.getEligibleTransferTargets.useQuery(
     {
@@ -156,15 +160,10 @@ export function MoveDebtSheet({
     // Nothing to choose.
     (targets.length === 1 ? targets[0] : undefined);
 
-  const createTransfer = trpc.debtTransfer.createTransfer.useMutation({
-    onError: (error) => {
-      setRunning(undefined);
-      setArrived(false);
-      hapticFeedback.notificationOccurred.ifAvailable("error");
-      show({ title: error.message || "Failed to move debt" });
-    },
-  });
-  const landed = !!running && arrived && createTransfer.isSuccess;
+  const createTransfer =
+    trpc.debtTransfer.createTransfer.useMutation(saveOptions);
+  const saveId = useSaveId();
+  const landed = !!running && arrived && saved;
 
   useEffect(() => {
     if (open) preloadBanana("dancing");
@@ -189,12 +188,7 @@ export function MoveDebtSheet({
     if (running) {
       if (!landed) return;
       // Only now: the drawer closes when its debt is no longer there.
-      void utils.debtTransfer.getAllByChat.invalidate();
-      void utils.currency.getCurrenciesWithBalance.invalidate();
-      void utils.chat.getBulkChatDebts.invalidate();
-      void utils.expenseShare.getEligibleTransferTargets.invalidate();
-      void utils.expenseShare.getMyBalancesAcrossChats.invalidate();
-      void utils.expenseShare.getMyCounterpartyBalances.invalidate();
+      invalidate();
       onMoved(running);
     }
     onOpenChange(false);
@@ -209,18 +203,42 @@ export function MoveDebtSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landed, open]);
 
-  const handleMove = () => {
+  const handleMove = async () => {
     if (!move || !target || running) return;
     hapticFeedback.impactOccurred.ifAvailable("medium");
     setRunning(target);
-    createTransfer.mutate({
-      sourceChatId: move.sourceChatId,
-      targetChatId: target.chatId,
-      debtorId: move.debtorId,
-      creditorId: move.creditorId,
-      amount: move.amount,
-      currency: move.currency,
-    });
+    const { sourceChatId, debtorId, creditorId, amount, currency } = move;
+    try {
+      await inTime(
+        createTransfer.mutateAsync({
+          id: saveId.idFor(
+            sourceChatId,
+            target.chatId,
+            debtorId,
+            creditorId,
+            amount,
+            currency
+          ),
+          sourceChatId,
+          targetChatId: target.chatId,
+          debtorId,
+          creditorId,
+          amount,
+          currency,
+        })
+      );
+    } catch (error) {
+      if (!isAlreadySaved(error)) {
+        setRunning(undefined);
+        setArrived(false);
+        sayFailed("Could not move the debt", error);
+        // It may have moved after all, when only the answer got lost.
+        invalidate();
+        return;
+      }
+    }
+    saveId.done();
+    setSaved(true);
   };
 
   if (!move) return null;
@@ -280,7 +298,7 @@ export function MoveDebtSheet({
         setRunning(undefined);
         setArrived(false);
         setPicked(undefined);
-        createTransfer.reset();
+        setSaved(false);
       }}
       title="Move debt"
     >
@@ -373,7 +391,7 @@ export function MoveDebtSheet({
           disabled={!target}
           loading={!!running && !landed}
           className={cn(landed && "invisible")}
-          onClick={handleMove}
+          onClick={() => void handleMove()}
         >
           Move
         </Button>

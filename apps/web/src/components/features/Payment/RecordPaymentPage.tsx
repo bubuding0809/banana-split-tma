@@ -2,7 +2,7 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useStore } from "@tanstack/react-form";
 import { Calendar } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconTile } from "@repo/ui/components/icon-tile";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
@@ -20,7 +20,6 @@ import { useBananaRemark } from "@/hooks/useBananaRemark";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
-import { setRowMoment } from "../Moments/rowMoment";
 import {
   isValidAmount,
   isValidDescription,
@@ -32,6 +31,7 @@ import {
   toParties,
 } from "./recordPayment";
 import { PAYMENT_DESCRIPTION_MAX, paymentFormOpts } from "./RecordPaymentForm";
+import { paymentDraftKey, useSavePayment } from "./useSavePayment";
 
 const routeApi = getRouteApi("/_tma/chat/$chatId_/record-payment");
 const STEPS = ["Amount", "Who"];
@@ -58,19 +58,18 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
   const navigate = routeApi.useNavigate();
   const globalNavigate = useNavigate();
   const search = routeApi.useSearch();
-  const { prevTab, currentFormStep: step } = search;
+  const { prevTab, currentFormStep: step, retry } = search;
   const { show } = useSnackbar();
   // How often the user tried to go on from the first step.
   const [tries, setTries] = useState(0);
   const [whoTries, setWhoTries] = useState(0);
   const { remark, say, hush } = useBananaRemark<"currency">();
 
-  const utils = trpc.useUtils();
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   const { data: members } = trpc.chat.getMembers.useQuery({ chatId });
-  const createSettlement = trpc.settlement.createSettlement.useMutation();
+  const { create } = useSavePayment(chatId);
 
-  const draftKey = `record-payment:${chatId}`;
+  const draftKey = paymentDraftKey(chatId, retry);
   const [initialValues] = useState(() =>
     resolveInitialValues({
       prefill: search,
@@ -89,10 +88,13 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
       search: { selectedTab },
     });
 
+  // A second tap while the page goes away must not save it twice.
+  const left = useRef(false);
   const form = useAppForm({
     ...paymentFormOpts,
     defaultValues: initialValues,
     onSubmit: async ({ value }) => {
+      if (left.current) return;
       const counterparty = members?.find(
         ({ id }) => String(id) === value.counterpartyId
       );
@@ -104,8 +106,9 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
         });
         return;
       }
-      try {
-        const { id } = await createSettlement.mutateAsync({
+      left.current = true;
+      void create(
+        {
           chatId,
           ...toParties(value.direction, userId, Number(counterparty.id)),
           amount: Number(value.amount),
@@ -120,24 +123,11 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
             { firstName: tUserData.firstName },
             counterparty
           ),
-        });
-        setRowMoment({ id, kind: "new" });
-      } catch (error) {
-        console.error("Failed to record payment", error);
-        hapticFeedback.notificationOccurred.ifAvailable("error");
-        show({
-          title: "Could not record the payment",
-          description:
-            error instanceof Error ? error.message : "Please try again.",
-        });
-        return;
-      }
+        },
+        value,
+        retry
+      );
       finishDraft();
-      utils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId });
-      utils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId });
-      utils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId });
-      utils.settlement.invalidate();
-      hapticFeedback.notificationOccurred.ifAvailable("success");
       leaveTo("transaction");
     },
   });

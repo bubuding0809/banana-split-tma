@@ -6,13 +6,10 @@ import { saveFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import { useInvalidateChatBalances } from "../Chat/TransactionDetailsParts";
 import { setRowMoment, tossRow } from "../Moments/rowMoment";
+import { withRow } from "../Saving/pendingChanges";
 import { inTime, isAlreadySaved, saveOptions } from "../Saving/saveInTime";
 import { useSayFailed } from "../Saving/useSayFailed";
-import {
-  confirmPendingExpense,
-  setPendingExpense,
-  withExpense,
-} from "./pendingExpenses";
+import { confirmPendingExpense, setPendingExpense } from "./pendingExpenses";
 import { splitShares } from "./splitShares";
 import type { toExpenseInput } from "./toExpenseInput";
 
@@ -78,8 +75,7 @@ export const useSaveExpense = (chatId: number) => {
     await getAllExpensesByChat.cancel({ chatId });
     getAllExpensesByChat.setData(
       { chatId },
-      (all: ExpenseTransaction[] | undefined) =>
-        all && withExpense(all, id, row)
+      (all: ExpenseTransaction[] | undefined) => all && withRow(all, id, row)
     );
     if (row) confirmPendingExpense(id);
     else setPendingExpense(id, undefined);

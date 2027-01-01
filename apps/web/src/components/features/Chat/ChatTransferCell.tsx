@@ -5,6 +5,8 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { useMemberName } from "@/hooks/useMemberName";
 import type { TransferTransaction } from "@/types/transaction.types";
 import { formatCurrencyWithCode } from "@/utils/financial";
+import { useSaveState } from "../Saving/pendingChanges";
+import SaveBadge from "../Saving/SaveBadge";
 import TransactionRow, { type TransactionRowState } from "./TransactionRow";
 
 interface ChatTransferCellProps extends TransactionRowState {
@@ -22,21 +24,26 @@ const ChatTransferCell = ({
   const debtor = useMemberName(chatId, debtorId);
   const creditor = useMemberName(chatId, creditorId);
   const loading = debtor.loading || creditor.loading;
+  const saveState = useSaveState(transfer.id);
 
   return (
     <TransactionRow
       {...row}
+      saveState={saveState}
       transaction={transfer}
       loading={loading}
       media={
-        <IconTile
-          color="blue"
-          size="lg"
-          shape="round"
-          className="[&>svg]:size-[22px]"
-        >
-          <Forward />
-        </IconTile>
+        <span className="relative">
+          <IconTile
+            color="blue"
+            size="lg"
+            shape="round"
+            className="[&>svg]:size-[22px]"
+          >
+            <Forward />
+          </IconTile>
+          <SaveBadge state={saveState} />
+        </span>
       }
       title={
         loading ? (

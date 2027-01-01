@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { closingBehavior } from "@telegram-apps/sdk-react";
 
 /** What the row of something says about its save. */
@@ -54,6 +54,18 @@ export const useSaveState = (id: string) =>
 export const useIsSaving = (id: string) =>
   useSyncExternalStore(subscribe, () => unconfirmed.has(id));
 
+/** The list with one row added, replaced, or taken out. */
+export const withRow = <Row extends { id: string }>(
+  rows: Row[],
+  id: string,
+  row: Row | null
+) => {
+  if (!row) return rows.filter((other) => other.id !== id);
+  return rows.some((other) => other.id === id)
+    ? rows.map((other) => (other.id === id ? row : other))
+    : [row, ...rows];
+};
+
 interface PendingChange<Row> {
   chatId: number;
   row: Row;
@@ -65,7 +77,7 @@ interface PendingChange<Row> {
  * when its page opens, and an answer from before the save would take the
  * change away. IDs are unique across kinds.
  */
-export const createPendingChanges = <Row>() => {
+export const createPendingChanges = <Row extends { id: string }>() => {
   let pending: ReadonlyMap<string, PendingChange<Row>> = new Map();
 
   const set = (id: string, change: PendingChange<Row> | undefined) => {
@@ -99,5 +111,16 @@ export const createPendingChanges = <Row>() => {
 
   const usePending = () => useSyncExternalStore(subscribe, () => pending);
 
-  return { set, confirm, usePending };
+  /** The saved list of a chat, with the changes over it. */
+  const useWithPending = (chatId: number, rows: Row[] | undefined) => {
+    const changes = usePending();
+    return useMemo(() => {
+      let all = rows;
+      for (const [id, change] of changes)
+        if (all && change.chatId === chatId) all = withRow(all, id, change.row);
+      return all;
+    }, [rows, changes, chatId]);
+  };
+
+  return { set, confirm, usePending, useWithPending };
 };

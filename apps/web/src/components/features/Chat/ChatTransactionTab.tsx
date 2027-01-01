@@ -37,7 +37,9 @@ import type {
 import { trpc } from "@/utils/trpc";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import { setRowMoment, useRowMoment } from "../Moments/rowMoment";
+import { useChatPayments } from "../Payment/pendingPayments";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
+import { useChatTransfers } from "./pendingTransfers";
 import SettlementDetailsModal from "./SettlementDetailsModal";
 import TransactionFiltersBar, {
   type FiltersView,
@@ -125,10 +127,9 @@ const ChatTransactionTab = ({
 
   // * Queries =====================================================================================
   const { expenses, isLoading: isExpensesLoading } = useChatExpenses(chatId);
-  const { data: settlements, isLoading: isSettlementsLoading } =
-    trpc.settlement.getAllSettlementsByChat.useQuery({ chatId });
-  const { data: transfers, isLoading: isTransfersLoading } =
-    trpc.debtTransfer.getAllByChat.useQuery({ chatId });
+  const { payments: settlements, isLoading: isSettlementsLoading } =
+    useChatPayments(chatId);
+  const { transfers, isLoading: isTransfersLoading } = useChatTransfers(chatId);
   const { data: categoriesData } = trpc.category.listByChat.useQuery({
     chatId,
   });
