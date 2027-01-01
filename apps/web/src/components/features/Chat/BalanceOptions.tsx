@@ -1,5 +1,5 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import { ArrowLeftRight, Check, WandSparkles } from "lucide-react";
+import { ArrowLeftRight, WandSparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Cell,
@@ -10,7 +10,7 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { DrawerBody } from "@repo/ui/components/drawer";
+import { ChipButton } from "@repo/ui/components/chip-group";
 import { IconTile } from "@repo/ui/components/icon-tile";
 import {
   Section,
@@ -20,8 +20,6 @@ import {
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Switch } from "@repo/ui/components/switch";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
-import TelegramDrawer from "@/components/telegram/TelegramDrawer";
-import { cn } from "@/utils/cn";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import ConvertCurrenciesDrawer, {
@@ -38,25 +36,25 @@ interface BalanceOptionsProps extends ConversionHandlers {
   chatId: number;
   isSimplified: boolean;
   /**
-   * `button` opens them, and is there only when one would change something, or
-   * when debts are simplified. `settings` always has them.
+   * `chips` go in `BalanceChips`, and only offer what changes them now.
+   * `settings` always has both.
    */
-  variant?: "button" | "settings";
+  variant?: "chips" | "settings";
 }
 
 /** Ways to make the group's balances simpler. Both change them for everyone. */
 const BalanceOptions = ({
   chatId,
   isSimplified,
-  variant = "button",
+  variant = "chips",
   ...handlers
 }: BalanceOptionsProps) => {
   // * Hooks =======================================================================================
   const userId = useSignal(initData.user)?.id ?? 0;
   const { show } = useSnackbar();
-  const [open, setOpen] = useState<
-    "options" | "simplify" | "undo" | "convert" | null
-  >(null);
+  const [open, setOpen] = useState<"simplify" | "undo" | "convert" | null>(
+    null
+  );
   const closes = (isOpen: boolean) => !isOpen && setOpen(null);
 
   // * Queries =====================================================================================
@@ -112,7 +110,11 @@ const BalanceOptions = ({
   const { payments, foreign, amounts } = results;
   const fewer = payments ? payments.all - payments.simplified : 0;
   const offersConvert = foreign.length > 0;
-  const canTidy = offersConvert || (!isSimplified && fewer > 0);
+  const opens = (drawer: NonNullable<typeof open>) => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    setOpen(drawer);
+  };
+  const offersSimplify = isSimplified || fewer > 0;
 
   const options = (
     <SectionContent>
@@ -144,10 +146,7 @@ const BalanceOptions = ({
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={() => {
-                hapticFeedback.impactOccurred.ifAvailable("light");
-                setOpen("convert");
-              }}
+              onClick={() => opens("convert")}
             />
           }
         >
@@ -184,42 +183,33 @@ const BalanceOptions = ({
           {options}
         </Section>
       ) : (
-        <>
-          {results.isReady && (canTidy || isSimplified) && (
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => {
-                hapticFeedback.impactOccurred.ifAvailable("light");
-                setOpen("options");
-              }}
-              className={cn(
-                "text-footnote starting:opacity-0 relative flex h-7 items-center gap-1.5 rounded-full font-medium transition-[opacity,scale] duration-200 before:absolute before:-inset-2 active:scale-[0.97] motion-reduce:transition-none",
-                canTidy ? "bg-muted px-2.5" : "text-muted-foreground"
-              )}
-            >
-              {canTidy ? (
-                <WandSparkles className="text-primary size-3.5" />
-              ) : (
-                <Check className="text-primary size-3.5" strokeWidth={3} />
-              )}
-              {canTidy ? "Tidy up" : "Simplified"}
-            </button>
-          )}
-          <TelegramDrawer
-            open={open === "options"}
-            onOpenChange={closes}
-            title="Tidy up"
-          >
-            <DrawerBody>
-              <Section className="mb-4">{options}</Section>
-              <p className="text-callout text-muted-foreground mx-8 mb-1 text-balance text-center">
-                {offersConvert ? "Both change" : "This changes"} the balances
-                for everyone in this group.
-              </p>
-            </DrawerBody>
-          </TelegramDrawer>
-        </>
+        results.isReady && (
+          <>
+            {offersSimplify && (
+              <ChipButton
+                // It changes for the whole group, so both ways ask first.
+                aria-haspopup="dialog"
+                aria-pressed={isSimplified}
+                data-pressed={isSimplified || undefined}
+                onClick={() => opens(isSimplified ? "undo" : "simplify")}
+              >
+                <WandSparkles aria-hidden />
+                {fewer > 0
+                  ? `Simplify: ${fewer} fewer ${fewer === 1 ? "payment" : "payments"}`
+                  : "Simplified"}
+              </ChipButton>
+            )}
+            {offersConvert && (
+              <ChipButton
+                aria-haspopup="dialog"
+                onClick={() => opens("convert")}
+              >
+                <ArrowLeftRight aria-hidden />
+                All in {baseCurrency}
+              </ChipButton>
+            )}
+          </>
+        )
       )}
 
       <SimplifyDebtsDrawer

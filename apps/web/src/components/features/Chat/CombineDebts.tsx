@@ -12,6 +12,7 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
+import { ChipButton } from "@repo/ui/components/chip-group";
 import { DrawerBody, DrawerFooter } from "@repo/ui/components/drawer";
 import {
   Section,
@@ -277,6 +278,8 @@ const PartPicture = ({
 interface CombineDebtsProps {
   /** Only what is between you and this person. */
   counterpartyUserId?: number;
+  /** For in `BalanceChips`, instead of a row of its own. */
+  asChip?: boolean;
   /** Gets the new balances. */
   onCombined: () => unknown;
 }
@@ -287,6 +290,7 @@ interface CombineDebtsProps {
  */
 const CombineDebts = ({
   counterpartyUserId,
+  asChip = false,
   onCombined,
 }: CombineDebtsProps) => {
   const { show } = useSnackbar();
@@ -328,6 +332,12 @@ const CombineDebts = ({
   };
 
   const offered = query.data?.moves.length ? query.data : undefined;
+  const start = (of: Plan) => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    preloadBanana("loving-it");
+    setPlan(of);
+    setOpen(true);
+  };
   const titleOf = (of: Plan) => {
     const [from, to] = [count(of, "before"), count(of, "after")];
     return to === 0
@@ -344,22 +354,18 @@ const CombineDebts = ({
 
   return (
     <>
-      {offered && (
+      {offered && asChip && (
+        <ChipButton aria-haspopup="dialog" onClick={() => start(offered)}>
+          <Merge aria-hidden className="rotate-180" />
+          {titleOf(offered)}
+        </ChipButton>
+      )}
+      {offered && !asChip && (
         <Section>
           <SectionContent>
             <Cell
               tone="primary"
-              render={
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticFeedback.impactOccurred.ifAvailable("light");
-                    preloadBanana("loving-it");
-                    setPlan(offered);
-                    setOpen(true);
-                  }}
-                />
-              }
+              render={<button type="button" onClick={() => start(offered)} />}
             >
               <CellMedia>
                 <Merge aria-hidden className="size-6 rotate-180" />
@@ -372,7 +378,7 @@ const CombineDebts = ({
           </SectionContent>
         </Section>
       )}
-      {counterpartyUserId === undefined && <UndoCombine />}
+      {counterpartyUserId === undefined && <UndoCombine asChip={asChip} />}
       {plan && (
         <TelegramDrawer
           open={open}

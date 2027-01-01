@@ -8,6 +8,7 @@ import { useSettledRows } from "../Moments/useSettledRows";
 import BalanceAmount from "./BalanceAmount";
 import type { CurrencyMap } from "./ChatBalanceCell";
 import { BalanceRow, BalanceSection } from "./ChatPageParts";
+import BalanceChips from "./BalanceChips";
 import CombineDebts from "./CombineDebts";
 import { CounterpartyBalanceSheet } from "./CounterpartyBalanceSheet";
 
@@ -128,7 +129,9 @@ export default function UserBalancesTab({
         </Section>
       ) : (
         <>
-          <CombineDebts onCombined={refresh} />
+          <BalanceChips>
+            <CombineDebts asChip onCombined={refresh} />
+          </BalanceChips>
           <BalanceSection
             title="🚨 Debts"
             empty="🔥 You are all settled"

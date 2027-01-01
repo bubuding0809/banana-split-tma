@@ -7,6 +7,7 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
+import { ChipButton } from "@repo/ui/components/chip-group";
 import { Section, SectionContent } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Spinner } from "@repo/ui/components/spinner";
@@ -49,10 +50,12 @@ interface UndoCombineProps {
   /** Left out for the last one, which shows for a day while it can be undone. */
   batchId?: string;
   onUndone?: () => void;
+  /** For in `BalanceChips`, instead of a row of its own. */
+  asChip?: boolean;
 }
 
 /** A row to undo combined debts later. Only who combined them gets it. */
-const UndoCombine = ({ batchId, onUndone }: UndoCombineProps) => {
+const UndoCombine = ({ batchId, onUndone, asChip }: UndoCombineProps) => {
   const refresh = useRefreshCombined();
   const { data } = trpc.debtTransfer.getCombined.useQuery({ batchId });
   const { show } = useSnackbar();
@@ -63,6 +66,17 @@ const UndoCombine = ({ batchId, onUndone }: UndoCombineProps) => {
   });
 
   if (!data || (!batchId && !data.canUndo)) return null;
+  const start = () => {
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    undo.mutate({ batchId: data.batchId });
+  };
+  if (asChip)
+    return (
+      <ChipButton disabled={undo.isPending} onClick={start}>
+        {undo.isPending ? <Spinner /> : <Undo2 aria-hidden />}
+        Undo combining
+      </ChipButton>
+    );
   return (
     <Section>
       <SectionContent>
@@ -71,10 +85,7 @@ const UndoCombine = ({ batchId, onUndone }: UndoCombineProps) => {
             <button
               type="button"
               disabled={!data.canUndo || undo.isPending}
-              onClick={() => {
-                hapticFeedback.impactOccurred.ifAvailable("light");
-                undo.mutate({ batchId: data.batchId });
-              }}
+              onClick={start}
             />
           }
         >

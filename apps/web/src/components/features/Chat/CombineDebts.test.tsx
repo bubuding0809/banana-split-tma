@@ -117,6 +117,14 @@ describe("CombineDebts", () => {
     expect(render(view()).container.innerHTML).toBe("");
   });
 
+  it("is a chip that opens the same drawer", () => {
+    render(<CombineDebts asChip onCombined={onCombined} />);
+    const chip = screen.getByRole("button", { name: "Combine 2 debts into 1" });
+    expect(chip.dataset.slot).toBe("chip-button");
+    fireEvent.click(chip);
+    expect(screen.getByRole("dialog").textContent).toContain("You and Alex");
+  });
+
   it("says what goes together, then does exactly that", () => {
     const { rerender } = render(view());
     fireEvent.click(screen.getByText("Combine 2 debts into 1"));

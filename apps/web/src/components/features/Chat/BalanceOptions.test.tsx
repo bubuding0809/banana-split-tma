@@ -162,7 +162,7 @@ describe("BalanceOptions", () => {
     expect(screen.queryByRole("button", { name: /^Convert/ })).toBeNull();
   });
 
-  describe("beside the heading", () => {
+  describe("as chips", () => {
     const debt = (
       debtorId: number,
       creditorId: number,
@@ -180,21 +180,16 @@ describe("BalanceOptions", () => {
     };
     const ME = 1;
 
-    const tidyUp = () =>
-      fireEvent.click(screen.getByRole("button", { name: "Tidy up" }));
+    const simplify = () => screen.getByRole("button", { name: /^Simplif/ });
 
     it("says what each one gives, and counts a person once", async () => {
       given([debt(ME, 2, 30), debt(ME, 2, 2850, "JPY"), debt(2, 3, 30)], 1);
       show();
-      tidyUp();
-      expect(await screen.findByText("1 payment instead of 2")).toBeDefined();
+      expect(simplify().textContent).toBe("Simplify: 1 fewer payment");
+      expect(simplify().getAttribute("aria-pressed")).toBe("false");
+      fireEvent.click(screen.getByRole("button", { name: "All in SGD" }));
       expect(
-        screen.getByRole("button", {
-          name: /Convert all to SGD.*2,850 becomes SGD.28\.50/,
-        })
-      ).toBeDefined();
-      expect(
-        screen.getByText(/Both change .* for everyone in this group/)
+        await screen.findByRole("button", { name: "Convert JPY to SGD" })
       ).toBeDefined();
     });
 
@@ -204,21 +199,12 @@ describe("BalanceOptions", () => {
       expect(container.textContent).toBe("");
     });
 
-    it("names the currency when your amounts go both ways", async () => {
-      given([debt(ME, 2, 500, "JPY"), debt(3, ME, 900, "JPY")], 2);
-      show();
-      tidyUp();
-      expect(await screen.findByText("No more JPY")).toBeDefined();
-    });
-
-    it("says that debts are simplified, and asks before it undoes it", async () => {
+    it("is on while simplified, and asks before it undoes it", async () => {
       given([debt(ME, 2, 30)], 1);
       show({ isSimplified: true });
-      expect(screen.queryByRole("button", { name: "Tidy up" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Simplified" }));
-      fireEvent.click(
-        await screen.findByRole("switch", { name: "Simplify debts" })
-      );
+      expect(simplify().textContent).toBe("Simplified");
+      expect(simplify().getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(simplify());
       expect(
         await screen.findByText(/Disable debt simplification/)
       ).toBeDefined();
@@ -228,10 +214,7 @@ describe("BalanceOptions", () => {
       const mutation = trpcMock.onMutation("chat.updateChat");
       given([debt(ME, 2, 30), debt(2, 3, 30)], 1);
       show();
-      tidyUp();
-      fireEvent.click(
-        await screen.findByRole("switch", { name: "Simplify debts" })
-      );
+      fireEvent.click(simplify());
       expect(await screen.findByText(/2 payments become 1/)).toBeDefined();
       expect(mutation).not.toHaveBeenCalled();
       fireEvent.click(
@@ -241,6 +224,18 @@ describe("BalanceOptions", () => {
         chatId: -100,
         debtSimplificationEnabled: true,
       });
+    });
+
+    it("says in the settings what converting does to your amounts", () => {
+      given([debt(ME, 2, 2850, "JPY")], 1);
+      show({ variant: "settings" });
+      expect(screen.getByText(/2,850 becomes SGD.28\.50/)).toBeDefined();
+    });
+
+    it("names the currency when your amounts go both ways", () => {
+      given([debt(ME, 2, 500, "JPY"), debt(3, ME, 900, "JPY")], 2);
+      show({ variant: "settings" });
+      expect(screen.getByText("No more JPY")).toBeDefined();
     });
   });
 });
