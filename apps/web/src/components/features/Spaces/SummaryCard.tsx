@@ -8,6 +8,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
+import { useIsCard } from "./SpacesTop";
 
 export interface BalanceTotals {
   owe: number;
@@ -64,18 +65,30 @@ const SummaryCard = ({
   faces,
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
+  const isCard = useIsCard();
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
-    <Section className="mb-4">
-      <div className="tabular-nums" aria-busy={!totals && !hasError}>
+    <Section className={isCard ? "mb-3" : "mb-4"}>
+      <div
+        className={cn(
+          "tabular-nums",
+          isCard && "bg-card rounded-card px-4 pb-3.5 pt-3"
+        )}
+        aria-busy={!totals && !hasError}
+      >
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <h1 className="text-callout text-muted-foreground truncate">
+          <h1 className="text-heading line-clamp-2 min-w-0 font-bold">
             {title}
           </h1>
-          <span className="ml-auto flex flex-none gap-2">
-            <SnapshotsLink chatId={chatId} />
+          <span
+            className={cn(
+              "ml-auto flex flex-none gap-2",
+              isCard && "*:bg-background"
+            )}
+          >
+            <SnapshotsLink chatId={chatId} isSmall={!!faces} />
             <button
               type="button"
               aria-label={settingsLabel}

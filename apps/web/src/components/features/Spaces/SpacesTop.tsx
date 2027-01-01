@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
@@ -32,6 +33,15 @@ export const TABS_AREA = {
 
 /** Over this many pixels the strip fades out before the All button. */
 const FADE = 44;
+
+/** Two ways to tell which group this is, to compare in the demo. */
+const readIsCard = () =>
+  (window as { bananaTop?: string }).bananaTop === "card";
+const onTopChange = (listener: () => void) => {
+  addEventListener("banana-top", listener);
+  return () => removeEventListener("banana-top", listener);
+};
+export const useIsCard = () => useSyncExternalStore(onTopChange, readIsCard);
 
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
@@ -98,10 +108,12 @@ interface SpacesTopProps {
 const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const user = useSignal(initData.user);
   const isMobile = useIsMobile();
+  const isCard = useIsCard();
   const { data, isPending } = useMyGroups();
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
+  const pointerRef = useRef<HTMLSpanElement>(null);
   const { ref: sentinelRef, inView } = useInView({
     initialInView: true,
     // Telegram's buttons cover this much of the page.
@@ -134,13 +146,21 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     });
 
   // * Keeping the current one in view =============================================================
-  const fadeEnd = () => {
+  const followStrip = () => {
     const strip = stripRef.current;
     if (!strip) return;
     // Gone at the end, so that the last picture shows in full.
     const rest = strip.scrollWidth - strip.clientWidth - strip.scrollLeft;
     const fade = Math.max(0, Math.min(FADE, rest));
     strip.style.setProperty("--fade", `${fade}px`);
+
+    // The card below points at the current one, while that can be seen.
+    const here = strip.querySelector<HTMLElement>("[data-here]");
+    const pointer = pointerRef.current;
+    if (!here || !pointer) return;
+    const middle = here.offsetLeft + here.offsetWidth / 2 - strip.scrollLeft;
+    pointer.style.left = `${middle - pointer.offsetWidth / 2}px`;
+    pointer.hidden = middle < 24 || middle > strip.clientWidth - FADE / 2;
   };
   const order = spaces.map((space) => space.chatId).join();
   useLayoutEffect(() => {
@@ -153,12 +173,12 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         left: here.offsetLeft + here.offsetWidth / 2 - strip.clientWidth / 2,
         behavior: "smooth",
       });
-    fadeEnd();
+    followStrip();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatId, order, wrapped?.isNew]);
+  }, [chatId, order, wrapped?.isNew, isCard]);
   useEffect(() => {
-    addEventListener("resize", fadeEnd);
-    return () => removeEventListener("resize", fadeEnd);
+    addEventListener("resize", followStrip);
+    return () => removeEventListener("resize", followStrip);
   });
 
   const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;
@@ -217,9 +237,9 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           aria-label="You and your groups"
           onScroll={() => {
             stripLeft = stripRef.current?.scrollLeft ?? 0;
-            fadeEnd();
+            followStrip();
           }}
-          className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 pt-1.5 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
+          className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
         >
           {spaces.flatMap((space, index) => {
             const isHere = space.chatId === chatId;
@@ -232,7 +252,13 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                 space={space}
                 currency={currency}
                 isHere={isHere}
-                className="flex w-[74px] flex-none flex-col items-center gap-1.5"
+                className={cn(
+                  "relative flex w-[74px] flex-none flex-col items-center gap-1.5 pb-1 pt-1.5",
+                  // A speech bubble that points at the name and total below.
+                  isHere &&
+                    !isCard &&
+                    "bg-card after:bg-card rounded-[20px] after:absolute after:-bottom-[5px] after:left-1/2 after:size-3.5 after:-translate-x-1/2 after:rotate-45 after:rounded-[3px]"
+                )}
               >
                 <span
                   className={cn(
@@ -260,7 +286,10 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                   </span>
                   {badge && (
                     <span
-                      className="ring-background absolute bottom-[-5px] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 text-[13px] font-bold tabular-nums leading-[17px] text-white ring-2"
+                      className={cn(
+                        isHere && !isCard ? "ring-card" : "ring-background",
+                        "absolute bottom-[-5px] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 text-[13px] font-bold tabular-nums leading-[17px] text-white ring-2"
+                      )}
                       // White on the plain green is hard to read.
                       style={{
                         background: `color-mix(in oklab, ${color}, black 14%)`,
@@ -272,7 +301,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                 </span>
                 <span
                   className={cn(
-                    "text-caption max-w-full truncate px-0.5",
+                    "text-caption relative z-10 max-w-full truncate px-1",
                     isHere
                       ? "text-foreground font-semibold"
                       : "text-muted-foreground"
@@ -291,7 +320,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
               <span
                 key={index}
                 aria-hidden
-                className="flex w-[74px] flex-none flex-col items-center gap-3 pt-1"
+                className="flex w-[74px] flex-none flex-col items-center gap-3 pt-2.5"
               >
                 <Skeleton className="size-[50px] rounded-full" />
                 <Skeleton className="h-3 w-12" />
@@ -316,6 +345,13 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
             </span>
             <span className="text-caption text-muted-foreground">All</span>
           </button>
+        )}
+        {isCard && (
+          <span
+            ref={pointerRef}
+            aria-hidden
+            className="bg-card absolute -bottom-[9px] size-4 rotate-45 rounded-[3px]"
+          />
         )}
       </div>
 

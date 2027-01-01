@@ -238,7 +238,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
         faces={
           members.length > 0 && (
             <>
-              <AvatarGroup className="[--avatar-ring:var(--muted)] [&>*+*]:-ml-1">
+              <AvatarGroup className="[--avatar-ring:var(--card)] [&>*+*]:-ml-1">
                 {members.slice(0, 3).map(({ id }) => (
                   <MemberAvatar
                     key={String(id)}
