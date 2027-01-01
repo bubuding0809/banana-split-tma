@@ -1,5 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getPointerTarget, onPointerTarget } from "./cardPointer";
+import SpacePicture from "./SpacePicture";
+
+interface Picture {
+  name: string;
+  photoUrl?: string;
+}
 
 const wantsCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -10,6 +16,7 @@ const HALF = 20;
 // What the last card showed. Each page has its own, but it looks like one.
 let lastX: number | null = null;
 let lastNet: number | null = null;
+let lastPicture: Picture | null = null;
 
 const cardPath = (
   width: number,
@@ -34,9 +41,17 @@ const cardPath = (
   ].join("");
 };
 
-/** The card's shape, with a pointer that glides to the picture above. */
-const CardShape = () => {
+/**
+ * The card's shape, with a pointer that glides to the picture above, and a soft
+ * light in that picture's colours behind it.
+ */
+const CardShape = ({ name, photoUrl }: Picture) => {
   const ref = useRef<HTMLDivElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
+  const [before] = useState(lastPicture);
+  useEffect(() => {
+    lastPicture = { name, photoUrl };
+  }, [name, photoUrl]);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -50,14 +65,14 @@ const CardShape = () => {
       const { left, width, height } = element.getBoundingClientRect();
       const { x, seen } = getPointerTarget();
       lastX = x + away;
-      const path = cardPath(
-        width,
-        height - TIP,
-        radius,
-        Math.min(Math.max(lastX - left, radius + 12), width - radius - 12),
-        TIP * seen
+      const at = Math.min(
+        Math.max(lastX - left, radius + 12),
+        width - radius - 12
       );
+      const path = cardPath(width, height - TIP, radius, at, TIP * seen);
       element.style.clipPath = `path("${path}")`;
+      if (glowRef.current)
+        glowRef.current.style.transform = `translateX(${at - width / 2}px)`;
     };
     if (lastX !== null && !wantsCalm()) away = lastX - getPointerTarget().x;
     let time = performance.now();
@@ -84,11 +99,33 @@ const CardShape = () => {
   }, []);
 
   return (
-    <div
-      ref={ref}
-      aria-hidden
-      className="bg-card rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0"
-    />
+    <>
+      <div
+        aria-hidden
+        className="-inset-x-(--page-x) pointer-events-none absolute -top-24 bottom-2 -z-10 overflow-hidden [mask-image:radial-gradient(closest-side,black_35%,transparent)]"
+      >
+        <div ref={glowRef} className="absolute inset-0 opacity-35">
+          {[before, { name, photoUrl }].map(
+            (picture, index) =>
+              picture && (
+                <span
+                  key={index}
+                  className="starting:opacity-0 absolute inset-0 grid scale-x-[5] scale-y-[3.4] place-items-center transition-opacity duration-500"
+                >
+                  <span className="block blur-[8px] saturate-150">
+                    <SpacePicture {...picture} size={64} />
+                  </span>
+                </span>
+              )
+          )}
+        </div>
+      </div>
+      <div
+        ref={ref}
+        aria-hidden
+        className="bg-card rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0"
+      />
+    </>
   );
 };
 

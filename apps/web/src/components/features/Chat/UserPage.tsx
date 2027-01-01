@@ -191,7 +191,8 @@ const UserPage = () => {
   return (
     <TelegramScreen
       keepScroll
-      className="no-scrollbar relative flex flex-col py-0"
+      // The light behind the card goes behind everything else here.
+      className="no-scrollbar relative isolate flex flex-col py-0"
     >
       {/* Scroll anchor — target for "scroll to top" on tab change */}
       <div ref={topRef} className="absolute top-0 scroll-mt-24" />
