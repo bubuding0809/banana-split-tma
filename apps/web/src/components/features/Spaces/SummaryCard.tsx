@@ -9,7 +9,7 @@ import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
-import CardShape, { useRollingNet } from "./CardShape";
+import CardShape, { isGlass, useLook, useRollingNet } from "./CardShape";
 
 export interface BalanceTotals {
   owe: number;
@@ -67,12 +67,13 @@ const SummaryCard = ({
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
   const user = useSignal(initData.user);
+  const isClear = isGlass(useLook());
   const shownNet = useRollingNet(totals?.net) ?? 0;
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
-    <Section className="relative mb-3">
+    <Section data-group-card className="relative mb-3">
       <CardShape
         name={chatId > 0 ? (user?.firstName ?? "You") : title}
         photoUrl={chatId > 0 ? user?.photoUrl : getChatPhotoUrl(chatId)}
@@ -85,7 +86,12 @@ const SummaryCard = ({
           <h1 className="text-heading line-clamp-2 min-w-0 font-bold">
             {title}
           </h1>
-          <span className="*:bg-background ml-auto flex flex-none gap-2">
+          <span
+            className={cn(
+              "ml-auto flex flex-none gap-2",
+              isClear ? "*:bg-card/60" : "*:bg-background"
+            )}
+          >
             <SnapshotsLink chatId={chatId} isSmall={!!faces} />
             <button
               type="button"
@@ -116,13 +122,23 @@ const SummaryCard = ({
                       net > 99999.99 || net < -99999.99
                         ? "text-[32px] leading-[52px]"
                         : "",
-                      balanceTone(shownNet)
+                      // Stronger on glass, where light shines through.
+                      isClear && shownNet < 0
+                        ? "text-[color-mix(in_oklab,var(--destructive),var(--foreground)_14%)]"
+                        : isClear && shownNet > 0
+                          ? "text-[color-mix(in_oklab,var(--success),var(--foreground)_22%)]"
+                          : balanceTone(shownNet)
                     )}
                     data-testid="balance-net"
                   >
                     {formatSigned(shownNet)}
                   </span>
-                  <span className="text-callout text-muted-foreground font-semibold">
+                  <span
+                    className={cn(
+                      "text-callout font-semibold",
+                      isClear ? "text-foreground/60" : "text-muted-foreground"
+                    )}
+                  >
                     {currency}
                   </span>
                 </>
@@ -138,7 +154,12 @@ const SummaryCard = ({
                 { value: owed, tone: "success" },
               ]}
             />
-            <div className="text-footnote text-muted-foreground min-h-lh mt-2 flex justify-between gap-3">
+            <div
+              className={cn(
+                "text-footnote min-h-lh mt-2 flex justify-between gap-3",
+                isClear ? "text-foreground/65" : "text-muted-foreground"
+              )}
+            >
               {totals && isSettled ? (
                 <span>🔥 All settled</span>
               ) : (

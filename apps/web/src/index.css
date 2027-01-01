@@ -41,6 +41,7 @@
 @theme {
   --animate-land:
     land 0.36s 0.2s backwards, land-glow 1s 0.2s ease-out backwards;
+  --animate-light-drift: light-drift 12s ease-in-out infinite;
   --animate-hop: hop 0.4s 0.34s;
   --animate-land-calm: land-glow 1.1s ease-out;
   --animate-make-room: make-room 0.22s 0.2s var(--ease-ios) backwards;
@@ -491,4 +492,18 @@
 aside.EmojiPickerReact {
   border: none;
   box-shadow: none;
+}
+
+/* The lights behind the card at the top, see Spaces/LightField.tsx */
+@keyframes light-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(22px, -16px, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-18px, 14px, 0) scale(0.94);
+  }
 }

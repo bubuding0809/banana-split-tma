@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { cn } from "@repo/ui/lib/utils";
 import SpacePicture from "./SpacePicture";
 import { getPointerTarget, onPointerTarget } from "./cardPointer";
 
@@ -13,7 +14,7 @@ const onLook = (listener: () => void) => {
   addEventListener("banana-top", listener);
   return () => removeEventListener("banana-top", listener);
 };
-const useLook = () =>
+export const useLook = () =>
   useSyncExternalStore(
     onLook,
     () => (window as { bananaTop?: string }).bananaTop ?? "plain"
@@ -82,7 +83,9 @@ const CardShape = (picture: Picture) => {
     let speed = 0;
     let frame = 0;
     const draw = () => {
-      const { left, width, height } = element.getBoundingClientRect();
+      const { left } = element.getBoundingClientRect();
+      // Not from the line above: that one grows when the card leans.
+      const { offsetWidth: width, offsetHeight: height } = element;
       const { x, seen } = getPointerTarget();
       lastX = x + away;
       const at = Math.min(
@@ -100,9 +103,16 @@ const CardShape = (picture: Picture) => {
         );
         target.style.clipPath = `path("${path}")`;
       };
-      draws(element, edgeRef.current ? 1.5 : 0);
+      draws(element, look === "edge" ? 1.5 : 0);
       if (edgeRef.current) {
         draws(edgeRef.current, 0);
+        // Of glass you would see the rest of it through the card.
+        if (isGlass(look)) {
+          const paths = [0, 1].map((edge) =>
+            cardPath(width, height - TIP, radius, at, TIP * seen, edge)
+          );
+          edgeRef.current.style.clipPath = `path(evenodd, "${paths.join("")}")`;
+        }
         edgeRef.current.style.setProperty("--at", `${at}px`);
       }
       if (glowRef.current)
@@ -174,11 +184,23 @@ const CardShape = (picture: Picture) => {
       <div
         ref={ref}
         aria-hidden
-        className="bg-card rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0"
+        className={cn(
+          "rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0",
+          isGlass(look) ? "bg-linear-to-b from-card/45 to-card/75" : "bg-card"
+        )}
       />
+      {isGlass(look) && (
+        <div
+          ref={edgeRef}
+          aria-hidden
+          className="bg-linear-to-b in-[.dark]:from-white/40 in-[.dark]:to-white/5 pointer-events-none absolute inset-x-0 -top-[13px] bottom-0 from-white to-white/40"
+        />
+      )}
     </>
   );
 };
+
+export const isGlass = (look: string) => look === "calm" || look === "crazy";
 
 /** Counts from the last card's total to this one. */
 export const useRollingNet = (net: number | undefined) => {

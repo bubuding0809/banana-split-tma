@@ -18,6 +18,8 @@ import { formatCurrencyWithCode } from "@/utils/financial";
 import WrappedStory, { useWrappedStory } from "../Wrapped/WrappedStory";
 import AllGroupsDrawer from "./AllGroupsDrawer";
 import { ringWidth, shortAmount } from "./amounts";
+import { isGlass, useLook } from "./CardShape";
+import LightField from "./LightField";
 import { setPointerTarget } from "./cardPointer";
 import SpacePicture from "./SpacePicture";
 import { isOpen, type MyGroup, useMyGroups } from "./useMyGroups";
@@ -109,6 +111,19 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     rootMargin: isMobile ? "-96px 0px 0px 0px" : "0px",
   });
 
+  const look = useLook();
+  const isLit = isGlass(look);
+  const { ref: topRef, inView: isAtTop } = useInView({
+    initialInView: true,
+    rootMargin: isMobile ? "-96px 0px 0px 0px" : "0px",
+  });
+  // The light goes up to the clock until the page scrolls below it.
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    if (isLit && isAtTop) dataset.lit = "";
+    return () => void delete dataset.lit;
+  }, [isLit, isAtTop]);
+
   // * Who is in it ================================================================================
   const groups = data?.groups ?? [];
   const currency = data?.baseCurrency ?? "SGD";
@@ -174,11 +189,22 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
   const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;
 
+  const here = spaces.find((space) => space.chatId === chatId);
+
   return (
     <>
+      {isLit && here && (
+        <LightField
+          name={here.fullName ?? here.name}
+          photoUrl={here.photoUrl}
+          feel={look === "crazy" ? "crazy" : "calm"}
+          isSeen={inView}
+          top={isMobile ? -96 : 0}
+        />
+      )}
       {isMobile && (
         // Covers the status bar.
-        <div className="bg-background text-callout fixed inset-x-0 top-0 z-20 h-24 pt-[58px] text-center font-semibold">
+        <div className="bg-background in-data-lit:bg-transparent text-callout fixed inset-x-0 top-0 z-20 h-24 pt-[58px] text-center font-semibold">
           {chatId === undefined ? "🙂 You" : "👥 Group"}
         </div>
       )}
@@ -223,6 +249,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         ref={sentinelRef}
         className={cn("relative flex items-start", isMobile ? "pt-1" : "pt-3")}
       >
+        <span ref={topRef} className="absolute top-0 h-1 w-px" />
         <nav
           ref={stripRef}
           aria-label="You and your groups"

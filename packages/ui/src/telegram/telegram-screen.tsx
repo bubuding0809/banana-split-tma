@@ -68,7 +68,7 @@ export const TelegramScreen = ({
       {isFullscreen && (
         <div
           aria-hidden
-          className="from-background pointer-events-none fixed inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-75% to-transparent"
+          className="from-background in-data-lit:opacity-0 pointer-events-none fixed inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-75% to-transparent"
         />
       )}
       {children}
