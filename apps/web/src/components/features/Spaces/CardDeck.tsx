@@ -113,7 +113,7 @@ const CardGlow = ({
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 -bottom-10 -top-20 -z-10 overflow-hidden mask-[linear-gradient(transparent,black_45%)]"
+      className="mask-[linear-gradient(transparent,black_45%)] pointer-events-none absolute inset-x-0 -bottom-10 -top-20 -z-10 overflow-hidden"
     >
       <div
         ref={ref}
