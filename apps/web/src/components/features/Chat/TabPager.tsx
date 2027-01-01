@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { cn } from "@repo/ui/lib/utils";
+import ListsVeil from "../Spaces/ListsVeil";
 
 type Side = "left" | "right";
 
@@ -29,6 +30,8 @@ const scrollsSideways = (target: EventTarget | null, until: Element) => {
 };
 
 interface TabPagerProps {
+  /** Whose lists they are, as in `deck.ts`. */
+  space: number;
   side: Side;
   onSwipe: (side: Side) => void;
   left: ReactNode;
@@ -39,7 +42,7 @@ interface TabPagerProps {
  * What the two tabs show, side by side. It follows a finger that swipes, and
  * slides when a tab is tapped. The one you don't see is only there meanwhile.
  */
-const TabPager = ({ side, onSwipe, left, right }: TabPagerProps) => {
+const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [lastSide, setLastSide] = useState(side);
@@ -154,10 +157,11 @@ const TabPager = ({ side, onSwipe, left, right }: TabPagerProps) => {
       <div
         ref={trackRef}
         className={cn(
-          "ease-ios duration-350 flex h-full w-[200%] transition-transform motion-reduce:transition-none",
+          "ease-ios duration-350 relative flex h-full w-[200%] transition-transform motion-reduce:transition-none",
           side === "right" && "transform-[translateX(-50%)]"
         )}
       >
+        <ListsVeil space={space} />
         {(["left", "right"] as const).map((pane) => (
           <div
             key={pane}
