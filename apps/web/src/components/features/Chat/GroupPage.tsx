@@ -12,8 +12,8 @@ import LoadingScreen from "@/components/telegram/LoadingScreen";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import useIsMobile from "@/hooks/useIsMobile";
-import GroupActionButtons from "../Payment/GroupActionButtons";
 import PayNowRow from "../Onboarding/PayNowRow";
+import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import SummaryCard from "../Spaces/SummaryCard";
 import { useMyGroups } from "../Spaces/useMyGroups";
@@ -261,7 +261,6 @@ const GroupContent = ({
         pointsAt={pointsAt}
       />
 
-      <GroupActionButtons chatId={chatId} selectedTab={selectedTab} />
       {!!debtors?.length && <PayNowRow />}
 
       <section
@@ -295,17 +294,19 @@ const GroupContent = ({
         </div>
       </section>
 
-      {selectedTab === "transaction" && (
-        <CategoryAggregationTicker
-          chatId={chatId}
-          userId={userId}
-          categoryFilters={categoryFilters}
-          categories={allCategories}
-          pickedMonthKey={pickedMonthKey}
-          onPickedMonthChange={handlePickedMonthChange}
-          onCategoryFiltersChange={handleCategoryFiltersChange}
-        />
-      )}
+      <PageActions chatId={chatId} selectedTab={selectedTab} canPay>
+        {selectedTab === "transaction" && (
+          <CategoryAggregationTicker
+            chatId={chatId}
+            userId={userId}
+            categoryFilters={categoryFilters}
+            categories={allCategories}
+            pickedMonthKey={pickedMonthKey}
+            onPickedMonthChange={handlePickedMonthChange}
+            onCategoryFiltersChange={handleCategoryFiltersChange}
+          />
+        )}
+      </PageActions>
     </>
   );
 };

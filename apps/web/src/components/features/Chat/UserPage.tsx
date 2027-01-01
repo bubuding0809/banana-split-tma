@@ -5,8 +5,8 @@ import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@utils/trpc";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
-import AddExpenseButton from "../Expense/AddExpenseButton";
 import PayNowRow from "../Onboarding/PayNowRow";
+import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
@@ -212,7 +212,6 @@ const UserPage = () => {
         onSettings={handleSettingsClick}
         pointsAt={pointsAt}
       />
-      <AddExpenseButton chatId={userId} selectedTab={addExpenseTab} />
       {addNumber && <PayNowRow wasAsked />}
 
       {/* Fills the screen under the small strip, so the tabs can stick there. */}
@@ -249,17 +248,19 @@ const UserPage = () => {
         </div>
       </section>
 
-      {selectedTab === "personal" && (
-        <CategoryAggregationTicker
-          chatId={userId}
-          userId={userId}
-          categoryFilters={categoryFilters}
-          categories={allCategories}
-          pickedMonthKey={pickedMonthKey}
-          onPickedMonthChange={handlePickedMonthChange}
-          onCategoryFiltersChange={handleCategoryFiltersChange}
-        />
-      )}
+      <PageActions chatId={userId} selectedTab={addExpenseTab}>
+        {selectedTab === "personal" && (
+          <CategoryAggregationTicker
+            chatId={userId}
+            userId={userId}
+            categoryFilters={categoryFilters}
+            categories={allCategories}
+            pickedMonthKey={pickedMonthKey}
+            onPickedMonthChange={handlePickedMonthChange}
+            onCategoryFiltersChange={handleCategoryFiltersChange}
+          />
+        )}
+      </PageActions>
     </TelegramScreen>
   );
 };

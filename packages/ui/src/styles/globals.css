@@ -456,7 +456,8 @@
   [data-slot="snackbar"] {
     bottom: 0;
   }
-  :root:has([data-slot="floating-bar"]) [data-slot="snackbar-viewport"] {
+  :root:has([data-slot="floating-bar"], [data-slot="page-actions"])
+    [data-slot="snackbar-viewport"] {
     bottom: calc(
       max(16px, env(safe-area-inset-bottom)) + var(--floating-bar-bottom, 0px) +
         64px
