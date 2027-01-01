@@ -39,7 +39,7 @@ const TransactionFiltersBar = ({
   const order = sortOrder === "desc" ? "newest first" : "oldest first";
   const sort = sortBy === "date" ? "Date" : "Created";
   const opens = (view: FiltersView) => ({
-    variant: "card" as const,
+    variant: "muted" as const,
     "aria-haspopup": "dialog" as const,
     onClick: () => {
       hapticFeedback.impactOccurred.ifAvailable("light");
@@ -53,7 +53,7 @@ const TransactionFiltersBar = ({
         scroll
         multiple
         aria-label="Filters"
-        className="px-(--page-x) pb-3 pt-0"
+        className="px-4 pb-3 pt-0"
         value={[
           ...(relatedOnly ? ["mine"] : []),
           ...(showPayments ? ["payments"] : []),
@@ -69,10 +69,10 @@ const TransactionFiltersBar = ({
         <ChipButton aria-label="All filters" {...opens("filters")}>
           <SlidersHorizontal />
         </ChipButton>
-        <Chip variant="card" value="mine">
+        <Chip variant="muted" value="mine">
           Mine
         </Chip>
-        <Chip variant="card" value="payments">
+        <Chip variant="muted" value="payments">
           Payments
         </Chip>
         <ChipButton

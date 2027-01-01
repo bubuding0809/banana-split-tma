@@ -92,12 +92,10 @@ interface SpacesTopProps {
   chatId?: number;
   /** For when the list of groups does not have it. */
   title?: string;
-  /** Gets where the middle of the current picture is, if it can be seen. */
-  onPoint: (left: number | null) => void;
 }
 
 /** You and your groups, as pictures to switch between. Shrinks on scroll. */
-const SpacesTop = ({ chatId, title, onPoint }: SpacesTopProps) => {
+const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const user = useSignal(initData.user);
   const isMobile = useIsMobile();
   const { data, isPending } = useMyGroups();
@@ -136,20 +134,13 @@ const SpacesTop = ({ chatId, title, onPoint }: SpacesTopProps) => {
     });
 
   // * Keeping the current one in view =============================================================
-  const point = () => {
+  const fadeEnd = () => {
     const strip = stripRef.current;
     if (!strip) return;
     // Gone at the end, so that the last picture shows in full.
     const rest = strip.scrollWidth - strip.clientWidth - strip.scrollLeft;
     const fade = Math.max(0, Math.min(FADE, rest));
     strip.style.setProperty("--fade", `${fade}px`);
-    const here = strip.querySelector("[data-here]");
-    if (!here) return;
-    const { left, width } = here.getBoundingClientRect();
-    const box = strip.getBoundingClientRect();
-    const middle = left + width / 2;
-    const isVisible = middle > box.left + 24 && middle < box.right - 8;
-    onPoint(isVisible ? middle - box.left : null);
   };
   const order = spaces.map((space) => space.chatId).join();
   useLayoutEffect(() => {
@@ -162,12 +153,12 @@ const SpacesTop = ({ chatId, title, onPoint }: SpacesTopProps) => {
         left: here.offsetLeft + here.offsetWidth / 2 - strip.clientWidth / 2,
         behavior: "smooth",
       });
-    point();
+    fadeEnd();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, order, wrapped?.isNew]);
   useEffect(() => {
-    addEventListener("resize", point);
-    return () => removeEventListener("resize", point);
+    addEventListener("resize", fadeEnd);
+    return () => removeEventListener("resize", fadeEnd);
   });
 
   const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;
@@ -226,7 +217,7 @@ const SpacesTop = ({ chatId, title, onPoint }: SpacesTopProps) => {
           aria-label="You and your groups"
           onScroll={() => {
             stripLeft = stripRef.current?.scrollLeft ?? 0;
-            point();
+            fadeEnd();
           }}
           className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 pt-1.5 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
         >

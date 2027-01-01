@@ -34,11 +34,7 @@ interface GroupPageProps {
   chatData?: RouterOutputs["chat"]["getChat"];
 }
 
-const GroupContent = ({
-  chatId,
-  chatData,
-  pointsAt,
-}: GroupPageProps & { pointsAt: number | null }) => {
+const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   // * Hooks =======================================================================================
   const { selectedTab } = routeApi.useSearch();
   const { categoryFilters = [] } = useSearch({ strict: false }) as {
@@ -259,14 +255,15 @@ const GroupContent = ({
             </>
           )
         }
-        pointsAt={pointsAt}
       />
 
       {!!debtors?.length && <PayNowRow />}
 
       <section
         className={cn(
-          "flex flex-col",
+          // One sheet for everything below the total. What is a card elsewhere
+          // lies flat on it.
+          "bg-card flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
           isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
         )}
       >
@@ -315,7 +312,6 @@ const GroupContent = ({
 const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
   const navigate = useNavigate();
   const startChatId = useStartParams()?.chat_id;
-  const [pointsAt, setPointsAt] = useState<number | null>(null);
 
   // The group the app was opened from is its first page, so Back closes it.
   useBackButton(
@@ -328,17 +324,8 @@ const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
       keepScroll
       className="no-scrollbar relative flex flex-col py-0"
     >
-      <SpacesTop
-        chatId={chatId}
-        title={chatData?.title}
-        onPoint={setPointsAt}
-      />
-      <GroupContent
-        key={chatId}
-        chatId={chatId}
-        chatData={chatData}
-        pointsAt={pointsAt}
-      />
+      <SpacesTop chatId={chatId} title={chatData?.title} />
+      <GroupContent key={chatId} chatId={chatId} chatData={chatData} />
     </TelegramScreen>
   );
 };

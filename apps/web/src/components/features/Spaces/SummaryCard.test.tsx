@@ -30,7 +30,6 @@ const show = (nets?: number[]) =>
       currency="SGD"
       settingsLabel="Open your settings"
       onSettings={() => {}}
-      pointsAt={null}
     />
   );
 

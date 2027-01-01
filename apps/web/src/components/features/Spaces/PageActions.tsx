@@ -43,7 +43,7 @@ const PageActions = ({
 }: PageActionsProps) => (
   <div
     data-slot="page-actions"
-    className="group/actions before:from-background px-(--page-x) before:-z-1 before:bg-linear-to-t pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-[max(16px,env(safe-area-inset-bottom))] pt-10 before:absolute before:inset-0 before:from-35% before:to-transparent"
+    className="group/actions before:from-background px-(--page-x) before:-z-1 before:bg-linear-to-t pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-[max(16px,env(safe-area-inset-bottom))] pt-10 [--background:var(--card)] before:absolute before:inset-0 before:from-35% before:to-transparent"
   >
     <div className="mx-auto flex max-w-[608px] items-center justify-end gap-2.5 *:pointer-events-auto">
       {children}
@@ -54,7 +54,8 @@ const PageActions = ({
           data-slot="button"
           className={cn(
             buttonVariants({ variant: "glass" }),
-            "font-semibold",
+            // White would not show on the sheet where there is no shadow.
+            "android:bg-muted dark:bg-muted font-semibold",
             BUTTON
           )}
           onClick={tap}
