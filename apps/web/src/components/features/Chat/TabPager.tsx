@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { cn } from "@repo/ui/lib/utils";
-import ListsVeil from "../Spaces/ListsVeil";
+import ListsMelt from "../Spaces/ListsMelt";
 
 type Side = "left" | "right";
 
@@ -161,7 +161,7 @@ const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
           side === "right" && "transform-[translateX(-50%)]"
         )}
       >
-        <ListsVeil space={space} />
+        <ListsMelt space={space} />
         {(["left", "right"] as const).map((pane) => (
           <div
             key={pane}
