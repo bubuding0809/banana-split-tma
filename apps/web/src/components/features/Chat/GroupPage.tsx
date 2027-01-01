@@ -276,6 +276,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
         />
 
         <TabPager
+          space={chatId}
           side={selectedTab === "balance" ? "left" : "right"}
           onSwipe={(side) =>
             handleTabSelect(side === "left" ? "balance" : "transaction")

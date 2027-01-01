@@ -19,7 +19,13 @@ afterEach(() => {
 const setup = () => {
   const onSwipe = vi.fn();
   const view = render(
-    <TabPager side="left" onSwipe={onSwipe} left="Balances" right="List" />
+    <TabPager
+      space={0}
+      side="left"
+      onSwipe={onSwipe}
+      left="Balances"
+      right="List"
+    />
   );
   const row = view.getByText("Balances");
   const touch = (
