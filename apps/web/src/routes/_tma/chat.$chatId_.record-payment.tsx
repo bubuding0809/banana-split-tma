@@ -12,6 +12,8 @@ const searchSchema = z.object({
   amount: z.number().optional().catch(undefined),
   currency: z.string().length(3).optional().catch(undefined),
   title: z.string().optional(),
+  /** A payment that could not be saved, to try again. */
+  retry: z.string().uuid().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_tma/chat/$chatId_/record-payment")({
@@ -21,5 +23,7 @@ export const Route = createFileRoute("/_tma/chat/$chatId_/record-payment")({
 
 function RouteComponent() {
   const { chatId } = Route.useParams();
-  return <RecordPaymentPage chatId={Number(chatId)} />;
+  const { retry } = Route.useSearch();
+  // Starts over when it is opened from the form of another payment.
+  return <RecordPaymentPage key={retry} chatId={Number(chatId)} />;
 }

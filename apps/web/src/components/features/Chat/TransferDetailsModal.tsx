@@ -3,8 +3,7 @@ import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import type { TransferTransaction } from "@/types/transaction.types";
 import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
-import { trpc } from "@/utils/trpc";
-import { tossRow } from "../Moments/rowMoment";
+import { useIsSaving } from "../Saving/pendingChanges";
 import MovePicture from "./MovePicture";
 import {
   DeleteTransactionButton,
@@ -13,6 +12,7 @@ import {
   NoteCard,
   PersonHalf,
 } from "./TransactionDetailsParts";
+import { useDeleteTransfer } from "./useDeleteTransfer";
 import UndoCombine from "./UndoCombine";
 
 interface TransferDetailsModalProps {
@@ -28,26 +28,8 @@ const TransferDetailsModal = ({
   chatId,
   transfer,
 }: TransferDetailsModalProps) => {
-  const utils = trpc.useUtils();
-  const deleteMutation = trpc.debtTransfer.deleteTransfer.useMutation({
-    onSuccess: (_, { transferId }) => {
-      const { getAllByChat } = utils.debtTransfer;
-      void tossRow(transferId).then(() => {
-        getAllByChat.setData({ chatId }, (all) =>
-          all?.filter(({ id }) => id !== transferId)
-        );
-        void getAllByChat.invalidate();
-      });
-      void utils.debtTransfer.getCombined.invalidate();
-      // It changes the balances and the list of both chats.
-      utils.currency.getCurrenciesWithBalance.invalidate();
-      utils.chat.getDebtorsMultiCurrency.invalidate();
-      utils.chat.getCreditorsMultiCurrency.invalidate();
-      utils.chat.getSimplifiedDebtsMultiCurrency.invalidate();
-      utils.chat.getBulkChatDebts.invalidate();
-      utils.expenseShare.getMyBalancesAcrossChats.invalidate();
-    },
-  });
+  const deleteTransfer = useDeleteTransfer(chatId);
+  const saving = useIsSaving(transfer.id);
 
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Transfer">
@@ -99,11 +81,11 @@ const TransferDetailsModal = ({
           description="This reverses the transfer in both groups. You can't undo this action."
           done="Transfer deleted"
           failed="Could not delete the transfer. Please try again later."
-          pending={deleteMutation.isPending}
-          onDelete={() =>
-            deleteMutation.mutateAsync({ transferId: transfer.id })
-          }
-          onDeleted={() => onOpenChange(false)}
+          disabled={saving}
+          onDelete={() => {
+            onOpenChange(false);
+            return deleteTransfer(transfer);
+          }}
         />
       </DrawerFooter>
     </TelegramDrawer>

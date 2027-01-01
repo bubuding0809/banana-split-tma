@@ -152,3 +152,33 @@ describe("createSettlementHandler notifications", () => {
     });
   });
 });
+
+describe("the ID a client chose", () => {
+  beforeEach(() => vi.resetAllMocks());
+  const save = (over: object = {}) =>
+    createSettlementHandler(
+      parse({ sendNotification: false, ...over }),
+      mockDb,
+      {} as any
+    );
+
+  it("is used", async () => {
+    mockDb.settlement.create.mockResolvedValue({ currency: "SGD" });
+    await save({ id: SETTLEMENT_ID });
+    expect(mockDb.settlement.create.mock.calls[0]![0].data.id).toBe(
+      SETTLEMENT_ID
+    );
+  });
+
+  it("says so when it is already saved", async () => {
+    mockDb.settlement.create.mockRejectedValue(
+      Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
+    );
+    await expect(save({ id: SETTLEMENT_ID })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(save()).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+  });
+});
