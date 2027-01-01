@@ -25,7 +25,7 @@ import {
 import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
-import { knowsSwipe, saveKnowsSwipe } from "./swipeHint";
+import { knowsSwipe, onNudge, saveKnowsSwipe } from "./swipeHint";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -402,27 +402,38 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
     frame.addEventListener("mousedown", onMouseDown, { signal });
     frame.addEventListener("dragstart", noDrag, { signal });
 
+    /** Shows a part of the next card, and lets go again. */
+    const nudge = (cards: number) => {
+      if (!at(1) || getHold() || wantsCalm()) return;
+      cancelAnimationFrame(ticket);
+      const from = performance.now();
+      const move = (now: number) => {
+        const part = Math.min(1, Math.max(0, (now - from) / NUDGE.time));
+        // Out quickly and back slowly.
+        place(cards * Math.sin(Math.PI * part ** 0.6) ** 2);
+        if (part < 1) ticket = requestAnimationFrame(move);
+        else place(0);
+      };
+      ticket = requestAnimationFrame(move);
+    };
+    const stopNudges = onNudge(nudge);
+
     // Once, for people who have not swiped it yet.
     if (!wasSwiped && !knowsSwipe() && !wantsCalm())
       timer = window.setTimeout(function show() {
+        // The walkthrough showed it in the meantime.
+        if (knowsSwipe()) return;
         const { top } = frame.getBoundingClientRect();
         if (!at(1) || document.hidden || top < 0) {
           timer = window.setTimeout(show, NUDGE.wait);
           return;
         }
         saveKnowsSwipe();
-        const from = performance.now();
-        const move = (now: number) => {
-          const part = Math.min(1, Math.max(0, (now - from) / NUDGE.time));
-          // Out quickly and back slowly.
-          place(NUDGE.cards * Math.sin(Math.PI * part ** 0.6) ** 2);
-          if (part < 1) ticket = requestAnimationFrame(move);
-          else place(0);
-        };
-        ticket = requestAnimationFrame(move);
+        nudge(NUDGE.cards);
       }, NUDGE.wait);
 
     return () => {
+      stopNudges();
       cancelAnimationFrame(ticket);
       clearTimeout(timer);
       if (live === mine) live = null;
@@ -466,7 +477,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   return (
     // Cuts off the cards beside it, but not the light above and below.
     <div className="relative touch-pan-y overflow-x-clip">
-      <div ref={frameRef} className="relative">
+      <div ref={frameRef} data-tour="card" className="relative">
         <CardGlow
           space={space}
           pictures={around.map(({ slot, one }) => ({

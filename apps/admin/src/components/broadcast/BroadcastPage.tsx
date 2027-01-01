@@ -9,7 +9,9 @@ import { BroadcastButton } from "./BroadcastButton";
 import { ConfirmBroadcastDialog } from "./ConfirmBroadcastDialog";
 import { BroadcastResultsDialog } from "./BroadcastResultsDialog";
 import { AttachmentPicker, type Attachment } from "./AttachmentPicker";
+import { NewHomeDialog } from "./NewHomeDialog";
 import type { TargetMode } from "./AudiencePopover";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { broadcastWithMedia } from "@/lib/broadcastWithMedia";
 import type {
@@ -28,6 +30,7 @@ export function BroadcastPage() {
   const [failures, setFailures] = useState<BroadcastFailure[]>([]);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [newHomeOpen, setNewHomeOpen] = useState(false);
 
   const { users } = useUsers();
   const broadcastText = trpcReact.admin.broadcastMessage.useMutation();
@@ -146,6 +149,15 @@ export function BroadcastPage() {
             onRemove={handleRemoveAttachment}
             disabled={isSending}
           />
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            disabled={isSending}
+            onClick={() => setNewHomeOpen(true)}
+          >
+            New home screen message…
+          </Button>
         </div>
         <TelegramPreview value={message} attachment={attachment} />
       </main>
@@ -174,6 +186,7 @@ export function BroadcastPage() {
         </div>
       </footer>
 
+      {newHomeOpen && <NewHomeDialog onClose={() => setNewHomeOpen(false)} />}
       <ConfirmBroadcastDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

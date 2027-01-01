@@ -37,7 +37,8 @@ const WrappedStory = ({ year, isNew }: WrappedStoryProps) => {
     let stop = () => {};
     // When the page has settled and people are looking at it.
     const timer = setTimeout(() => {
-      if (!ref.current) return;
+      // Not over the walkthrough of the page either.
+      if (!ref.current || ref.current.closest("[inert]")) return;
       hasBurst = true;
       stop = burst(ref.current);
     }, 600);

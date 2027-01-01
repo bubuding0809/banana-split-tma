@@ -10,7 +10,10 @@ const mockGetItem = vi.fn();
 
 vi.mock("@tanstack/react-router", () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  createFileRoute: () => (config: any) => config,
+  createFileRoute: () => (config: any) => ({
+    ...config,
+    useSearch: () => ({}),
+  }),
   useNavigate: () => mockNavigate,
 }));
 
@@ -28,6 +31,10 @@ vi.mock("@dko/trpc/src/utils/counterpartyDeepLink", () => ({
 
 vi.mock("@/components/features", () => ({
   UserPage: () => <div data-testid="user-page" />,
+}));
+
+vi.mock("@/components/features/Spaces/HomeTour", () => ({
+  default: () => null,
 }));
 
 // Setup global mock for sessionStorage

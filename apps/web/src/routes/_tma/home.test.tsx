@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeV1DeepLink } from "@dko/trpc/src/utils/deepLinkProtocol";
 import { ADD_NUMBER_PARAM } from "@dko/trpc/src/utils/counterpartyDeepLink";
+import { NEW_HOME_PARAM } from "@dko/trpc/src/utils/newHomeParam";
 import { Route } from "./home";
 
 const launch = vi.hoisted(() => ({
@@ -23,11 +24,12 @@ vi.mock("@tanstack/react-router", () => ({
   }: {
     to: string;
     params?: { chatId: string };
-    search?: { addNumber?: boolean };
+    search?: { addNumber?: boolean; tour?: boolean };
   }) => (
     <p>
       {to.replace("$chatId", params?.chatId ?? "")}
       {search?.addNumber && "?addNumber"}
+      {search?.tour && "?tour"}
     </p>
   ),
 }));
@@ -53,6 +55,7 @@ describe("where a link opens the app", () => {
     ["no link", undefined, "/chat"],
     ["a personal link", encodeV1DeepLink(286n, "p"), "/chat"],
     ["a friend who wants to pay", ADD_NUMBER_PARAM, "/chat?addNumber"],
+    ["the walkthrough", NEW_HOME_PARAM, "/chat?tour"],
     ["a group link", encodeV1DeepLink(-100n, "g"), "/chat/-100"],
     [
       "an old group link",

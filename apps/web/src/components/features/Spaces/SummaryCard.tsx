@@ -94,7 +94,10 @@ const SummaryCard = ({
           >
             {title}
           </h1>
-          <span className="*:bg-card/55 ml-auto flex flex-none gap-2">
+          <span
+            data-tour="card-buttons"
+            className="*:bg-card/55 ml-auto flex flex-none gap-2"
+          >
             {preview ? <SnapshotsPreview /> : <SnapshotsLink chatId={chatId} />}
             <button
               type="button"

@@ -238,6 +238,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
       <div
         ref={sentinelRef}
+        data-tour="groups"
         className={cn("relative flex items-start", isMobile ? "pt-1" : "pt-3")}
       >
         <nav

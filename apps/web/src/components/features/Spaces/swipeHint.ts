@@ -19,3 +19,14 @@ export const saveKnowsSwipe = () => {
     // Then it nudges again next time.
   }
 };
+
+const nudges = new Set<(cards: number) => void>();
+
+/** Moves the card by this many cards and back, without a finger. */
+export const nudgeCard = (cards: number) =>
+  nudges.forEach((nudge) => nudge(cards));
+
+export const onNudge = (nudge: (cards: number) => void) => {
+  nudges.add(nudge);
+  return () => void nudges.delete(nudge);
+};
