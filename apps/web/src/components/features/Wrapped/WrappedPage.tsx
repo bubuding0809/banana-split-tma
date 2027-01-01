@@ -23,6 +23,7 @@ import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import MessageScreen from "@/components/telegram/MessageScreen";
 import { useBackButton } from "@/hooks/useBackButton";
+import { useBackToChat } from "@/hooks/useLeaveToChat";
 import { cn } from "@/utils/cn";
 import { paintTelegram } from "@/utils/paintTelegram";
 import { trpc } from "@/utils/trpc";
@@ -198,13 +199,13 @@ const Story = ({ data }: { data: Wrapped }) => {
 };
 
 const WrappedPage = () => {
-  const navigate = useNavigate();
+  const backToChat = useBackToChat();
   const { data, error, status, isFetching, refetch } =
     trpc.wrapped.getMyWrapped.useQuery(undefined, { staleTime: Infinity });
 
   useBackButton(() => {
     hapticFeedback.impactOccurred.ifAvailable("light");
-    void navigate({ to: "/chat" });
+    void backToChat();
   });
 
   if (status === "error")

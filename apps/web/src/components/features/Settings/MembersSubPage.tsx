@@ -133,7 +133,10 @@ export default function MembersSubPage({ chatId }: MembersSubPageProps) {
         onRemoved={(_member, isYou) => {
           setRemoveTarget(null);
           if (isYou) {
-            navigate({ to: "/chat", search: { selectedTab: "groups" } });
+            navigate({
+              to: "/chat",
+              search: { title: "", selectedTab: "groups" },
+            });
           }
         }}
       />

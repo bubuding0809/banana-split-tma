@@ -22,7 +22,7 @@ import { addSnapshotDraftKey } from "./useSaveSnapshot";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
-vi.mock("@/hooks/useLeaveToChat", () => ({ useLeaveToChat: () => vi.fn() }));
+vi.mock("@/hooks/useLeaveToChat", () => ({ useBackToChat: () => vi.fn() }));
 vi.mock("@tanstack/react-router", () => import("@/test/routerMock"));
 
 const expense = (

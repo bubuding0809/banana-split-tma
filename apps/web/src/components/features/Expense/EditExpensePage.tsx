@@ -6,7 +6,7 @@ import type { RouterOutputs } from "@dko/trpc";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useBackButton } from "@/hooks/useBackButton";
-import { useLeaveToChat } from "@/hooks/useLeaveToChat";
+import { useBackToChat } from "@/hooks/useLeaveToChat";
 import { formatDateKey } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
@@ -57,7 +57,7 @@ const EditForm = ({
   const userId = tUserData?.id ?? 0;
   const navigate = routeApi.useNavigate();
   const { prevTab, currentFormStep, membersExpanded } = routeApi.useSearch();
-  const leave = useLeaveToChat(chatId);
+  const back = useBackToChat(chatId);
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
   const { update } = useSaveExpense(chatId);
@@ -91,7 +91,7 @@ const EditForm = ({
         value
       );
       finishDraft();
-      leave({ selectedTab: "transaction" });
+      void back({}, { selectedTab: "transaction" });
     },
   });
   const finishDraft = useFormDraftCache(draftKey, form);
@@ -115,7 +115,7 @@ const EditForm = ({
         })
       }
       onLeave={() =>
-        leave({ selectedTab: prevTab, selectedExpense: expenseId })
+        back({ selectedTab: prevTab }, { selectedExpense: expenseId })
       }
     />
   );
@@ -123,14 +123,14 @@ const EditForm = ({
 
 const EditExpensePage = ({ chatId, expenseId }: EditExpensePageProps) => {
   const { prevTab } = routeApi.useSearch();
-  const leave = useLeaveToChat(chatId);
+  const back = useBackToChat(chatId);
   const { data: expense, isLoading } = trpc.expense.getExpenseDetails.useQuery({
     expenseId,
   });
   trpc.chat.getMembers.usePrefetchQuery({ chatId });
 
   // The form brings its own Back button.
-  useBackButton(() => leave({ selectedTab: prevTab }), { active: !expense });
+  useBackButton(() => back({ selectedTab: prevTab }), { active: !expense });
 
   if (!expense)
     return (

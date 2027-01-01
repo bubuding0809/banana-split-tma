@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import {
   hapticFeedback,
   initData,
@@ -34,9 +34,12 @@ import {
 import { Skeleton } from "@repo/ui/components/skeleton";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
+import { useBackToChat } from "@/hooks/useLeaveToChat";
 import { trpc } from "@/utils/trpc";
 import BalanceOptions from "../Chat/BalanceOptions";
 import ChatHeader from "./ChatHeader";
+
+const routeApi = getRouteApi("/_tma/chat/$chatId_/settings");
 
 type SubKey =
   | "members"
@@ -128,13 +131,11 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
   const groupScheduleLoading = !isPrivateChat && schedulePending;
 
   // Back button → chat.
+  const { prevTab } = routeApi.useSearch();
+  const backToChat = useBackToChat(chatId);
   useBackButton(() => {
     hapticFeedback.notificationOccurred("success");
-    if (isPrivateChat) {
-      navigate({ to: "/chat", search: (prev) => ({ ...prev, title: "" }) });
-    } else {
-      navigate({ to: "..", search: (prev) => ({ ...prev, title: "" }) });
-    }
+    void backToChat({ selectedTab: prevTab });
   });
 
   const goto = useCallback(
