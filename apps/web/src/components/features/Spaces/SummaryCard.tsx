@@ -68,13 +68,14 @@ const SummaryCard = ({
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
-    <Section className="relative mb-3">
+    <Section className="relative mb-3 [--green:var(--success)] [--red:var(--destructive)]">
       <CardShape
         name={chatId > 0 ? (user?.firstName ?? "You") : title}
         photoUrl={chatId > 0 ? user?.photoUrl : getChatPhotoUrl(chatId)}
       />
       <div
-        className="rounded-card relative px-4 pb-3.5 pt-3 tabular-nums"
+        // Stronger colours on glass, because light shines through it.
+        className="rounded-card liquid:dark:[--destructive:color-mix(in_oklab,var(--red),white_10%)] liquid:dark:[--success:var(--green)] liquid:[--destructive:color-mix(in_oklab,var(--red),var(--foreground)_22%)] liquid:[--success:color-mix(in_oklab,var(--green),var(--foreground)_30%)] liquid:[--muted-foreground:color-mix(in_srgb,var(--foreground)_66%,transparent)] relative px-4 pb-3.5 pt-3 tabular-nums"
         aria-busy={!totals && !hasError}
       >
         <div className="flex min-h-8 items-center justify-between gap-3">
@@ -89,7 +90,7 @@ const SummaryCard = ({
           >
             {title}
           </h1>
-          <span className="*:bg-background ml-auto flex flex-none gap-2">
+          <span className="*:bg-background liquid:*:bg-card/55 ml-auto flex flex-none gap-2">
             <SnapshotsLink chatId={chatId} />
             <button
               type="button"
