@@ -2,7 +2,6 @@ import { getRouteApi, useNavigate, useSearch } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RouterOutputs } from "@dko/trpc";
-import { AvatarGroup } from "@repo/ui/components/avatar";
 import { cn } from "@repo/ui/lib/utils";
 import useEnsureChatMember from "@hooks/useEnsureChatMember";
 import { useBackButton } from "@/hooks/useBackButton";
@@ -10,7 +9,6 @@ import useStartParams from "@/hooks/useStartParams";
 import { trpc } from "@utils/trpc";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
-import MemberAvatar from "@/components/ui/MemberAvatar";
 import useIsMobile from "@/hooks/useIsMobile";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
@@ -219,8 +217,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   };
 
   const title = chatData?.title ?? mine?.title ?? "Group";
-  const members = chatData?.members ?? [];
-  const memberCount = chatData ? members.length : (mine?.memberCount ?? 0);
+  const memberCount = chatData?.members.length ?? mine?.memberCount ?? 0;
 
   return (
     <>
@@ -235,26 +232,6 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
         currency={myGroups?.baseCurrency ?? "SGD"}
         settingsLabel={`${memberCount} ${memberCount === 1 ? "member" : "members"}, open group settings`}
         onSettings={handleSettingsClick}
-        faces={
-          members.length > 0 && (
-            <>
-              <AvatarGroup className="[--avatar-ring:var(--card)] [&>*+*]:-ml-1">
-                {members.slice(0, 3).map(({ id }) => (
-                  <MemberAvatar
-                    key={String(id)}
-                    userId={Number(id)}
-                    size={22}
-                  />
-                ))}
-              </AvatarGroup>
-              {members.length > 3 && (
-                <span className="text-footnote font-medium">
-                  +{members.length - 3}
-                </span>
-              )}
-            </>
-          )
-        }
       />
 
       {!!debtors?.length && <PayNowRow />}

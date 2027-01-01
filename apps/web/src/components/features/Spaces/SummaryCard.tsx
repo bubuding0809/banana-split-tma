@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { Settings } from "lucide-react";
 import { Section } from "@repo/ui/components/section";
@@ -50,8 +49,6 @@ interface SummaryCardProps {
   hasError?: boolean;
   settingsLabel: string;
   onSettings: () => void;
-  /** Faces of the people in the group, next to the gear. */
-  faces?: ReactNode;
 }
 
 /** What is open, with the way to the settings and the snapshots. */
@@ -63,7 +60,6 @@ const SummaryCard = ({
   hasError = false,
   settingsLabel,
   onSettings,
-  faces,
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
   const user = useSignal(initData.user);
@@ -82,11 +78,19 @@ const SummaryCard = ({
         aria-busy={!totals && !hasError}
       >
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <h1 className="text-heading line-clamp-2 min-w-0 font-bold">
+          <h1
+            className={cn(
+              "wrap-break-word line-clamp-2 min-w-0 font-bold",
+              // A long one gets two smaller lines.
+              title.length > 14
+                ? "text-body"
+                : "text-heading max-[350px]:text-body"
+            )}
+          >
             {title}
           </h1>
           <span className="*:bg-background ml-auto flex flex-none gap-2">
-            <SnapshotsLink chatId={chatId} isSmall={chatId < 0} />
+            <SnapshotsLink chatId={chatId} />
             <button
               type="button"
               aria-label={settingsLabel}
@@ -94,9 +98,8 @@ const SummaryCard = ({
                 hapticFeedback.impactOccurred.ifAvailable("light");
                 onSettings();
               }}
-              className="bg-card text-muted-foreground relative flex h-8 flex-none items-center gap-1.5 rounded-full px-2 before:absolute before:-inset-2 active:opacity-60"
+              className="bg-card text-muted-foreground relative grid size-8 flex-none place-items-center rounded-full before:absolute before:-inset-2 active:opacity-60"
             >
-              {faces}
               <Settings className="size-[18px]" />
             </button>
           </span>
