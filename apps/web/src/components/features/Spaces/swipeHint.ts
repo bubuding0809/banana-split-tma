@@ -20,13 +20,14 @@ export const saveKnowsSwipe = () => {
   }
 };
 
-const nudges = new Set<(cards: number) => void>();
+type Nudge = (cards: number) => boolean;
+const nudges = new Set<Nudge>();
 
-/** Moves the card by this many cards and back, without a finger. */
-export const nudgeCard = (cards: number) =>
-  nudges.forEach((nudge) => nudge(cards));
+/** Moves the card by so many cards and back. Says whether it did. */
+export const nudgeCard: Nudge = (cards) =>
+  [...nudges].map((nudge) => nudge(cards)).some(Boolean);
 
-export const onNudge = (nudge: (cards: number) => void) => {
+export const onNudge = (nudge: Nudge) => {
   nudges.add(nudge);
   return () => void nudges.delete(nudge);
 };

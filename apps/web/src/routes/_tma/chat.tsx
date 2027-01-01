@@ -1,5 +1,6 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import Gate from "@/components/features/Onboarding/Gate";
+import Tour from "@/components/features/Spaces/tour/Tour";
 import { useStartParams } from "@/hooks";
 import { trpc } from "@/utils/trpc";
 
@@ -14,6 +15,7 @@ function ChatIndexRoute() {
   return (
     <Gate>
       <Outlet />
+      <Tour />
     </Gate>
   );
 }

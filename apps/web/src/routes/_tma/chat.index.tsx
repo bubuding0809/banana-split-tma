@@ -6,7 +6,7 @@ import { z } from "zod";
 import { uuidToNumericId } from "@dko/trpc/src/utils/counterpartyDeepLink";
 
 import { UserPage } from "@/components/features";
-import HomeTour from "@/components/features/Spaces/HomeTour";
+import { startTour } from "@/components/features/Spaces/tour/tour";
 import { useStartParams } from "@/hooks";
 
 export const searchSchema = z.object({
@@ -118,20 +118,15 @@ function RouteComponent() {
     navigate,
   ]);
 
-  return (
-    <>
-      <UserPage />
-      {tour && (
-        <HomeTour
-          onDone={() =>
-            void navigate({
-              to: "/chat",
-              search: (prev) => ({ ...prev, tour: undefined }),
-              replace: true,
-            })
-          }
-        />
-      )}
-    </>
-  );
+  useEffect(() => {
+    if (!tour) return;
+    startTour();
+    void navigate({
+      to: "/chat",
+      search: (prev) => ({ ...prev, tour: undefined }),
+      replace: true,
+    });
+  }, [tour, navigate]);
+
+  return <UserPage />;
 }

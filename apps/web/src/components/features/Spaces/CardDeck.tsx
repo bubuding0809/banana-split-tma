@@ -402,9 +402,11 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
     frame.addEventListener("mousedown", onMouseDown, { signal });
     frame.addEventListener("dragstart", noDrag, { signal });
 
-    /** Shows a part of the next card, and lets go again. */
+    /** Shows a part of the next card, or the last one, and lets go again. */
     const nudge = (cards: number) => {
-      if (!at(1) || getHold() || wantsCalm()) return;
+      // Not while it is on its way to another one.
+      if (getHold() || getDeck(space).offset) return false;
+      if (!at(Math.sign(cards)) || wantsCalm()) return false;
       cancelAnimationFrame(ticket);
       const from = performance.now();
       const move = (now: number) => {
@@ -415,6 +417,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         else place(0);
       };
       ticket = requestAnimationFrame(move);
+      return true;
     };
     const stopNudges = onNudge(nudge);
 
