@@ -9,6 +9,7 @@ import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import CardDeck from "../Spaces/CardDeck";
+import { ME } from "../Spaces/deck";
 import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import { ViewTabs } from "./ChatPageParts";
@@ -244,6 +245,7 @@ const UserPage = () => {
         />
 
         <TabPager
+          space={ME}
           side={selectedTab === "groups" ? "left" : "right"}
           onSwipe={(side) =>
             handleTabSelect(side === "left" ? "groups" : "personal")
