@@ -1,12 +1,20 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { httpBatchLink, splitLink } from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 import { TRPCClientError } from "@trpc/client";
 import superjson from "superjson";
+import { getQueryKey } from "@trpc/react-query";
 import type { AppRouter } from "@dko/trpc";
 import { initDataRaw, retrieveLaunchParams } from "@telegram-apps/sdk-react";
 
-export const queryClient = new QueryClient({
+export const queryClient: QueryClient = new QueryClient({
+  // Almost any change can move an amount in the pictures at the top.
+  mutationCache: new MutationCache({
+    onSuccess: () =>
+      void queryClient.invalidateQueries({
+        queryKey: getQueryKey(trpc.expenseShare.getMyGroups),
+      }),
+  }),
   defaultOptions: {
     queries: {
       retry: (failureCount, error) => {

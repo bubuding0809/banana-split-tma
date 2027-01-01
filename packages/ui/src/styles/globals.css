@@ -14,6 +14,8 @@
  * `data-platform="android"` on <html>, which turns on the `android:` variant.
  */
 @custom-variant android (&:where([data-platform="android"] *));
+/* Follows Telegram, not the phone: the two can differ. */
+@custom-variant dark (&:where(.dark, .dark *));
 @source "..";
 
 :root,
@@ -283,6 +285,24 @@
     var(--glass-shadow);
 }
 
+/*
+ * A card of clear glass over soft colours. Text on it stays readable. It has no
+ * blur of its own: what is behind is soft already, and phones move it faster.
+ */
+@utility glass-card {
+  background:
+    linear-gradient(rgb(255 255 255 / 0.55), transparent 42%),
+    rgb(255 255 255 / 0.56);
+  @variant dark {
+    background:
+      linear-gradient(rgb(255 255 255 / 0.1), transparent 42%),
+      rgb(24 24 26 / 0.55);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+  }
+}
+
 /* Popups sit over text, so they stay readable where blur is not drawn. */
 @utility glass-popover {
   background-color: var(--popover);
@@ -456,7 +476,8 @@
   [data-slot="snackbar"] {
     bottom: 0;
   }
-  :root:has([data-slot="floating-bar"]) [data-slot="snackbar-viewport"] {
+  :root:has([data-slot="floating-bar"], [data-slot="page-actions"])
+    [data-slot="snackbar-viewport"] {
     bottom: calc(
       max(16px, env(safe-area-inset-bottom)) + var(--floating-bar-bottom, 0px) +
         64px

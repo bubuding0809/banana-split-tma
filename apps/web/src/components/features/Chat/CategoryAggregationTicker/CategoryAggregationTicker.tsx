@@ -19,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { Separator } from "@repo/ui/components/separator";
 import { cn } from "@repo/ui/lib/utils";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { formatDateKey, formatMonthKey } from "@/utils/date";
@@ -33,6 +32,8 @@ import {
 } from "./useCategoryAggregation";
 
 interface CategoryAggregationTickerProps {
+  /** It stays on the page when hidden, so that it can move both ways. */
+  isShown: boolean;
   chatId: number;
   userId: number;
   categoryFilters: string[];
@@ -45,6 +46,7 @@ interface CategoryAggregationTickerProps {
 
 /** What you spent in the month on screen, split by category. */
 const CategoryAggregationTicker = ({
+  isShown,
   chatId,
   userId,
   categoryFilters,
@@ -131,7 +133,13 @@ const CategoryAggregationTicker = ({
   return (
     <>
       <FloatingBar
-        className="starting:translate-y-10 starting:opacity-0 h-12 min-h-0 py-0 transition-[translate,opacity] duration-300"
+        data-shown={isShown || undefined}
+        inert={!isShown}
+        // Its width follows from the buttons beside it, see PageActions.
+        className={cn(
+          "starting:opacity-0 ease-ios motion-reduce:translate-none relative inset-x-0 bottom-0 mx-0 h-12 min-h-0 min-w-0 flex-1 gap-2 overflow-hidden px-4 py-0 transition-[translate,opacity]",
+          isShown ? "duration-300" : "translate-y-4 opacity-0 duration-150"
+        )}
         render={
           <button
             type="button"
@@ -143,19 +151,24 @@ const CategoryAggregationTicker = ({
           />
         }
       >
-        <span className="text-callout font-semibold">{month.label}</span>
-        <Separator orientation="vertical" className="h-5 self-center" />
-        <span className="text-footnote text-muted-foreground flex min-w-0 flex-1 items-center gap-[5px] font-medium">
-          {categoryFilters.length === 0 && "All"}
-          {categoryFilters.slice(0, 3).map((id) => (
+        {/* Two lines, so a big total still fits beside the page's buttons. */}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-caption text-muted-foreground truncate font-medium">
+            {month.label}
+          </span>
+          <span className={cn("text-callout -mt-0.5 truncate", tone)}>
+            {total}
+          </span>
+        </span>
+        <span className="text-footnote text-muted-foreground flex flex-none items-center gap-[3px] font-medium">
+          {categoryFilters.slice(0, 2).map((id) => (
             <span key={id} className="text-body">
               {id === "none" ? "❓" : (categoriesIndex.get(id)?.emoji ?? "🏷️")}
             </span>
           ))}
-          {categoryFilters.length > 3 && `+${categoryFilters.length - 3}`}
+          {categoryFilters.length > 2 && `+${categoryFilters.length - 2}`}
         </span>
-        <span className={tone}>{total}</span>
-        <ChevronUp className="text-muted-foreground -ml-1.5 size-[18px]" />
+        <ChevronUp className="text-muted-foreground -ml-1 size-[18px] flex-none" />
       </FloatingBar>
 
       <TelegramDrawer open={open} onOpenChange={setOpen} title={month.label}>

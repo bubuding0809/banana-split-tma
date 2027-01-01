@@ -10,6 +10,8 @@ interface SimplifyDebtsDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  /** How many there are in this group, when simplifying makes them fewer. */
+  payments?: { all: number; simplified: number };
 }
 
 /** Shows what simplifying means, before it is turned on for the group. */
@@ -17,6 +19,7 @@ const SimplifyDebtsDrawer = ({
   open,
   onOpenChange,
   onConfirm,
+  payments,
 }: SimplifyDebtsDrawerProps) => {
   useEffect(() => {
     if (open) preloadBanana("loving-it");
@@ -35,8 +38,10 @@ const SimplifyDebtsDrawer = ({
           </SectionContent>
         </Section>
         <p className="text-callout text-muted-foreground mx-8 mb-1 text-balance text-center">
-          Fewer payments for the whole group, and everyone still ends up with
-          the same total. You can turn it off again.
+          {payments
+            ? `In this group, ${payments.all} payments become ${payments.simplified}. It changes for everyone, and`
+            : "Fewer payments for the whole group, and"}{" "}
+          everyone still ends up with the same total. You can turn it off again.
         </p>
       </DrawerBody>
       <DrawerFooter>

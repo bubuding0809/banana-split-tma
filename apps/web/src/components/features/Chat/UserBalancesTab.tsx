@@ -6,9 +6,9 @@ import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
 import { useSettledRows } from "../Moments/useSettledRows";
 import BalanceAmount from "./BalanceAmount";
-import BalanceSplitBar from "./BalanceSplitBar";
 import type { CurrencyMap } from "./ChatBalanceCell";
 import { BalanceRow, BalanceSection } from "./ChatPageParts";
+import BalanceChips from "./BalanceChips";
 import CombineDebts from "./CombineDebts";
 import { CounterpartyBalanceSheet } from "./CounterpartyBalanceSheet";
 
@@ -35,6 +35,7 @@ export default function UserBalancesTab({
   const q = trpc.expenseShare.getMyCounterpartyBalances.useQuery({
     baseCurrency: initialBaseCurrency,
   });
+  const combinePlan = trpc.debtTransfer.getCombinePlan.useQuery({});
   const utils = trpc.useUtils();
   const refresh = () => {
     void utils.debtTransfer.getCombinePlan.invalidate();
@@ -129,12 +130,9 @@ export default function UserBalancesTab({
         </Section>
       ) : (
         <>
-          <BalanceSplitBar
-            nets={counterparties.map((c) => c.totalBaseNet)}
-            currency={q.data?.baseCurrency ?? initialBaseCurrency}
-            isLoading={q.isLoading}
-          />
-          <CombineDebts onCombined={refresh} />
+          <BalanceChips isReady={combinePlan.isFetched}>
+            <CombineDebts asChip onCombined={refresh} />
+          </BalanceChips>
           <BalanceSection
             title="🚨 Debts"
             empty="🔥 You are all settled"

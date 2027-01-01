@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./Banana": "./src/Banana.tsx",
     "./EntryArt": "./src/EntryArt.tsx",
+    "./confetti.webp": "./src/confetti.webp",
     "./hand.css": "./src/hand.css",
     "./parts": "./src/parts.tsx",
     "./Poof": "./src/Poof.tsx",

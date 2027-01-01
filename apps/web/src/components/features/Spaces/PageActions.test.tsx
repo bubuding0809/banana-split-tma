@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import GroupActionButtons from "./GroupActionButtons";
+import PageActions from "./PageActions";
 
 afterEach(() => cleanup());
 
@@ -15,10 +15,10 @@ vi.mock("@telegram-apps/sdk-react", () => ({
   hapticFeedback: { impactOccurred: vi.fn() },
 }));
 
-describe("GroupActionButtons", () => {
+describe("PageActions", () => {
   it("renders Pay (left) and Expense (right, primary) links", () => {
     const { container } = render(
-      <GroupActionButtons chatId={-100} selectedTab="balance" />
+      <PageActions chatId={-100} selectedTab="balance" canPay />
     );
     const pay = screen.getByText("Pay").closest("a")!;
     const add = screen.getByText("Expense").closest("a")!;
@@ -29,5 +29,11 @@ describe("GroupActionButtons", () => {
     // Primary action sits on the right, per Telegram's bottom-bar convention.
     const links = Array.from(container.querySelectorAll("a"));
     expect(links.map((l) => l.textContent)).toEqual(["Pay", "Expense"]);
+  });
+
+  it("has no Pay on your own page", () => {
+    render(<PageActions chatId={1} selectedTab="balance" />);
+    expect(screen.queryByText("Pay")).toBeNull();
+    expect(screen.getByText("Add expense")).toBeTruthy();
   });
 });
