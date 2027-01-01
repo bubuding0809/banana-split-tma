@@ -1,4 +1,4 @@
-import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import { getRouteApi } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useStore } from "@tanstack/react-form";
 import { Calendar } from "lucide-react";
@@ -17,6 +17,7 @@ import {
 import StepForm from "@/components/form/StepForm";
 import { useAppForm, useFormDraftCache } from "@/hooks";
 import { useBananaRemark } from "@/hooks/useBananaRemark";
+import { useBackToChat, useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { formatDateKey, normalizeDateToMidnight } from "@/utils/date";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
@@ -56,7 +57,6 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
   const navigate = routeApi.useNavigate();
-  const globalNavigate = useNavigate();
   const search = routeApi.useSearch();
   const { prevTab, currentFormStep: step, retry } = search;
   const { show } = useSnackbar();
@@ -81,12 +81,8 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
 
   const setStep = (currentFormStep: number) =>
     navigate({ search: (prev) => ({ ...prev, currentFormStep }) });
-  const leaveTo = (selectedTab: "balance" | "transaction") =>
-    globalNavigate({
-      to: "/chat/$chatId",
-      params: { chatId: String(chatId) },
-      search: { selectedTab },
-    });
+  const leave = useLeaveToChat(chatId);
+  const back = useBackToChat(chatId);
 
   // A second tap while the page goes away must not save it twice.
   const left = useRef(false);
@@ -128,7 +124,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
         retry
       );
       finishDraft();
-      leaveTo("transaction");
+      void leave({ selectedTab: "transaction" });
     },
   });
   useEffect(() => preloadBanana("cash"), []);
@@ -174,7 +170,7 @@ const RecordPaymentPage = ({ chatId }: { chatId: number }) => {
       submitText="Record payment"
       submitting={submitting}
       onNext={handleNext}
-      onBack={() => (step > 0 ? setStep(0) : leaveTo(prevTab))}
+      onBack={() => (step > 0 ? setStep(0) : back({ selectedTab: prevTab }))}
     >
       {step === 0 ? (
         <>

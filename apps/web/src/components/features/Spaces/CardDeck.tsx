@@ -11,7 +11,6 @@ import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@/utils/trpc";
 import { getShownX, onShownX } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
-import { stopRoll } from "./RollingAmount";
 import {
   getDeck,
   getHold,
@@ -23,6 +22,7 @@ import {
   takeOver,
   wasSwipedIn,
 } from "./deck";
+import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, saveKnowsSwipe } from "./swipeHint";
@@ -42,6 +42,8 @@ const EDGE = 20;
 const PULL = 30;
 /** The page opens after this pause, so quick swipes can follow each other. */
 const PAUSE = 80;
+/** So close to its place, the amounts on a card come into focus. */
+const THERE = 0.03;
 /** How far the card moves, and when, to show that it can be swiped. */
 const NUDGE = { cards: 0.13, wait: 1600, time: 1000 };
 
@@ -102,7 +104,7 @@ const CardGlow = ({
         className
       )}
     >
-      <span className="block blur-[8px] saturate-150">
+      <span className="block blur-sm saturate-150">
         <SpacePicture {...picture} size={64} />
       </span>
     </span>
@@ -111,7 +113,7 @@ const CardGlow = ({
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 -bottom-10 -top-20 -z-10 overflow-hidden [mask-image:linear-gradient(transparent,black_45%)]"
+      className="mask-[linear-gradient(transparent,black_45%)] pointer-events-none absolute inset-x-0 -bottom-10 -top-20 -z-10 overflow-hidden"
     >
       <div
         ref={ref}
@@ -250,6 +252,12 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         const isDone =
           Math.abs(offset - target) < 0.005 && Math.abs(speed) < 0.2;
         place(isDone ? target : offset, target, isDone ? 0 : speed);
+        const next = target ? idAt(target) : undefined;
+        if (next !== undefined && Math.abs(offset - target) < THERE)
+          revealNext(
+            track.querySelector(`[data-card="${target}"] [data-amounts]`),
+            next
+          );
         // The next page only once the card is there: opening it takes a moment,
         // and that would make the card stutter.
         if (!isDone) ticket = requestAnimationFrame(move);
@@ -287,7 +295,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         }
         if (Math.abs(moved) < SLOP || Math.abs(moved) <= down) return false;
         hold.isSwipe = true;
-        stopRoll();
+        finishReveal();
         // From here on, so that it does not jump.
         hold.x += Math.sign(moved) * SLOP;
       }
@@ -431,6 +439,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   const preview = (one: Space, slot: number) => (
     <div
       key={slot}
+      data-card={slot}
       inert
       className="absolute inset-x-0 top-0"
       style={{

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { preloadBanana } from "@repo/wrapped/Banana";
 import { useAppForm, useFormDraftCache } from "@/hooks";
-import { useLeaveToChat } from "@/hooks/useLeaveToChat";
+import { useBackToChat, useLeaveToChat } from "@/hooks/useLeaveToChat";
 import { readFormDraft } from "@/utils/formDraft";
 import { trpc } from "@/utils/trpc";
 import { setRowMoment } from "../Moments/rowMoment";
@@ -23,6 +23,7 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const { prevTab, currentFormStep, membersExpanded, retry } =
     routeApi.useSearch();
   const leave = useLeaveToChat(chatId);
+  const back = useBackToChat(chatId);
   const { show } = useSnackbar();
 
   const { data: chat } = trpc.chat.getChat.useQuery({ chatId });
@@ -129,7 +130,7 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
           }),
         })
       }
-      onLeave={() => leave({ selectedTab: prevTab, title: "" })}
+      onLeave={() => back({ selectedTab: prevTab })}
     />
   );
 };

@@ -131,7 +131,7 @@ export default function RemoveMemberSheet({
     navigate({
       to: "/chat/$chatId",
       params: { chatId: String(chatId) },
-      search: { selectedTab: "balance" },
+      search: { title: "", selectedTab: "balance" },
     });
   };
 

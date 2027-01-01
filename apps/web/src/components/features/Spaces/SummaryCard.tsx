@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Settings } from "lucide-react";
 import { Section } from "@repo/ui/components/section";
@@ -8,9 +7,9 @@ import { cn } from "@repo/ui/lib/utils";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink, { SnapshotsPreview } from "../Snapshot/SnapshotsLink";
+import Amounts, { RollingAmount } from "./Amounts";
 import CardShape from "./CardShape";
-import { ME, wasSwipedIn } from "./deck";
-import RollingAmount from "./RollingAmount";
+import { ME } from "./deck";
 
 export interface BalanceTotals {
   owe: number;
@@ -72,7 +71,6 @@ const SummaryCard = ({
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
   const space = preview?.space ?? (chatId > 0 ? ME : chatId);
-  const [wasSeen] = useState(() => wasSwipedIn(space));
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
@@ -116,15 +114,16 @@ const SummaryCard = ({
             Could not load your total. Please try again later.
           </p>
         ) : (
-          <>
+          <Amounts
+            space={space}
+            isPreview={!!preview}
+            isReady={totals !== undefined}
+          >
             <div className="mt-1 flex h-[52px] items-baseline gap-2">
               {totals ? (
                 <>
                   <RollingAmount
-                    net={net}
                     text={formatSigned(net)}
-                    isPreview={!!preview}
-                    wasSeen={wasSeen}
                     className={cn(
                       "text-[46px] font-bold leading-[52px] tracking-tight",
                       net > 99999.99 || net < -99999.99
@@ -183,7 +182,7 @@ const SummaryCard = ({
                 </>
               )}
             </div>
-          </>
+          </Amounts>
         )}
       </div>
     </Section>

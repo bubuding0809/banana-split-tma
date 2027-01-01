@@ -19,6 +19,7 @@ import { useMyGroups } from "../Spaces/useMyGroups";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import ChatBalanceTab from "./ChatBalanceTab";
 import { ViewTabs } from "./ChatPageParts";
+import { useLastPlace, wasPutBack } from "./lastPlace";
 import TabPager from "./TabPager";
 import { takeEarlyTap } from "@/firstPaint/earlyTap";
 import { useChatExpenses } from "../Expense/pendingExpenses";
@@ -49,6 +50,8 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   const firstLoadDoneRef = useRef(false);
   const tabListRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  useLastPlace(chatId, sheetRef);
 
   // Shared "which month is the user looking at" state. The ticker's
   // month picker and the list's scroll position both read/write here,
@@ -68,7 +71,8 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
       if (
         selectedTab === "transaction" &&
         tabListRef.current &&
-        !isFirstLoadDone
+        !isFirstLoadDone &&
+        !wasPutBack()
       ) {
         tabListRef.current?.scrollIntoView({
           behavior: "smooth",
@@ -253,6 +257,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
       {!!debtors?.length && <PayNowRow />}
 
       <section
+        ref={sheetRef}
         className={cn(
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.

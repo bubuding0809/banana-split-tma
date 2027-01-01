@@ -12,6 +12,7 @@ import CardDeck from "../Spaces/CardDeck";
 import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import { ViewTabs } from "./ChatPageParts";
+import { useLastPlace, wasPutBack } from "./lastPlace";
 import TabPager from "./TabPager";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
@@ -37,6 +38,8 @@ const UserPage = () => {
   const firstLoadDoneRef = useRef(false);
   const tabListRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  useLastPlace(undefined, sheetRef);
 
   // Ticker/list shared state — see GroupPage for the same pattern.
   const chatTransactionTabRef = useRef<ChatTransactionTabRef>(null);
@@ -132,7 +135,8 @@ const UserPage = () => {
       if (
         selectedTab === "personal" &&
         tabListRef.current &&
-        !isFirstLoadDone
+        !isFirstLoadDone &&
+        !wasPutBack()
       ) {
         tabListRef.current?.scrollIntoView({
           behavior: "smooth",
@@ -221,6 +225,7 @@ const UserPage = () => {
 
       {/* Fills the screen under the small strip, so the tabs can stick there. */}
       <section
+        ref={sheetRef}
         className={cn(
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.

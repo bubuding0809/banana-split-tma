@@ -39,6 +39,7 @@ import { useChatExpenses } from "../Expense/pendingExpenses";
 import { setRowMoment, useRowMoment } from "../Moments/rowMoment";
 import { useChatPayments } from "../Payment/pendingPayments";
 import ExpenseDetailsModal from "./ExpenseDetailsModal";
+import { wasPutBack } from "./lastPlace";
 import { useChatTransfers } from "./pendingTransfers";
 import SettlementDetailsModal from "./SettlementDetailsModal";
 import TransactionFiltersBar, {
@@ -213,7 +214,8 @@ const ChatTransactionTab = ({
   useEffect(() => {
     if (!linkedId || loading || scrolledToLink.current) return;
     scrolledToLink.current = true;
-    listRef.current?.scrollToTransaction(linkedId);
+    // Back from its edit page, the list is where it was.
+    if (!wasPutBack()) listRef.current?.scrollToTransaction(linkedId);
   }, [linkedId, loading]);
 
   // A new or edited one once the list has it. A deleted one is still there. The
