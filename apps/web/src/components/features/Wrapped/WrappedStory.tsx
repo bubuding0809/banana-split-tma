@@ -54,7 +54,7 @@ const WrappedStory = ({ year, isNew }: WrappedStoryProps) => {
       search={{ title: "" }}
       aria-label={`Your ${year} Wrapped${isNew ? ", new" : ""}`}
       onClick={() => hapticFeedback.impactOccurred.ifAvailable("light")}
-      className="flex w-[74px] flex-none flex-col items-center gap-1.5 active:opacity-70"
+      className="flex w-[74px] flex-none flex-col items-center gap-1.5 pt-1.5 active:opacity-70"
     >
       <span
         className={cn(
@@ -70,12 +70,7 @@ const WrappedStory = ({ year, isNew }: WrappedStoryProps) => {
           </span>
         </span>
       </span>
-      <span
-        className={cn(
-          "text-caption max-w-full truncate px-0.5",
-          isNew ? "text-foreground font-semibold" : "text-muted-foreground"
-        )}
-      >
+      <span className="text-caption text-muted-foreground max-w-full truncate px-0.5">
         Wrapped
       </span>
     </Link>

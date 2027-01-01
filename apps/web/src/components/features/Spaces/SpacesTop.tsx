@@ -102,6 +102,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
+  const pointerRef = useRef<HTMLSpanElement>(null);
   const { ref: sentinelRef, inView } = useInView({
     initialInView: true,
     // Telegram's buttons cover this much of the page.
@@ -134,13 +135,21 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     });
 
   // * Keeping the current one in view =============================================================
-  const fadeEnd = () => {
+  const followStrip = () => {
     const strip = stripRef.current;
     if (!strip) return;
     // Gone at the end, so that the last picture shows in full.
     const rest = strip.scrollWidth - strip.clientWidth - strip.scrollLeft;
     const fade = Math.max(0, Math.min(FADE, rest));
     strip.style.setProperty("--fade", `${fade}px`);
+
+    // The card below points at the current one, while that can be seen.
+    const here = strip.querySelector<HTMLElement>("[data-here]");
+    const pointer = pointerRef.current;
+    if (!here || !pointer) return;
+    const middle = here.offsetLeft + here.offsetWidth / 2 - strip.scrollLeft;
+    pointer.style.left = `${middle - pointer.offsetWidth / 2}px`;
+    pointer.hidden = middle < 24 || middle > strip.clientWidth - FADE / 2;
   };
   const order = spaces.map((space) => space.chatId).join();
   useLayoutEffect(() => {
@@ -153,12 +162,12 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         left: here.offsetLeft + here.offsetWidth / 2 - strip.clientWidth / 2,
         behavior: "smooth",
       });
-    fadeEnd();
+    followStrip();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, order, wrapped?.isNew]);
   useEffect(() => {
-    addEventListener("resize", fadeEnd);
-    return () => removeEventListener("resize", fadeEnd);
+    addEventListener("resize", followStrip);
+    return () => removeEventListener("resize", followStrip);
   });
 
   const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;
@@ -217,9 +226,9 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           aria-label="You and your groups"
           onScroll={() => {
             stripLeft = stripRef.current?.scrollLeft ?? 0;
-            fadeEnd();
+            followStrip();
           }}
-          className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 pt-1.5 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
+          className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
         >
           {spaces.flatMap((space, index) => {
             const isHere = space.chatId === chatId;
@@ -232,7 +241,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                 space={space}
                 currency={currency}
                 isHere={isHere}
-                className="flex w-[74px] flex-none flex-col items-center gap-1.5"
+                className="flex w-[74px] flex-none flex-col items-center gap-1.5 pb-1 pt-1.5"
               >
                 <span
                   className={cn(
@@ -291,7 +300,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
               <span
                 key={index}
                 aria-hidden
-                className="flex w-[74px] flex-none flex-col items-center gap-3 pt-1"
+                className="flex w-[74px] flex-none flex-col items-center gap-3 pt-2.5"
               >
                 <Skeleton className="size-[50px] rounded-full" />
                 <Skeleton className="h-3 w-12" />
@@ -317,6 +326,11 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
             <span className="text-caption text-muted-foreground">All</span>
           </button>
         )}
+        <span
+          ref={pointerRef}
+          aria-hidden
+          className="bg-card absolute -bottom-[10px] size-5 rotate-45 rounded-[4px]"
+        />
       </div>
 
       <AllGroupsDrawer
