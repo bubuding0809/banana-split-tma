@@ -154,7 +154,7 @@ const TabPager = ({ side, onSwipe, left, right }: TabPagerProps) => {
       <div
         ref={trackRef}
         className={cn(
-          "ease-ios flex h-full w-[200%] transition-transform duration-350 motion-reduce:transition-none",
+          "ease-ios duration-350 flex h-full w-[200%] transition-transform motion-reduce:transition-none",
           side === "right" && "transform-[translateX(-50%)]"
         )}
       >
