@@ -4,6 +4,7 @@
  */
 import { platformLook } from "@repo/ui/lib/platform";
 import { isDarkColor, telegramThemeVars } from "@repo/ui/lib/telegram-theme";
+import { catchEarlyTap } from "./earlyTap";
 import { groupOutline } from "./groupOutline";
 import { isPhone, opensGroup } from "./launch";
 
@@ -15,6 +16,7 @@ const showUntilReady = (outline: string) => {
   const root = document.getElementById("root");
   if (!root) return false;
   root.insertAdjacentHTML("afterend", outline);
+  document.addEventListener("click", catchEarlyTap, true);
   const shown = root.nextElementSibling;
   const remove = () => {
     observer.disconnect();
