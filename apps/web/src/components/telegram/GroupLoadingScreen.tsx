@@ -1,3 +1,4 @@
+import { catchEarlyTap } from "@/firstPaint/earlyTap";
 import { groupOutline } from "@/firstPaint/groupOutline";
 import useIsMobile from "@/hooks/useIsMobile";
 import TelegramScreen from "./TelegramScreen";
@@ -12,6 +13,7 @@ const GroupLoadingScreen = () => {
       </p>
       <div
         className="contents"
+        onClick={(event) => catchEarlyTap(event.target)}
         dangerouslySetInnerHTML={{ __html: groupOutline(isMobile) }}
       />
     </TelegramScreen>

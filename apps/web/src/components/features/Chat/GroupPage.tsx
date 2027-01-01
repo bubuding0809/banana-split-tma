@@ -20,6 +20,7 @@ import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import ChatBalanceTab from "./ChatBalanceTab";
 import { ViewTabs } from "./ChatPageParts";
 import TabPager from "./TabPager";
+import { takeEarlyTap } from "@/firstPaint/earlyTap";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -196,6 +197,18 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
       { enabled: userId !== 0 && chatId !== 0 }
     );
 
+  // Tapped before this page was there. Somebody new is added to the group first.
+  const isMember = !!chatData?.members.some(({ id }) => Number(id) === userId);
+  useEffect(() => {
+    if (!isMember || !takeEarlyTap()) return;
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    void navigate({
+      to: "/chat/$chatId/add-expense",
+      params: { chatId: chatId.toString() },
+      search: { prevTab: selectedTab, title: "+ Add expense" },
+    });
+  }, [isMember, chatId, navigate, selectedTab]);
+
   if (isEnsuringChatMember) {
     return (
       <LoadingScreen>
@@ -304,6 +317,8 @@ const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
       keepScroll
       // The light behind the card goes behind everything else here.
       className="no-scrollbar relative isolate flex flex-col py-0"
+      // Another tap means the early one is no longer what they want.
+      onClickCapture={() => void takeEarlyTap()}
     >
       <SpacesTop chatId={chatId} title={chatData?.title} />
       <GroupContent key={chatId} chatId={chatId} chatData={chatData} />
