@@ -35,6 +35,9 @@ export const useBackButton = (
     const handlers = overlay ? overlays : pages;
     handlers.push(handler);
     if (pages.length + overlays.length === 1) {
+      // A page that opens with its data at hand gets here before the layout,
+      // which mounts the button too.
+      if (!backButton.isMounted()) backButton.mount();
       backButton.onClick(press);
       backButton.show();
     }
