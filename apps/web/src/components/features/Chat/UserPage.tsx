@@ -210,14 +210,15 @@ const UserPage = () => {
         currency={balances.data?.baseCurrency ?? meData?.baseCurrency ?? "SGD"}
         settingsLabel="Open your settings"
         onSettings={handleSettingsClick}
-        pointsAt={pointsAt}
       />
       {addNumber && <PayNowRow wasAsked />}
 
       {/* Fills the screen under the small strip, so the tabs can stick there. */}
       <section
         className={cn(
-          "flex flex-col",
+          // One sheet for everything below the total. What is a card elsewhere
+          // lies flat on it.
+          "bg-card flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
           isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
         )}
       >

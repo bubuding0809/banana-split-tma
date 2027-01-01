@@ -258,14 +258,15 @@ const GroupContent = ({
             </>
           )
         }
-        pointsAt={pointsAt}
       />
 
       {!!debtors?.length && <PayNowRow />}
 
       <section
         className={cn(
-          "flex flex-col",
+          // One sheet for everything below the total. What is a card elsewhere
+          // lies flat on it.
+          "bg-card flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
           isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
         )}
       >
@@ -333,12 +334,7 @@ const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
         title={chatData?.title}
         onPoint={setPointsAt}
       />
-      <GroupContent
-        key={chatId}
-        chatId={chatId}
-        chatData={chatData}
-        pointsAt={pointsAt}
-      />
+      <GroupContent key={chatId} chatId={chatId} chatData={chatData} />
     </TelegramScreen>
   );
 };
