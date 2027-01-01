@@ -27,6 +27,8 @@ const createButton = () => {
     get params() {
       return params;
     },
+    isMounted: vi.fn(() => true),
+    mount: nothing(),
     isVisible: () => params.isVisible ?? false,
     show: method(() => {
       params.isVisible = true;

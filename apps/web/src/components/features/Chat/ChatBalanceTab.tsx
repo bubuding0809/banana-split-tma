@@ -7,13 +7,15 @@ import { trpc } from "@/utils/trpc";
 import { useConversionMoment } from "../Moments/useConversionMoment";
 import { compareRows, useSimplifyMoment } from "../Moments/useSimplifyMoment";
 import { useSettledRows } from "../Moments/useSettledRows";
+import BalanceChips from "./BalanceChips";
+import BalanceOptions from "./BalanceOptions";
 import ChatBalanceCell, {
   type CurrencyMap,
   type MemberWithBalances,
 } from "./ChatBalanceCell";
 import { BalanceSection } from "./ChatPageParts";
-import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
 import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
+import { useBalanceResults } from "./useBalanceResults";
 
 const idOf = ({ id }: MemberWithBalances) => id;
 const hasBalance = ({ balances }: MemberWithBalances, code: string) =>
@@ -51,6 +53,7 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
     trpc.currency.getSupportedCurrencies.useQuery({});
 
   const baseCurrency = chatData?.baseCurrency ?? "SGD";
+  const { isReady } = useBalanceResults(chatId, chatData?.baseCurrency);
   const currencyMap = useMemo<CurrencyMap>(
     () => new Map((supportedCurrencies ?? []).map((c) => [c.code, c])),
     [supportedCurrencies]
@@ -226,26 +229,34 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
         simplifying === "wait" && "motion-safe:animate-thinking"
       )}
     >
-      <ConvertCurrenciesCell
-        chatId={chatId}
-        onStart={hold}
-        onFailed={release}
-        onConverted={(conversion, refreshed) => {
-          const affected = [...displayDebtors, ...displayCreditors].filter(
-            (member) => hasBalance(member, conversion.from)
-          );
-          setConverted(affected.map(idOf));
-          // Two amounts that become one are the ones to see.
-          const best =
-            affected.find((member) => hasBalance(member, conversion.to)) ??
-            affected[0];
-          if (best)
-            sectionRef.current
-              ?.querySelector(`[data-balance="${best.id}-${conversion.from}"]`)
-              ?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-          void play(conversion, refreshed);
-        }}
-      />
+      <BalanceChips
+        isReady={isReady}
+        note="These change the balances for everyone in this group."
+      >
+        <BalanceOptions
+          chatId={chatId}
+          isSimplified={isSimplified}
+          onStart={hold}
+          onFailed={release}
+          onConverted={(conversion, refreshed) => {
+            const affected = [...displayDebtors, ...displayCreditors].filter(
+              (member) => hasBalance(member, conversion.from)
+            );
+            setConverted(affected.map(idOf));
+            // Two amounts that become one are the ones to see.
+            const best =
+              affected.find((member) => hasBalance(member, conversion.to)) ??
+              affected[0];
+            if (best)
+              sectionRef.current
+                ?.querySelector(
+                  `[data-balance="${best.id}-${conversion.from}"]`
+                )
+                ?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+            void play(conversion, refreshed);
+          }}
+        />
+      </BalanceChips>
       <BalanceSection
         title="🚨 Debts"
         empty="🔥 You are all settled"

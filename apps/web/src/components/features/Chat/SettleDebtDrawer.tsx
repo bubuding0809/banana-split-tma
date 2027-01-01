@@ -90,6 +90,7 @@ const SettleDebtDrawer = ({
       trpcUtils.chat.getDebtorsMultiCurrency.invalidate({ chatId, userId }),
       trpcUtils.chat.getCreditorsMultiCurrency.invalidate({ chatId, userId }),
       trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+      trpcUtils.chat.getBulkChatDebts.invalidate({ chatId }),
     ]);
 
   const settleMutation =

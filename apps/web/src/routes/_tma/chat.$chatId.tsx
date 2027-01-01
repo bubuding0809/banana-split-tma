@@ -7,6 +7,7 @@ import { GroupPage } from "@components/features";
 import { useStartParams } from "@/hooks";
 import { trpc } from "@/utils/trpc";
 import InvalidGroupScreen from "@/components/features/Chat/InvalidChatScreen";
+import { useMyGroups } from "@/components/features/Spaces/useMyGroups";
 import NotInGroupScreen from "@/components/features/Chat/NotInGroupScreen";
 import LoadErrorScreen from "@/components/telegram/LoadErrorScreen";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
@@ -32,12 +33,16 @@ export const Route = createFileRoute("/_tma/chat/$chatId")({
 
 function ChatIdRoute() {
   const startParams = useStartParams();
-  const { chat_id } = startParams ?? {};
-  const chatId = Number(chat_id ?? 0);
+  // Not from the start params: people switch between their groups here.
+  const chatId = Number(Route.useParams().chatId);
+  const startChatId = startParams?.chat_id;
   const navigate = useNavigate();
 
   // Handle entity deep links safely (prevent infinite redirect loops on 'back' navigation)
   useEffect(() => {
+    // The link was for the group the app was opened from.
+    if (Number(startChatId) !== chatId) return;
+
     // We use sessionStorage to flag that we've already consumed the deep link for this session.
     // This is necessary because Telegram's startParam is immutable for the lifecycle of the Mini App.
     const deepLinkConsumedKey = `deep_link_consumed_${startParams?.entity_id}`;
@@ -122,9 +127,19 @@ function ChatIdRoute() {
         replace: true,
       });
     }
-  }, [startParams?.entity_type, startParams?.entity_id, chatId, navigate]);
+  }, [
+    startParams?.entity_type,
+    startParams?.entity_id,
+    startChatId,
+    chatId,
+    navigate,
+  ]);
 
   const chatQuery = trpc.chat.getChat.useQuery({ chatId });
+
+  const isMine = useMyGroups().data?.groups.some(
+    (group) => group.chatId === chatId
+  );
 
   // Before the data, which can be from the last visit.
   if (chatQuery.error?.data?.code === "NOT_FOUND")
@@ -136,7 +151,8 @@ function ChatIdRoute() {
         onRetry={() => void chatQuery.refetch()}
       />
     );
-  if (chatQuery.data) return <GroupPage chatData={chatQuery.data} />;
+  if (chatQuery.data || (chatQuery.status === "pending" && isMine))
+    return <GroupPage chatId={chatId} chatData={chatQuery.data} />;
   if (chatQuery.status === "pending")
     return <LoadingScreen>Preparing bananas</LoadingScreen>;
   return (

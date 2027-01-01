@@ -11,6 +11,7 @@ import { Section, SectionContent } from "@repo/ui/components/section";
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Spinner } from "@repo/ui/components/spinner";
 import { trpc } from "@/utils/trpc";
+import { BalanceOption } from "./BalanceChips";
 
 /** Gets everything again that combining debts, or undoing that, changes. */
 export const useRefreshCombined = () => {
@@ -49,10 +50,12 @@ interface UndoCombineProps {
   /** Left out for the last one, which shows for a day while it can be undone. */
   batchId?: string;
   onUndone?: () => void;
+  /** For in `BalanceChips`, instead of a row of its own. */
+  asChip?: boolean;
 }
 
 /** A row to undo combined debts later. Only who combined them gets it. */
-const UndoCombine = ({ batchId, onUndone }: UndoCombineProps) => {
+const UndoCombine = ({ batchId, onUndone, asChip }: UndoCombineProps) => {
   const refresh = useRefreshCombined();
   const { data } = trpc.debtTransfer.getCombined.useQuery({ batchId });
   const { show } = useSnackbar();
@@ -63,6 +66,25 @@ const UndoCombine = ({ batchId, onUndone }: UndoCombineProps) => {
   });
 
   if (!data || (!batchId && !data.canUndo)) return null;
+  const caption = data.canUndo
+    ? data.count === 1
+      ? "The transfer that you combined"
+      : `The ${data.count} transfers that you combined`
+    : "Balances changed since";
+  const start = () => undo.mutate({ batchId: data.batchId });
+  if (asChip)
+    return (
+      <BalanceOption
+        color="purple"
+        icon={<Undo2 />}
+        title="Combined"
+        caption={caption}
+        action="Undo"
+        busy={undo.isPending}
+        onSelect={start}
+        chip={{ name: "Combined", done: true }}
+      />
+    );
   return (
     <Section>
       <SectionContent>
@@ -73,7 +95,7 @@ const UndoCombine = ({ batchId, onUndone }: UndoCombineProps) => {
               disabled={!data.canUndo || undo.isPending}
               onClick={() => {
                 hapticFeedback.impactOccurred.ifAvailable("light");
-                undo.mutate({ batchId: data.batchId });
+                start();
               }}
             />
           }
@@ -83,13 +105,7 @@ const UndoCombine = ({ batchId, onUndone }: UndoCombineProps) => {
           </CellMedia>
           <CellContent>
             <CellTitle className="text-primary">Undo all</CellTitle>
-            <CellCaption>
-              {data.canUndo
-                ? data.count === 1
-                  ? "The transfer that you combined"
-                  : `The ${data.count} transfers that you combined`
-                : "Balances changed since"}
-            </CellCaption>
+            <CellCaption>{caption}</CellCaption>
           </CellContent>
         </Cell>
       </SectionContent>

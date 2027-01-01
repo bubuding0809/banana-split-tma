@@ -146,6 +146,7 @@ const MultiCurrencyBalanceModal = ({
             userId,
           }),
           trpcUtils.chat.getSimplifiedDebtsMultiCurrency.invalidate({ chatId }),
+          trpcUtils.chat.getBulkChatDebts.invalidate({ chatId }),
         ])
       );
       trpcUtils.currency.getCurrentRate.invalidate();

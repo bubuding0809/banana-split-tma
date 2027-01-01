@@ -26,6 +26,7 @@ import MemberAvatar from "@/components/ui/MemberAvatar";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import BananaPeek from "../Moments/BananaPeek";
+import { BalanceOption } from "./BalanceChips";
 import { balanceTone } from "./BalanceAmount";
 import { GroupAvatar } from "./MovePicture";
 import UndoCombine, { useRefreshCombined, useUndoCombine } from "./UndoCombine";
@@ -277,6 +278,8 @@ const PartPicture = ({
 interface CombineDebtsProps {
   /** Only what is between you and this person. */
   counterpartyUserId?: number;
+  /** For in `BalanceChips`, instead of a row of its own. */
+  asChip?: boolean;
   /** Gets the new balances. */
   onCombined: () => unknown;
 }
@@ -287,6 +290,7 @@ interface CombineDebtsProps {
  */
 const CombineDebts = ({
   counterpartyUserId,
+  asChip = false,
   onCombined,
 }: CombineDebtsProps) => {
   const { show } = useSnackbar();
@@ -328,6 +332,11 @@ const CombineDebts = ({
   };
 
   const offered = query.data?.moves.length ? query.data : undefined;
+  const start = (of: Plan) => {
+    preloadBanana("loving-it");
+    setPlan(of);
+    setOpen(true);
+  };
   const titleOf = (of: Plan) => {
     const [from, to] = [count(of, "before"), count(of, "after")];
     return to === 0
@@ -344,7 +353,27 @@ const CombineDebts = ({
 
   return (
     <>
-      {offered && (
+      {asChip && (
+        <BalanceOption
+          color="purple"
+          icon={<Merge className="rotate-180" />}
+          title="Combine debts"
+          caption={
+            offered
+              ? `${count(offered, "before")} debts become ${count(offered, "after")}`
+              : "Nothing to combine right now"
+          }
+          disabled={!offered}
+          onSelect={() => offered && start(offered)}
+          chip={
+            offered && {
+              name: "Combine",
+              change: [count(offered, "before"), count(offered, "after")],
+            }
+          }
+        />
+      )}
+      {offered && !asChip && (
         <Section>
           <SectionContent>
             <Cell
@@ -354,9 +383,7 @@ const CombineDebts = ({
                   type="button"
                   onClick={() => {
                     hapticFeedback.impactOccurred.ifAvailable("light");
-                    preloadBanana("loving-it");
-                    setPlan(offered);
-                    setOpen(true);
+                    start(offered);
                   }}
                 />
               }
@@ -372,7 +399,7 @@ const CombineDebts = ({
           </SectionContent>
         </Section>
       )}
-      {counterpartyUserId === undefined && <UndoCombine />}
+      {counterpartyUserId === undefined && <UndoCombine asChip={asChip} />}
       {plan && (
         <TelegramDrawer
           open={open}

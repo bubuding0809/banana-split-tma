@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import BalanceChips from "./BalanceChips";
 import CombineDebts from "./CombineDebts";
 
 const { mutate, undoAll, refetch, reset, show, state } = vi.hoisted(() => ({
@@ -115,6 +116,17 @@ describe("CombineDebts", () => {
   it("shows nothing when there is nothing to gain", () => {
     state.plan = { moves: [], parts: [] };
     expect(render(view()).container.innerHTML).toBe("");
+  });
+
+  it("is a chip that opens the same drawer", () => {
+    render(
+      <BalanceChips isReady>
+        <CombineDebts asChip onCombined={onCombined} />
+      </BalanceChips>
+    );
+    const chip = screen.getByRole("button", { name: "Combine 2 to 1" });
+    fireEvent.click(chip);
+    expect(screen.getByRole("dialog").textContent).toContain("You and Alex");
   });
 
   it("says what goes together, then does exactly that", () => {

@@ -1,13 +1,13 @@
 import { useNavigate } from "@tanstack/react-router";
-import useStartParams from "./useStartParams";
 
 /** Goes back to the chat page: the personal one, or the group's. */
 export const useLeaveToChat = (chatId: number) => {
   const navigate = useNavigate();
-  const chatType = useStartParams()?.chat_type ?? "private";
 
+  // Only private chats have an ID above 0. How the app was opened does not
+  // matter, because people switch between their groups inside it.
   return (search: Record<string, unknown>) =>
-    ["private", "p"].includes(chatType)
+    chatId > 0
       ? navigate({ to: "/chat", search })
       : navigate({
           to: "/chat/$chatId",

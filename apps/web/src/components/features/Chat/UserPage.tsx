@@ -1,17 +1,18 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useInView } from "react-intersection-observer";
-import { Section, SectionContent } from "@repo/ui/components/section";
+import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@utils/trpc";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
-import AddExpenseButton from "../Expense/AddExpenseButton";
 import PayNowRow from "../Onboarding/PayNowRow";
-import SnapshotsLink from "../Snapshot/SnapshotsLink";
-import WrappedLink from "../Wrapped/WrappedLink";
+import PageActions from "../Spaces/PageActions";
+import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
+import CardDeck from "../Spaces/CardDeck";
+import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
-import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
+import { ViewTabs } from "./ChatPageParts";
+import TabPager from "./TabPager";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -33,12 +34,8 @@ const UserPage = () => {
   const tUserData = useSignal(initData.user);
   const isMobile = useIsMobile();
 
-  const { ref: headerRef, inView: headerInView } = useInView({
-    rootMargin: "80px",
-  });
   const firstLoadDoneRef = useRef(false);
   const tabListRef = useRef<HTMLDivElement>(null);
-  const headerRefReal = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   // Ticker/list shared state — see GroupPage for the same pattern.
@@ -67,6 +64,12 @@ const UserPage = () => {
   const { data: meData } = trpc.user.getUser.useQuery(
     { userId },
     { enabled: userId > 0 }
+  );
+
+  // The same query as in UserBalancesTab.
+  const balances = trpc.expenseShare.getMyCounterpartyBalances.useQuery(
+    { baseCurrency: meData?.baseCurrency },
+    { enabled: !!meData }
   );
 
   const categoryCounts = useMemo(() => {
@@ -187,48 +190,43 @@ const UserPage = () => {
   };
 
   return (
-    <TelegramScreen keepScroll className="no-scrollbar flex flex-col py-0">
+    <TelegramScreen
+      keepScroll
+      // The light behind the card goes behind everything else here.
+      className="no-scrollbar relative isolate flex flex-col py-0"
+    >
       {/* Scroll anchor — target for "scroll to top" on tab change */}
-      <div ref={topRef} className="scroll-mt-24" />
+      <div ref={topRef} className="absolute top-0 scroll-mt-24" />
 
-      {isMobile && (
-        <FloatingHeader
-          ref={headerRefReal}
-          title="🙂 You"
-          name="Personal Space"
-          photoUrl={tUserData?.photoUrl}
-          collapsed={!headerInView}
-          onClick={handleSettingsClick}
+      <SpacesTop />
+      <CardDeck>
+        <SummaryCard
+          chatId={userId}
+          title="All groups"
+          totals={
+            balances.data &&
+            computeBalanceTotals(
+              balances.data.counterparties.map((c) => c.totalBaseNet)
+            )
+          }
+          hasError={balances.isError}
+          currency={
+            balances.data?.baseCurrency ?? meData?.baseCurrency ?? "SGD"
+          }
+          settingsLabel="Open your settings"
+          onSettings={handleSettingsClick}
         />
-      )}
-
-      <Section className="mb-4 mt-2">
-        <SectionContent>
-          <div ref={headerRef}>
-            <ProfileRow
-              name={[tUserData?.firstName, tUserData?.lastName]
-                .filter(Boolean)
-                .join(" ")}
-              photoUrl={tUserData?.photoUrl}
-              description="Personal Space"
-              onClick={handleSettingsClick}
-            />
-          </div>
-          <SnapshotsLink chatId={userId} />
-        </SectionContent>
-      </Section>
+      </CardDeck>
       {addNumber && <PayNowRow wasAsked />}
-      <WrappedLink />
 
-      <AddExpenseButton chatId={userId} selectedTab={addExpenseTab} />
-
-      {/* Tabs section — height sized to viewport minus the fixed header
-          so the selected tab always fills the remaining space. */}
+      {/* Fills the screen under the small strip, so the tabs can stick there. */}
       <section
-        className="flex h-screen flex-col"
-        style={{
-          height: `calc(100vh - ${headerRefReal.current?.clientHeight ?? 0}px)`,
-        }}
+        className={cn(
+          // One sheet for everything below the total. What is a card elsewhere
+          // lies flat on it.
+          "bg-card flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
+          isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
+        )}
       >
         <ViewTabs
           ref={tabListRef}
@@ -240,25 +238,32 @@ const UserPage = () => {
           onSelect={handleTabSelect}
         />
 
-        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
-          {selectedTab === "groups" && meData && (
-            <UserBalancesTab
-              initialBaseCurrency={meData.baseCurrency}
-              autoOpenCounterpartyId={openCounterpartyId}
-            />
-          )}
-          {selectedTab === "personal" && (
+        <TabPager
+          side={selectedTab === "groups" ? "left" : "right"}
+          onSwipe={(side) =>
+            handleTabSelect(side === "left" ? "groups" : "personal")
+          }
+          left={
+            meData && (
+              <UserBalancesTab
+                initialBaseCurrency={meData.baseCurrency}
+                autoOpenCounterpartyId={openCounterpartyId}
+              />
+            )
+          }
+          right={
             <ChatTransactionTab
               ref={chatTransactionTabRef}
               chatId={userId}
               onVisibleMonthChange={handleVisibleMonthChange}
             />
-          )}
-        </div>
+          }
+        />
       </section>
 
-      {selectedTab === "personal" && (
+      <PageActions chatId={userId} selectedTab={addExpenseTab}>
         <CategoryAggregationTicker
+          isShown={selectedTab === "personal"}
           chatId={userId}
           userId={userId}
           categoryFilters={categoryFilters}
@@ -267,7 +272,7 @@ const UserPage = () => {
           onPickedMonthChange={handlePickedMonthChange}
           onCategoryFiltersChange={handleCategoryFiltersChange}
         />
-      )}
+      </PageActions>
     </TelegramScreen>
   );
 };

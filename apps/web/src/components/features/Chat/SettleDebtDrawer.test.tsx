@@ -25,6 +25,7 @@ vi.mock("@/utils/trpc", () => ({
         getDebtorsMultiCurrency: { invalidate: mocks.invalidate },
         getCreditorsMultiCurrency: { invalidate: mocks.invalidate },
         getSimplifiedDebtsMultiCurrency: { invalidate: mocks.invalidate },
+        getBulkChatDebts: { invalidate: mocks.invalidate },
       },
     }),
     chat: {

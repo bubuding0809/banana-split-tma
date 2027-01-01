@@ -1,51 +1,47 @@
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Aperture } from "lucide-react";
-import {
-  Cell,
-  CellAction,
-  CellCaption,
-  CellChevron,
-  CellContent,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
 import { IconTile } from "@repo/ui/components/icon-tile";
-import { Skeleton } from "@repo/ui/components/skeleton";
+import { cn } from "@repo/ui/lib/utils";
 import { useChatSnapshots } from "./pendingSnapshots";
 
 interface SnapshotsLinkProps {
   chatId: number;
 }
 
+const PILL =
+  "bg-card text-footnote relative flex h-8 items-center gap-1.5 rounded-full pl-1 pr-3 font-medium";
+
+const SnapshotsFace = () => (
+  <>
+    <IconTile color="red" className="size-6 rounded-full [&>svg]:size-3.5">
+      <Aperture />
+    </IconTile>
+    <span>Snapshots</span>
+  </>
+);
+
+/** Only how it looks, for the card beside the one you are on. */
+export const SnapshotsPreview = () => (
+  <span className={PILL}>
+    <SnapshotsFace />
+  </span>
+);
+
 const SnapshotsLink = ({ chatId }: SnapshotsLinkProps) => {
-  const { snapshots, isPending } = useChatSnapshots(chatId);
+  const { snapshots } = useChatSnapshots(chatId);
 
   return (
-    <Cell
-      render={
-        <Link
-          onClick={() => hapticFeedback.impactOccurred("light")}
-          to="/chat/$chatId/snapshots"
-          params={{ chatId: chatId.toString() }}
-          search={{ title: "📸 Snapshots" }}
-        />
-      }
+    <Link
+      aria-label={`Snapshots, ${snapshots?.length ?? 0}`}
+      className={cn(PILL, "before:absolute before:-inset-1 active:opacity-60")}
+      onClick={() => hapticFeedback.impactOccurred("light")}
+      to="/chat/$chatId/snapshots"
+      params={{ chatId: chatId.toString() }}
+      search={{ title: "📸 Snapshots" }}
     >
-      <CellMedia>
-        <IconTile color="red">
-          <Aperture />
-        </IconTile>
-      </CellMedia>
-      <CellContent>
-        <CellTitle>Snapshots</CellTitle>
-        <CellCaption>See what you have spent</CellCaption>
-      </CellContent>
-      <CellAction>
-        {isPending ? <Skeleton className="w-5" /> : (snapshots?.length ?? 0)}
-      </CellAction>
-      <CellChevron />
-    </Cell>
+      <SnapshotsFace />
+    </Link>
   );
 };
 
