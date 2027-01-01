@@ -92,7 +92,7 @@ const SummaryCard = ({
               isClear ? "*:bg-card/60" : "*:bg-background"
             )}
           >
-            <SnapshotsLink chatId={chatId} isSmall={!!faces} />
+            <SnapshotsLink chatId={chatId} isSmall={chatId < 0} />
             <button
               type="button"
               aria-label={settingsLabel}
