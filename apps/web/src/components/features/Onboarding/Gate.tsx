@@ -47,21 +47,25 @@ const Gate = ({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [status, code, isExpired, refetch]);
 
+  // With data from before, a failed check changes nothing, unless the server
+  // says so or nothing can be saved anymore.
+  const isKnown = Boolean(data) && code !== "NOT_FOUND" && !isExpired;
   // An API from before this does not say, and then nobody is sent away.
   const canMessage =
-    status === "success" &&
+    isKnown &&
+    data !== undefined &&
     data.botCanMessage !== false &&
     data.botCanMessage !== null;
   // Others can add people who never opened the app. An API from before this
   // does not say that either.
   const isNew = data ? data.welcomedAt === null : true;
   const isIn = canMessage && !isNew;
-  const isClosed = (status === "success" && !isIn) || code === "NOT_FOUND";
+  const isClosed = (isKnown && !isIn) || code === "NOT_FOUND";
 
   // They were here before, and it is not known. The server can find out
   // without a message, so only the others are asked.
   const isUnsure =
-    status === "success" && !isNew && data.botCanMessage === null && !checked;
+    isKnown && !isNew && data?.botCanMessage === null && !checked;
   const { mutateAsync: find } = enter;
   useEffect(() => {
     if (!isUnsure) return;

@@ -141,10 +141,7 @@ function ChatIdRoute() {
     (group) => group.chatId === chatId
   );
 
-  if (chatQuery.data || (chatQuery.status === "pending" && isMine))
-    return <GroupPage chatId={chatId} chatData={chatQuery.data} />;
-  if (chatQuery.status === "pending")
-    return <LoadingScreen>Preparing bananas</LoadingScreen>;
+  // Before the data, which can be from the last visit.
   if (chatQuery.error?.data?.code === "NOT_FOUND")
     return <InvalidGroupScreen />;
   if (chatQuery.error?.data?.code === "FORBIDDEN")
@@ -154,6 +151,10 @@ function ChatIdRoute() {
         onRetry={() => void chatQuery.refetch()}
       />
     );
+  if (chatQuery.data || (chatQuery.status === "pending" && isMine))
+    return <GroupPage chatId={chatId} chatData={chatQuery.data} />;
+  if (chatQuery.status === "pending")
+    return <LoadingScreen>Preparing bananas</LoadingScreen>;
   return (
     <LoadErrorScreen
       error={chatQuery.error}
