@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { cn } from "@repo/ui/lib/utils";
 import { getPointerTarget, onPointerTarget } from "./cardPointer";
 import SpacePicture from "./SpacePicture";
 
@@ -23,21 +24,25 @@ const cardPath = (
   height: number,
   radius: number,
   x: number,
-  tip: number
+  tip: number,
+  /** Draws it this much smaller on each side. */
+  edge = 0
 ) => {
-  const r = Math.min(radius, height / 2);
-  const left = Math.max(r, x - HALF);
-  const right = Math.min(width - r, x + HALF);
-  const top = TIP;
-  const bottom = TIP + height;
+  const r = Math.min(radius, height / 2) - edge;
+  const start = edge + r;
+  const end = width - start;
+  const left = Math.max(start, x - HALF);
+  const right = Math.min(end, x + HALF);
+  const top = TIP + edge;
+  const bottom = TIP + height - edge;
   const arc = `A${r} ${r} 0 0 1`;
   return [
-    `M${r} ${top}H${left}`,
+    `M${start} ${top}H${left}`,
     `C${x - (x - left) * 0.45} ${top} ${x - 6} ${top - tip} ${x} ${top - tip}`,
     `C${x + 6} ${top - tip} ${x + (right - x) * 0.45} ${top} ${right} ${top}`,
-    `H${width - r}${arc} ${width} ${top + r}V${bottom - r}`,
-    `${arc} ${width - r} ${bottom}H${r}${arc} 0 ${bottom - r}V${top + r}`,
-    `${arc} ${r} ${top}Z`,
+    `H${end}${arc} ${width - edge} ${top + r}V${bottom - r}`,
+    `${arc} ${end} ${bottom}H${start}${arc} ${edge} ${bottom - r}V${top + r}`,
+    `${arc} ${start} ${top}Z`,
   ].join("");
 };
 
@@ -47,6 +52,8 @@ const cardPath = (
  */
 const CardShape = ({ name, photoUrl }: Picture) => {
   const ref = useRef<HTMLDivElement>(null);
+  const rimRef = useRef<HTMLDivElement>(null);
+  const bandRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const [before] = useState(lastPicture);
   useEffect(() => {
@@ -69,8 +76,16 @@ const CardShape = ({ name, photoUrl }: Picture) => {
         Math.max(lastX - left, radius + 12),
         width - radius - 12
       );
-      const path = cardPath(width, height - TIP, radius, at, TIP * seen);
-      element.style.clipPath = `path("${path}")`;
+      const path = (edge = 0) =>
+        cardPath(width, height - TIP, radius, at, TIP * seen, edge);
+      element.style.clipPath = `path("${path()}")`;
+      // Only the outline, or you would see the rest of it through the glass.
+      for (const [{ current }, edge] of [
+        [rimRef, 1.25],
+        [bandRef, 5],
+      ] as const)
+        if (current)
+          current.style.clipPath = `path(evenodd, "${path()}${path(edge)}")`;
       if (glowRef.current)
         glowRef.current.style.transform = `translateX(${at - width / 2}px)`;
     };
@@ -102,15 +117,24 @@ const CardShape = ({ name, photoUrl }: Picture) => {
     <>
       <div
         aria-hidden
-        className="-inset-x-(--page-x) pointer-events-none absolute -top-24 bottom-2 -z-10 overflow-hidden [mask-image:radial-gradient(closest-side,black_35%,transparent)]"
+        className="-inset-x-(--page-x) pointer-events-none absolute -bottom-10 -top-20 -z-10 overflow-hidden [mask-image:linear-gradient(transparent,black_45%)]"
       >
-        <div ref={glowRef} className="absolute inset-0 opacity-35">
+        <div
+          ref={glowRef}
+          className="absolute inset-0 opacity-[0.42] dark:opacity-50"
+        >
           {[before, { name, photoUrl }].map(
             (picture, index) =>
               picture && (
                 <span
                   key={index}
-                  className="starting:opacity-0 absolute inset-0 grid scale-x-[5] scale-y-[3.4] place-items-center transition-opacity duration-500"
+                  className={cn(
+                    "absolute inset-0 grid scale-x-[7.5] scale-y-[3.4] place-items-center transition-opacity duration-500",
+                    // The last one goes, or its colours stay around the new one.
+                    index === 0
+                      ? "starting:opacity-100 opacity-0"
+                      : "starting:opacity-0"
+                  )}
                 >
                   <span className="block blur-[8px] saturate-150">
                     <SpacePicture {...picture} size={64} />
@@ -120,10 +144,26 @@ const CardShape = ({ name, photoUrl }: Picture) => {
           )}
         </div>
       </div>
+      {/* On its own, because the card's shape would cut it off. */}
+      <div
+        aria-hidden
+        className="rounded-card pointer-events-none absolute inset-0 shadow-[0_14px_28px_-12px_rgb(0_0_0/0.22)] dark:shadow-[0_14px_28px_-10px_rgb(0_0_0/0.7)]"
+      />
       <div
         ref={ref}
         aria-hidden
-        className="bg-card rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0"
+        className="glass-card rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0"
+      />
+      {/* The light that gathers in the edge of the glass, and its bright rim. */}
+      <div
+        ref={bandRef}
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-[13px] bottom-0 bg-white/25 dark:bg-white/5"
+      />
+      <div
+        ref={rimRef}
+        aria-hidden
+        className="bg-linear-to-br pointer-events-none absolute inset-x-0 -top-[13px] bottom-0 from-white via-white/50 to-white dark:from-white/50 dark:via-white/10 dark:to-white/30"
       />
     </>
   );
