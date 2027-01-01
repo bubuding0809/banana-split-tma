@@ -109,12 +109,14 @@ const BalanceOptions = ({
         chip={
           isSimplified
             ? { name: "Simplified", done: true }
-            : payments && fewer > 0
-              ? {
-                  name: "Simplify",
-                  change: [payments.all, payments.simplified],
-                }
-              : undefined
+            : {
+                name: "Simplify",
+                state: "Off",
+                change:
+                  payments && fewer > 0
+                    ? [payments.all, payments.simplified]
+                    : undefined,
+              }
         }
       />
       {currencies.length > 0 && (
@@ -153,6 +155,7 @@ const BalanceOptions = ({
       <SimplifyDebtsDrawer
         open={open === "simplify"}
         payments={fewer > 0 ? payments : undefined}
+        isForLater={!!payments && fewer <= 0}
         onOpenChange={closes}
         onConfirm={toggleSimplified}
       />
