@@ -6,12 +6,18 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Chip, ChipButton, ChipGroup } from "@repo/ui/components/chip-group";
-import { Separator } from "@repo/ui/components/separator";
 import { cn } from "@repo/ui/lib/utils";
 import type {
   TransactionSortBy,
   TransactionSortOrder,
 } from "@/utils/transactionHelpers";
+import ChipRow, { CHIP, CHIP_LINE } from "./ChipRow";
+
+const CHIP_LOOK = cn(CHIP.base, CHIP.raised);
+const TOGGLE_LOOK = cn(
+  CHIP_LOOK,
+  "data-pressed:bg-primary/10 dark:data-pressed:bg-primary/20 data-pressed:text-primary data-pressed:shadow-none data-pressed:ring-0"
+);
 
 export interface TransactionFilters {
   showPayments: boolean;
@@ -39,7 +45,7 @@ const TransactionFiltersBar = ({
   const order = sortOrder === "desc" ? "newest first" : "oldest first";
   const sort = sortBy === "date" ? "Date" : "Created";
   const opens = (view: FiltersView) => ({
-    variant: "muted" as const,
+    className: CHIP_LOOK,
     "aria-haspopup": "dialog" as const,
     onClick: () => {
       hapticFeedback.impactOccurred.ifAvailable("light");
@@ -48,12 +54,12 @@ const TransactionFiltersBar = ({
   });
 
   return (
-    <div className="flex-none">
+    <ChipRow>
       <ChipGroup
         scroll
         multiple
         aria-label="Filters"
-        className="px-4 pb-3 pt-0"
+        className={CHIP_LINE}
         value={[
           ...(relatedOnly ? ["mine"] : []),
           ...(showPayments ? ["payments"] : []),
@@ -66,18 +72,25 @@ const TransactionFiltersBar = ({
           });
         }}
       >
-        <ChipButton aria-label="All filters" {...opens("filters")}>
+        <ChipButton
+          aria-label="All filters"
+          {...opens("filters")}
+          className={cn(CHIP_LOOK, CHIP.icon)}
+        >
           <SlidersHorizontal />
         </ChipButton>
-        <Chip variant="muted" value="mine">
+        <Chip className={TOGGLE_LOOK} value="mine">
           Mine
         </Chip>
-        <Chip variant="muted" value="payments">
+        <Chip className={TOGGLE_LOOK} value="payments">
           Payments
         </Chip>
         <ChipButton
-          className={cn(categoryFilters.length > 0 && "text-primary")}
           {...opens("category")}
+          className={cn(
+            CHIP_LOOK,
+            categoryFilters.length > 0 && "text-primary"
+          )}
         >
           Category
           {categoryFilters.length > 0 && ` · ${categoryFilters.length}`}
@@ -88,8 +101,7 @@ const TransactionFiltersBar = ({
           <Arrow aria-hidden />
         </ChipButton>
       </ChipGroup>
-      <Separator />
-    </div>
+    </ChipRow>
   );
 };
 

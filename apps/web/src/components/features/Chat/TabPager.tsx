@@ -161,6 +161,7 @@ const TabPager = ({ side, onSwipe, left, right }: TabPagerProps) => {
         {(["left", "right"] as const).map((pane) => (
           <div
             key={pane}
+            data-slot="tab-pane"
             inert={pane !== side}
             className="inner-scroller no-scrollbar relative h-full w-1/2 overflow-y-auto overflow-x-hidden"
           >

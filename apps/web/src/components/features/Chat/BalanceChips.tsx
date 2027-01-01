@@ -25,11 +25,7 @@ import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { cn } from "@repo/ui/lib/utils";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
-
-const LOOK =
-  "ease-ios relative h-[34px] flex-none rounded-full transition-[background-color,box-shadow,scale] duration-200 before:absolute before:-inset-y-[5px] before:inset-x-0 active:scale-[0.97] motion-reduce:transition-none";
-const RAISED =
-  "bg-card ring-foreground/10 dark:bg-muted shadow-[0_1px_3px_rgb(0_0_0/0.06)] ring-1 dark:ring-0";
+import ChipRow, { CHIP, CHIP_LINE } from "./ChipRow";
 
 interface BalanceChipProps extends Omit<ComponentProps<"button">, "color"> {
   color: IconTileColor;
@@ -60,9 +56,9 @@ const BalanceChip = ({
     data-slot="balance-chip"
     disabled={busy}
     className={cn(
-      LOOK,
-      "text-footnote flex items-center gap-1.5 pl-[5px] pr-3 font-medium",
-      done ? "bg-primary/10" : RAISED,
+      CHIP.base,
+      "flex items-center gap-1.5 pl-[5px] pr-3",
+      done ? CHIP.on : CHIP.raised,
       className
     )}
     {...props}
@@ -203,31 +199,38 @@ const BalanceChips = ({ children, isReady, note }: BalanceChipsProps) => {
 
   return (
     <DrawerContext value={context}>
-      <div
-        role="group"
-        aria-label="Balance options"
+      <ChipRow
         className={cn(
-          "has-data-[slot=balance-chip]:bg-background relative z-10 flex gap-2 px-4 pt-px transition-opacity duration-300",
-          "has-data-[slot=balance-chip]:sticky has-data-[slot=balance-chip]:top-0 has-data-[slot=balance-chip]:mb-3 has-data-[slot=balance-chip]:overflow-x-auto has-data-[slot=balance-chip]:pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          "not-has-data-[slot=balance-chip]:h-1.5 not-has-data-[slot=balance-chip]:justify-end",
+          "group/chips transition-opacity duration-300",
+          "has-data-[slot=balance-chip]:sticky has-data-[slot=balance-chip]:top-0 has-data-[slot=balance-chip]:mb-3",
+          "not-has-data-[slot=balance-chip]:h-1.5 not-has-data-[slot=balance-chip]:bg-transparent",
           !isReady && "opacity-0"
         )}
-        inert={!isReady}
       >
-        <button
-          type="button"
-          aria-label="All balance options"
-          aria-haspopup="dialog"
-          onClick={() => {
-            hapticFeedback.impactOccurred.ifAvailable("light");
-            setOpen(true);
-          }}
-          className={cn(LOOK, RAISED, "grid w-[34px] place-items-center")}
+        <div
+          role="group"
+          aria-label="Balance options"
+          inert={!isReady}
+          className={cn(
+            CHIP_LINE,
+            "group-not-has-data-[slot=balance-chip]/chips:justify-end"
+          )}
         >
-          <SlidersHorizontal className="size-4" />
-        </button>
-        {children}
-      </div>
+          <button
+            type="button"
+            aria-label="All balance options"
+            aria-haspopup="dialog"
+            onClick={() => {
+              hapticFeedback.impactOccurred.ifAvailable("light");
+              setOpen(true);
+            }}
+            className={cn(CHIP.base, CHIP.raised, CHIP.icon)}
+          >
+            <SlidersHorizontal />
+          </button>
+          {children}
+        </div>
+      </ChipRow>
       <TelegramDrawer
         open={open}
         onOpenChange={setOpen}
