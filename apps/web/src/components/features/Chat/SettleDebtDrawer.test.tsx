@@ -1,11 +1,33 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { TRPCClientError } from "@trpc/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SAVE_TIMEOUT_MS } from "../Saving/saveInTime";
 import SettleDebtDrawer from "./SettleDebtDrawer";
 
-const mocks = vi.hoisted(() => ({ settle: vi.fn(), remind: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  settle: vi.fn<(input: { id: string }) => Promise<unknown>>(),
+  remind: vi.fn(),
+  show: vi.fn(),
+  onSettled: vi.fn(),
+  invalidate: vi.fn(async () => {}),
+}));
 vi.mock("@/utils/trpc", () => ({
   trpc: {
-    useUtils: () => ({}),
+    useUtils: () => ({
+      chat: {
+        getDebtorsMultiCurrency: { invalidate: mocks.invalidate },
+        getCreditorsMultiCurrency: { invalidate: mocks.invalidate },
+        getSimplifiedDebtsMultiCurrency: { invalidate: mocks.invalidate },
+        getBulkChatDebts: { invalidate: mocks.invalidate },
+      },
+    }),
     chat: {
       getChat: {
         useQuery: () => ({
@@ -23,7 +45,7 @@ vi.mock("@/utils/trpc", () => ({
     },
     settlement: {
       createSettlement: {
-        useMutation: () => ({ mutate: mocks.settle, isPending: false }),
+        useMutation: () => ({ mutateAsync: mocks.settle }),
       },
     },
     telegram: {
@@ -34,12 +56,15 @@ vi.mock("@/utils/trpc", () => ({
   },
 }));
 vi.mock("@telegram-apps/sdk-react", () => ({
-  hapticFeedback: { impactOccurred: { ifAvailable: vi.fn() } },
+  hapticFeedback: {
+    impactOccurred: { ifAvailable: vi.fn() },
+    notificationOccurred: { ifAvailable: vi.fn() },
+  },
   initData: {},
   useSignal: () => ({ id: 1, firstName: "Robin", username: "robin" }),
 }));
 vi.mock("@repo/ui/components/snackbar", () => ({
-  useSnackbar: () => ({ show: vi.fn() }),
+  useSnackbar: () => ({ show: mocks.show }),
 }));
 vi.mock("@repo/ui/components/drawer", () => ({
   DrawerBody: ({ children }: any) => children,
@@ -58,7 +83,7 @@ const drawer = (currency: string, amount: number) =>
     <SettleDebtDrawer
       open
       onOpenChange={vi.fn()}
-      onSettled={vi.fn()}
+      onSettled={mocks.onSettled}
       chatId={-1}
       member={alex}
       balance={{ currency, amount }}
@@ -66,8 +91,15 @@ const drawer = (currency: string, amount: number) =>
   );
 
 describe("SettleDebtDrawer", () => {
-  beforeEach(() => vi.clearAllMocks());
-  afterEach(cleanup);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.settle.mockResolvedValue({});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it("sends the money from you when you owe", () => {
     drawer("SGD", -12.5);
@@ -86,7 +118,7 @@ describe("SettleDebtDrawer", () => {
     );
   });
 
-  it("sends the money to you when they owe, and can remind them", () => {
+  it("sends the money to you when they owe, and can remind them", async () => {
     drawer("SGD", 12.5);
     expect(screen.queryByText("PayNow")).toBeNull();
     expect(screen.queryByText(/Copy Phone/)).toBeNull();
@@ -101,6 +133,7 @@ describe("SettleDebtDrawer", () => {
         debtorName: "Alex",
       })
     );
+    await waitFor(() => expect(mocks.onSettled).toHaveBeenCalled());
     fireEvent.click(screen.getByText(/Remind/));
     expect(mocks.remind).toHaveBeenCalledWith(
       expect.objectContaining({ debtorUserId: 2, amount: 12.5 })
@@ -114,5 +147,33 @@ describe("SettleDebtDrawer", () => {
         normalizer: (text) => text.replace(/\u00a0/g, " "),
       })
     ).toBeTruthy();
+  });
+
+  it("does not wait forever, and cannot settle it twice", async () => {
+    vi.useFakeTimers();
+    mocks.settle.mockReturnValueOnce(new Promise(() => {}));
+    drawer("SGD", -12.5);
+    fireEvent.click(screen.getByText(/Settled/));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_TIMEOUT_MS));
+    expect(mocks.show.mock.calls[0]![0].description).toMatch(/No connection/);
+    expect(mocks.invalidate).toHaveBeenCalled();
+    expect(mocks.onSettled).not.toHaveBeenCalled();
+    vi.useRealTimers();
+
+    // The first try did arrive.
+    mocks.settle.mockRejectedValueOnce(
+      TRPCClientError.from({
+        error: { message: "Taken", code: -32009, data: { code: "CONFLICT" } },
+      })
+    );
+    fireEvent.click(screen.getByText(/Settled/));
+    await waitFor(() => expect(mocks.onSettled).toHaveBeenCalledOnce());
+    const [first, second] = mocks.settle.mock.calls.map(([{ id }]) => id);
+    expect(second).toBe(first);
+
+    // The same amount later is another debt.
+    fireEvent.click(screen.getByText(/Settled/));
+    await waitFor(() => expect(mocks.onSettled).toHaveBeenCalledTimes(2));
+    expect(mocks.settle.mock.calls[2]![0].id).not.toBe(first);
   });
 });

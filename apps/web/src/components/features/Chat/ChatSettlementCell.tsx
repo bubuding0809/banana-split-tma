@@ -5,6 +5,8 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { useMemberName } from "@/hooks/useMemberName";
 import type { SettlementTransaction } from "@/types/transaction.types";
 import { formatCurrencyWithCode } from "@/utils/financial";
+import { useSaveState } from "../Saving/pendingChanges";
+import SaveBadge from "../Saving/SaveBadge";
 import TransactionRow, { type TransactionRowState } from "./TransactionRow";
 
 interface ChatSettlementCellProps extends TransactionRowState {
@@ -19,16 +21,21 @@ const ChatSettlementCell = ({
   const sender = useMemberName(chatId, senderId);
   const receiver = useMemberName(chatId, receiverId);
   const loading = sender.loading || receiver.loading;
+  const saveState = useSaveState(settlement.id);
 
   return (
     <TransactionRow
       {...row}
+      saveState={saveState}
       transaction={settlement}
       loading={loading}
       media={
-        <IconTile color="green" size="lg" shape="round">
-          <DollarSign />
-        </IconTile>
+        <span className="relative">
+          <IconTile color="green" size="lg" shape="round">
+            <DollarSign />
+          </IconTile>
+          <SaveBadge state={saveState} />
+        </span>
       }
       title={
         loading ? (

@@ -11,7 +11,9 @@ import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { router } from "@/test/routerMock";
 import { backButton, mainButton, secondaryButton } from "@/test/telegramSdk";
 import { trpcMock } from "@/test/trpcMock";
+import { saveFormDraft } from "@/utils/formDraft";
 import RecordPaymentPage from "./RecordPaymentPage";
+import { paymentDraftKey } from "./useSavePayment";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
@@ -108,5 +110,32 @@ describe("RecordPaymentPage", () => {
         "true"
       )
     );
+  });
+
+  it("opens again with what could not be saved, under the same ID", async () => {
+    const retry = "6f9f1c1e-6a52-4a39-9d0c-0d7a5f6f3b11";
+    const create = trpcMock.onMutation("settlement.createSettlement");
+    saveFormDraft(paymentDraftKey(-100, retry), {
+      amount: "8.00",
+      currency: "SGD",
+      description: "Coffee",
+      date: "2026-12-05",
+      direction: "paid",
+      counterpartyId: "2",
+    });
+    show({ retry });
+    expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe(
+      "8.00"
+    );
+    cleanup();
+    show({ retry, currentFormStep: 1 });
+    // The second tap comes before the page is gone.
+    await tapMain();
+    await tapMain();
+    expect(create).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ id: retry, amount: 8, receiverId: 2 })
+    );
+    expect(sessionStorage.length).toBe(0);
   });
 });

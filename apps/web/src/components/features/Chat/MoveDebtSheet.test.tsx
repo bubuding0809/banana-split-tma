@@ -11,12 +11,10 @@ import type { MoveParams } from "./deriveMoveParams";
 import { MoveDebtSheet } from "./MoveDebtSheet";
 
 const { mutate, show, state } = vi.hoisted(() => ({
-  mutate: vi.fn(),
+  mutate: vi.fn<(input: { id: string }) => Promise<unknown>>(),
   show: vi.fn(),
   state: {
     targets: [] as unknown[],
-    isSuccess: false,
-    options: {} as { onError: (error: { message: string }) => void },
   },
 }));
 
@@ -68,16 +66,18 @@ vi.mock("@/utils/trpc", () => {
       },
       debtTransfer: {
         createTransfer: {
-          useMutation: (options: typeof state.options) => {
-            state.options = options;
-            return { mutate, isSuccess: state.isSuccess, reset: vi.fn() };
-          },
+          useMutation: () => ({ mutateAsync: mutate }),
         },
       },
       useUtils: () => ({
-        debtTransfer: { getAllByChat: invalidate },
+        debtTransfer: { getAllByChat: invalidate, getCombined: invalidate },
         currency: { getCurrenciesWithBalance: invalidate },
-        chat: { getBulkChatDebts: invalidate },
+        chat: {
+          getBulkChatDebts: invalidate,
+          getDebtorsMultiCurrency: invalidate,
+          getCreditorsMultiCurrency: invalidate,
+          getSimplifiedDebtsMultiCurrency: invalidate,
+        },
         expenseShare: {
           getEligibleTransferTargets: invalidate,
           getMyBalancesAcrossChats: invalidate,
@@ -125,10 +125,9 @@ const pick = (name: RegExp) =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  Object.assign(state, {
-    targets: [lads, ski],
-    isSuccess: false,
-  });
+  state.targets = [lads, ski];
+  mutate.mockResolvedValue({});
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
   cleanup();
@@ -143,6 +142,7 @@ describe("MoveDebtSheet", () => {
     expect(mutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Move"));
     expect(mutate).toHaveBeenCalledWith({
+      id: expect.any(String),
       sourceChatId: 100,
       targetChatId: 300,
       debtorId: 1,
@@ -195,30 +195,36 @@ describe("MoveDebtSheet", () => {
     ).toBeDefined();
   });
 
-  it("closes only once it has moved", () => {
-    const { rerender } = render(sheet());
+  it("closes only once it has moved", async () => {
+    let answer: (value?: unknown) => void = () => {};
+    mutate.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(sheet());
     pick(/Ski 2026/);
     fireEvent.click(screen.getByText("Move"));
     act(() => void vi.advanceTimersByTime(5000));
     fireEvent.click(screen.getByText("Close"));
     expect(onOpenChange).not.toHaveBeenCalled();
 
-    state.isSuccess = true;
-    rerender(sheet());
+    await act(async () => answer());
     expect(screen.getByText("Moved!")).toBeDefined();
     act(() => void vi.advanceTimersByTime(1500));
     expect(onMoved).toHaveBeenCalledWith(ski);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("comes back when it fails", () => {
+  it("comes back when it fails, and cannot move it twice", async () => {
+    mutate.mockRejectedValueOnce(new Error("Debt is gone"));
     render(sheet());
     pick(/Ski 2026/);
     fireEvent.click(screen.getByText("Move"));
-    act(() => state.options.onError({ message: "Debt is gone" }));
-    expect(show).toHaveBeenCalledWith({ title: "Debt is gone" });
+    await act(async () => {});
+    expect(show).toHaveBeenCalledWith({
+      title: "Could not move the debt",
+      description: "Debt is gone",
+    });
     fireEvent.click(screen.getByText("Move"));
-    expect(mutate).toHaveBeenCalledTimes(2);
+    const [first, second] = mutate.mock.calls.map(([{ id }]) => id);
+    expect(second).toBe(first);
     expect(onMoved).not.toHaveBeenCalled();
   });
 });

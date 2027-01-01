@@ -7,13 +7,12 @@ import { useMemberName } from "@/hooks/useMemberName";
 import type { SettlementTransaction } from "@/types/transaction.types";
 import { formatExpenseDate } from "@/utils/date";
 import { formatCurrencyWithCode } from "@/utils/financial";
-import { trpc } from "@/utils/trpc";
-import { tossRow } from "../Moments/rowMoment";
+import { useSavePayment } from "../Payment/useSavePayment";
+import { useIsSaving } from "../Saving/pendingChanges";
 import {
   DeleteTransactionButton,
   DetailsSummary,
   NoteCard,
-  useInvalidateChatBalances,
 } from "./TransactionDetailsParts";
 
 interface SettlementDetailsModalProps {
@@ -31,20 +30,8 @@ const SettlementDetailsModal = ({
   const sender = useMemberName(chatId, senderId);
   const receiver = useMemberName(chatId, receiverId);
 
-  const utils = trpc.useUtils();
-  const invalidateBalances = useInvalidateChatBalances(chatId);
-  const deleteMutation = trpc.settlement.deleteSettlement.useMutation({
-    onSuccess: (_, { settlementId }) => {
-      invalidateBalances();
-      const { getAllSettlementsByChat } = utils.settlement;
-      void tossRow(settlementId).then(() => {
-        getAllSettlementsByChat.setData({ chatId }, (all) =>
-          all?.filter(({ id }) => id !== settlementId)
-        );
-        void getAllSettlementsByChat.invalidate({ chatId });
-      });
-    },
-  });
+  const { remove } = useSavePayment(chatId);
+  const saving = useIsSaving(settlement.id);
 
   return (
     <TelegramDrawer open={open} onOpenChange={onOpenChange} title="Payment">
@@ -80,11 +67,11 @@ const SettlementDetailsModal = ({
           title="Delete Settlement"
           done="Settlement deleted"
           failed="Could not delete the settlement. Please try again later."
-          pending={deleteMutation.isPending}
-          onDelete={() =>
-            deleteMutation.mutateAsync({ settlementId: settlement.id })
-          }
-          onDeleted={() => onOpenChange(false)}
+          disabled={saving}
+          onDelete={() => {
+            onOpenChange(false);
+            return remove(settlement);
+          }}
         />
       </DrawerFooter>
     </TelegramDrawer>

@@ -13,6 +13,7 @@ import {
   toDecimal,
   FINANCIAL_THRESHOLDS,
 } from "../../utils/financial.js";
+import { afterReply } from "../../utils/afterReply.js";
 import { validateCurrency } from "../../utils/currencyApi.js";
 import {
   assertUsersInChat,
@@ -34,6 +35,8 @@ import { getSimplifiedDebtsHandler } from "../chat/getSimplifiedDebts.js";
 import { sendTransferNotificationMessageHandler } from "../telegram/sendTransferNotificationMessage.js";
 
 export const inputSchema = z.object({
+  // Chosen by a client that may have to try again.
+  id: z.string().uuid().optional(),
   debtorId: z.number().transform((val) => BigInt(val)),
   creditorId: z.number().transform((val) => BigInt(val)),
   amount: z.number().positive("Amount must be positive"),
@@ -206,6 +209,21 @@ export const createTransferHandler = async (
       // commit/rollback.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${input.sourceChatId})`;
 
+      // Sent again, because the answer to the first time got lost. The debt is
+      // no longer here then, so this goes before looking at what is owed.
+      if (
+        input.id &&
+        (await tx.debtTransfer.findUnique({
+          where: { id: input.id },
+          select: { id: true },
+        }))
+      ) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "This debt was already moved",
+        });
+      }
+
       let owed = 0;
       if (debtSimplificationEnabled) {
         // Evaluate the limit against the simplified graph
@@ -247,6 +265,7 @@ export const createTransferHandler = async (
 
       return tx.debtTransfer.create({
         data: {
+          id: input.id,
           creatorId: input.creatorId,
           debtorId: input.debtorId,
           creditorId: input.creditorId,
@@ -322,7 +341,7 @@ const createTransfer = protectedProcedure
 
     // Announce in both affected group chats (source: out, target: in). Best
     // effort — a notification failure must not fail the transfer.
-    try {
+    const announce = async () => {
       const [debtor, creditor, sourceChat, targetChat] = await Promise.all([
         ctx.db.user.findUnique({
           where: { id: input.debtorId },
@@ -387,9 +406,8 @@ const createTransfer = protectedProcedure
           ctx.log
         ),
       ]);
-    } catch (error) {
-      ctx.log.error({ err: error }, "debtTransfer.broadcast.failed");
-    }
+    };
+    afterReply(announce, ctx.log, "debtTransfer.broadcast.failed");
 
     return transfer;
   });

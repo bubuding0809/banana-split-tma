@@ -23,6 +23,9 @@ import { assetUrls } from "@/assets/urls";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { formatCurrencyWithCode, isSignificantAmount } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
+import { inTime, isAlreadySaved, saveOptions } from "../Saving/saveInTime";
+import { useSaveId } from "../Saving/useSaveId";
+import { useSayFailed } from "../Saving/useSayFailed";
 import AskForNumber from "./AskForNumber";
 import { balanceTone } from "./BalanceAmount";
 import type { MemberWithBalances } from "./ChatBalanceCell";
@@ -56,6 +59,7 @@ const SettleDebtDrawer = ({
   onSettled,
 }: SettleDebtDrawerProps) => {
   const { show } = useSnackbar();
+  const sayFailed = useSayFailed();
   const trpcUtils = trpc.useUtils();
   const tUserData = useSignal(initData.user);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -89,17 +93,11 @@ const SettleDebtDrawer = ({
       trpcUtils.chat.getBulkChatDebts.invalidate({ chatId }),
     ]);
 
-  const settleMutation = trpc.settlement.createSettlement.useMutation({
-    onSuccess: () => {
-      hapticFeedback.notificationOccurred.ifAvailable("success");
-      onSettled(invalidateBalances());
-    },
-    onError: (error) => {
-      console.error("Error creating settlement:", error);
-      hapticFeedback.notificationOccurred.ifAvailable("error");
-      show({ title: "Failed to settle debt. Please try again later." });
-    },
-  });
+  const settleMutation =
+    trpc.settlement.createSettlement.useMutation(saveOptions);
+  // Not the one of the mutation: that waits on when the connection is gone.
+  const [settling, setSettling] = useState(false);
+  const saveId = useSaveId();
 
   const remindMutation = trpc.telegram.sendDebtReminderMessage.useMutation({
     onSuccess: () => {
@@ -114,10 +112,10 @@ const SettleDebtDrawer = ({
     },
   });
 
-  const busy = settleMutation.isPending || remindMutation.isPending;
+  const busy = settling || remindMutation.isPending;
 
   // * Handlers ==================================================================================
-  const handleSettle = () => {
+  const handleSettle = async () => {
     if (!tUserData?.firstName) {
       show({ title: "Unable to settle debt. User data not available." });
       return;
@@ -128,18 +126,36 @@ const SettleDebtDrawer = ({
       username: tUserData.username,
     };
     const [debtor, creditor] = youOwe ? [you, member] : [member, you];
-    settleMutation.mutate({
-      amount,
-      senderId: debtor.id,
-      receiverId: creditor.id,
-      chatId,
-      currency,
-      sendNotification: true,
-      creditorName: creditor.firstName,
-      creditorUsername: creditor.username || undefined,
-      debtorName: debtor.firstName,
-      threadId: chat?.threadId,
-    });
+    setSettling(true);
+    try {
+      await inTime(
+        settleMutation.mutateAsync({
+          id: saveId.idFor(debtor.id, creditor.id, currency, amount),
+          amount,
+          senderId: debtor.id,
+          receiverId: creditor.id,
+          chatId,
+          currency,
+          sendNotification: true,
+          creditorName: creditor.firstName,
+          creditorUsername: creditor.username || undefined,
+          debtorName: debtor.firstName,
+          threadId: chat?.threadId,
+        })
+      );
+    } catch (error) {
+      if (!isAlreadySaved(error)) {
+        sayFailed("Could not settle the debt", error);
+        // It may be settled after all, when only the answer got lost.
+        void invalidateBalances();
+        return;
+      }
+    } finally {
+      setSettling(false);
+    }
+    saveId.done();
+    hapticFeedback.notificationOccurred.ifAvailable("success");
+    onSettled(invalidateBalances());
   };
 
   const handleRemind = () => {
@@ -275,9 +291,9 @@ const SettleDebtDrawer = ({
       </DrawerBody>
       <DrawerFooter>
         <Button
-          loading={settleMutation.isPending}
+          loading={settling}
           disabled={busy}
-          onClick={handleSettle}
+          onClick={() => void handleSettle()}
         >
           Settled ✅
         </Button>
