@@ -52,36 +52,6 @@ export const ViewTabs = <Value extends string>({
   </div>
 );
 
-/** What a tab shows. It comes in from the side its tab is on. */
-export const TabPane = ({
-  side,
-  children,
-}: {
-  side: "left" | "right";
-  children: ReactNode;
-}) => {
-  // Only after a switch, not when the page opens.
-  const [firstSide] = useState(side);
-  const [hasSwitched, setHasSwitched] = useState(false);
-  if (side !== firstSide && !hasSwitched) setHasSwitched(true);
-  return (
-    <div
-      key={side}
-      className={cn(
-        "ease-ios h-full transition-[translate,opacity] duration-300",
-        hasSwitched &&
-          "starting:opacity-0 motion-reduce:starting:translate-none",
-        hasSwitched &&
-          (side === "left"
-            ? "starting:-translate-x-10"
-            : "starting:translate-x-10")
-      )}
-    >
-      {children}
-    </div>
-  );
-};
-
 /**
  * What is open between two people. With `settled`, it ticks itself off and
  * goes up in smoke.

@@ -19,7 +19,8 @@ import SummaryCard from "../Spaces/SummaryCard";
 import { useMyGroups } from "../Spaces/useMyGroups";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import ChatBalanceTab from "./ChatBalanceTab";
-import { TabPane, ViewTabs } from "./ChatPageParts";
+import { ViewTabs } from "./ChatPageParts";
+import TabPager from "./TabPager";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -279,21 +280,20 @@ const GroupContent = ({
           onSelect={handleTabSelect}
         />
 
-        {/* Render selected tab */}
-        <div className="inner-scroller no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <TabPane side={selectedTab === "balance" ? "left" : "right"}>
-            {selectedTab === "balance" && (
-              <ChatBalanceTab chatId={chatId} isSimplified={isSimplified} />
-            )}
-            {selectedTab === "transaction" && (
-              <ChatTransactionTab
-                ref={chatTransactionTabRef}
-                chatId={chatId}
-                onVisibleMonthChange={handleVisibleMonthChange}
-              />
-            )}
-          </TabPane>
-        </div>
+        <TabPager
+          side={selectedTab === "balance" ? "left" : "right"}
+          onSwipe={(side) =>
+            handleTabSelect(side === "left" ? "balance" : "transaction")
+          }
+          left={<ChatBalanceTab chatId={chatId} isSimplified={isSimplified} />}
+          right={
+            <ChatTransactionTab
+              ref={chatTransactionTabRef}
+              chatId={chatId}
+              onVisibleMonthChange={handleVisibleMonthChange}
+            />
+          }
+        />
       </section>
 
       <PageActions chatId={chatId} selectedTab={selectedTab} canPay>
