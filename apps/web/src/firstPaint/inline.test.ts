@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeV1DeepLink } from "@dko/trpc/src/utils/deepLinkProtocol";
+import { takeEarlyTap } from "./earlyTap";
 import { paintFirst } from "./inline";
 import { opensGroup } from "./launch";
 
@@ -113,5 +114,39 @@ describe("paintFirst", () => {
     root().innerHTML = "<p>Something went wrong</p>";
     await vi.advanceTimersByTimeAsync(3000);
     expect(outline()).toBeNull();
+  });
+
+  const tap = (selector: string) =>
+    outline()!
+      .querySelector(selector)!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+  it("keeps a tap on Expense until the app can open the form", () => {
+    open("/home", launch);
+    paintFirst();
+    tap("[data-add-expense] svg");
+    expect(takeEarlyTap()).toBe(true);
+    // Not again on the next group page.
+    expect(takeEarlyTap()).toBe(false);
+  });
+
+  it("forgets it after a tap on anything else, in the app too", () => {
+    open("/home", launch);
+    paintFirst();
+    tap("[data-add-expense]");
+    document.getElementById("root")!.click();
+    expect(outline()!.querySelector("[data-tapped]")).toBeNull();
+    expect(takeEarlyTap()).toBe(false);
+  });
+
+  it("ignores taps elsewhere, and ones from long ago", () => {
+    vi.useFakeTimers();
+    open("/home", launch);
+    paintFirst();
+    tap(".bg-card");
+    expect(takeEarlyTap()).toBe(false);
+    tap("[data-add-expense]");
+    vi.advanceTimersByTime(20_000);
+    expect(takeEarlyTap()).toBe(false);
   });
 });

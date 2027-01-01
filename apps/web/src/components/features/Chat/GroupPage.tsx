@@ -21,6 +21,7 @@ import ChatBalanceTab from "./ChatBalanceTab";
 import { ViewTabs } from "./ChatPageParts";
 import { useLastPlace, wasPutBack } from "./lastPlace";
 import TabPager from "./TabPager";
+import { takeEarlyTap } from "@/firstPaint/earlyTap";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -199,6 +200,18 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
       },
       { enabled: userId !== 0 && chatId !== 0 }
     );
+
+  // Tapped before this page was there. Somebody new is added to the group first.
+  const isMember = !!chatData?.members.some(({ id }) => Number(id) === userId);
+  useEffect(() => {
+    if (!isMember || !takeEarlyTap()) return;
+    hapticFeedback.impactOccurred.ifAvailable("light");
+    void navigate({
+      to: "/chat/$chatId/add-expense",
+      params: { chatId: chatId.toString() },
+      search: { prevTab: selectedTab, title: "+ Add expense" },
+    });
+  }, [isMember, chatId, navigate, selectedTab]);
 
   if (isEnsuringChatMember) {
     return (

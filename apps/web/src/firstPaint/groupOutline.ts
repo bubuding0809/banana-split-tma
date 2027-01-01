@@ -18,7 +18,10 @@ const people = `<div class="mb-8"><div class="flex h-8 px-4 pt-1">${bone("h-4 w-
 
 const sheet = `<div class="bg-card flex-1 rounded-t-[28px] pt-2.5"><div class="px-4 pb-4 pt-1"><div class="bg-muted h-10 rounded-full"></div></div><div class="h-1.5"></div>${people}${people}</div>`;
 
-const actions = `<div class="px-(--page-x) absolute inset-x-0 bottom-0 flex justify-end gap-2.5 pb-[max(16px,env(safe-area-inset-bottom))]"><span class="bg-muted android:h-12 h-13 w-[108px] rounded-full"></span><span class="bg-primary/50 android:h-12 h-13 w-[146px] rounded-full"></span></div>`;
+// The real one. Taps are kept by ./earlyTap.ts until the form can open.
+const expense = `<button type="button" tabindex="-1" data-add-expense class="bg-primary text-primary-foreground text-body android:text-callout android:h-12 h-13 data-tapped:opacity-60 flex cursor-pointer select-none items-center rounded-[26px] px-6 font-semibold shadow-lg outline-none [-webkit-tap-highlight-color:transparent] active:opacity-60"><svg class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span class="pl-2">Expense</span></button>`;
+
+const actions = `<div class="px-(--page-x) absolute inset-x-0 bottom-0 flex justify-end gap-2.5 pb-[max(16px,env(safe-area-inset-bottom))]"><span class="bg-muted android:h-12 h-13 w-[108px] rounded-full"></span>${expense}</div>`;
 
 /** `isPhone` is for phones, where the page starts below Telegram's buttons. */
 export const groupOutline = (isPhone: boolean) =>
