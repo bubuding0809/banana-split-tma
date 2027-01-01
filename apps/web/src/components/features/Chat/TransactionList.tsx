@@ -319,6 +319,7 @@ const TransactionList = ({
   return (
     <div
       ref={parentRef}
+      data-slot="transaction-list"
       className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 contain-strict"
     >
       <div

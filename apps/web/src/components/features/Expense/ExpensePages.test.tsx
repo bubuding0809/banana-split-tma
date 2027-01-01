@@ -120,7 +120,11 @@ describe("expense form", () => {
     );
     expect(router.leave).toHaveBeenCalledWith(
       expect.objectContaining({
-        search: { selectedTab: "transaction", selectedCurrency: "SGD" },
+        search: {
+          title: "",
+          selectedTab: "transaction",
+          selectedCurrency: "SGD",
+        },
       })
     );
 
@@ -431,7 +435,9 @@ describe("expense form", () => {
     expect(sessionStorage.length).toBe(0);
     // To its row in the list, which shows what changed.
     expect(router.leave).toHaveBeenCalledWith(
-      expect.objectContaining({ search: { selectedTab: "transaction" } })
+      expect.objectContaining({
+        search: { title: "", selectedTab: "transaction" },
+      })
     );
   });
 

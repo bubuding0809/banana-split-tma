@@ -8,7 +8,7 @@ import { preloadBanana } from "@repo/wrapped/Banana";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import { useBackButton } from "@/hooks/useBackButton";
 import { useBottomButton } from "@/hooks/useBottomButton";
-import { useLeaveToChat } from "@/hooks/useLeaveToChat";
+import { useBackToChat } from "@/hooks/useLeaveToChat";
 import { useChatSnapshots } from "./pendingSnapshots";
 import SnapshotCard from "./SnapshotCard";
 import { EmptySection, SNAPSHOT_TITLES } from "./SnapshotParts";
@@ -17,13 +17,13 @@ const routeApi = getRouteApi("/_tma/chat/$chatId_/snapshots");
 
 const SnapshotPage = ({ chatId }: { chatId: number }) => {
   const navigate = routeApi.useNavigate();
-  const leaveToChat = useLeaveToChat(chatId);
+  const backToChat = useBackToChat(chatId);
   const { snapshots, isError, refetch } = useChatSnapshots(chatId);
   const isEmpty = snapshots?.length === 0;
 
   useBackButton(() => {
     hapticFeedback.impactOccurred.ifAvailable("light");
-    leaveToChat({ selectedTab: "transaction" });
+    void backToChat();
   });
   // For the one that is taken from here.
   useEffect(() => preloadBanana("sparkly-eyes"), []);
