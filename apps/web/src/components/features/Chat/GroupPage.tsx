@@ -265,7 +265,7 @@ const GroupContent = ({
 
       <section
         className={cn(
-          "mt-7 flex flex-col",
+          "mt-4 flex flex-col",
           isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
         )}
       >
