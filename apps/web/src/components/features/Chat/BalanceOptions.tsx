@@ -1,10 +1,5 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
-import {
-  ArrowLeftRight,
-  ChevronsUpDown,
-  SlidersHorizontal,
-  WandSparkles,
-} from "lucide-react";
+import { ArrowLeftRight, ChevronsUpDown, WandSparkles } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Badge } from "@repo/ui/components/badge";
 import {
