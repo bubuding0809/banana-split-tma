@@ -8,6 +8,7 @@ import useIsMobile from "@/hooks/useIsMobile";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
+import CardDeck from "../Spaces/CardDeck";
 import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import { ViewTabs } from "./ChatPageParts";
@@ -198,20 +199,24 @@ const UserPage = () => {
       <div ref={topRef} className="absolute top-0 scroll-mt-24" />
 
       <SpacesTop />
-      <SummaryCard
-        chatId={userId}
-        title="All groups"
-        totals={
-          balances.data &&
-          computeBalanceTotals(
-            balances.data.counterparties.map((c) => c.totalBaseNet)
-          )
-        }
-        hasError={balances.isError}
-        currency={balances.data?.baseCurrency ?? meData?.baseCurrency ?? "SGD"}
-        settingsLabel="Open your settings"
-        onSettings={handleSettingsClick}
-      />
+      <CardDeck>
+        <SummaryCard
+          chatId={userId}
+          title="All groups"
+          totals={
+            balances.data &&
+            computeBalanceTotals(
+              balances.data.counterparties.map((c) => c.totalBaseNet)
+            )
+          }
+          hasError={balances.isError}
+          currency={
+            balances.data?.baseCurrency ?? meData?.baseCurrency ?? "SGD"
+          }
+          settingsLabel="Open your settings"
+          onSettings={handleSettingsClick}
+        />
+      </CardDeck>
       {addNumber && <PayNowRow wasAsked />}
 
       {/* Fills the screen under the small strip, so the tabs can stick there. */}

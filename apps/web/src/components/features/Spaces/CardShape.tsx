@@ -1,23 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { cn } from "@repo/ui/lib/utils";
-import { getPointerTarget, onPointerTarget } from "./cardPointer";
-import SpacePicture from "./SpacePicture";
+import {
+  getPointerTarget,
+  getShownX,
+  onPointerTarget,
+  setShownX,
+} from "./cardPointer";
+import { getDeck } from "./deck";
 
-interface Picture {
-  name: string;
-  photoUrl?: string;
-}
-
-const wantsCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const wantsCalm = () =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** How far the pointer sticks out of the card, and half of its width. */
 const TIP = 13;
 const HALF = 20;
 
-// What the last card showed. Each page has its own, but it looks like one.
-let lastX: number | null = null;
+/** What the last card showed. Each page has its own, but it looks like one. */
 let lastNet: number | null = null;
-let lastPicture: Picture | null = null;
 
 const cardPath = (
   width: number,
@@ -46,19 +44,18 @@ const cardPath = (
   ].join("");
 };
 
-/**
- * The card's shape, with a pointer that glides to the picture above, and a soft
- * light in that picture's colours behind it.
- */
-const CardShape = ({ name, photoUrl }: Picture) => {
+interface CardShapeProps {
+  /** The page that the card is on. */
+  space: number;
+  /** 1 for the card after that page's own, and -1 for the one before. */
+  slot?: -1 | 0 | 1;
+}
+
+/** The card's shape, with a pointer that glides to the picture above. */
+const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const rimRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
-  const glowRef = useRef<HTMLDivElement>(null);
-  const [before] = useState(lastPicture);
-  useEffect(() => {
-    lastPicture = { name, photoUrl };
-  }, [name, photoUrl]);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -71,13 +68,16 @@ const CardShape = ({ name, photoUrl }: Picture) => {
     const draw = () => {
       const { left, width, height } = element.getBoundingClientRect();
       const { x, seen } = getPointerTarget();
-      lastX = x + away;
+      // Half way to the next card, neither of the two points.
+      const beside = Math.abs(slot - getDeck(space).offset);
+      const tip = TIP * seen * Math.max(0, 1 - 2 * beside);
+      if (!slot) setShownX(x + away);
       const at = Math.min(
-        Math.max(lastX - left, radius + 12),
+        Math.max(x + away - left, radius + 12),
         width - radius - 12
       );
       const path = (edge = 0) =>
-        cardPath(width, height - TIP, radius, at, TIP * seen, edge);
+        cardPath(width, height - TIP, radius, at, tip, edge);
       element.style.clipPath = `path("${path()}")`;
       // Only the outline, or you would see the rest of it through the glass.
       for (const [{ current }, edge] of [
@@ -86,10 +86,10 @@ const CardShape = ({ name, photoUrl }: Picture) => {
       ] as const)
         if (current)
           current.style.clipPath = `path(evenodd, "${path()}${path(edge)}")`;
-      if (glowRef.current)
-        glowRef.current.style.transform = `translateX(${at - width / 2}px)`;
     };
-    if (lastX !== null && !wantsCalm()) away = lastX - getPointerTarget().x;
+    const shownX = getShownX();
+    if (!slot && shownX !== null && !wantsCalm())
+      away = shownX - getPointerTarget().x;
     let time = performance.now();
     const glide = (now: number) => {
       const seconds = Math.min((now - time) / 1000, 1 / 30);
@@ -111,39 +111,10 @@ const CardShape = ({ name, photoUrl }: Picture) => {
       stop();
       observer.disconnect();
     };
-  }, []);
+  }, [space, slot]);
 
   return (
     <>
-      <div
-        aria-hidden
-        className="-inset-x-(--page-x) pointer-events-none absolute -bottom-10 -top-20 -z-10 overflow-hidden [mask-image:linear-gradient(transparent,black_45%)]"
-      >
-        <div
-          ref={glowRef}
-          className="absolute inset-0 opacity-[0.42] dark:opacity-50"
-        >
-          {[before, { name, photoUrl }].map(
-            (picture, index) =>
-              picture && (
-                <span
-                  key={index}
-                  className={cn(
-                    "absolute inset-0 grid scale-x-[7.5] scale-y-[3.4] place-items-center transition-opacity duration-500",
-                    // The last one goes, or its colours stay around the new one.
-                    index === 0
-                      ? "starting:opacity-100 opacity-0"
-                      : "starting:opacity-0"
-                  )}
-                >
-                  <span className="block blur-[8px] saturate-150">
-                    <SpacePicture {...picture} size={64} />
-                  </span>
-                </span>
-              )
-          )}
-        </div>
-      </div>
       {/* On its own, because the card's shape would cut it off. */}
       <div
         aria-hidden
@@ -170,11 +141,27 @@ const CardShape = ({ name, photoUrl }: Picture) => {
 };
 
 /** Counts from the last card's total to this one. */
-export const useRollingNet = (net: number | undefined) => {
-  const [shown, setShown] = useState(() => (wantsCalm() ? null : lastNet));
+export const useRollingNet = (
+  net: number | undefined,
+  {
+    isPreview,
+    wasSeen,
+  }: {
+    /** The card beside this one. It leaves the count alone. */
+    isPreview: boolean;
+    /** Its total was on the screen already, when it was swiped in. */
+    wasSeen: boolean;
+  }
+) => {
+  const [isStill] = useState(isPreview || wasSeen);
+  const [shown, setShown] = useState(() =>
+    isStill || wantsCalm() ? null : lastNet
+  );
+  const isFirst = useRef(true);
   useEffect(() => {
-    if (net === undefined) return;
-    const from = lastNet;
+    if (net === undefined || isPreview) return;
+    const from = isFirst.current && isStill ? null : lastNet;
+    isFirst.current = false;
     if (from === null || from === net || wantsCalm()) {
       lastNet = net;
       setShown(null);
@@ -188,7 +175,7 @@ export const useRollingNet = (net: number | undefined) => {
       if (part < 1) frame = requestAnimationFrame(roll);
     });
     return () => cancelAnimationFrame(frame);
-  }, [net]);
+  }, [net, isPreview, isStill]);
   return shown ?? net;
 };
 

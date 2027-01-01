@@ -6,24 +6,21 @@ import {
   useState,
 } from "react";
 import { Link } from "@tanstack/react-router";
-import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { LayoutGrid } from "lucide-react";
 import { useInView } from "react-intersection-observer";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { scrollToTop } from "@repo/ui/telegram";
 import useIsMobile from "@/hooks/useIsMobile";
-import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import WrappedStory, { useWrappedStory } from "../Wrapped/WrappedStory";
 import AllGroupsDrawer from "./AllGroupsDrawer";
 import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
+import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { isOpen, type MyGroup, useMyGroups } from "./useMyGroups";
-
-/** With fewer groups that have open amounts, settled ones fill it up. */
-const IN_STRIP = 10;
+import useSpaces, { type Space } from "./useSpaces";
 
 /** The page below the tabs, so that they end up right under the small strip. */
 export const TABS_AREA = {
@@ -36,16 +33,6 @@ const FADE = 44;
 
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
-
-interface Space {
-  /** Yours has none. */
-  chatId?: number;
-  name: string;
-  /** For the letters, when that is not the name below it. */
-  fullName?: string;
-  photoUrl?: string;
-  group?: MyGroup;
-}
 
 const SpaceLink = ({
   space: { chatId, name, group },
@@ -68,6 +55,7 @@ const SpaceLink = ({
   const shared = {
     "aria-label": label,
     "data-here": isHere || undefined,
+    "data-space": chatId ?? ME,
     // Your page's address is also the start of each group's.
     activeOptions: { exact: true, includeSearch: false },
     className,
@@ -97,12 +85,12 @@ interface SpacesTopProps {
 
 /** You and your groups, as pictures to switch between. Shrinks on scroll. */
 const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
-  const user = useSignal(initData.user);
   const isMobile = useIsMobile();
-  const { data, isPending } = useMyGroups();
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
+  /** Where the strip was when the swipe began. */
+  const swipeLeft = useRef<number | null>(null);
   const { ref: sentinelRef, inView } = useInView({
     initialInView: true,
     // Telegram's buttons cover this much of the page.
@@ -110,29 +98,8 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   });
 
   // * Who is in it ================================================================================
-  const groups = data?.groups ?? [];
-  const currency = data?.baseCurrency ?? "SGD";
-  const openCount = groups.filter(isOpen).length;
+  const { spaces, groups, currency, isPending } = useSpaces(chatId, title);
   const biggest = Math.max(0, ...groups.map(({ net }) => Math.abs(net)));
-  const shown = groups.filter(
-    (group, index) =>
-      index < Math.max(openCount, IN_STRIP) || group.chatId === chatId
-  );
-  const spaces: Space[] = [
-    { name: "You", fullName: user?.firstName, photoUrl: user?.photoUrl },
-    ...shown.map((group) => ({
-      chatId: group.chatId,
-      name: group.title,
-      photoUrl: getChatPhotoUrl(group.chatId),
-      group,
-    })),
-  ];
-  if (chatId !== undefined && !spaces.some((space) => space.chatId === chatId))
-    spaces.splice(1, 0, {
-      chatId,
-      name: title ?? "Group",
-      photoUrl: getChatPhotoUrl(chatId),
-    });
 
   // * Keeping the current one in view =============================================================
   const followStrip = () => {
@@ -144,20 +111,53 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     strip.style.setProperty("--fade", `${fade}px`);
 
     // The card below points at the current one, while that can be seen.
-    const here = strip.querySelector<HTMLElement>("[data-here]");
+    const at = (space: number) => {
+      const picture = strip.querySelector<HTMLElement>(
+        `[data-space="${space}"]`
+      );
+      if (!picture) return;
+      const x = picture.offsetLeft + picture.offsetWidth / 2 - strip.scrollLeft;
+      const room = Math.min(x - 24, strip.clientWidth - FADE / 2 - x);
+      return { x, seen: Math.max(0, Math.min(1, room / 16)) };
+    };
+    const space = chatId ?? ME;
+    const here = at(space);
     if (!here) return;
-    const middle = here.offsetLeft + here.offsetWidth / 2 - strip.scrollLeft;
-    const room = Math.min(middle - 24, strip.clientWidth - FADE / 2 - middle);
+    const { offset, toward } = getDeck(space);
+    const next = toward === undefined ? undefined : at(toward);
+    const part = next ? Math.abs(offset) : 0;
     setPointerTarget({
-      x: strip.getBoundingClientRect().left + middle,
-      seen: Math.max(0, Math.min(1, room / 16)),
+      x:
+        strip.getBoundingClientRect().left +
+        here.x +
+        ((next?.x ?? 0) - here.x) * part,
+      seen: here.seen + ((next?.seen ?? 0) - here.seen) * part,
     });
+  };
+  /** Brings the next picture to the middle while its card is swiped in. */
+  const followDeck = () => {
+    const strip = stripRef.current;
+    const { offset, toward } = getDeck(chatId ?? ME);
+    const next = strip?.querySelector<HTMLElement>(`[data-space="${toward}"]`);
+    if (strip && next && offset) {
+      swipeLeft.current ??= strip.scrollLeft;
+      const end =
+        next.offsetLeft + next.offsetWidth / 2 - strip.clientWidth / 2;
+      const rest = strip.scrollWidth - strip.clientWidth;
+      const way = Math.max(0, Math.min(end, rest)) - swipeLeft.current;
+      strip.scrollLeft = swipeLeft.current + way * Math.abs(offset);
+      stripLeft = strip.scrollLeft;
+    } else {
+      swipeLeft.current = null;
+    }
+    followStrip();
   };
   const order = spaces.map((space) => space.chatId).join();
   useLayoutEffect(() => {
     const strip = stripRef.current;
     if (!strip) return;
     strip.scrollLeft = stripLeft;
+    swipeLeft.current = null;
     const here = strip.querySelector<HTMLElement>("[data-here]");
     if (here)
       strip.scrollTo?.({
@@ -169,7 +169,11 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   }, [chatId, order, wrapped?.isNew]);
   useEffect(() => {
     addEventListener("resize", followStrip);
-    return () => removeEventListener("resize", followStrip);
+    const stop = onDeck(followDeck);
+    return () => {
+      removeEventListener("resize", followStrip);
+      stop();
+    };
   });
 
   const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;

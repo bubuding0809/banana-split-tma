@@ -1,14 +1,15 @@
-import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
+import { useState } from "react";
+import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Settings } from "lucide-react";
 import { Section } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { SplitBar } from "@repo/ui/components/split-bar";
 import { cn } from "@repo/ui/lib/utils";
-import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
-import SnapshotsLink from "../Snapshot/SnapshotsLink";
+import SnapshotsLink, { SnapshotsPreview } from "../Snapshot/SnapshotsLink";
 import CardShape, { useRollingNet } from "./CardShape";
+import { ME, wasSwipedIn } from "./deck";
 
 export interface BalanceTotals {
   owe: number;
@@ -47,8 +48,14 @@ interface SummaryCardProps {
   totals?: BalanceTotals;
   currency: string;
   hasError?: boolean;
-  settingsLabel: string;
-  onSettings: () => void;
+  settingsLabel?: string;
+  onSettings?: () => void;
+  /** For the card of another page beside this one: only how it looks. */
+  preview?: {
+    /** The page it is on. */
+    space: number;
+    slot: -1 | 1;
+  };
 }
 
 /** What is open, with the way to the settings and the snapshots. */
@@ -60,19 +67,19 @@ const SummaryCard = ({
   hasError = false,
   settingsLabel,
   onSettings,
+  preview,
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
-  const user = useSignal(initData.user);
-  const shownNet = useRollingNet(totals?.net) ?? 0;
+  const space = preview?.space ?? (chatId > 0 ? ME : chatId);
+  const [wasSeen] = useState(() => wasSwipedIn(space));
+  const shownNet =
+    useRollingNet(totals?.net, { isPreview: !!preview, wasSeen }) ?? 0;
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
     <Section className="relative mb-3 [--green:var(--success)] [--red:var(--destructive)]">
-      <CardShape
-        name={chatId > 0 ? (user?.firstName ?? "You") : title}
-        photoUrl={chatId > 0 ? user?.photoUrl : getChatPhotoUrl(chatId)}
-      />
+      <CardShape space={space} slot={preview?.slot} />
       <div
         // Stronger colours on glass, because light shines through it.
         className="rounded-card relative px-4 pb-3.5 pt-3 tabular-nums [--destructive:color-mix(in_oklab,var(--red),var(--foreground)_22%)] [--muted-foreground:color-mix(in_srgb,var(--foreground)_66%,transparent)] [--success:color-mix(in_oklab,var(--green),var(--foreground)_30%)] dark:[--destructive:color-mix(in_oklab,var(--red),white_10%)] dark:[--success:var(--green)]"
@@ -91,13 +98,13 @@ const SummaryCard = ({
             {title}
           </h1>
           <span className="*:bg-card/55 ml-auto flex flex-none gap-2">
-            <SnapshotsLink chatId={chatId} />
+            {preview ? <SnapshotsPreview /> : <SnapshotsLink chatId={chatId} />}
             <button
               type="button"
               aria-label={settingsLabel}
               onClick={() => {
                 hapticFeedback.impactOccurred.ifAvailable("light");
-                onSettings();
+                onSettings?.();
               }}
               className="bg-card text-muted-foreground relative grid size-8 flex-none place-items-center rounded-full before:absolute before:-inset-2 active:opacity-60"
             >

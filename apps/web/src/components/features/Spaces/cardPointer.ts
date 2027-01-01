@@ -18,3 +18,17 @@ export const onPointerTarget = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
+
+/** Where the card does point. It glides there, so it can be behind. */
+let shownX: number | null = null;
+const shownListeners = new Set<() => void>();
+
+export const getShownX = () => shownX;
+export const setShownX = (next: number) => {
+  shownX = next;
+  shownListeners.forEach((listener) => listener());
+};
+export const onShownX = (listener: () => void) => {
+  shownListeners.add(listener);
+  return () => void shownListeners.delete(listener);
+};

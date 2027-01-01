@@ -13,6 +13,7 @@ import useIsMobile from "@/hooks/useIsMobile";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
+import CardDeck from "../Spaces/CardDeck";
 import SummaryCard from "../Spaces/SummaryCard";
 import { useMyGroups } from "../Spaces/useMyGroups";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
@@ -224,15 +225,17 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
       {/* Used to scroll screen to top */}
       <div ref={topRef} className="absolute top-0 scroll-mt-24" />
 
-      <SummaryCard
-        chatId={chatId}
-        title={title}
-        totals={mine}
-        hasError={hasGroupsError && !mine}
-        currency={myGroups?.baseCurrency ?? "SGD"}
-        settingsLabel={`${memberCount} ${memberCount === 1 ? "member" : "members"}, open group settings`}
-        onSettings={handleSettingsClick}
-      />
+      <CardDeck chatId={chatId} title={title}>
+        <SummaryCard
+          chatId={chatId}
+          title={title}
+          totals={mine}
+          hasError={hasGroupsError && !mine}
+          currency={myGroups?.baseCurrency ?? "SGD"}
+          settingsLabel={`${memberCount} ${memberCount === 1 ? "member" : "members"}, open group settings`}
+          onSettings={handleSettingsClick}
+        />
+      </CardDeck>
 
       {!!debtors?.length && <PayNowRow />}
 
