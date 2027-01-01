@@ -124,47 +124,33 @@ const BalanceOptions = ({
   return (
     <>
       {/* Stays in reach above a long list, which fades out under it. */}
-      <Section className="bg-background after:from-background after:bg-linear-to-b sticky top-0 z-10 mb-2 pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:to-transparent">
-        <SectionContent>
-          <Cell
-            render={
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-label={`Balance options: ${isSimplified ? "simplified" : "not simplified"}${currencies.length > 0 ? `, ${currencies.join(", ")}` : ""}`}
-                onClick={() => {
-                  hapticFeedback.impactOccurred.ifAvailable("light");
-                  setOpen("options");
-                }}
-              />
-            }
+      <Section className="bg-background after:from-background after:bg-linear-to-b sticky top-0 z-10 mb-4 pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:to-transparent">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`Balance options: ${isSimplified ? "simplified" : "not simplified"}${currencies.length > 0 ? `, ${currencies.join(", ")}` : ""}`}
+          onClick={() => {
+            hapticFeedback.impactOccurred.ifAvailable("light");
+            setOpen("options");
+          }}
+          className="relative flex h-9 w-full items-center gap-1.5 px-1 before:absolute before:-inset-y-1 before:inset-x-0 active:opacity-60"
+        >
+          <OptionPill
+            color={isSimplified ? "blue" : "gray"}
+            icon={<WandSparkles strokeWidth={2.4} />}
           >
-            <CellMedia className="max-[385px]:w-10">
-              <IconTile color="gray">
-                <SlidersHorizontal />
-              </IconTile>
-            </CellMedia>
-            <CellContent className="-my-1 flex-row gap-[5px] max-[385px]:gap-[3px]">
-              <OptionPill
-                color={isSimplified ? "blue" : "gray"}
-                icon={<WandSparkles strokeWidth={2.4} />}
-              >
-                {isSimplified ? "Simplified" : "Not simplified"}
-              </OptionPill>
-              {codes && (
-                <OptionPill
-                  color="cyan"
-                  icon={<ArrowLeftRight strokeWidth={2.4} />}
-                >
-                  {codes}
-                </OptionPill>
-              )}
-            </CellContent>
-            <CellAction className="max-[385px]:ml-1.5">
-              <ChevronsUpDown className="size-[18px]" />
-            </CellAction>
-          </Cell>
-        </SectionContent>
+            {isSimplified ? "Simplified" : "Not simplified"}
+          </OptionPill>
+          {codes && (
+            <OptionPill
+              color="cyan"
+              icon={<ArrowLeftRight strokeWidth={2.4} />}
+            >
+              {codes}
+            </OptionPill>
+          )}
+          <ChevronsUpDown className="text-muted-foreground ml-auto mr-3 size-[18px]" />
+        </button>
       </Section>
 
       <TelegramDrawer

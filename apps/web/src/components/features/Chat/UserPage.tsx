@@ -217,7 +217,7 @@ const UserPage = () => {
       {/* Fills the screen under the small strip, so the tabs can stick there. */}
       <section
         className={cn(
-          "flex flex-col",
+          "mt-7 flex flex-col",
           isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
         )}
       >

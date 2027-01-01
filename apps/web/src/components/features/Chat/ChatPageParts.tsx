@@ -33,9 +33,9 @@ export const ViewTabs = <Value extends string>({
   tabs: { value: Value; label: string }[];
   onSelect: (value: Value) => void;
 }) => (
-  <div ref={ref} className="px-(--page-x) pb-3 pt-1">
+  <div ref={ref} className="px-(--page-x) pb-4 pt-1">
     <Tabs value={value}>
-      <TabsList aria-label="View">
+      <TabsList aria-label="View" variant="muted">
         {tabs.map((tab) => (
           // onClick, because tapping the current tab scrolls the page.
           <TabsTrigger
@@ -196,21 +196,28 @@ export const BalanceSection = ({
   loading: boolean;
   children: ReactNode[];
 }) => (
-  <Section aria-busy={loading}>
-    <SectionHeader variant="title">{title}</SectionHeader>
-    <SectionContent>
-      {loading ? (
-        <>
-          <BalanceRowSkeleton />
-          <BalanceRowSkeleton />
-        </>
-      ) : children.length > 0 ? (
-        children
-      ) : (
-        <p className="text-callout text-muted-foreground starting:opacity-0 grid min-h-16 place-items-center p-4 text-center transition-opacity duration-300">
-          {empty}
-        </p>
-      )}
-    </SectionContent>
+  <Section aria-busy={loading} className="mb-8">
+    <SectionHeader
+      variant="title"
+      className="pb-2 text-[20px] font-bold leading-6"
+    >
+      {title}
+    </SectionHeader>
+    {!loading && children.length === 0 ? (
+      <p className="text-callout text-muted-foreground starting:opacity-0 px-4 transition-opacity duration-300">
+        {empty}
+      </p>
+    ) : (
+      <SectionContent>
+        {loading ? (
+          <>
+            <BalanceRowSkeleton />
+            <BalanceRowSkeleton />
+          </>
+        ) : (
+          children
+        )}
+      </SectionContent>
+    )}
   </Section>
 );
