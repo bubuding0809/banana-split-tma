@@ -5,6 +5,9 @@ import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("../Snapshot/SnapshotsLink", () => ({ default: () => null }));
 
+// Shows the total at once, without counting up to it.
+vi.stubGlobal("matchMedia", () => ({ matches: true }));
+
 afterEach(() => cleanup());
 
 describe("computeBalanceTotals", () => {

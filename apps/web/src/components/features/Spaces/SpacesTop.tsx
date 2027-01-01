@@ -18,6 +18,7 @@ import { formatCurrencyWithCode } from "@/utils/financial";
 import WrappedStory, { useWrappedStory } from "../Wrapped/WrappedStory";
 import AllGroupsDrawer from "./AllGroupsDrawer";
 import { ringWidth, shortAmount } from "./amounts";
+import { setPointerTarget } from "./cardPointer";
 import SpacePicture from "./SpacePicture";
 import { isOpen, type MyGroup, useMyGroups } from "./useMyGroups";
 
@@ -102,7 +103,6 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
-  const pointerRef = useRef<HTMLSpanElement>(null);
   const { ref: sentinelRef, inView } = useInView({
     initialInView: true,
     // Telegram's buttons cover this much of the page.
@@ -145,11 +145,13 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
     // The card below points at the current one, while that can be seen.
     const here = strip.querySelector<HTMLElement>("[data-here]");
-    const pointer = pointerRef.current;
-    if (!here || !pointer) return;
+    if (!here) return;
     const middle = here.offsetLeft + here.offsetWidth / 2 - strip.scrollLeft;
-    pointer.style.left = `${middle - pointer.offsetWidth / 2}px`;
-    pointer.hidden = middle < 24 || middle > strip.clientWidth - FADE / 2;
+    const room = Math.min(middle - 24, strip.clientWidth - FADE / 2 - middle);
+    setPointerTarget({
+      x: strip.getBoundingClientRect().left + middle,
+      seen: Math.max(0, Math.min(1, room / 16)),
+    });
   };
   const order = spaces.map((space) => space.chatId).join();
   useLayoutEffect(() => {
@@ -326,11 +328,6 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
             <span className="text-caption text-muted-foreground">All</span>
           </button>
         )}
-        <span
-          ref={pointerRef}
-          aria-hidden
-          className="bg-card absolute -bottom-[10px] size-5 rotate-45 rounded-[4px]"
-        />
       </div>
 
       <AllGroupsDrawer

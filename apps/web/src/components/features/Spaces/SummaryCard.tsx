@@ -8,6 +8,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
+import CardShape, { useRollingNet } from "./CardShape";
 
 export interface BalanceTotals {
   owe: number;
@@ -64,13 +65,15 @@ const SummaryCard = ({
   faces,
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
+  const shownNet = useRollingNet(totals?.net) ?? 0;
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
-    <Section className="mb-3">
+    <Section className="relative mb-3">
+      <CardShape />
       <div
-        className="bg-card rounded-card px-4 pb-3.5 pt-3 tabular-nums"
+        className="rounded-card relative px-4 pb-3.5 pt-3 tabular-nums"
         aria-busy={!totals && !hasError}
       >
         <div className="flex min-h-8 items-center justify-between gap-3">
@@ -108,11 +111,11 @@ const SummaryCard = ({
                       net > 99999.99 || net < -99999.99
                         ? "text-[32px] leading-[52px]"
                         : "",
-                      balanceTone(net)
+                      balanceTone(shownNet)
                     )}
                     data-testid="balance-net"
                   >
-                    {formatSigned(net)}
+                    {formatSigned(shownNet)}
                   </span>
                   <span className="text-callout text-muted-foreground font-semibold">
                     {currency}
