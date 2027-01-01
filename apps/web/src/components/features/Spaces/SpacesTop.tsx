@@ -1,10 +1,4 @@
-import {
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { LayoutGrid } from "lucide-react";
@@ -167,7 +161,8 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     followStrip();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, order, wrapped?.isNew]);
-  useEffect(() => {
+  // Before the card of a new page moves, or this would follow the last page.
+  useLayoutEffect(() => {
     addEventListener("resize", followStrip);
     const stop = onDeck(followDeck);
     return () => {
