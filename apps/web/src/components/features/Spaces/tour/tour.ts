@@ -1,12 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export type HintId =
-  | "open"
-  | "swipe"
-  | "home"
-  | "combine"
-  | "settings"
-  | "apps";
+export type HintId = "combine" | "swipe" | "tap";
 
 /** It goes on while someone opens other pages, so it is not in the address. */
 let isOn = false;

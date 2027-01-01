@@ -288,7 +288,6 @@ export default function SettingsHubPage({ chatId }: SettingsHubPageProps) {
               color="orange"
               icon={<Link2 />}
               label="Connected apps"
-              data-tour="apps"
               value={
                 connected.apps.length ? String(connected.apps.length) : "None"
               }
@@ -316,8 +315,6 @@ interface RowLinkProps {
   value?: string;
   loading?: boolean;
   onClick: () => void;
-  /** So that the walkthrough can point at it. */
-  "data-tour"?: string;
 }
 
 function RowLink({
@@ -327,10 +324,9 @@ function RowLink({
   value,
   loading = false,
   onClick,
-  "data-tour": tour,
 }: RowLinkProps) {
   return (
-    <Cell data-tour={tour} render={<button type="button" onClick={onClick} />}>
+    <Cell render={<button type="button" onClick={onClick} />}>
       <CellMedia>
         <IconTile color={color}>{icon}</IconTile>
       </CellMedia>

@@ -99,7 +99,6 @@ const SummaryCard = ({
             <button
               type="button"
               aria-label={settingsLabel}
-              data-tour={preview ? undefined : "settings"}
               onClick={() => {
                 hapticFeedback.impactOccurred.ifAvailable("light");
                 onSettings?.();

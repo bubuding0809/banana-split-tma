@@ -11,9 +11,18 @@ import { getHint, isTouring, startTour } from "./tour";
 
 const mocks = vi.hoisted(() => ({
   path: "/chat",
+  isPlanning: false,
+  groups: [] as number[],
 }));
 vi.mock("../useMyGroups", () => ({
-  useMyGroups: () => ({ isPending: false }),
+  useMyGroups: () => ({ data: { groups: mocks.groups }, isPending: false }),
+}));
+vi.mock("@/utils/trpc", () => ({
+  trpc: {
+    debtTransfer: {
+      getCombinePlan: { useQuery: () => ({ isPending: mocks.isPlanning }) },
+    },
+  },
 }));
 vi.mock("../CardShape", () => ({ wantsCalm: () => true }));
 vi.mock("@tanstack/react-router", () => ({
@@ -21,86 +30,96 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 interface Has {
-  groups?: boolean;
+  groups?: number[];
   combine?: boolean;
 }
-const page = ({ groups = true, combine = true }: Has) => (
+const page = ({ groups = [-1, -2], combine = true }: Has) => (
   <>
     <div data-tour="groups">
-      <button data-space="0" />
-      {groups && <button data-space="-1" />}
+      {[0, ...groups].map((id) => (
+        <button
+          key={id}
+          data-space={id}
+          data-here={mocks.path.endsWith(`/${id}`) || undefined}
+        >
+          {id}
+        </button>
+      ))}
     </div>
-    <div data-tour="card">
-      <button data-tour="settings" />
-    </div>
+    <div data-tour="card" />
     {combine && <button data-tour="combine">Combine</button>}
-    <button data-tour="apps" />
     <HomeTour />
   </>
 );
 /** Opens the walkthrough, and gives a way to get to other pages. */
 const start = (has: Has = {}) => {
-  const { rerender } = render(page(has));
+  mocks.groups = has.groups ?? [-1, -2];
+  const view = render(page(has));
   const wait = () => act(() => vi.advanceTimersByTime(1000));
   wait();
   return (path: string) => {
     mocks.path = path;
-    rerender(page(has));
+    view.rerender(page(has));
     wait();
   };
 };
 const words = () => screen.queryByRole("status")?.textContent;
+const tap = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
 
-describe("the hints on the home screen", () => {
+describe("the hint on the home screen", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(10, 100, 100, 50)
-    );
     mocks.path = "/chat";
+    mocks.isPlanning = false;
     startTour();
   });
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
-    vi.restoreAllMocks();
   });
 
-  it("go on when they did it", () => {
+  it("leads from combining into the groups", () => {
     const open = start();
-    expect(words()).toBe("Tap to open");
-    open("/chat/-1");
-    expect(words()).toBe("Swipe to switch");
-    open("/chat/-2");
-    expect(words()).toBe("Everything together");
-    open("/chat");
     expect(words()).toBe("One debt per friend");
     expect(getHint()).toBe("combine");
-    fireEvent.click(screen.getByRole("button", { name: "Combine" }));
+    tap("Combine");
     act(() => vi.advanceTimersByTime(1000));
-    expect(words()).toContain("ChatGPT");
-    open("/chat/7/settings");
-    expect(words()).toBe("Here");
-    open("/chat/7/settings/apps");
+    expect(words()).toBe("Swipe for your groups");
+    open("/chat/-1");
+    expect(words()).toBe("Or just tap");
+    open("/chat/-2");
     expect(isTouring()).toBe(false);
   });
 
-  it("wait while they do something else", () => {
-    const open = start();
-    open("/chat/-1/add-expense");
-    expect(words()).toBeUndefined();
-    open("/chat");
-    expect(words()).toBe("Tap to open");
+  it("starts with the card when there is nothing to combine", () => {
+    start({ combine: false });
+    expect(words()).toBe("Swipe for your groups");
   });
 
-  it("leave out what is not there", () => {
-    start({ groups: false, combine: false });
-    expect(words()).toContain("ChatGPT");
+  it("waits until that is known", () => {
+    mocks.isPlanning = true;
+    start({ combine: false });
+    expect(words()).toBeUndefined();
+  });
+
+  it("is over after the swipe for who has one group", () => {
+    const open = start({ groups: [-1], combine: false });
+    open("/chat/-1");
+    expect(isTouring()).toBe(false);
+  });
+
+  it("shows swiping to who tapped", () => {
+    const open = start({ combine: false });
+    tap("-1");
+    open("/chat/-1");
+    expect(words()).toBe("Swipe for your groups");
   });
 
   it("can be put away", () => {
     start();
-    fireEvent.click(screen.getByRole("button", { name: "Hide hints" }));
+    tap("Hide hints");
+    act(() => vi.advanceTimersByTime(1000));
     expect(isTouring()).toBe(false);
   });
 });

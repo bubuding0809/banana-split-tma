@@ -2,187 +2,212 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { cn } from "@repo/ui/lib/utils";
+import { trpc } from "@/utils/trpc";
 import { wantsCalm } from "../CardShape";
 import { nudgeCard, saveKnowsSwipe } from "../swipeHint";
 import { useMyGroups } from "../useMyGroups";
 import { endTour, setHint, type HintId } from "./tour";
 
-type Page = "me" | "group" | "settings" | "other";
+/** The group beside the one that is open, or else the one before it. */
+const neighbour = () => {
+  const all = [
+    ...document.querySelectorAll('[data-tour="groups"] [data-space]'),
+  ].filter((one) => one.getAttribute("data-space") !== "0");
+  const here = all.findIndex((one) => one.hasAttribute("data-here"));
+  return all[here + 1] ?? all[here - 1];
+};
 
-interface Hint {
-  id: HintId;
-  on: Page;
-  target: string;
-  words: string;
-}
+const isInGroup = () =>
+  document.querySelector(
+    '[data-tour="groups"] [data-here]:not([data-space="0"])'
+  );
 
-/** In this order. One without its button on the page is left out. */
-const HINTS: Hint[] = [
-  {
-    id: "open",
-    on: "me",
-    target: '[data-tour="groups"] [data-space]:not([data-space="0"])',
-    words: "Tap to open",
-  },
-  {
-    id: "swipe",
-    on: "group",
-    target: '[data-tour="card"]',
-    words: "Swipe to switch",
-  },
-  {
-    id: "home",
-    on: "group",
-    target: '[data-tour="groups"] [data-space="0"]',
-    words: "Everything together",
-  },
-  {
-    id: "combine",
-    on: "me",
-    target: '[data-tour="combine"]',
+/** Each one is right above the last, so the hint only ever goes up. */
+const HINTS: Record<
+  HintId,
+  { words: string; find: () => Element | null | undefined }
+> = {
+  combine: {
     words: "One debt per friend",
+    find: () => document.querySelector('[data-tour="combine"]'),
   },
-  {
-    id: "settings",
-    on: "me",
-    target: '[data-tour="settings"]',
-    words: "Connect ChatGPT or Claude",
+  swipe: {
+    words: "Swipe for your groups",
+    find: () => document.querySelector('[data-tour="card"]'),
   },
-  { id: "apps", on: "settings", target: '[data-tour="apps"]', words: "Here" },
-];
+  tap: { words: "Or just tap", find: neighbour },
+};
 
-/** So that a page can come to rest before something points at it. */
+/** So that the page can come to rest before the first one. */
 const REST = 700;
-/** How often the button, or the card, moves a little by itself. */
-const EVERY = 2600;
+/** How often the card moves a little by itself. */
+const NUDGE = { wait: 900, every: 3200 };
+const FADE = 200;
+/** In ms, how fast it glides to the next place. Smaller is faster. */
+const GLIDE = 130;
 /** Telegram's own buttons and the title are above this. */
 const TOP = 96;
 const EDGE = 12;
 const GAP = 8;
 
-const pageOf = (path: string): { page: Page; chatId?: string } => {
-  if (/\/chat\/?$/.test(path)) return { page: "me" };
-  // Your own, and not those of a group: its id is below zero.
-  if (/\/chat\/\d+\/settings\/?$/.test(path)) return { page: "settings" };
-  const chatId = /\/chat\/(-\d+)\/?$/.exec(path)?.[1];
-  return { page: chatId ? "group" : "other", chatId };
-};
+const isMe = (path: string) => /\/chat\/?$/.test(path);
+const groupOf = (path: string) => /\/chat\/(-\d+)\/?$/.exec(path)?.[1];
 
-/** Where it is, if someone can see and touch it now. */
-const rectOf = (target: string) => {
+interface Place {
+  x: number;
+  y: number;
+  tip: number;
+  width: number;
+}
+
+/** Where the hint goes, if someone can see and touch what it points at. */
+const placeOf = (hint: HintId, width: number): Place | null => {
   if (document.querySelector('[role="dialog"]')) return null;
-  const rect = document.querySelector(target)?.getBoundingClientRect();
+  const rect = HINTS[hint].find()?.getBoundingClientRect();
   if (!rect?.width || rect.top < TOP || rect.bottom > innerHeight) return null;
-  return rect;
+  const middle = Math.max(
+    EDGE * 2,
+    Math.min(rect.left + rect.width / 2, innerWidth - EDGE * 2)
+  );
+  const x = Math.max(
+    EDGE,
+    Math.min(middle - width / 2, innerWidth - EDGE - width)
+  );
+  return { x, y: rect.bottom + GAP, tip: middle - x, width };
 };
 
 /**
- * Points at what is new, on the real pages. Nothing is covered or blocked:
- * a hint is gone once they did it, and waits while they do something else.
+ * One small hint that leads from the page of your own into your groups, and
+ * never back. Nothing is covered or blocked. It goes on once they did it.
  */
 const HomeTour = () => {
   const { pathname } = useLocation();
-  const { isPending } = useMyGroups();
-  const { page, chatId } = pageOf(pathname);
-  const [done, setDone] = useState<HintId[]>([]);
-  const [hint, setShown] = useState<Hint | null>(null);
+  const { data, isPending: isLoading } = useMyGroups();
+  const hasMore = (data?.groups.length ?? 0) > 1;
+  // The same as the chip asks for, so it is known whether that will be there.
+  const { isPending: isPlanning } = trpc.debtTransfer.getCombinePlan.useQuery({
+    counterpartyUserId: undefined,
+  });
+  const isReady = !isLoading && !isPlanning;
+  const [hint, setShown] = useState<HintId | null>(null);
+  /** It fades before it is gone. */
+  const [isOver, setOver] = useState(false);
   const bubbleRef = useRef<HTMLDivElement>(null);
-  const last = useRef({ page, chatId });
+  const wordsRef = useRef<HTMLSpanElement>(null);
+  /** Where it is on the screen, for the next one to start from. */
+  const place = useRef<Place | null>(null);
+  const didTap = useRef(false);
+  const from = useRef(pathname);
 
-  // Its own small nudge would come in between.
+  // The card's own small nudge would come in between.
   useEffect(saveKnowsSwipe, []);
-  useEffect(() => () => setHint(null), []);
-
-  // * What they did ===============================================================================
   useEffect(() => {
-    const from = last.current;
-    last.current = { page, chatId };
-    const did: HintId[] = [];
-    if (page === "group") did.push("open");
-    if (from.page === "group" && page === "group" && from.chatId !== chatId)
-      did.push("swipe");
-    if (from.page === "group" && page === "me") did.push("swipe", "home");
-    if (page === "settings") did.push("settings");
-    if (did.length) setDone((before) => [...new Set([...before, ...did])]);
-    // That was the last one, whether they opened it or not.
-    if (from.page === "settings" && page !== "settings") endTour();
-  }, [page, chatId]);
+    setHint(hint);
+    return () => setHint(null);
+  }, [hint]);
+
+  useEffect(() => {
+    if (!isOver) return;
+    const timer = setTimeout(endTour, FADE);
+    return () => clearTimeout(timer);
+  }, [isOver]);
+
+  // * What comes next =============================================================================
+  useEffect(() => {
+    if (!isReady) return;
+    const timer = setTimeout(
+      () =>
+        setShown((now) => now ?? (HINTS.combine.find() ? "combine" : "swipe")),
+      REST
+    );
+    return () => clearTimeout(timer);
+  }, [isReady]);
+
   useEffect(() => {
     const onClick = ({ target }: MouseEvent) => {
-      if ((target as Element).closest?.('[data-tour="combine"]'))
-        setDone((before) => [...before, "combine"]);
+      const closest = (what: string) => (target as Element).closest?.(what);
+      didTap.current = !!closest("[data-space]");
+      // Its drawer is open by then, so it glides on once that is closed.
+      if (closest('[data-tour="combine"]'))
+        timer = setTimeout(
+          () => setShown((now) => (now === "combine" ? "swipe" : now)),
+          REST
+        );
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    let timer: ReturnType<typeof setTimeout>;
+    // Before the link opens the page.
+    document.addEventListener("click", onClick, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("click", onClick, true);
+    };
   }, []);
 
-  // * Which one shows =============================================================================
   useEffect(() => {
-    setShown(null);
-    setHint(null);
-    if (isPending) return;
-    const pick = () => {
-      if (document.querySelector('[role="dialog"]')) return;
-      const next = HINTS.find(
-        ({ id, on, target }) =>
-          on === page &&
-          !done.includes(id) &&
-          document.querySelector(target)?.getBoundingClientRect().width
-      );
-      if (!next) return;
-      clearInterval(timer);
-      // Your own picture can be off the side by now.
-      document.querySelector(next.target)?.scrollIntoView?.({
-        behavior: "smooth",
-        block: "nearest",
-        inline: "nearest",
-      });
-      setShown(next);
-      setHint(next.id);
-    };
-    const timer = setInterval(pick, REST);
-    return () => clearInterval(timer);
-  }, [page, chatId, done, isPending]);
+    const before = from.current;
+    const group = groupOf(pathname);
+    // Other pages are in between. It waits there.
+    if (before === pathname || !(group || isMe(pathname))) return;
+    from.current = pathname;
+    // They got into a group one way. The other way is the last thing to show.
+    if (isMe(before) && group && (didTap.current || hasMore))
+      setShown(didTap.current ? "swipe" : "tap");
+    else setOver(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   // * Showing it ==================================================================================
   useLayoutEffect(() => {
     const bubble = bubbleRef.current;
-    if (!hint || !bubble) return;
+    const words = wordsRef.current;
+    if (!hint || !bubble || !words) return;
+    const start = place.current;
+    let began = 0;
+    let way: Place | null = null;
     let ticket = 0;
     const follow = () => {
       ticket = requestAnimationFrame(follow);
-      const rect = rectOf(hint.target);
-      const middle = rect ? rect.left + rect.width / 2 : 0;
-      const isSeen = rect && middle > 0 && middle < innerWidth;
-      bubble.style.visibility = isSeen ? "" : "hidden";
-      if (!isSeen) return;
-      const width = bubble.offsetWidth;
-      const left = Math.max(
-        EDGE,
-        Math.min(middle - width / 2, innerWidth - EDGE - width)
-      );
-      bubble.style.transform = `translate(${left}px, ${rect.bottom + GAP}px)`;
-      bubble.style.setProperty("--tip", `${middle - left}px`);
+      // The pictures of the new page are not there yet.
+      if (hint === "tap" && !way && !isInGroup()) return;
+      const to = isOver ? null : placeOf(hint, words.offsetWidth);
+      bubble.style.opacity = to ? "1" : "0";
+      bubble.inert = !to;
+      if (!to) return;
+      // What is left of the way from the last place gets less and less.
+      began ||= performance.now();
+      way ??=
+        start && !wantsCalm()
+          ? {
+              x: start.x - to.x,
+              y: start.y - to.y,
+              tip: start.tip - to.tip,
+              width: start.width - to.width,
+            }
+          : { x: 0, y: 0, tip: 0, width: 0 };
+      const late = (performance.now() - began) / GLIDE;
+      const left = (1 + late) * Math.exp(-late);
+      const now = {
+        x: to.x + way.x * left,
+        y: to.y + way.y * left,
+        tip: to.tip + way.tip * left,
+        width: to.width + way.width * left,
+      };
+      place.current = now;
+      bubble.style.transform = `translate(${now.x}px, ${now.y}px)`;
+      bubble.style.width = `${now.width}px`;
+      bubble.style.setProperty("--tip", `${now.tip}px`);
     };
     follow();
     return () => cancelAnimationFrame(ticket);
-  }, [hint]);
+  }, [hint, isOver]);
 
   useEffect(() => {
-    if (!hint || wantsCalm()) return;
+    if (hint !== "swipe" || wantsCalm()) return;
     const move = () => {
-      if (!rectOf(hint.target)) return;
-      if (hint.id === "swipe") return void (nudgeCard(0.2) || nudgeCard(-0.2));
-      document
-        .querySelector(hint.target)
-        ?.animate?.(
-          { scale: ["1", "1.07", "1", "1.04", "1"] },
-          { duration: 700, easing: "ease-in-out" }
-        );
+      if (placeOf("swipe", 0)) void (nudgeCard(0.2) || nudgeCard(-0.2));
     };
-    const first = setTimeout(move, 350);
-    const more = setInterval(move, EVERY);
+    const first = setTimeout(move, NUDGE.wait);
+    const more = setInterval(move, NUDGE.every);
     return () => {
       clearTimeout(first);
       clearInterval(more);
@@ -193,22 +218,22 @@ const HomeTour = () => {
   return createPortal(
     <div
       ref={bubbleRef}
-      key={hint.id}
       role="status"
-      className="pointer-events-none fixed left-0 top-0 z-10"
+      className="text-callout/5 before:left-(--tip) pointer-events-none fixed left-0 top-0 z-10 h-9 rounded-[14px] bg-[rgb(44_44_46/0.92)] text-white opacity-0 shadow-lg transition-opacity duration-200 before:absolute before:-top-1 before:size-3 before:-translate-x-1/2 before:rotate-45 before:rounded-[2px] before:bg-inherit dark:bg-[rgb(72_72_76/0.95)]"
     >
-      <div
-        className={cn(
-          "starting:opacity-0 starting:-translate-y-1 flex items-center rounded-[14px] bg-[rgb(44_44_46/0.92)] pl-3.5 text-[15px] leading-5 text-white shadow-lg transition-[opacity,translate] duration-200 dark:bg-[rgb(72_72_76/0.95)]",
-          "before:absolute before:-top-1 before:left-[var(--tip)] before:size-3 before:-translate-x-1/2 before:rotate-45 before:rounded-[2px] before:bg-inherit"
-        )}
-      >
-        <span className="relative py-2">{hint.words}</span>
+      <div className="relative h-full overflow-hidden rounded-[14px]">
+        <span
+          key={hint}
+          ref={wordsRef}
+          className="starting:opacity-0 absolute left-0 top-0 whitespace-nowrap py-2 pl-3.5 pr-9 transition-opacity duration-300"
+        >
+          {HINTS[hint].words}
+        </span>
         <button
           type="button"
           aria-label="Hide hints"
-          onClick={endTour}
-          className="pointer-events-auto relative grid size-9 place-items-center text-white/55"
+          onClick={() => setOver(true)}
+          className="pointer-events-auto absolute right-0 top-0 grid size-9 place-items-center text-white/55"
         >
           <X className="size-4" />
         </button>
