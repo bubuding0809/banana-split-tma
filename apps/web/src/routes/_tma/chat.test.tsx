@@ -89,3 +89,17 @@ it("asks them when the bot turns out not to reach them", async () => {
   open(user({ botCanMessage: null }));
   expect(await screen.findByText("hello again")).toBeTruthy();
 });
+
+it("stays open with data from before when a check fails", () => {
+  open({ ...user({}), status: "error", error: { data: null } });
+  expect(screen.getByText("the app")).toBeTruthy();
+});
+
+it("closes when nothing can be saved anymore", () => {
+  open({
+    ...user({}),
+    status: "error",
+    error: { message: "", data: { initDataExpired: true } },
+  });
+  expect(screen.queryByText("the app")).toBeNull();
+});

@@ -130,6 +130,27 @@ describe("expense form", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("");
   });
 
+  it.each([
+    ["follows the group's new currency", "", "JPY"],
+    ["keeps the currency that an amount was typed in", "30", "SGD"],
+  ])("%s", async (_name, typedBefore, currency) => {
+    const create = trpcMock.onMutation("expense.createExpense");
+    const { rerender } = showAdd();
+    if (typedBefore) type("Amount", typedBefore);
+    trpcMock.queries["chat.getChat"] = { ...chat, baseCurrency: "JPY" };
+    rerender(
+      <SnackbarProvider>
+        <AddExpensePage chatId={CHAT} />
+      </SnackbarProvider>
+    );
+    await goToSplit();
+    await tap(mainButton);
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 30, currency })
+    );
+  });
+
   it("says what is missing before it goes on", async () => {
     showAdd();
     await tap(mainButton);

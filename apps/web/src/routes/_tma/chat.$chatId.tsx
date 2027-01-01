@@ -126,9 +126,7 @@ function ChatIdRoute() {
 
   const chatQuery = trpc.chat.getChat.useQuery({ chatId });
 
-  if (chatQuery.data) return <GroupPage chatData={chatQuery.data} />;
-  if (chatQuery.status === "pending")
-    return <LoadingScreen>Preparing bananas</LoadingScreen>;
+  // Before the data, which can be from the last visit.
   if (chatQuery.error?.data?.code === "NOT_FOUND")
     return <InvalidGroupScreen />;
   if (chatQuery.error?.data?.code === "FORBIDDEN")
@@ -138,6 +136,9 @@ function ChatIdRoute() {
         onRetry={() => void chatQuery.refetch()}
       />
     );
+  if (chatQuery.data) return <GroupPage chatData={chatQuery.data} />;
+  if (chatQuery.status === "pending")
+    return <LoadingScreen>Preparing bananas</LoadingScreen>;
   return (
     <LoadErrorScreen
       error={chatQuery.error}
