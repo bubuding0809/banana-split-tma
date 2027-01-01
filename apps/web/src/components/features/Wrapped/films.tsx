@@ -66,11 +66,9 @@ import { cn } from "@repo/ui/lib/utils";
 import {
   BalanceRow,
   BalanceSection,
-  ProfileRow,
   ViewTabs,
 } from "@/components/features/Chat/ChatPageParts";
 import BalanceAmount from "@/components/features/Chat/BalanceAmount";
-import BalanceSplitBar from "@/components/features/Chat/BalanceSplitBar";
 import {
   RelationAside,
   RowDetails,
@@ -85,6 +83,7 @@ import {
   BananaToApp,
   CLAUDE_PITCH,
 } from "@/components/features/Settings/ConnectClaudeSheet";
+import { BalanceSplitBar, ProfileRow } from "./filmParts";
 import {
   EmptySection,
   SnapshotExpenseCell,

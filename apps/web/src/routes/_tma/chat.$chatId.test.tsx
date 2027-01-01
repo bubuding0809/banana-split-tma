@@ -5,13 +5,19 @@ import { Route } from "./chat.$chatId";
 import { useStartParams } from "@/hooks";
 import { trpc } from "@/utils/trpc";
 
+const mocks = vi.hoisted(() => ({
+  groups: undefined as { groups: { chatId: number }[] } | undefined,
+}));
 const mockNavigate = vi.fn();
 const mockSetItem = vi.fn();
 const mockGetItem = vi.fn();
 
 vi.mock("@tanstack/react-router", () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  createFileRoute: () => (config: any) => config,
+  createFileRoute: () => (config: any) => ({
+    ...config,
+    useParams: () => ({ chatId: "1234" }),
+  }),
   useNavigate: () => mockNavigate,
 }));
 
@@ -27,6 +33,10 @@ vi.mock("@/utils/trpc", () => ({
       },
     },
   },
+}));
+
+vi.mock("@/components/features/Spaces/useMyGroups", () => ({
+  useMyGroups: () => ({ data: mocks.groups }),
 }));
 
 vi.mock("@components/features", () => ({
@@ -225,6 +235,39 @@ describe("chat.$chatId Deep Link Routing", () => {
     render(<ChatIdRoute />);
 
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("chat.$chatId for another group than the app was opened from", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cleanup();
+    mocks.groups = undefined;
+  });
+
+  it("leaves the link for the group it is about", () => {
+    mockGetItem.mockReturnValue(null);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (useStartParams as any).mockReturnValue({
+      chat_id: 999,
+      entity_type: "e",
+      entity_id: "expense-uuid-5678",
+    });
+    render(<ChatIdRoute />);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockSetItem).not.toHaveBeenCalled();
+  });
+
+  it("shows the page at once for a group from your list", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (useStartParams as any).mockReturnValue(null);
+    render(<ChatIdRoute />);
+    expect(screen.getByTestId("loading")).toBeDefined();
+    cleanup();
+    mocks.groups = { groups: [{ chatId: 1234 }] };
+    render(<ChatIdRoute />);
+    expect(screen.getByTestId("group-page")).toBeDefined();
+    mocks.groups = undefined;
   });
 });
 

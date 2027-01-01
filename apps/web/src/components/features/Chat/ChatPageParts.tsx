@@ -1,19 +1,12 @@
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
-import { Check, Settings } from "lucide-react";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@repo/ui/components/avatar";
+import { Check } from "lucide-react";
 import {
   Cell,
-  CellCaption,
   CellChevron,
   CellContent,
   CellLabel,
   CellMedia,
-  CellTitle,
 } from "@repo/ui/components/cell";
 import {
   Section,
@@ -28,93 +21,6 @@ import PoofOver from "../Moments/PoofOver";
 import { POOF_MS } from "../Moments/useSettledRows";
 
 /** Parts shared by the group page and the personal page. */
-
-interface ProfileProps {
-  name: string;
-  photoUrl?: string;
-  onClick: () => void;
-}
-
-const ProfileAvatar = ({
-  name,
-  photoUrl,
-  size,
-}: Pick<ProfileProps, "name" | "photoUrl"> & { size: number }) => (
-  <Avatar size={size}>
-    {photoUrl && <AvatarImage src={photoUrl} alt="" />}
-    <AvatarFallback seed={name}>
-      {name.slice(0, 2).toUpperCase()}
-    </AvatarFallback>
-  </Avatar>
-);
-
-/**
- * Covers the status bar on phones. Swaps the page title for a small settings
- * button when the profile row has scrolled away.
- */
-export const FloatingHeader = ({
-  ref,
-  title,
-  name,
-  photoUrl,
-  collapsed,
-  onClick,
-}: ProfileProps & {
-  ref: Ref<HTMLElement>;
-  title: string;
-  collapsed: boolean;
-}) => (
-  <section
-    ref={ref}
-    className="bg-background fixed left-0 top-0 z-20 flex w-full flex-col items-center justify-center pb-2 pt-[52px]"
-  >
-    <button
-      type="button"
-      aria-label={`${name}, open settings`}
-      inert={!collapsed}
-      className={cn(
-        "bg-card flex items-center gap-2 rounded-full p-1 pe-2.5 transition-transform",
-        !collapsed && "-translate-y-40"
-      )}
-      onClick={onClick}
-    >
-      <ProfileAvatar name={name} photoUrl={photoUrl} size={28} />
-      <span className="text-footnote max-w-28 truncate font-medium">
-        {name}
-      </span>
-      <Settings className="text-muted-foreground size-[18px]" />
-    </button>
-    <span
-      className={cn(
-        "text-callout absolute top-[58px] font-semibold transition-opacity",
-        collapsed && "opacity-0"
-      )}
-    >
-      {title}
-    </span>
-  </section>
-);
-
-export const ProfileRow = ({
-  name,
-  photoUrl,
-  description,
-  onClick,
-}: ProfileProps & { description: string }) => (
-  <Cell render={<button type="button" onClick={onClick} />}>
-    <CellMedia variant="avatar-lg">
-      {/* Banana can land here. See Onboarding/leave.ts */}
-      <span data-lands="picture">
-        <ProfileAvatar name={name} photoUrl={photoUrl} size={52} />
-      </span>
-    </CellMedia>
-    <CellContent>
-      <CellTitle className="font-semibold">{name}</CellTitle>
-      <CellCaption>{description}</CellCaption>
-    </CellContent>
-    <CellChevron />
-  </Cell>
-);
 
 export const ViewTabs = <Value extends string>({
   ref,

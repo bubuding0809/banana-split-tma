@@ -16,7 +16,6 @@ vi.mock("@tanstack/react-router", () => ({
   }) => <a ref={ref}>{children}</a>,
 }));
 vi.mock("@telegram-apps/sdk-react", () => ({ hapticFeedback: {} }));
-vi.mock("@repo/wrapped/EntryArt", () => ({ default: () => null }));
 vi.mock("@repo/wrapped/Banana", () => ({ prefersCalm: () => false }));
 const status = vi.hoisted(() => ({ year: 2026, available: true }));
 vi.mock("@/utils/trpc", () => ({
@@ -26,9 +25,14 @@ vi.mock("@/utils/trpc", () => ({
 /** Loads the module again, like opening the app does. */
 const openApp = async () => {
   vi.resetModules();
-  const { default: WrappedLink } = await import("./WrappedLink");
+  const { default: WrappedStory, useWrappedStory } =
+    await import("./WrappedStory");
+  const Strip = () => {
+    const story = useWrappedStory();
+    return story && <WrappedStory {...story} />;
+  };
   const show = () => {
-    const page = render(<WrappedLink />);
+    const page = render(<Strip />);
     act(() => vi.advanceTimersByTime(1000));
     return page;
   };

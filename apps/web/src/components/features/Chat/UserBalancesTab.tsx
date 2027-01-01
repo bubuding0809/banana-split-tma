@@ -6,7 +6,6 @@ import { useLastValue } from "@/hooks/useLastValue";
 import { trpc } from "@/utils/trpc";
 import { useSettledRows } from "../Moments/useSettledRows";
 import BalanceAmount from "./BalanceAmount";
-import BalanceSplitBar from "./BalanceSplitBar";
 import type { CurrencyMap } from "./ChatBalanceCell";
 import { BalanceRow, BalanceSection } from "./ChatPageParts";
 import CombineDebts from "./CombineDebts";
@@ -129,11 +128,6 @@ export default function UserBalancesTab({
         </Section>
       ) : (
         <>
-          <BalanceSplitBar
-            nets={counterparties.map((c) => c.totalBaseNet)}
-            currency={q.data?.baseCurrency ?? initialBaseCurrency}
-            isLoading={q.isLoading}
-          />
           <CombineDebts onCombined={refresh} />
           <BalanceSection
             title="🚨 Debts"

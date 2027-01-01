@@ -7,12 +7,12 @@ import { trpc } from "@/utils/trpc";
 import { useConversionMoment } from "../Moments/useConversionMoment";
 import { compareRows, useSimplifyMoment } from "../Moments/useSimplifyMoment";
 import { useSettledRows } from "../Moments/useSettledRows";
+import BalanceOptions from "./BalanceOptions";
 import ChatBalanceCell, {
   type CurrencyMap,
   type MemberWithBalances,
 } from "./ChatBalanceCell";
 import { BalanceSection } from "./ChatPageParts";
-import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
 import MultiCurrencyBalanceModal from "./MultiCurrencyBalanceModal";
 
 const idOf = ({ id }: MemberWithBalances) => id;
@@ -226,8 +226,9 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
         simplifying === "wait" && "motion-safe:animate-thinking"
       )}
     >
-      <ConvertCurrenciesCell
+      <BalanceOptions
         chatId={chatId}
+        isSimplified={isSimplified}
         onStart={hold}
         onFailed={release}
         onConverted={(conversion, refreshed) => {

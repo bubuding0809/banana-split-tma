@@ -4,7 +4,6 @@ import { Aperture } from "lucide-react";
 import {
   Cell,
   CellAction,
-  CellCaption,
   CellChevron,
   CellContent,
   CellMedia,
@@ -39,7 +38,6 @@ const SnapshotsLink = ({ chatId }: SnapshotsLinkProps) => {
       </CellMedia>
       <CellContent>
         <CellTitle>Snapshots</CellTitle>
-        <CellCaption>See what you have spent</CellCaption>
       </CellContent>
       <CellAction>
         {isPending ? <Skeleton className="w-5" /> : (snapshots?.length ?? 0)}

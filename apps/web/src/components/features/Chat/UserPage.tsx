@@ -1,17 +1,16 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useInView } from "react-intersection-observer";
-import { Section, SectionContent } from "@repo/ui/components/section";
+import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@utils/trpc";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
 import AddExpenseButton from "../Expense/AddExpenseButton";
 import PayNowRow from "../Onboarding/PayNowRow";
-import SnapshotsLink from "../Snapshot/SnapshotsLink";
-import WrappedLink from "../Wrapped/WrappedLink";
+import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
+import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
-import { FloatingHeader, ProfileRow, ViewTabs } from "./ChatPageParts";
+import { ViewTabs } from "./ChatPageParts";
 import { useChatExpenses } from "../Expense/pendingExpenses";
 import ChatTransactionTab, {
   type ChatTransactionTabRef,
@@ -33,12 +32,9 @@ const UserPage = () => {
   const tUserData = useSignal(initData.user);
   const isMobile = useIsMobile();
 
-  const { ref: headerRef, inView: headerInView } = useInView({
-    rootMargin: "80px",
-  });
+  const [pointsAt, setPointsAt] = useState<number | null>(null);
   const firstLoadDoneRef = useRef(false);
   const tabListRef = useRef<HTMLDivElement>(null);
-  const headerRefReal = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   // Ticker/list shared state — see GroupPage for the same pattern.
@@ -67,6 +63,12 @@ const UserPage = () => {
   const { data: meData } = trpc.user.getUser.useQuery(
     { userId },
     { enabled: userId > 0 }
+  );
+
+  // The same query as in UserBalancesTab.
+  const balances = trpc.expenseShare.getMyCounterpartyBalances.useQuery(
+    { baseCurrency: meData?.baseCurrency },
+    { enabled: !!meData }
   );
 
   const categoryCounts = useMemo(() => {
@@ -187,48 +189,38 @@ const UserPage = () => {
   };
 
   return (
-    <TelegramScreen keepScroll className="no-scrollbar flex flex-col py-0">
+    <TelegramScreen
+      keepScroll
+      className="no-scrollbar relative flex flex-col py-0"
+    >
       {/* Scroll anchor — target for "scroll to top" on tab change */}
-      <div ref={topRef} className="scroll-mt-24" />
+      <div ref={topRef} className="absolute top-0" />
 
-      {isMobile && (
-        <FloatingHeader
-          ref={headerRefReal}
-          title="🙂 You"
-          name="Personal Space"
-          photoUrl={tUserData?.photoUrl}
-          collapsed={!headerInView}
-          onClick={handleSettingsClick}
-        />
-      )}
-
-      <Section className="mb-4 mt-2">
-        <SectionContent>
-          <div ref={headerRef}>
-            <ProfileRow
-              name={[tUserData?.firstName, tUserData?.lastName]
-                .filter(Boolean)
-                .join(" ")}
-              photoUrl={tUserData?.photoUrl}
-              description="Personal Space"
-              onClick={handleSettingsClick}
-            />
-          </div>
-          <SnapshotsLink chatId={userId} />
-        </SectionContent>
-      </Section>
-      {addNumber && <PayNowRow wasAsked />}
-      <WrappedLink />
-
+      <SpacesTop onPoint={setPointsAt} />
+      <SummaryCard
+        chatId={userId}
+        title="All groups"
+        totals={
+          balances.data &&
+          computeBalanceTotals(
+            balances.data.counterparties.map((c) => c.totalBaseNet)
+          )
+        }
+        hasError={balances.isError}
+        currency={balances.data?.baseCurrency ?? meData?.baseCurrency ?? "SGD"}
+        settingsLabel="Open your settings"
+        onSettings={handleSettingsClick}
+        pointsAt={pointsAt}
+      />
       <AddExpenseButton chatId={userId} selectedTab={addExpenseTab} />
+      {addNumber && <PayNowRow wasAsked />}
 
-      {/* Tabs section — height sized to viewport minus the fixed header
-          so the selected tab always fills the remaining space. */}
+      {/* Fills the screen under the small strip, so the tabs can stick there. */}
       <section
-        className="flex h-screen flex-col"
-        style={{
-          height: `calc(100vh - ${headerRefReal.current?.clientHeight ?? 0}px)`,
-        }}
+        className={cn(
+          "flex flex-col",
+          isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
+        )}
       >
         <ViewTabs
           ref={tabListRef}

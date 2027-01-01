@@ -8,7 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { trpcMock } from "@/test/trpcMock";
-import ConvertCurrenciesCell from "./ConvertCurrenciesCell";
+import BalanceOptions from "./BalanceOptions";
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
 vi.mock("@/utils/trpc", () => import("@/test/trpcMock"));
@@ -30,11 +30,17 @@ const handlers = {
 const show = () =>
   render(
     <SnackbarProvider>
-      <ConvertCurrenciesCell chatId={-100} {...handlers} />
+      <BalanceOptions chatId={-100} isSimplified={false} {...handlers} />
     </SnackbarProvider>
   );
-const openSheet = () =>
-  fireEvent.click(screen.getByRole("button", { name: /Convert currencies/ }));
+const openOptions = () =>
+  fireEvent.click(screen.getByRole("button", { name: /Balance options/ }));
+const openSheet = async () => {
+  openOptions();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Convert currencies" })
+  );
+};
 const convert = async () => {
   fireEvent.click(
     await screen.findByRole("button", { name: "Convert JPY to SGD" })
@@ -42,7 +48,7 @@ const convert = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Convert" }));
 };
 
-describe("ConvertCurrenciesCell", () => {
+describe("BalanceOptions", () => {
   beforeEach(() => {
     trpcMock.queries["chat.getChat"] = { baseCurrency: "SGD", threadId: 7 };
     trpcMock.queries["currency.getSupportedCurrencies"] = [SGD, JPY];
@@ -68,7 +74,7 @@ describe("ConvertCurrenciesCell", () => {
       convertedTransfers: 0,
     });
     show();
-    openSheet();
+    await openSheet();
     expect(await screen.findByText(/Every JPY amount/)).toBeDefined();
     // No amounts or rates.
     expect(screen.getByRole("dialog").textContent).not.toMatch(/\d/);
@@ -104,7 +110,7 @@ describe("ConvertCurrenciesCell", () => {
       throw new Error("Server is down");
     };
     show();
-    openSheet();
+    await openSheet();
     await convert();
     expect(await screen.findByText("Server is down")).toBeDefined();
     expect(handlers.onFailed).toHaveBeenCalledOnce();
@@ -124,7 +130,7 @@ describe("ConvertCurrenciesCell", () => {
       { currency: SGD, debtors: [], creditors: [] },
     ];
     show();
-    openSheet();
+    await openSheet();
     fireEvent.click(
       await screen.findByRole("button", { name: "Choose a currency" })
     );
@@ -138,9 +144,41 @@ describe("ConvertCurrenciesCell", () => {
     );
   });
 
-  it("is not there when the group has no amounts", () => {
+  it("says how the balances are shown, the usual currency last", () => {
+    show();
+    expect(
+      screen.getByRole("button", {
+        name: "Balance options: not simplified, JPY, SGD",
+      })
+    ).toBeDefined();
+  });
+
+  it("only offers to simplify when the group has no amounts", async () => {
     trpcMock.queries["currency.getCurrenciesWithBalance"] = [];
     show();
-    expect(screen.queryByRole("button")).toBeNull();
+    openOptions();
+    expect(
+      await screen.findByRole("switch", { name: "Simplify debts" })
+    ).toBeDefined();
+    expect(
+      screen.queryByRole("button", { name: "Convert currencies" })
+    ).toBeNull();
+  });
+
+  it("explains simplifying before it turns it on", async () => {
+    const mutation = trpcMock.onMutation("chat.updateChat");
+    show();
+    openOptions();
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Simplify debts" })
+    );
+    expect(mutation).not.toHaveBeenCalled();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^(Simplify|Turn on|OK)/ })
+    );
+    expect(mutation).toHaveBeenCalledExactlyOnceWith({
+      chatId: -100,
+      debtSimplificationEnabled: true,
+    });
   });
 });
