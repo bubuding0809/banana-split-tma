@@ -157,22 +157,26 @@ const BalanceRowSkeleton = () => (
 
 export const BalanceSection = ({
   title,
+  action,
   empty,
   loading,
   children,
 }: {
   title: string;
+  /** At the end of the heading's line. */
+  action?: ReactNode;
   empty: string;
   loading: boolean;
   children: ReactNode[];
 }) => (
-  <Section aria-busy={loading} className="mb-8">
+  <Section aria-busy={loading} className="relative mb-8">
     <SectionHeader
       variant="title"
       className="pb-2 text-[20px] font-bold leading-6"
     >
       {title}
     </SectionHeader>
+    {action && <div className="absolute -top-0.5 right-4">{action}</div>}
     {!loading && children.length === 0 ? (
       <p className="text-callout text-muted-foreground starting:opacity-0 px-4 transition-opacity duration-300">
         {empty}

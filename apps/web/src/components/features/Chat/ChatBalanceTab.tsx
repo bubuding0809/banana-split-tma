@@ -226,29 +226,33 @@ const ChatBalanceTab = ({ chatId, isSimplified }: ChatBalanceTabProps) => {
         simplifying === "wait" && "motion-safe:animate-thinking"
       )}
     >
-      <BalanceOptions
-        chatId={chatId}
-        isSimplified={isSimplified}
-        onStart={hold}
-        onFailed={release}
-        onConverted={(conversion, refreshed) => {
-          const affected = [...displayDebtors, ...displayCreditors].filter(
-            (member) => hasBalance(member, conversion.from)
-          );
-          setConverted(affected.map(idOf));
-          // Two amounts that become one are the ones to see.
-          const best =
-            affected.find((member) => hasBalance(member, conversion.to)) ??
-            affected[0];
-          if (best)
-            sectionRef.current
-              ?.querySelector(`[data-balance="${best.id}-${conversion.from}"]`)
-              ?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-          void play(conversion, refreshed);
-        }}
-      />
       <BalanceSection
         title="🚨 Debts"
+        action={
+          <BalanceOptions
+            chatId={chatId}
+            isSimplified={isSimplified}
+            onStart={hold}
+            onFailed={release}
+            onConverted={(conversion, refreshed) => {
+              const affected = [...displayDebtors, ...displayCreditors].filter(
+                (member) => hasBalance(member, conversion.from)
+              );
+              setConverted(affected.map(idOf));
+              // Two amounts that become one are the ones to see.
+              const best =
+                affected.find((member) => hasBalance(member, conversion.to)) ??
+                affected[0];
+              if (best)
+                sectionRef.current
+                  ?.querySelector(
+                    `[data-balance="${best.id}-${conversion.from}"]`
+                  )
+                  ?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+              void play(conversion, refreshed);
+            }}
+          />
+        }
         empty="🔥 You are all settled"
         loading={displayCreditorStatus === "pending"}
       >

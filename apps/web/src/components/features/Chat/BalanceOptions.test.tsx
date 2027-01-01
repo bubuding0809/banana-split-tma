@@ -40,9 +40,7 @@ const show = (props: Partial<ComponentProps<typeof BalanceOptions>> = {}) =>
     </SnackbarProvider>
   );
 const openSheet = async () => {
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Convert currencies" })
-  );
+  fireEvent.click(await screen.findByRole("button", { name: /^Convert/ }));
 };
 const convert = async () => {
   fireEvent.click(
@@ -152,9 +150,7 @@ describe("BalanceOptions", () => {
     expect(
       screen.getByRole("switch", { name: "Simplify debts" })
     ).toBeDefined();
-    expect(
-      screen.getByRole("button", { name: "Convert currencies" })
-    ).toBeDefined();
+    expect(screen.getByRole("button", { name: /^Convert/ })).toBeDefined();
   });
 
   it("only offers to simplify when the group has no amounts", () => {
@@ -163,12 +159,10 @@ describe("BalanceOptions", () => {
     expect(
       screen.getByRole("switch", { name: "Simplify debts" })
     ).toBeDefined();
-    expect(
-      screen.queryByRole("button", { name: "Convert currencies" })
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Convert/ })).toBeNull();
   });
 
-  describe("above the balances", () => {
+  describe("beside the heading", () => {
     const debt = (
       debtorId: number,
       creditorId: number,
@@ -186,34 +180,44 @@ describe("BalanceOptions", () => {
     };
     const ME = 1;
 
-    it("says what each one gives, and counts a person once", () => {
+    const tidyUp = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Tidy up" }));
+
+    it("says what each one gives, and counts a person once", async () => {
       given([debt(ME, 2, 30), debt(ME, 2, 2850, "JPY"), debt(2, 3, 30)], 1);
       show();
+      tidyUp();
+      expect(await screen.findByText("1 payment instead of 2")).toBeDefined();
       expect(
-        screen.getByRole("button", { name: /1 fewer payment.*1 instead of 2/ })
+        screen.getByRole("button", {
+          name: /Convert all to SGD.*2,850 becomes SGD.28\.50/,
+        })
       ).toBeDefined();
       expect(
-        screen.getByRole("button", { name: /All in SGD.*2,850 is SGD.28\.50/ })
+        screen.getByText(/Both change .* for everyone in this group/)
       ).toBeDefined();
     });
 
-    it("shows nothing when neither changes anything", () => {
+    it("is not there when neither changes anything", () => {
       given([debt(ME, 2, 30)], 1);
       const { container } = show();
       expect(container.textContent).toBe("");
     });
 
-    it("names the currency when your amounts go both ways", () => {
+    it("names the currency when your amounts go both ways", async () => {
       given([debt(ME, 2, 500, "JPY"), debt(3, ME, 900, "JPY")], 2);
       show();
-      expect(screen.getByText("Convert: No more JPY")).toBeDefined();
+      tidyUp();
+      expect(await screen.findByText("No more JPY")).toBeDefined();
     });
 
-    it("stays while simplified, and asks before it undoes it", async () => {
+    it("says that debts are simplified, and asks before it undoes it", async () => {
       given([debt(ME, 2, 30)], 1);
       show({ isSimplified: true });
+      expect(screen.queryByRole("button", { name: "Tidy up" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Simplified" }));
       fireEvent.click(
-        screen.getByRole("button", { name: /As few payments as possible/ })
+        await screen.findByRole("switch", { name: "Simplify debts" })
       );
       expect(
         await screen.findByText(/Disable debt simplification/)
@@ -224,7 +228,10 @@ describe("BalanceOptions", () => {
       const mutation = trpcMock.onMutation("chat.updateChat");
       given([debt(ME, 2, 30), debt(2, 3, 30)], 1);
       show();
-      fireEvent.click(screen.getByRole("button", { name: /1 fewer payment/ }));
+      tidyUp();
+      fireEvent.click(
+        await screen.findByRole("switch", { name: "Simplify debts" })
+      );
       expect(await screen.findByText(/2 payments become 1/)).toBeDefined();
       expect(mutation).not.toHaveBeenCalled();
       fireEvent.click(

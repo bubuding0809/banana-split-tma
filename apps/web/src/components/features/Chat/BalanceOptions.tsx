@@ -1,6 +1,6 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { ArrowLeftRight, Check, WandSparkles } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Cell,
   CellAction,
@@ -10,7 +10,8 @@ import {
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
-import { IconTile, type IconTileColor } from "@repo/ui/components/icon-tile";
+import { DrawerBody } from "@repo/ui/components/drawer";
+import { IconTile } from "@repo/ui/components/icon-tile";
 import {
   Section,
   SectionContent,
@@ -19,6 +20,7 @@ import {
 import { useSnackbar } from "@repo/ui/components/snackbar";
 import { Switch } from "@repo/ui/components/switch";
 import ConfirmDialog from "@/components/telegram/ConfirmDialog";
+import TelegramDrawer from "@/components/telegram/TelegramDrawer";
 import { cn } from "@/utils/cn";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
@@ -28,88 +30,33 @@ import ConvertCurrenciesDrawer, {
 import SimplifyDebtsDrawer from "./SimplifyDebtsDrawer";
 import { useBalanceResults } from "./useBalanceResults";
 
-/** Whole amounts without the cents, to fit in half the width. */
+/** Whole amounts without the cents, to fit on one line. */
 const short = (amount: number, currency: string) =>
   formatCurrencyWithCode(amount, currency).replace(/\.00$/, "");
-
-interface ResultTileProps {
-  color: IconTileColor;
-  icon: ReactNode;
-  /** What it does, in a word. */
-  name: string;
-  /** What that gives this group. */
-  result: string;
-  detail?: string;
-  /** The only one, so on one line across the page. */
-  wide: boolean;
-  onClick: () => void;
-}
-
-const ResultTile = ({
-  color,
-  icon,
-  name,
-  result,
-  detail,
-  wide,
-  onClick,
-}: ResultTileProps) => (
-  <button
-    type="button"
-    aria-haspopup="dialog"
-    onClick={() => {
-      hapticFeedback.impactOccurred.ifAvailable("light");
-      onClick();
-    }}
-    className={cn(
-      "bg-muted/50 flex min-w-0 flex-1 rounded-2xl p-3 text-left transition-transform active:scale-[0.97] motion-reduce:transition-none",
-      wide ? "items-center gap-3" : "flex-col gap-1.5"
-    )}
-  >
-    <span className="text-footnote text-muted-foreground flex items-center gap-1.5">
-      <IconTile
-        color={color}
-        className={wide ? "rounded-full" : "size-5 rounded-full [&>svg]:size-3"}
-      >
-        {icon}
-      </IconTile>
-      {!wide && name}
-    </span>
-    <span className="grid min-w-0">
-      <span className="text-callout font-semibold">{result}</span>
-      {(wide || detail) && (
-        <span className="text-footnote text-muted-foreground tabular-nums">
-          {wide && (detail ? `${name}: ${detail}` : name)}
-          {!wide && detail}
-        </span>
-      )}
-    </span>
-  </button>
-);
 
 interface BalanceOptionsProps extends ConversionHandlers {
   chatId: number;
   isSimplified: boolean;
   /**
-   * `results` is above the balances, and only offers what changes them now.
-   * `settings` always has both.
+   * `button` opens them, and is there only when one would change something, or
+   * when debts are simplified. `settings` always has them.
    */
-  variant?: "results" | "settings";
+  variant?: "button" | "settings";
 }
 
 /** Ways to make the group's balances simpler. Both change them for everyone. */
 const BalanceOptions = ({
   chatId,
   isSimplified,
-  variant = "results",
+  variant = "button",
   ...handlers
 }: BalanceOptionsProps) => {
   // * Hooks =======================================================================================
   const userId = useSignal(initData.user)?.id ?? 0;
   const { show } = useSnackbar();
-  const [open, setOpen] = useState<"simplify" | "undo" | "convert" | null>(
-    null
-  );
+  const [open, setOpen] = useState<
+    "options" | "simplify" | "undo" | "convert" | null
+  >(null);
   const closes = (isOpen: boolean) => !isOpen && setOpen(null);
 
   // * Queries =====================================================================================
@@ -164,112 +111,115 @@ const BalanceOptions = ({
 
   const { payments, foreign, amounts } = results;
   const fewer = payments ? payments.all - payments.simplified : 0;
-  const offersSimplify = isSimplified || fewer > 0;
   const offersConvert = foreign.length > 0;
+  const canTidy = offersConvert || (!isSimplified && fewer > 0);
+
+  const options = (
+    <SectionContent>
+      <Cell render={<label />}>
+        <CellMedia>
+          <IconTile color="blue">
+            <WandSparkles />
+          </IconTile>
+        </CellMedia>
+        <CellContent>
+          <CellTitle>Simplify debts</CellTitle>
+          <CellCaption>
+            {payments && fewer > 0
+              ? `${payments.simplified} ${payments.simplified === 1 ? "payment" : "payments"} instead of ${payments.all}`
+              : "No fewer payments right now"}
+          </CellCaption>
+        </CellContent>
+        <CellAction>
+          <Switch
+            aria-label="Simplify debts"
+            checked={isSimplified}
+            onCheckedChange={() => setOpen(isSimplified ? "undo" : "simplify")}
+          />
+        </CellAction>
+      </Cell>
+      {(variant === "settings" ? currencies.length > 0 : offersConvert) && (
+        <Cell
+          render={
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                hapticFeedback.impactOccurred.ifAvailable("light");
+                setOpen("convert");
+              }}
+            />
+          }
+        >
+          <CellMedia>
+            <IconTile color="green">
+              <ArrowLeftRight />
+            </IconTile>
+          </CellMedia>
+          <CellContent>
+            <CellTitle>
+              {offersConvert
+                ? `Convert all to ${baseCurrency}`
+                : "Convert currencies"}
+            </CellTitle>
+            {offersConvert && (
+              <CellCaption>
+                {amounts
+                  ? `${short(amounts.from, amounts.currency)} becomes ${short(amounts.to, baseCurrency)}`
+                  : `No more ${foreign.slice(0, 2).join(", ")}${foreign.length > 2 ? ` +${foreign.length - 2}` : ""}`}
+              </CellCaption>
+            )}
+          </CellContent>
+          <CellChevron />
+        </Cell>
+      )}
+    </SectionContent>
+  );
 
   return (
     <>
       {variant === "settings" ? (
         <Section>
           <SectionHeader>Balances</SectionHeader>
-          <SectionContent>
-            <Cell render={<label />}>
-              <CellMedia>
-                <IconTile color="blue">
-                  <WandSparkles />
-                </IconTile>
-              </CellMedia>
-              <CellContent>
-                <CellTitle>Simplify debts</CellTitle>
-                <CellCaption>Fewer payments for everyone</CellCaption>
-              </CellContent>
-              <CellAction>
-                <Switch
-                  aria-label="Simplify debts"
-                  checked={isSimplified}
-                  onCheckedChange={() =>
-                    setOpen(isSimplified ? "undo" : "simplify")
-                  }
-                />
-              </CellAction>
-            </Cell>
-            {currencies.length > 0 && (
-              <Cell
-                render={
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      hapticFeedback.impactOccurred.ifAvailable("light");
-                      setOpen("convert");
-                    }}
-                  />
-                }
-              >
-                <CellMedia>
-                  <IconTile color="green">
-                    <ArrowLeftRight />
-                  </IconTile>
-                </CellMedia>
-                <CellContent>
-                  <CellTitle>Convert currencies</CellTitle>
-                </CellContent>
-                <CellChevron />
-              </Cell>
-            )}
-          </SectionContent>
+          {options}
         </Section>
       ) : (
-        results.isReady &&
-        (offersSimplify || offersConvert) && (
-          <Section className="starting:opacity-0 mb-6 px-4 transition-opacity duration-300">
-            <h2 className="text-footnote text-muted-foreground mb-2">
-              For everyone in this group
-            </h2>
-            <div className="flex gap-2">
-              {offersSimplify && (
-                <ResultTile
-                  wide={!(offersSimplify && offersConvert)}
-                  color="blue"
-                  icon={
-                    isSimplified ? (
-                      <Check strokeWidth={3.5} />
-                    ) : (
-                      <WandSparkles strokeWidth={2.4} />
-                    )
-                  }
-                  name={isSimplified ? "Simplified" : "Simplify"}
-                  result={
-                    fewer > 0
-                      ? `${fewer} fewer ${fewer === 1 ? "payment" : "payments"}`
-                      : "As few payments as possible"
-                  }
-                  detail={
-                    payments && fewer > 0
-                      ? `${payments.simplified} instead of ${payments.all}`
-                      : undefined
-                  }
-                  onClick={() => setOpen(isSimplified ? "undo" : "simplify")}
-                />
+        <>
+          {results.isReady && (canTidy || isSimplified) && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                hapticFeedback.impactOccurred.ifAvailable("light");
+                setOpen("options");
+              }}
+              className={cn(
+                "text-footnote starting:opacity-0 relative flex h-7 items-center gap-1.5 rounded-full font-medium transition-[opacity,scale] duration-200 before:absolute before:-inset-2 active:scale-[0.97] motion-reduce:transition-none",
+                canTidy ? "bg-muted px-2.5" : "text-muted-foreground"
               )}
-              {offersConvert && (
-                <ResultTile
-                  wide={!(offersSimplify && offersConvert)}
-                  color="green"
-                  icon={<ArrowLeftRight strokeWidth={2.4} />}
-                  name="Convert"
-                  result={`All in ${baseCurrency}`}
-                  detail={
-                    amounts
-                      ? `${short(amounts.from, amounts.currency)} is ${short(amounts.to, baseCurrency)}`
-                      : `No more ${foreign.slice(0, 2).join(", ")}${foreign.length > 2 ? ` +${foreign.length - 2}` : ""}`
-                  }
-                  onClick={() => setOpen("convert")}
-                />
+            >
+              {canTidy ? (
+                <WandSparkles className="text-primary size-3.5" />
+              ) : (
+                <Check className="text-primary size-3.5" strokeWidth={3} />
               )}
-            </div>
-          </Section>
-        )
+              {canTidy ? "Tidy up" : "Simplified"}
+            </button>
+          )}
+          <TelegramDrawer
+            open={open === "options"}
+            onOpenChange={closes}
+            title="Tidy up"
+          >
+            <DrawerBody>
+              <Section className="mb-4">{options}</Section>
+              <p className="text-callout text-muted-foreground mx-8 mb-1 text-balance text-center">
+                {offersConvert ? "Both change" : "This changes"} the balances
+                for everyone in this group.
+              </p>
+            </DrawerBody>
+          </TelegramDrawer>
+        </>
       )}
 
       <SimplifyDebtsDrawer
