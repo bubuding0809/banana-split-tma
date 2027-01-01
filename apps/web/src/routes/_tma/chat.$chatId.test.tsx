@@ -43,7 +43,7 @@ vi.mock("@/components/features/Chat/NotInGroupScreen", () => ({
   ),
 }));
 
-vi.mock("@/components/telegram/LoadingScreen", () => ({
+vi.mock("@/components/telegram/GroupLoadingScreen", () => ({
   default: () => <div data-testid="loading" />,
 }));
 

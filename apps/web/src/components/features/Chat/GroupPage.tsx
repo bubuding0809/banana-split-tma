@@ -98,6 +98,7 @@ const GroupPage = ({ chatData }: GroupPageProps) => {
 
   const { ref: headerRef, inView: headerInView } = useInView({
     rootMargin: "80px",
+    initialInView: true,
   });
   const firstLoadDoneRef = useRef(false);
   const tabListRef = useRef<HTMLDivElement>(null);

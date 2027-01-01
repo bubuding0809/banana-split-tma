@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
 import { ValidateEnv } from "@julr/vite-plugin-validate-env";
 import { z } from "zod";
+import { paintFirst } from "./paintFirst";
 import { preloadApp } from "./preloadApp";
 
 // https://vite.dev/config/
@@ -33,6 +34,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       preloadApp(),
+      paintFirst(),
     ],
     // Shared code from packages/trpc reads server settings from process.env.
     // `vite build` turns that into {}, the dev server does not and crashes.

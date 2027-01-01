@@ -32,6 +32,10 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+vi.mock("@/components/telegram/GroupLoadingScreen", () => ({
+  default: () => <div data-testid="outline" />,
+}));
+
 const legacy = (params: object) => btoa(JSON.stringify(params));
 
 const opens = (startParam?: string) => {
