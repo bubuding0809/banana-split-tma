@@ -6,6 +6,7 @@ import { z } from "zod";
 import { uuidToNumericId } from "@dko/trpc/src/utils/counterpartyDeepLink";
 
 import { UserPage } from "@/components/features";
+import { startTour } from "@/components/features/Spaces/tour/tour";
 import { useStartParams } from "@/hooks";
 
 export const searchSchema = z.object({
@@ -24,6 +25,8 @@ export const searchSchema = z.object({
   openCounterpartyId: z.string().optional(),
   // From the bot's message that a friend wants to pay.
   addNumber: z.boolean().optional().catch(undefined),
+  // From the bot's message about the new home screen.
+  tour: z.boolean().optional().catch(undefined),
   showPayments: z.boolean().catch(true),
   relatedOnly: z.boolean().catch(true),
   sortBy: z.enum(["date", "createdAt"]).catch("date"),
@@ -41,6 +44,7 @@ export const Route = createFileRoute("/_tma/chat/")({
 function RouteComponent() {
   const startParams = useStartParams();
   const navigate = useNavigate();
+  const { tour } = Route.useSearch();
 
   // Mirror the deep-link consumer in `chat.$chatId.tsx`: when a personal
   // chat deep link (chat_type "p") carries an expense entity, land the
@@ -113,6 +117,16 @@ function RouteComponent() {
     startParams?.chat_type,
     navigate,
   ]);
+
+  useEffect(() => {
+    if (!tour) return;
+    startTour();
+    void navigate({
+      to: "/chat",
+      search: (prev) => ({ ...prev, tour: undefined }),
+      replace: true,
+    });
+  }, [tour, navigate]);
 
   return <UserPage />;
 }

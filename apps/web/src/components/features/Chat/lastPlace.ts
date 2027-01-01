@@ -24,6 +24,7 @@ const ONCE = [
   "selectedSettlement",
   "openCounterpartyId",
   "addNumber",
+  "tour",
 ];
 /** A list that is still loading gets this long to be tall enough. */
 const PATIENCE = 1500;

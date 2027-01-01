@@ -26,6 +26,7 @@ import MemberAvatar from "@/components/ui/MemberAvatar";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import BananaPeek from "../Moments/BananaPeek";
+import { getHint } from "../Spaces/tour/tour";
 import { BalanceOption } from "./BalanceChips";
 import { balanceTone } from "./BalanceAmount";
 import { GroupAvatar } from "./MovePicture";
@@ -298,6 +299,8 @@ const CombineDebts = ({
   const [open, setOpen] = useState(false);
   // What the drawer shows stays the same until it is closed.
   const [plan, setPlan] = useState<Plan>();
+  // The walkthrough brought them here: to see it, not to change their debts.
+  const [onlyLooks, setOnlyLooks] = useState(false);
   // There is something new to show behind the drawer.
   const [changed, setChanged] = useState(false);
 
@@ -334,6 +337,7 @@ const CombineDebts = ({
   const offered = query.data?.moves.length ? query.data : undefined;
   const start = (of: Plan) => {
     preloadBanana("loving-it");
+    setOnlyLooks(getHint() === "combine");
     setPlan(of);
     setOpen(true);
   };
@@ -367,6 +371,7 @@ const CombineDebts = ({
           onSelect={() => offered && start(offered)}
           chip={
             offered && {
+              "data-tour": "combine",
               name: "Combine",
               change: [count(offered, "before"), count(offered, "after")],
             }
@@ -438,12 +443,12 @@ const CombineDebts = ({
               loading={combine.isPending}
               disabled={undo.isPending}
               onClick={() => {
-                if (done) return close();
+                if (done || onlyLooks) return close();
                 hapticFeedback.impactOccurred.ifAvailable("medium");
                 combine.mutate({ counterpartyUserId, moves: plan.moves });
               }}
             >
-              {done ? "Done!" : titleOf(plan)}
+              {done ? "Done!" : onlyLooks ? "Got it" : titleOf(plan)}
             </Button>
             {combine.data && (
               <Button

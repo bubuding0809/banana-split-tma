@@ -10,7 +10,10 @@ const mockGetItem = vi.fn();
 
 vi.mock("@tanstack/react-router", () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  createFileRoute: () => (config: any) => config,
+  createFileRoute: () => (config: any) => ({
+    ...config,
+    useSearch: () => ({}),
+  }),
   useNavigate: () => mockNavigate,
 }));
 

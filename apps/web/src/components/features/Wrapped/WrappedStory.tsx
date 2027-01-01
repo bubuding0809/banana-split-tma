@@ -5,6 +5,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { prefersCalm } from "@repo/wrapped/Banana";
 import picture from "@repo/wrapped/confetti.webp";
 import { trpc } from "@/utils/trpc";
+import { isTouring } from "../Spaces/tour/tour";
 import { burst } from "./confetti";
 import { lastOpened } from "./opened";
 
@@ -37,7 +38,8 @@ const WrappedStory = ({ year, isNew }: WrappedStoryProps) => {
     let stop = () => {};
     // When the page has settled and people are looking at it.
     const timer = setTimeout(() => {
-      if (!ref.current) return;
+      // Not over the walkthrough of the page either.
+      if (!ref.current || isTouring()) return;
       hasBurst = true;
       stop = burst(ref.current);
     }, 600);
