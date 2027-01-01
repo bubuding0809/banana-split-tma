@@ -81,7 +81,7 @@ const SummaryCard = ({
             {title}
           </h1>
           <span className="*:bg-background ml-auto flex flex-none gap-2">
-            <SnapshotsLink chatId={chatId} isSmall={!!faces} />
+            <SnapshotsLink chatId={chatId} isSmall={chatId < 0} />
             <button
               type="button"
               aria-label={settingsLabel}

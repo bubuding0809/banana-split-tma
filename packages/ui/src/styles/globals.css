@@ -14,6 +14,8 @@
  * `data-platform="android"` on <html>, which turns on the `android:` variant.
  */
 @custom-variant android (&:where([data-platform="android"] *));
+/* Follows Telegram, not the phone: the two can differ. */
+@custom-variant dark (&:where(.dark, .dark *));
 @source "..";
 
 :root,
