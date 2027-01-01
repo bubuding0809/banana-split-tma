@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
-import { hapticFeedback } from "@telegram-apps/sdk-react";
+import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { Settings } from "lucide-react";
 import { Section } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { SplitBar } from "@repo/ui/components/split-bar";
 import { cn } from "@repo/ui/lib/utils";
+import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink from "../Snapshot/SnapshotsLink";
+import CardBackdrop, { useIsCool, useRollingNet } from "./CardBackdrop";
 
 export interface BalanceTotals {
   owe: number;
@@ -64,20 +66,37 @@ const SummaryCard = ({
   faces,
 }: SummaryCardProps) => {
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
+  const isCool = useIsCool();
+  const user = useSignal(initData.user);
+  const shownNet = useRollingNet(totals?.net, isCool) ?? 0;
   const isSettled =
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
-    <Section className="mb-3">
+    <Section className="relative mb-3">
+      {isCool && (
+        <CardBackdrop
+          name={chatId > 0 ? (user?.firstName ?? "You") : title}
+          photoUrl={chatId > 0 ? user?.photoUrl : getChatPhotoUrl(chatId)}
+        />
+      )}
       <div
-        className="bg-card rounded-card px-4 pb-3.5 pt-3 tabular-nums"
+        className={cn(
+          "rounded-card relative px-4 pb-3.5 pt-3 tabular-nums",
+          !isCool && "bg-card"
+        )}
         aria-busy={!totals && !hasError}
       >
         <div className="flex min-h-8 items-center justify-between gap-3">
           <h1 className="text-heading line-clamp-2 min-w-0 font-bold">
             {title}
           </h1>
-          <span className="*:bg-background ml-auto flex flex-none gap-2">
+          <span
+            className={cn(
+              "ml-auto flex flex-none gap-2",
+              isCool ? "*:bg-card/70" : "*:bg-background"
+            )}
+          >
             <SnapshotsLink chatId={chatId} isSmall={!!faces} />
             <button
               type="button"
@@ -108,13 +127,23 @@ const SummaryCard = ({
                       net > 99999.99 || net < -99999.99
                         ? "text-[32px] leading-[52px]"
                         : "",
-                      balanceTone(net)
+                      // Stronger than usual, to stand out on the picture's colour.
+                      isCool && shownNet < 0
+                        ? "text-[color-mix(in_oklab,var(--destructive),var(--foreground)_16%)]"
+                        : isCool && shownNet > 0
+                          ? "text-[color-mix(in_oklab,var(--success),var(--foreground)_22%)]"
+                          : balanceTone(shownNet)
                     )}
                     data-testid="balance-net"
                   >
-                    {formatSigned(net)}
+                    {formatSigned(shownNet)}
                   </span>
-                  <span className="text-callout text-muted-foreground font-semibold">
+                  <span
+                    className={cn(
+                      "text-callout font-semibold",
+                      isCool ? "text-foreground/60" : "text-muted-foreground"
+                    )}
+                  >
                     {currency}
                   </span>
                 </>
