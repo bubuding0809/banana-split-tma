@@ -82,7 +82,7 @@ const CardBackdrop = ({ name, photoUrl }: Picture) => {
         width,
         height - TIP,
         radius,
-        Math.min(Math.max(lastX - left, radius + 4), width - radius - 4),
+        Math.min(Math.max(lastX - left, radius + 12), width - radius - 12),
         TIP * seen
       );
       element.style.clipPath = `path("${path}")`;
