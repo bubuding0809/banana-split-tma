@@ -37,7 +37,7 @@ const toKeep = (key: QueryKey, data: unknown, userId: number): unknown => {
     case "currency.getSupportedCurrencies":
       return data;
     case "chat.getChat":
-      // Phone numbers of friends do not belong in the storage.
+      // Phone numbers do not belong in the storage.
       return Array.isArray(fields.members)
         ? {
             ...fields,
@@ -51,7 +51,14 @@ const toKeep = (key: QueryKey, data: unknown, userId: number): unknown => {
       const isMe = Number(fields.id) === userId;
       // Others meet Banana at the door, and that is for the server to say.
       const isIn = fields.botCanMessage === true && Boolean(fields.welcomedAt);
-      return isMe && isIn ? data : undefined;
+      if (!isMe || !isIn) return undefined;
+      return {
+        ...fields,
+        phoneNumber: null,
+        // Without the number, the app would ask for it until the server answers.
+        phoneNumberRequested:
+          Boolean(fields.phoneNumber) || fields.phoneNumberRequested,
+      };
     }
     default:
       return undefined;

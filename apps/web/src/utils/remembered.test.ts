@@ -15,7 +15,13 @@ const chat = {
   createdAt: new Date("2026-12-01"),
   members: [{ id: 2, firstName: "Sam", phoneNumber: "+6581234567" }],
 };
-const me = { id: String(ME), botCanMessage: true, welcomedAt: new Date() };
+const me = {
+  id: String(ME),
+  botCanMessage: true,
+  welcomedAt: new Date(),
+  phoneNumber: "+6587654321",
+  phoneNumberRequested: false,
+};
 
 let stops: (() => void)[] = [];
 /** Opens the app, like a new visit does. */
@@ -49,7 +55,12 @@ it("opens with the group and the user of the last visit", () => {
     title: "Trip",
     createdAt: chat.createdAt,
   });
-  expect(client.getQueryData(USER)).toEqual(me);
+  expect(client.getQueryData(USER)).toEqual({
+    ...me,
+    phoneNumber: null,
+    // So that nobody is asked for a number they have given.
+    phoneNumberRequested: true,
+  });
 });
 
 it("keeps the real age, so that it is asked for again", () => {
@@ -61,9 +72,14 @@ it("keeps the real age, so that it is asked for again", () => {
   expect(visit().client.getQueryState(CHAT)?.dataUpdatedAt).toBe(1_000_000);
 });
 
-it("does not store the phone numbers of friends", () => {
-  after([[CHAT, chat]]);
-  expect(JSON.stringify({ ...localStorage })).not.toContain("81234567");
+it("does not store phone numbers", () => {
+  after([
+    [CHAT, chat],
+    [USER, me],
+  ]);
+  const stored = JSON.stringify({ ...localStorage });
+  expect(stored).toContain("Sam");
+  expect(stored).not.toMatch(/81234567|87654321/);
 });
 
 it.each(["chat.getMembers", "chat.getDebtorsMultiCurrency"])(
