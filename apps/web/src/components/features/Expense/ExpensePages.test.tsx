@@ -23,6 +23,10 @@ vi.mock("@/hooks/useStartParams", () => ({
 }));
 
 vi.mock("@tanstack/react-router", () => import("@/test/routerMock"));
+const rollout = vi.hoisted(() => ({
+  hasSuggestedCategory: vi.fn(() => false),
+}));
+vi.mock("./suggestRollout", () => rollout);
 
 const CHAT = -100;
 const chat = { baseCurrency: "SGD", timezone: "Asia/Tokyo", threadId: null };
@@ -385,6 +389,89 @@ describe("expense form", () => {
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "base:food" })
     );
+  });
+
+  describe("for an account with suggested categories", () => {
+    const pause = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    beforeEach(() => rollout.hasSuggestedCategory.mockReturnValue(true));
+    afterEach(() => rollout.hasSuggestedCategory.mockReturnValue(false));
+
+    it("follows the description, and saves what it suggests", async () => {
+      const create = trpcMock.onMutation("expense.createExpense");
+      const suggest = trpcMock.onMutation("category.suggest", {
+        categoryId: "base:food",
+      });
+      showAdd();
+      type("Description", "Ram");
+      type("Description", "Ramen");
+      await pause();
+      expect(suggest).toHaveBeenCalledOnce();
+      expect(suggest).toHaveBeenCalledWith({
+        chatId: CHAT,
+        description: "Ramen",
+      });
+      expect(screen.getByRole("button", { name: /Food.*Auto/ })).toBeDefined();
+
+      // Not sure about the new words, so the old guess goes too.
+      suggest.mockReturnValue({ categoryId: null });
+      type("Description", "Something");
+      await pause();
+      expect(screen.getByText("Pick a category")).toBeDefined();
+
+      // Also arrives after the user has moved on.
+      suggest.mockReturnValue({ categoryId: "base:other" });
+      await goToSplit();
+      await pause();
+      await tap(mainButton);
+      await waitFor(() => expect(create).toHaveBeenCalled());
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ categoryId: "base:other" })
+      );
+      expect(create.mock.calls[0]![0]).not.toHaveProperty("categoryBy");
+    });
+
+    it("leaves a choice alone, also the choice to have none", async () => {
+      const suggest = trpcMock.onMutation("category.suggest", {
+        categoryId: "base:food",
+      });
+      showAdd();
+      type("Description", "Ramen");
+      await pause();
+      fireEvent.click(screen.getByRole("button", { name: "Clear category" }));
+      type("Description", "Ramen again");
+      await pause();
+      expect(screen.getByText("Pick a category")).toBeDefined();
+      expect(suggest).toHaveBeenCalledOnce();
+    });
+
+    it("drops an answer that comes after a choice", async () => {
+      let answer = (_: unknown) => {};
+      trpcMock.mutations["category.suggest"] = () =>
+        new Promise((resolve) => (answer = resolve));
+      showAdd();
+      type("Description", "Ramen");
+      await pause();
+      fireEvent.click(screen.getByRole("button", { name: /Pick a category/ }));
+      const drawer = await screen.findByRole("dialog");
+      fireEvent.click(within(drawer).getByRole("button", { name: /Other/ }));
+      await act(async () => answer({ categoryId: "base:food" }));
+      expect(screen.queryByText("Food")).toBeNull();
+      expect(screen.queryByText("Auto")).toBeNull();
+    });
+
+    it("stays empty when it fails", async () => {
+      trpcMock.mutations["category.suggest"] = () => {
+        throw new Error("down");
+      };
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      showAdd();
+      type("Description", "Ramen");
+      await pause();
+      expect(screen.getByText("Pick a category")).toBeDefined();
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
   });
 
   it("updates a saved expense without repeating", async () => {

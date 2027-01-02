@@ -7,3 +7,9 @@ export {
   parseCustomKey,
   assertKnownKey,
 } from "./keys.js";
+export {
+  agreedCategory,
+  buildSuggestPrompt,
+  type SuggestExample,
+  type SuggestOption,
+} from "./suggest.js";

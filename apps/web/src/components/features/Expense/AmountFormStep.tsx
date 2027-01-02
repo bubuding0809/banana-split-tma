@@ -131,7 +131,9 @@ const AmountFormStep = withForm({
           <CategoryRow
             chatId={chatId}
             categoryId={categoryId}
+            byApp={values.categoryBy === "app"}
             onPick={(picked) => {
+              form.setFieldValue("categoryBy", "user");
               form.setFieldValue("categoryId", picked);
               if (picked) say("category", categoryBanana(picked).text);
               else hush();

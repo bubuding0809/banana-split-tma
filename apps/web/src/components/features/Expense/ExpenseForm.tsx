@@ -10,6 +10,7 @@ import { consumePickerReopen } from "./categoryPickerReopen";
 import PayeeFormStep from "./PayeeFormStep";
 import SplitModeFormStep from "./SplitModeFormStep";
 import { splitProblem } from "./splitProblem";
+import { useSuggestedCategory } from "./useSuggestedCategory";
 
 const STEPS = ["Amount", "Paid by", "Split Mode"];
 const AMOUNT_FIELDS = [
@@ -65,6 +66,18 @@ const ExpenseForm = withForm({
       consumePickerReopen(chatId)
     );
     const submitText = isEditMode ? "Update 🚀" : "Save 🚀";
+
+    // Here, because a step is gone when the user moves on.
+    useSuggestedCategory({
+      chatId,
+      description: values.description,
+      // Never in place of a choice, or of a saved expense's category.
+      enabled: !isEditMode && values.categoryBy !== "user",
+      onSuggest: (categoryId) => {
+        form.setFieldValue("categoryId", categoryId);
+        form.setFieldValue("categoryBy", categoryId ? "app" : null);
+      },
+    });
 
     const problems = problemsOf(values);
     const errors: AmountStepErrors = {};

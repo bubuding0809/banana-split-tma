@@ -43,7 +43,8 @@ const AddExpensePage = ({ chatId }: { chatId: number }) => {
   const form = useAppForm({
     ...formOpts,
     defaultValues: draft
-      ? draft
+      ? // One from before an update can miss a newer field.
+        { ...formOpts.defaultValues, ...draft }
       : {
           ...formOpts.defaultValues,
           payee: String(userId),

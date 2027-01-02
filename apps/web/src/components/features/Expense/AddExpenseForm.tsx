@@ -14,6 +14,8 @@ export const formOpts = formOptions({
     splitMode: "EQUAL" as SplitModeType,
     participants: [] as string[],
     categoryId: null as string | null,
+    /** Who chose the category, or chose to have none. Never saved. */
+    categoryBy: null as "app" | "user" | null,
     customSplits: [] as { userId: string; amount: string }[],
     recurrence: { preset: "NONE" } as
       | { preset: "NONE" }

@@ -67,11 +67,10 @@ const EditForm = ({
   // Survives a trip to the category settings and back. Fixed for this visit,
   // so a refetch does not replace what the user is typing.
   const draftKey = editExpenseDraftKey(expenseId);
-  const [defaultValues] = useState(
-    () =>
-      readFormDraft<typeof formOpts.defaultValues>(draftKey) ??
-      toFormValues(expense)
-  );
+  const [defaultValues] = useState(() => ({
+    ...toFormValues(expense),
+    ...readFormDraft<typeof formOpts.defaultValues>(draftKey),
+  }));
 
   // For the row in the list.
   useEffect(() => preloadBanana("wise-elder"), []);

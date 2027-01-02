@@ -61,6 +61,7 @@ export const expenseFormBaseSchema = z.object({
   splitMode: SplitMode,
   participants: z.array(z.string()).min(1, "At least one participant required"),
   categoryId: z.string().nullable(),
+  categoryBy: z.enum(["app", "user"]).nullable(),
   customSplits: z.array(
     z.object({
       userId: z.string(),
