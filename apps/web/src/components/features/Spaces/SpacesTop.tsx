@@ -21,7 +21,15 @@ import { setPointerTarget } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { BAR, foldRange, setOpenGroups, useIsBar, useIsRow } from "./topBar";
+import {
+  BAR,
+  foldRange,
+  getSlim,
+  onSlim,
+  setOpenGroups,
+  useIsBar,
+  useIsRow,
+} from "./topBar";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
@@ -90,9 +98,14 @@ const SpaceLink = ({
 /** Where the pictures beside the bar were, for the next page. */
 let rowLeft = 0;
 
+/** Where the first picture is, once the bar is only a picture itself. */
+const startOf = (strip: HTMLElement) =>
+  parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
+
 /**
  * The other groups, beside the bar. They push its end away as they scroll, so
  * that they have nearly the whole row, and only then go on behind its picture.
+ * The bar is below its empty start, so that a swipe can begin there as well.
  */
 const RowStrip = ({
   spaces,
@@ -111,6 +124,80 @@ const RowStrip = ({
   /** With only a few of them, there is nothing to scroll to. */
   const isLong = spaces.length * 50 + 12 > innerWidth - 16 - BAR - range;
 
+  const onClick = (event: React.MouseEvent<HTMLElement>) => {
+    const strip = event.currentTarget;
+    const { clientX, clientY, detail, target } = event;
+    const isOnBar =
+      (target instanceof Element && target.closest("[data-slot=row-start]")) ||
+      // A picture that is behind the bar's own can't be seen.
+      clientX < strip.getBoundingClientRect().left + startOf(strip) - 8;
+    // Not a key on a picture.
+    if (!detail || !isOnBar) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (strip.scrollLeft)
+      return strip.scrollTo({
+        left: 0,
+        behavior: wantsCalm() ? "auto" : "smooth",
+      });
+    document
+      .elementsFromPoint(clientX, clientY)
+      .find((element) => !strip.contains(element))
+      ?.closest<HTMLElement>("a, button")
+      ?.click();
+  };
+
+  // The bar never stays half open.
+  useEffect(() => {
+    const strip = ref.current;
+    if (!strip) return;
+    const controller = new AbortController();
+    const options = { passive: true, signal: controller.signal };
+    let timer: ReturnType<typeof setTimeout>;
+    let isHeld = false;
+    /** Where it last came to rest. */
+    let from = 0;
+    const settle = () => {
+      const left = strip.scrollLeft;
+      const range = foldRange(innerWidth);
+      const moved = left - from;
+      from = left;
+      if (left <= 0 || left >= range) return;
+      // A short swipe is enough, either way.
+      const isClosing = Math.abs(moved) > 16 ? moved > 0 : left > range / 2;
+      from = isClosing ? range : 0;
+      strip.scrollTo({
+        left: from,
+        behavior: wantsCalm() ? "auto" : "smooth",
+      });
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      if (!isHeld) timer = setTimeout(settle, 90);
+    };
+    const onTouch = ({ touches }: TouchEvent) => {
+      isHeld = touches.length > 0;
+      if (isHeld) clearTimeout(timer);
+      else wait();
+    };
+    for (const type of ["touchstart", "touchend", "touchcancel"] as const)
+      strip.addEventListener(type, onTouch, options);
+    strip.addEventListener("scroll", wait, options);
+    // Nor does it stay closed when the page goes back to the whole card.
+    let wasSlim = getSlim() === 1;
+    const stop = onSlim(() => {
+      const isSlim = getSlim() === 1;
+      if (wasSlim && !isSlim && strip.scrollLeft)
+        strip.scrollTo({ left: 0, behavior: wantsCalm() ? "auto" : "smooth" });
+      wasSlim = isSlim;
+    });
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      stop();
+    };
+  }, []);
+
   // The bar of the group you picked opens from where the last one was.
   useLayoutEffect(() => {
     if (ref.current) ref.current.scrollLeft = rowLeft;
@@ -123,38 +210,42 @@ const RowStrip = ({
   }, [chatId]);
 
   return (
+    // In the page and not fixed, so that the page still scrolls from here.
     <div
       data-slot="row-strip"
-      className="mask-[linear-gradient(to_right,transparent,black_10px)] group/row pointer-events-none fixed right-0 z-10 h-12"
+      className="group/row sticky z-10 h-0 flex-none"
       style={{
         top,
-        left: `calc(var(--page-x) + ${BAR}px)`,
         opacity: "calc(3 * var(--slim, 0) - 2)",
         // Right behind the edge of the bar, as that gets narrower.
         translate: "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
       }}
     >
-      {/* The bar is under the empty part, so only the pictures take a touch. */}
       <nav
         ref={ref}
         aria-label="Your other groups"
+        onClickCapture={onClick}
         onScroll={(event) => {
           rowLeft = event.currentTarget.scrollLeft;
         }}
         className={cn(
-          "no-scrollbar flex h-full snap-x snap-mandatory",
+          // Moved away while it is not needed. Without pointer events instead, an
+          // iPhone would not scroll it, even from a picture that has them.
+          "group-data-slim/row:translate-y-0 no-scrollbar flex h-12 -translate-y-[300px]",
+          "mask-[linear-gradient(to_right,transparent_calc(var(--page-x)+48px),black_calc(var(--page-x)+58px))] scroll-pl-[calc(var(--page-x)+56px)]",
           isLong ? "overflow-x-auto overscroll-x-contain" : "overflow-hidden"
         )}
       >
         <span
           aria-hidden
-          className="flex-none snap-start"
-          style={{ width: range }}
+          data-slot="row-start"
+          className="flex-none"
+          style={{ width: `calc(var(--page-x) + ${BAR + range}px)` }}
         />
         <div
           className={cn(
-            "group-data-slim/row:pointer-events-auto flex flex-none snap-start items-center gap-2 pl-2 pr-3",
-            isLong && "min-w-full"
+            "flex flex-none items-center gap-2 pl-2 pr-3",
+            isLong && "min-w-[calc(100%-var(--page-x)-48px)]"
           )}
         >
           {spaces.map((space) => (
@@ -319,6 +410,14 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
   return (
     <>
+      {isRow && (
+        <RowStrip
+          spaces={spaces.filter((space) => space.chatId !== chatId)}
+          currency={currency}
+          chatId={chatId}
+          top={isMobile ? 100 : 4}
+        />
+      )}
       {isMobile && (
         // Covers the status bar.
         <div className="bg-background text-callout fixed inset-x-0 top-0 isolate z-20 h-24 pt-[58px] text-center font-semibold">
@@ -388,14 +487,6 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           })}
         </nav>
       </div>
-      {isRow && (
-        <RowStrip
-          spaces={spaces.filter((space) => space.chatId !== chatId)}
-          currency={currency}
-          chatId={chatId}
-          top={isMobile ? 100 : 4}
-        />
-      )}
 
       <div
         ref={sentinelRef}

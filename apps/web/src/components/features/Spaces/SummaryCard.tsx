@@ -1,6 +1,5 @@
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { Settings } from "lucide-react";
-import { useRef } from "react";
 import { Section } from "@repo/ui/components/section";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { SplitBar } from "@repo/ui/components/split-bar";
@@ -12,7 +11,7 @@ import Amounts, { RollingAmount } from "./OpenAmounts";
 import CardShape from "./CardShape";
 import { ME } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { getFold, showAllGroups, useIsBar, useIsRow } from "./topBar";
+import { showAllGroups, useIsBar, useIsRow } from "./topBar";
 
 export interface BalanceTotals {
   owe: number;
@@ -47,7 +46,7 @@ const formatSigned = (n: number) => {
 const FADES = "calc(1 - 7 * var(--slim, 0))";
 
 /** In C, before the pictures beside the bar get to it. */
-const FOLDS = "calc(1 - 1.5 * var(--fold, 0))";
+const FOLDS = "calc(1 - 1.5 * var(--fold, 0) * var(--slim, 0))";
 
 interface SummaryCardProps {
   /** Of you, or of the group. For the snapshots. */
@@ -86,8 +85,6 @@ const SummaryCard = ({
   /** How big the name is in the bar, next to how big it is in the card. */
   const nameScale =
     title.length > 14 ? (isRow ? 0.82 : 0.86) : isRow ? 0.64 : 0.7;
-  /** Then a tap on its picture only opens the bar again. */
-  const wasFolded = useRef(false);
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
   const space = preview?.space ?? (chatId > 0 ? ME : chatId);
   const isBig = net > 99999.99 || net < -99999.99;
@@ -99,20 +96,16 @@ const SummaryCard = ({
       <CardShape space={space} slot={preview?.slot} />
       <div
         // Stronger colours on glass, because light shines through it.
-        className="rounded-card group-data-fold/deck:[clip-path:inset(0_calc(var(--less,0px)_+_var(--folded,0px))_0_0)] relative px-4 pb-3.5 pt-3 tabular-nums [--destructive:color-mix(in_oklab,var(--red),var(--foreground)_22%)] [--muted-foreground:color-mix(in_srgb,var(--foreground)_66%,transparent)] [--success:color-mix(in_oklab,var(--green),var(--foreground)_30%)] dark:[--destructive:color-mix(in_oklab,var(--red),white_10%)] dark:[--success:var(--green)]"
+        className="rounded-card group-data-fold/deck:[clip-path:inset(0_calc((var(--less,0px)_+_var(--folded,0px))_*_var(--slim,0))_0_0)] relative px-4 pb-3.5 pt-3 tabular-nums [--destructive:color-mix(in_oklab,var(--red),var(--foreground)_22%)] [--muted-foreground:color-mix(in_srgb,var(--foreground)_66%,transparent)] [--success:color-mix(in_oklab,var(--green),var(--foreground)_30%)] dark:[--destructive:color-mix(in_oklab,var(--red),white_10%)] dark:[--success:var(--green)]"
         aria-busy={!totals && !hasError}
       >
         {isBar && picture && (
           <button
             type="button"
             aria-label="Choose another group"
-            onPointerDown={() => {
-              wasFolded.current = getFold() > 0;
-            }}
             onClick={() => {
               hapticFeedback.impactOccurred.ifAvailable("light");
-              if (!wasFolded.current) showAllGroups();
-              wasFolded.current = false;
+              showAllGroups();
             }}
             className="group-data-slim/deck:pointer-events-auto pointer-events-none absolute left-2 top-2 z-10 rounded-full active:opacity-70"
             style={{
