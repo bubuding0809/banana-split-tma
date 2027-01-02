@@ -70,6 +70,9 @@ const usePicturesUp = ({
     if (!slot || !mark || !box || !strip || !row || index < 0) return;
     const inRow = [...row.querySelectorAll<HTMLElement>("[data-space]")];
     const ring = row.querySelector<HTMLElement>("[data-slot=row-ring]");
+    const ringUp = row.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=ring-up]"
+    );
     const inStrip = new Map(
       [...strip.querySelectorAll<HTMLElement>("[data-space]")].map((one) => [
         Number(one.dataset.space),
@@ -190,9 +193,20 @@ const usePicturesUp = ({
       const room = Math.min(x, rowWidth - x);
       const seen = clamp((room - 2) / 24);
       if (!big) return;
-      setPointerTarget({
+      const target = {
         x: between(big.x, slot.left + x, aside),
         seen: between(big.seen, seen, up),
+      };
+      if (ringUp) {
+        // The ring for the amount is gone before this one comes.
+        const shows = up < 1 ? clamp(2.5 * up - 0.75) * target.seen : 0;
+        ringUp.style.opacity = String(shows);
+        const y = between(TOP + middle - middleUp, 0, up);
+        const size = between((SIZE.strip + 10) / (SIZE.row + 6), 1, aside);
+        ringUp.style.transform = `translate(${target.x - slot.left}px, ${y}px) scale(${size})`;
+      }
+      setPointerTarget({
+        ...target,
         up,
       });
     };

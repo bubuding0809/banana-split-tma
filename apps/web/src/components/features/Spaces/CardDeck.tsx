@@ -574,7 +574,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         // The glass of the bar. Swiping moves only what is written on it.
         <div
           data-slot="bar-shape"
-          className="z-21 pointer-events-none invisible sticky top-[104px] h-0 flex-none"
+          className="z-21 pointer-events-none invisible sticky top-[108px] h-0 flex-none"
         >
           <div className="inset-x-(--page-x) absolute top-0 h-[var(--card,160px)]">
             <CardShape space={space} isBar />
@@ -594,7 +594,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
           // 4 px under Telegram's buttons, less the room for the pointer.
           isMobile ? "top-[84px]" : "-top-3",
           // More room above, for the bubble around the picture.
-          getPicturesSlot() && "z-21 top-12 -mt-14 pt-14",
+          getPicturesSlot() && "z-21 top-[52px] -mt-14 pt-14",
           getSlot() && "z-21 origin-[16px_16px]"
         )}
       >
