@@ -1,6 +1,5 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { hasPicturesUp } from "./rollout";
 import { getPicturesSlot } from "./topBar";
 import usePicturesSlot from "./usePicturesSlot";
 
@@ -9,9 +8,7 @@ const phone = vi.hoisted(() => ({
   isFullscreen: true,
   safeTop: 62,
 }));
-vi.mock("./rollout", () => ({ hasPicturesUp: vi.fn(() => true) }));
 vi.mock("@telegram-apps/sdk-react", () => ({
-  initData: { user: () => ({ id: 1 }) },
   useLaunchParams: () => ({ platform: phone.platform }),
   useSignal: <T>(signal: () => T) => signal(),
   viewport: {
@@ -29,10 +26,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("is there on an iPhone with a notch, for who has it", () => {
+it("is there on an iPhone with a notch, and not on one without", () => {
   expect(isOn()).toBe(true);
   expect(getPicturesSlot()).not.toBeNull();
-  vi.mocked(hasPicturesUp).mockReturnValueOnce(false);
+  phone.safeTop = 20;
   expect(isOn()).toBe(false);
   expect(getPicturesSlot()).toBeNull();
 });
