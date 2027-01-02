@@ -29,64 +29,76 @@ const HALF = 20;
 export const DROP_ROOM = 56;
 
 /**
- * A circle that stands on the card with a round neck. A pointer is a small one
- * with a wide foot, so one can become the other.
+ * A round top, with a slope on both sides that runs out into the card's edge. A
+ * pointer is a small one, so one can become the other.
  */
 interface Drop {
-  /** The middle of the circle, above the card. */
+  /** The middle of the round top, above the card. */
   above: number;
   radius: number;
-  /** Of the curve from the card into the circle. */
-  foot: number;
+  /** Where the round top becomes the slope, in radians from its highest point. */
+  turn: number;
+  /** From the middle to where the slope ends. */
+  wide: number;
+  /** From 0, for none, to 1. It sinks into the card. */
+  seen: number;
 }
-const POINTER: Drop = { above: 7, radius: 6, foot: 14 };
-const FLAT: Drop = { above: -6, radius: 6, foot: 14 };
-/** Half of how wide the neck is. */
-const NECK = 5.5;
-
-const mix = (from: Drop, to: Drop, part: number): Drop => ({
-  above: from.above + (to.above - from.above) * part,
-  radius: from.radius + (to.radius - from.radius) * part,
-  foot: from.foot + (to.foot - from.foot) * part,
-});
+const POINTER = { above: 7, radius: 6, turn: 0.8, wide: 26 };
+const AROUND = { turn: 1.15, wide: 80 };
+/** How far each end of the slope goes on straight. More is softer. */
+const SOFT = 0.75;
 
 const dropFor = ({ seen, drop }: PointerTarget): Drop => {
-  if (!drop) return FLAT;
-  const { up, size, squeeze } = drop;
-  const above = drop.above - 3 * squeeze;
-  const radius = size / 2 + 2 - 3.5 * squeeze;
-  const neck = NECK + 2 * squeeze;
-  // So that the neck gets just as narrow.
-  const reach = radius + above - neck;
-  const foot =
-    reach -
-    Math.sqrt(Math.max(0, reach ** 2 - neck ** 2 - above ** 2 + radius ** 2));
+  const { up, size, squeeze, above } = drop ?? {
+    up: 0,
+    size: 0,
+    squeeze: 0,
+    above: 0,
+  };
   const late = Math.max(0, (up - 0.1) / 0.9);
   const part = late * late * (3 - 2 * late);
-  return mix(FLAT, mix(POINTER, { above, radius, foot }, part), seen);
+  const mix = (from: number, to: number) => from + (to - from) * part;
+  return {
+    above: mix(POINTER.above, above - 3 * squeeze),
+    radius: mix(POINTER.radius, size / 2 + 2.5 - 2 * squeeze),
+    turn: mix(POINTER.turn, AROUND.turn),
+    wide: mix(POINTER.wide, AROUND.wide),
+    seen,
+  };
 };
 
 const dropPath = (
   x: number,
   top: number,
-  { above, radius, foot }: Drop,
-  edge: number
+  { above, radius, turn, wide, seen }: Drop,
+  edge: number,
+  /** Where the card's top edge is straight. */
+  start: number,
+  end: number
 ) => {
-  const wide = Math.sqrt(
-    Math.max(0, (radius + foot) ** 2 - (above - foot) ** 2)
-  );
-  if (wide < 0.5) return "";
-  // Where the two curves meet.
-  const inner = Math.max(0.1, radius - edge);
-  const share = inner / (radius + foot);
-  const [meetX, meetY] = [wide * share, above + edge - (above - foot) * share];
-  const isLong = above > foot ? 1 : 0;
-  const outer = radius + foot - inner;
+  if (seen < 0.01) return "";
+  const r = Math.max(0.1, radius - edge);
+  const [turnX, turnY] = [r * Math.sin(turn), above + r * Math.cos(turn)];
+  // Going on straight from there, it gets to the card's edge here.
+  const footX = turnX + (turnY + edge) / Math.tan(turn);
+  const y = (height: number) => top - (height + edge) * seen;
+  const side = (way: 1 | -1) => {
+    const room = way < 0 ? x - start : end - x;
+    const last = Math.min(wide, room);
+    const foot = Math.min(footX, last);
+    return {
+      last: x + way * last,
+      soft: x + way * (last + (foot - last) * SOFT),
+      steep: `${x + way * (turnX + (foot - turnX) * SOFT)} ${y(turnY - (turnY + edge) * SOFT)}`,
+      turn: `${x + way * turnX} ${y(turnY)}`,
+    };
+  };
+  const [left, right] = [side(-1), side(1)];
   return [
-    `H${x - wide}`,
-    `A${outer} ${outer} 0 0 0 ${x - meetX} ${top - meetY}`,
-    `A${inner} ${inner} 0 ${isLong} 1 ${x + meetX} ${top - meetY}`,
-    `A${outer} ${outer} 0 0 0 ${x + wide} ${top}`,
+    `H${left.last}`,
+    `C${left.soft} ${top} ${left.steep} ${left.turn}`,
+    `A${r} ${r * seen} 0 0 1 ${right.turn}`,
+    `C${right.steep} ${right.soft} ${top} ${right.last} ${top}`,
   ].join("");
 };
 
@@ -111,7 +123,7 @@ const cardPath = (
   const bottom = rise + height - edge;
   const arc = `A${r} ${r} 0 0 1`;
   const bump = drop
-    ? dropPath(x, top, drop, edge)
+    ? dropPath(x, top, drop, edge, start, end)
     : [
         `H${left}`,
         `C${x - (x - left) * 0.45} ${top} ${x - 6} ${top - tip} ${x} ${top - tip}`,
@@ -189,7 +201,7 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
         : null;
       const less = (height - rise - BAR) * slim;
       if (!slot) setShownX(x + away);
-      const clear = radius + 12;
+      const clear = radius + (drop ? 24 : 12);
       // Without a tip its shape stays the same, so it is not drawn again.
       const at =
         tip || drop
