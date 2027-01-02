@@ -54,8 +54,10 @@ export const setSlotFor = ({
       : null;
 };
 
-/** How tall the row of pictures is there. */
+/** How tall the row of pictures is there, and how wide each of them. */
 export const PICTURES = 42;
+/** Where the bar is then, a bit lower, so that the neck of the drop shows. */
+export const BAR_TOP = 104;
 
 /** How tall the bar is. */
 export const BAR = 48;

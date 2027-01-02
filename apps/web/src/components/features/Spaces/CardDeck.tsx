@@ -11,7 +11,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@/utils/trpc";
 import useIsMobile from "@/hooks/useIsMobile";
 import { getShownX, onShownX } from "./cardPointer";
-import { wantsCalm } from "./CardShape";
+import CardShape, { wantsCalm } from "./CardShape";
 import {
   getDeck,
   getHeld,
@@ -570,6 +570,17 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
           }))}
         />
       </div>
+      {getPicturesSlot() && (
+        // The glass of the bar. Swiping moves only what is written on it.
+        <div
+          data-slot="bar-shape"
+          className="z-21 pointer-events-none invisible sticky top-[104px] h-0 flex-none"
+        >
+          <div className="inset-x-(--page-x) absolute top-0 h-[var(--card,160px)]">
+            <CardShape space={space} isBar />
+          </div>
+        </div>
+      )}
       <div
         ref={scrollerRef}
         data-slot="card-scroller"
@@ -583,7 +594,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
           // 4 px under Telegram's buttons, less the room for the pointer.
           isMobile ? "top-[84px]" : "-top-3",
           // More room above, for the bubble around the picture.
-          getPicturesSlot() && "z-21 top-[52px] -mt-12 pt-12",
+          getPicturesSlot() && "z-21 top-12 -mt-14 pt-14",
           getSlot() && "z-21 origin-[16px_16px]"
         )}
       >
@@ -613,7 +624,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
                   style={{
                     left: leftOf(index + slot),
                     opacity: getPicturesSlot()
-                      ? undefined
+                      ? "max(1 - var(--slim, 0), var(--docked, 0))"
                       : "calc(1 - 2 * var(--slim, 0))",
                   }}
                 >

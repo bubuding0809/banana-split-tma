@@ -4,6 +4,16 @@ export interface PointerTarget {
   x: number;
   /** From 1, in full view, to 0 when it scrolls out of the strip. */
   seen: number;
+  /** For when the glass goes around the picture, like a drop of water. */
+  drop?: {
+    /** From 0, for only a pointer, to 1. */
+    up: number;
+    /** The middle of the picture, in pixels above the card. */
+    above: number;
+    size: number;
+    /** From 0 to 1, half way between two pictures. */
+    squeeze: number;
+  };
 }
 
 let target: PointerTarget = { x: 0, seen: 0 };

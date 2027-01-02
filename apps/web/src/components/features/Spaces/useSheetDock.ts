@@ -53,6 +53,9 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
     const row = sheet.parentElement?.querySelector<HTMLElement>(
       "[data-slot=row-strip]"
     );
+    const shape = sheet.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=bar-shape]"
+    );
     const heading = sheet.parentElement?.querySelector<HTMLElement>(
       "[data-slot=top-title]"
     );
@@ -113,8 +116,19 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       if (getPicturesSlot()) {
         // Its box goes over the pictures above and the tabs below, and would
         // take their taps.
-        const below = (deck.offsetHeight - 48 - BAR - 8) * slim;
-        deck.style.clipPath = `inset(${slim ? 0 : 32}px 0 ${below}px)`;
+        const isDocked = slim === 1;
+        const below = deck.offsetHeight - 56 - BAR;
+        deck.style.clipPath = isDocked
+          ? `inset(56px var(--page-x) ${below}px round 24px)`
+          : slim
+            ? `inset(0 0 ${(below - 8) * slim}px)`
+            : "";
+        deck.style.setProperty("--docked", isDocked ? "1" : "0");
+        deck.toggleAttribute("data-docked", isDocked);
+        if (shape) {
+          shape.style.setProperty("--card", `${card.offsetHeight}px`);
+          shape.style.visibility = isDocked ? "visible" : "";
+        }
       }
       const slot = getSlot();
       if (slot) {

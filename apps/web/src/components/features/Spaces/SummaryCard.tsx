@@ -96,7 +96,9 @@ const SummaryCard = ({
         getPicturesSlot() && "[--beside:2px]"
       )}
     >
-      <CardShape space={space} slot={preview?.slot} />
+      <div className="group-data-docked/deck:invisible contents">
+        <CardShape space={space} slot={preview?.slot} />
+      </div>
       <div
         // Stronger colours on glass, because light shines through it.
         className="rounded-card group-data-fold/deck:[clip-path:inset(0_calc((var(--less,0px)_+_var(--folded,0px))_*_var(--slim,0))_0_0)] relative px-4 pb-3.5 pt-3 tabular-nums [--destructive:color-mix(in_oklab,var(--red),var(--foreground)_22%)] [--muted-foreground:color-mix(in_srgb,var(--foreground)_66%,transparent)] [--success:color-mix(in_oklab,var(--green),var(--foreground)_30%)] dark:[--destructive:color-mix(in_oklab,var(--red),white_10%)] dark:[--success:var(--green)]"

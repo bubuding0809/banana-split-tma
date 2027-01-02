@@ -3,6 +3,7 @@ import {
   getPointerTarget,
   getShownX,
   onPointerTarget,
+  type PointerTarget,
   setShownX,
 } from "./cardPointer";
 import { getDeck } from "./deck";
@@ -24,55 +25,68 @@ export const wantsCalm = () =>
 const TIP = 13;
 const HALF = 20;
 
-/** As a bar, its glass rises this far and goes around the picture above it. */
-export const BUBBLE = 44;
+/** Room for the drop around the picture above the bar. */
+export const DROP_ROOM = 56;
 
-type Point = [x: number, y: number];
-/** The left half of the pointer and of the bubble: from the card to the top. */
-const POINTER: Point[] = [
-  [-HALF, 0],
-  [-14.5, 0],
-  [-11, 3.25],
-  [-8.1, 6.5],
-  [-5.3, 9.75],
-  [-3, TIP],
-  [0, TIP],
-];
-const AROUND: Point[] = [
-  [-31, 0],
-  [-24, 0],
-  [-21, 4],
-  [-21, BUBBLE - 21],
-  [-21, BUBBLE - 9.4],
-  [-11.6, BUBBLE],
-  [0, BUBBLE],
-];
+/**
+ * A circle that stands on the card with a round neck. A pointer is a small one
+ * with a wide foot, so one can become the other.
+ */
+interface Drop {
+  /** The middle of the circle, above the card. */
+  above: number;
+  radius: number;
+  /** Of the curve from the card into the circle. */
+  foot: number;
+}
+const POINTER: Drop = { above: 7, radius: 6, foot: 14 };
+const FLAT: Drop = { above: -6, radius: 6, foot: 14 };
+/** Half of how wide the neck is. */
+const NECK = 5.5;
 
-/** What sticks out of the top, around `x`. */
-const bumpPath = (
+const mix = (from: Drop, to: Drop, part: number): Drop => ({
+  above: from.above + (to.above - from.above) * part,
+  radius: from.radius + (to.radius - from.radius) * part,
+  foot: from.foot + (to.foot - from.foot) * part,
+});
+
+const dropFor = ({ seen, drop }: PointerTarget): Drop => {
+  if (!drop) return FLAT;
+  const { up, size, squeeze } = drop;
+  const above = drop.above - 3 * squeeze;
+  const radius = size / 2 + 2 - 3.5 * squeeze;
+  const neck = NECK + 2 * squeeze;
+  // So that the neck gets just as narrow.
+  const reach = radius + above - neck;
+  const foot =
+    reach -
+    Math.sqrt(Math.max(0, reach ** 2 - neck ** 2 - above ** 2 + radius ** 2));
+  const late = Math.max(0, (up - 0.1) / 0.9);
+  const part = late * late * (3 - 2 * late);
+  return mix(FLAT, mix(POINTER, { above, radius, foot }, part), seen);
+};
+
+const dropPath = (
   x: number,
   top: number,
-  /** From 0, for a pointer, to 1 for a bubble. */
-  grown: number,
-  /** From 1 to 0, when it is flat. */
-  part: number,
+  { above, radius, foot }: Drop,
   edge: number
 ) => {
-  const half = POINTER.map(([fromX, fromY], i): Point => {
-    const [toX, toY] = AROUND[i];
-    const away = fromX + (toX - fromX) * grown;
-    return [
-      away && Math.min(0, away + edge * grown),
-      (fromY + (toY - fromY) * grown) * part,
-    ];
-  });
-  const at = (side: number) => (i: number) =>
-    `${x + side * half[i][0]} ${top - half[i][1]}`;
-  const [left, right] = [at(1), at(-1)];
+  const wide = Math.sqrt(
+    Math.max(0, (radius + foot) ** 2 - (above - foot) ** 2)
+  );
+  if (wide < 0.5) return "";
+  // Where the two curves meet.
+  const inner = Math.max(0.1, radius - edge);
+  const share = inner / (radius + foot);
+  const [meetX, meetY] = [wide * share, above + edge - (above - foot) * share];
+  const isLong = above > foot ? 1 : 0;
+  const outer = radius + foot - inner;
   return [
-    `H${x + half[0][0]}`,
-    `C${left(1)} ${left(2)} ${left(3)}C${left(4)} ${left(5)} ${left(6)}`,
-    `C${right(5)} ${right(4)} ${right(3)}C${right(2)} ${right(1)} ${right(0)}`,
+    `H${x - wide}`,
+    `A${outer} ${outer} 0 0 0 ${x - meetX} ${top - meetY}`,
+    `A${inner} ${inner} 0 ${isLong} 1 ${x + meetX} ${top - meetY}`,
+    `A${outer} ${outer} 0 0 0 ${x + wide} ${top}`,
   ].join("");
 };
 
@@ -84,7 +98,7 @@ const cardPath = (
   tip: number,
   /** Above the card, in the element that this cuts out. */
   rise: number,
-  grown: number,
+  drop: Drop | null,
   /** Draws it this much smaller on each side. */
   edge = 0
 ) => {
@@ -96,8 +110,8 @@ const cardPath = (
   const top = rise + edge;
   const bottom = rise + height - edge;
   const arc = `A${r} ${r} 0 0 1`;
-  const bump = grown
-    ? bumpPath(x, top, grown, tip / TIP, edge)
+  const bump = drop
+    ? dropPath(x, top, drop, edge)
     : [
         `H${left}`,
         `C${x - (x - left) * 0.45} ${top} ${x - 6} ${top - tip} ${x} ${top - tip}`,
@@ -116,16 +130,18 @@ interface CardShapeProps {
   space: number;
   /** 1 for the card after that page's own, and -1 for the one before. */
   slot?: number;
+  /** Stays where it is, while what is in the bar goes past. */
+  isBar?: boolean;
 }
 
 /** The card's shape, with a pointer that glides to the picture above. */
-const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
+const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const rimRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
-  const hasBubble = !!getPicturesSlot();
-  const rise = hasBubble ? BUBBLE : TIP;
+  const hasDrop = !!getPicturesSlot();
+  const rise = hasDrop ? DROP_ROOM : TIP;
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -138,16 +154,20 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     let drawn = "";
     let box = element.getBoundingClientRect();
     let boxSlim = 0;
-    let wasMoving = false;
+    let measuredAt = getDeck(space).offset;
+    let isStale = false;
     const draw = () => {
       // The cards beside a small bar can't be seen.
       if (slot && getSlim() === 1 && boxSlim === 1 && getLess()) return;
+      // The bar takes over from the card, and looks the same.
+      if (hasDrop && (getSlim() === 1) !== isBar && drawn) return;
       // As a bar it stays where it is, and measuring it again costs time.
-      // With a bubble it still moves, as people swipe it.
-      const isMoving = hasBubble && getDeck(space).offset !== 0;
-      if (getSlim() < 1 || boxSlim < 1 || isMoving || wasMoving)
+      // With the pictures above, it only moves sideways while it is swiped.
+      const moves = !hasDrop || getDeck(space).offset !== measuredAt;
+      if (moves ? getSlim() < 1 || boxSlim < 1 : isStale)
         box = element.getBoundingClientRect();
-      wasMoving = isMoving;
+      isStale = false;
+      measuredAt = getDeck(space).offset;
       boxSlim = getSlim();
       // The whole card is a bit smaller between Telegram's buttons.
       const scale = scaleAt(boxSlim);
@@ -157,23 +177,24 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       const width = full - (getLess() + folded) * getSlim();
       const { x, seen } = getPointerTarget();
       // Half way to the next card, neither of the two points.
-      const beside = Math.abs(slot - getDeck(space).offset);
+      const beside = isBar ? 0 : Math.abs(slot - getDeck(space).offset);
       const slim = getSlim();
       const tip =
-        TIP *
-        seen *
-        Math.max(0, 1 - 2 * beside) *
-        (hasBubble ? 1 : Math.max(0, 1 - 3 * slim));
-      const late = Math.max(0, 2 * slim - 1);
-      // It goes down as a pointer, and comes up at the next picture as one.
-      const grown = hasBubble ? (late * late * (3 - 2 * late) * tip) / TIP : 0;
+        TIP * seen * Math.max(0, 1 - 2 * beside) * Math.max(0, 1 - 3 * slim);
+      const drop = hasDrop
+        ? dropFor({
+            ...getPointerTarget(),
+            seen: seen * (isBar ? 1 : Math.max(0, 1 - 2 * beside)),
+          })
+        : null;
       const less = (height - rise - BAR) * slim;
       if (!slot) setShownX(x + away);
-      const clear = radius + 12 + 22 * grown;
+      const clear = radius + 12;
       // Without a tip its shape stays the same, so it is not drawn again.
-      const at = tip
-        ? Math.min(Math.max(x + away - left, clear), width - clear)
-        : width / 2;
+      const at =
+        tip || drop
+          ? Math.min(Math.max(x + away - left, clear), width - clear)
+          : width / 2;
       const path = (edge = 0) =>
         cardPath(
           width,
@@ -182,7 +203,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
           at,
           tip,
           rise,
-          grown,
+          drop,
           edge
         );
       const outline = path();
@@ -203,7 +224,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
           current.style.clipPath = `path(evenodd, "${outline}${path(edge)}")`;
     };
     const shownX = getShownX();
-    if (!slot && shownX !== null && !wantsCalm())
+    if (!slot && shownX !== null && !wantsCalm() && getSlim() < 1)
       away = shownX - getPointerTarget().x;
     let time = performance.now();
     const glide = (now: number) => {
@@ -222,6 +243,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     const stopSlim = onSlim(draw);
     const observer = new ResizeObserver(() => {
       boxSlim = 0;
+      isStale = true;
       draw();
     });
     observer.observe(element);
@@ -231,7 +253,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       stopSlim();
       observer.disconnect();
     };
-  }, [space, slot, hasBubble, rise]);
+  }, [space, slot, isBar, hasDrop, rise]);
 
   return (
     <>

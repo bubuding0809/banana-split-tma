@@ -32,18 +32,23 @@ import {
   setOpenGroups,
   showAllGroups,
 } from "./topBar";
+import usePicturesUp, { ROW_START } from "./usePicturesUp";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** The page below the tabs, so that they end up right under the card as a bar. */
 export const TABS_AREA = {
   mobile: "h-[calc(100vh-156px)]",
+  pictures: "h-[calc(100vh-160px)]",
   slot: "h-[calc(100vh-144px)]",
   desktop: "h-[calc(100vh-60px)]",
 };
 
 /** Over this many pixels the strip fades out before the All button. */
 const FADE = 44;
+
+/** What only the big pictures have, gone early on their way up. */
+const GOES = "calc(1 - 3 * var(--up, 0))";
 
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
@@ -110,18 +115,13 @@ const RowStrip = ({
   currency,
   chatId,
   top,
-  near,
   navRef: ref,
-  onMove,
 }: {
   spaces: Space[];
   currency: string;
   chatId?: number;
   top: number;
-  /** The one whose card is in the middle. */
-  near: number;
   navRef: RefObject<HTMLElement | null>;
-  onMove: () => void;
 }) => {
   const inSlot = getPicturesSlot();
   useStripReturn(ref, !inSlot);
@@ -218,13 +218,13 @@ const RowStrip = ({
     if (ref.current) ref.current.scrollLeft = rowLeft;
   }, []);
   useEffect(() => {
-    const strip = ref.current;
-    const here = strip?.querySelector<HTMLElement>("[data-here]");
-    strip?.scrollTo({
-      left: here ? middleOf(strip, here) : 0,
+    // See `usePicturesUp`.
+    if (getPicturesSlot()) return;
+    ref.current?.scrollTo({
+      left: 0,
       behavior: wantsCalm() ? "auto" : "smooth",
     });
-  }, [chatId, spaces.length]);
+  }, [chatId, spaces.length, ref]);
 
   return (
     // In the page and not fixed, so that the page still scrolls from here.
@@ -234,11 +234,13 @@ const RowStrip = ({
       style={{
         top: inSlot?.top ?? top,
         marginInline: inSlot?.left,
-        opacity: "calc(3 * var(--slim, 0) - 2)",
+        opacity: inSlot ? undefined : "calc(3 * var(--slim, 0) - 2)",
         // Right behind the edge of the bar, as that gets narrower.
-        translate: isWhole
-          ? "0 calc(20px * (1 - var(--slim, 0)))"
-          : "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
+        translate: inSlot
+          ? undefined
+          : isWhole
+            ? "0 calc(20px * (1 - var(--slim, 0)))"
+            : "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
       }}
     >
       <nav
@@ -247,12 +249,14 @@ const RowStrip = ({
         onClickCapture={onClick}
         onScroll={(event) => {
           rowLeft = event.currentTarget.scrollLeft;
-          if (inSlot) onMove();
         }}
         className={cn(
           // Moved away while it is not needed. Without pointer events instead, an
           // iPhone would not scroll it, even from a picture that has them.
-          "group-data-slim/row:translate-y-0 no-scrollbar flex h-12 -translate-y-[300px]",
+          "no-scrollbar flex h-12 -translate-y-[300px]",
+          inSlot
+            ? "group-data-up/row:translate-y-0"
+            : "group-data-slim/row:translate-y-0",
           isWhole
             ? inSlot
               ? // The first and the last one are clear of it at the ends.
@@ -268,7 +272,7 @@ const RowStrip = ({
           className="flex-none"
           style={{
             width: inSlot
-              ? 12
+              ? ROW_START
               : isWhole
                 ? "calc(var(--page-x) - 12px)"
                 : `calc(var(--page-x) + ${BAR + range}px)`,
@@ -289,14 +293,7 @@ const RowStrip = ({
               currency={currency}
               isHere={space.chatId === chatId}
               stays
-              className={cn(
-                "flex-none rounded-full p-1 active:opacity-70",
-                // The bubble is around it, and the others stay back.
-                inSlot && "transition-[scale,opacity] duration-300",
-                inSlot &&
-                  (space.chatId ?? ME) !== near &&
-                  "scale-[.78] opacity-75"
-              )}
+              className="flex-none rounded-full p-1 active:opacity-70"
             >
               <SpacePicture
                 name={space.fullName ?? space.name}
@@ -330,6 +327,10 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const stripRef = useRef<HTMLElement>(null);
   useStripReturn(stripRef);
   const rowRef = useRef<HTMLElement>(null);
+  const bigTarget = useRef<{ x: number; seen: number }>(undefined);
+  const markRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLSpanElement>(null);
   /** Where the strip was when the swipe began. */
   const swipeLeft = useRef<number | null>(null);
   /** The one whose card is in the middle. Its page opens a bit later. */
@@ -351,26 +352,6 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
     // The card below points at the current one, while that can be seen.
     const at = (space: number) => {
-      const big = inStrip(space);
-      const row = rowRef.current;
-      // On its way up, it goes from the big picture to the small one.
-      const part = Math.max(0, Math.min(1, 2 * getSlim() - 0.4));
-      if (!big || !row || !part || !getPicturesSlot()) return big;
-      const small = row.querySelector<HTMLElement>(`[data-space="${space}"]`);
-      if (!small) return big;
-      const inRow = small.offsetLeft + small.offsetWidth / 2 - row.scrollLeft;
-      const room = Math.min(inRow, row.clientWidth - inRow) - 6;
-      const x =
-        row.getBoundingClientRect().left -
-        strip.getBoundingClientRect().left +
-        inRow;
-      return {
-        x: big.x + (x - big.x) * part,
-        seen:
-          big.seen + (Math.max(0, Math.min(1, room / 16)) - big.seen) * part,
-      };
-    };
-    const inStrip = (space: number) => {
       const picture = strip.querySelector<HTMLElement>(
         `[data-space="${space}"]`
       );
@@ -383,14 +364,14 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     const here = at(between?.spaces[0] ?? chatId ?? ME);
     const next = at(between?.spaces[1] ?? chatId ?? ME);
     if (!here || !next) return;
-    const swiped = between?.part ?? 0;
-    // The bubble goes from one picture to the next only while it is flat.
-    const part =
-      getPicturesSlot() && getSlim() === 1 ? Math.round(swiped) : swiped;
-    setPointerTarget({
+    const part = between?.part ?? 0;
+    const target = {
       x: strip.getBoundingClientRect().left + here.x + (next.x - here.x) * part,
       seen: here.seen + (next.seen - here.seen) * part,
-    });
+    };
+    bigTarget.current = target;
+    if (getPicturesSlot()) redraw.current?.();
+    else setPointerTarget(target);
   };
   /** Brings the next picture to the middle while its card is swiped in. */
   const followDeck = () => {
@@ -439,12 +420,21 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   useLayoutEffect(() => {
     addEventListener("resize", followStrip);
     const stop = onDeck(followDeck);
-    const stopSlim = getPicturesSlot() ? onSlim(followStrip) : undefined;
     return () => {
       removeEventListener("resize", followStrip);
       stop();
-      stopSlim?.();
     };
+  });
+
+  const redraw = usePicturesUp({
+    chatId,
+    ids: spaces.map((space) => space.chatId ?? ME),
+    markRef,
+    boxRef,
+    stripRef,
+    rowRef,
+    titleRef,
+    getTarget: () => bigTarget.current,
   });
 
   // * The light behind the bar ===================================================================
@@ -464,7 +454,16 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     </span>
   );
 
-  const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;
+  const story = wrapped && (
+    <span
+      key="wrapped"
+      className="flex-none"
+      // Another picture goes past it.
+      style={{ opacity: "calc(1 - 9 * var(--up, 0))" }}
+    >
+      <WrappedStory {...wrapped} />
+    </span>
+  );
 
   return (
     <>
@@ -476,9 +475,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         }
         currency={currency}
         chatId={chatId}
-        near={near}
         navRef={rowRef}
-        onMove={followStrip}
         top={isMobile ? 100 : 4}
       />
       {isMobile && (
@@ -492,9 +489,10 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
             {glow}
           </div>
           <span
+            ref={titleRef}
             data-slot="top-title"
             style={
-              !foldRange(innerWidth)
+              getSlot()
                 ? { opacity: "calc(1 - 3 * var(--slim, 0))" }
                 : undefined
             }
@@ -508,10 +506,14 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         aria-hidden
         className={cn(
           "pointer-events-none fixed inset-x-0",
-          getSlot() ? "h-12" : "h-[60px]",
+          getPicturesSlot() ? "h-16" : getSlot() ? "h-12" : "h-[60px]",
           isMobile ? "top-24" : "top-0"
         )}
       >
+        {getPicturesSlot() && (
+          // The light behind the card fades out below the header.
+          <div className="from-background bg-linear-to-b absolute inset-x-0 top-0 h-14" />
+        )}
         {/* Shows once the sheet is near, and ends in the sheet's own colour. */}
         <div
           data-slot="strip-light"
@@ -521,9 +523,16 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         </div>
       </div>
 
+      <div ref={markRef} className="flex-none" />
       <div
+        ref={boxRef}
         data-tour="groups"
-        className={cn("relative flex items-start", isMobile ? "pt-1" : "pt-3")}
+        className={cn(
+          "relative flex items-start",
+          isMobile ? "pt-1" : "pt-3",
+          // Its pictures go up from here. See `usePicturesUp`.
+          getPicturesSlot() && "z-22 sticky top-24"
+        )}
       >
         <nav
           ref={stripRef}
@@ -532,7 +541,11 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
             stripLeft = stripRef.current?.scrollLeft ?? 0;
             followStrip();
           }}
-          className="no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 [mask-image:linear-gradient(to_left,transparent,black_var(--fade,0px))]"
+          className={cn(
+            "no-scrollbar relative -mr-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pb-3 pl-2.5 pr-3 [mask-image:linear-gradient(to_right,transparent_var(--from,0px),black_calc(var(--from,0px)+18px*var(--edge,0)),black_calc(100%-var(--to,0px)-var(--fade,0px)*(1-var(--edge,0))-18px*var(--edge,0)),transparent_calc(100%-var(--to,0px)))]",
+            // Room to go up, as what scrolls also cuts off what is above it.
+            getPicturesSlot() && "-mt-16 pt-16"
+          )}
         >
           {spaces.flatMap((space, index) => {
             const isHere = space.chatId === chatId;
@@ -546,7 +559,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                 space={space}
                 currency={currency}
                 isHere={isHere}
-                className="flex w-[74px] flex-none flex-col items-center gap-1.5 pb-1 pt-1.5"
+                className="flex w-[74px] flex-none origin-[37px_35px] flex-col items-center gap-1.5 pb-1 pt-1.5"
               >
                 <span
                   className={cn(
@@ -557,15 +570,17 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                   <span
                     // Banana can land here. See Onboarding/leave.ts
                     data-lands={index === 0 ? "picture" : undefined}
-                    className="block rounded-full p-[3px]"
-                    style={
-                      badge
-                        ? {
-                            boxShadow: `0 0 0 ${ringWidth(net, biggest)}px ${color}`,
-                          }
-                        : undefined
-                    }
+                    className="relative block rounded-full p-[3px]"
                   >
+                    {badge && (
+                      <span
+                        className="absolute inset-0 rounded-full"
+                        style={{
+                          boxShadow: `0 0 0 ${ringWidth(net, biggest)}px ${color}`,
+                          opacity: GOES,
+                        }}
+                      />
+                    )}
                     <SpacePicture
                       name={space.fullName ?? space.name}
                       photoUrl={space.photoUrl}
@@ -578,6 +593,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                       // White on the plain green is hard to read.
                       style={{
                         background: `color-mix(in oklab, ${color}, black 14%)`,
+                        opacity: GOES,
                       }}
                     >
                       {badge}
@@ -591,6 +607,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
                       ? "text-foreground font-semibold"
                       : "text-muted-foreground"
                   )}
+                  style={{ opacity: GOES }}
                 >
                   {space.name}
                 </span>
@@ -622,6 +639,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
               setShowsAll(true);
             }}
             className="flex w-[72px] flex-none flex-col items-center gap-1.5 pt-1.5 active:opacity-70"
+            style={{ opacity: GOES }}
           >
             <span className="scale-[.86] p-[3px]">
               <span className="bg-card text-primary grid size-[52px] place-items-center rounded-full">
