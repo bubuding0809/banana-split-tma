@@ -12,7 +12,7 @@ export const ROW_START = 12;
 const SIZE = { strip: 52, strayStrip: 52 * 0.86, row: 34 };
 export const STRAY = { scale: 0.78, opacity: 0.75 };
 
-/** The picture that the drop is at, counted from the first. For the next page. */
+/** The picture that the pointer is at, counted from the first. For the next page. */
 let pos: number | null = null;
 
 const between = (from: number, to: number, part: number) =>
@@ -40,7 +40,7 @@ interface PicturesUp {
  * scrolls, and get smaller. Up there the small row takes over, which looks the
  * same, because a phone can only scroll what is really that narrow.
  *
- * All that moves up there follows one number, `pos`: the drop, how big each
+ * All that moves up there follows one number, `pos`: the pointer, how big each
  * picture is, and how far the row scrolls.
  */
 const usePicturesUp = ({
@@ -69,6 +69,7 @@ const usePicturesUp = ({
     const index = ids.indexOf(space);
     if (!slot || !mark || !box || !strip || !row || index < 0) return;
     const inRow = [...row.querySelectorAll<HTMLElement>("[data-space]")];
+    const ring = row.querySelector<HTMLElement>("[data-slot=row-ring]");
     const inStrip = new Map(
       [...strip.querySelectorAll<HTMLElement>("[data-space]")].map((one) => [
         Number(one.dataset.space),
@@ -125,6 +126,7 @@ const usePicturesUp = ({
 
       const isSame = at === drawnPos && up === drawnUp;
       if (at !== drawnPos) {
+        if (ring) ring.style.translate = `${xInRow(at)}px 0`;
         drawnPos = at;
         inRow.forEach((one, place) => {
           const near = nearness(place);
@@ -180,7 +182,7 @@ const usePicturesUp = ({
       }
       drawnUp = up;
 
-      // * The card points at it, and then goes around it ==========================================
+      // * The card points at it, also up there ===================================================
       // Up there nothing moves while only the page scrolls.
       if (isSame && up === 1 && left === drawnLeft) return;
       drawnLeft = left;
@@ -191,13 +193,7 @@ const usePicturesUp = ({
       setPointerTarget({
         x: between(big.x, slot.left + x, aside),
         seen: between(big.seen, seen, up),
-        drop: {
-          up,
-          above: between(height - middle, BAR_TOP - middleUp, up),
-          size: between(SIZE.strip + 6, SIZE.row, aside),
-          // It gets a bit smaller between two pictures, like water.
-          squeeze: Math.sin(Math.PI * (at % 1)) * up,
-        },
+        up,
       });
     };
 

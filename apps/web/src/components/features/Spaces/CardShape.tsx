@@ -3,7 +3,6 @@ import {
   getPointerTarget,
   getShownX,
   onPointerTarget,
-  type PointerTarget,
   setShownX,
 } from "./cardPointer";
 import { getDeck } from "./deck";
@@ -14,6 +13,7 @@ import {
   getLess,
   getPicturesSlot,
   getSlim,
+  getTie,
   onSlim,
   scaleAt,
 } from "./topBar";
@@ -25,80 +25,30 @@ export const wantsCalm = () =>
 const TIP = 13;
 const HALF = 20;
 
-/** Room for the drop around the picture above the bar. */
-export const DROP_ROOM = 56;
+/** Room above the bar, for when the glass is behind the pictures as well. */
+export const PANEL_ROOM = 56;
+/** How far up it goes, and where its sides are, from those of the bar. */
+const PANEL = { rise: 50, aside: 74, round: 20, foot: 10 };
 
-/**
- * A round top, with a slope on both sides that runs out into the card's edge. A
- * pointer is a small one, so one can become the other.
- */
-interface Drop {
-  /** The middle of the round top, above the card. */
-  above: number;
-  radius: number;
-  /** Where the round top becomes the slope, in radians from its highest point. */
-  turn: number;
-  /** From the middle to where the slope ends. */
-  wide: number;
-  /** From 0, for none, to 1. It sinks into the card. */
-  seen: number;
-}
-const POINTER = { above: 7, radius: 6, turn: 0.8, wide: 26 };
-const AROUND = { turn: 1.15, wide: 80 };
-/** How far each end of the slope goes on straight. More is softer. */
-const SOFT = 0.75;
-
-const dropFor = ({ seen, drop }: PointerTarget): Drop => {
-  const { up, size, squeeze, above } = drop ?? {
-    up: 0,
-    size: 0,
-    squeeze: 0,
-    above: 0,
-  };
-  const late = Math.max(0, (up - 0.1) / 0.9);
-  const part = late * late * (3 - 2 * late);
-  const mix = (from: number, to: number) => from + (to - from) * part;
-  return {
-    above: mix(POINTER.above, above - 3 * squeeze),
-    radius: mix(POINTER.radius, size / 2 + 2.5 - 2 * squeeze),
-    turn: mix(POINTER.turn, AROUND.turn),
-    wide: mix(POINTER.wide, AROUND.wide),
-    seen,
-  };
-};
-
-const dropPath = (
-  x: number,
+/** The glass behind all of the pictures. It rises as wide as it gets. */
+const panelPath = (
   top: number,
-  { above, radius, turn, wide, seen }: Drop,
-  edge: number,
-  /** Where the card's top edge is straight. */
-  start: number,
-  end: number
+  width: number,
+  /** From 0, for none, to 1. */
+  part: number,
+  edge: number
 ) => {
-  if (seen < 0.01) return "";
-  const r = Math.max(0.1, radius - edge);
-  const [turnX, turnY] = [r * Math.sin(turn), above + r * Math.cos(turn)];
-  // Going on straight from there, it gets to the card's edge here.
-  const footX = turnX + (turnY + edge) / Math.tan(turn);
-  const y = (height: number) => top - (height + edge) * seen;
-  const side = (way: 1 | -1) => {
-    const room = way < 0 ? x - start : end - x;
-    const last = Math.min(wide, room);
-    const foot = Math.min(footX, last);
-    return {
-      last: x + way * last,
-      soft: x + way * (last + (foot - last) * SOFT),
-      steep: `${x + way * (turnX + (foot - turnX) * SOFT)} ${y(turnY - (turnY + edge) * SOFT)}`,
-      turn: `${x + way * turnX} ${y(turnY)}`,
-    };
-  };
-  const [left, right] = [side(-1), side(1)];
+  const rise = PANEL.rise * part;
+  const left = PANEL.aside + edge;
+  const right = width - PANEL.aside - edge;
+  const foot = Math.min(PANEL.foot + edge, rise / 2);
+  const round = Math.min(PANEL.round - edge, rise - foot);
+  const high = top - rise;
   return [
-    `H${left.last}`,
-    `C${left.soft} ${top} ${left.steep} ${left.turn}`,
-    `A${r} ${r * seen} 0 0 1 ${right.turn}`,
-    `C${right.steep} ${right.soft} ${top} ${right.last} ${top}`,
+    `H${left - foot}Q${left} ${top} ${left} ${top - foot}`,
+    `V${high + round}Q${left} ${high} ${left + round} ${high}`,
+    `H${right - round}Q${right} ${high} ${right} ${high + round}`,
+    `V${top - foot}Q${right} ${top} ${right + foot} ${top}`,
   ].join("");
 };
 
@@ -110,7 +60,8 @@ const cardPath = (
   tip: number,
   /** Above the card, in the element that this cuts out. */
   rise: number,
-  drop: Drop | null,
+  /** How much of the panel is there, or null for only a pointer. */
+  panel: number | null,
   /** Draws it this much smaller on each side. */
   edge = 0
 ) => {
@@ -122,8 +73,8 @@ const cardPath = (
   const top = rise + edge;
   const bottom = rise + height - edge;
   const arc = `A${r} ${r} 0 0 1`;
-  const bump = drop
-    ? dropPath(x, top, drop, edge, start, end)
+  const bump = panel
+    ? panelPath(top, width, panel, edge)
     : [
         `H${left}`,
         `C${x - (x - left) * 0.45} ${top} ${x - 6} ${top - tip} ${x} ${top - tip}`,
@@ -152,8 +103,8 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
   const rimRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
-  const hasDrop = !!getPicturesSlot();
-  const rise = hasDrop ? DROP_ROOM : TIP;
+  const isBelow = !!getPicturesSlot();
+  const rise = isBelow ? PANEL_ROOM : TIP;
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -172,10 +123,10 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
       // The cards beside a small bar can't be seen.
       if (slot && getSlim() === 1 && boxSlim === 1 && getLess()) return;
       // The bar takes over from the card, and looks the same.
-      if (hasDrop && (getSlim() === 1) !== isBar && drawn) return;
+      if (isBelow && (getSlim() === 1) !== isBar && drawn) return;
       // As a bar it stays where it is, and measuring it again costs time.
       // With the pictures above, it only moves sideways while it is swiped.
-      const moves = !hasDrop || getDeck(space).offset !== measuredAt;
+      const moves = !isBelow || getDeck(space).offset !== measuredAt;
       if (moves ? getSlim() < 1 || boxSlim < 1 : isStale)
         box = element.getBoundingClientRect();
       isStale = false;
@@ -191,20 +142,23 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
       // Half way to the next card, neither of the two points.
       const beside = isBar ? 0 : Math.abs(slot - getDeck(space).offset);
       const slim = getSlim();
-      const tip =
-        TIP * seen * Math.max(0, 1 - 2 * beside) * Math.max(0, 1 - 3 * slim);
-      const drop = hasDrop
-        ? dropFor({
-            ...getPointerTarget(),
-            seen: seen * (isBar ? 1 : Math.max(0, 1 - 2 * beside)),
-          })
-        : null;
+      const { up = 0 } = getPointerTarget();
+      const near = isBar ? 1 : Math.max(0, 1 - 2 * beside);
+      // Above the bar it stays, or sinks as the others take over.
+      const stays = !isBelow
+        ? Math.max(0, 1 - 3 * slim)
+        : getTie() === "point"
+          ? 1
+          : Math.max(0, 1 - 2 * up);
+      const tip = TIP * seen * near * stays;
+      const panel =
+        isBelow && getTie() === "panel" ? Math.max(0, 2 * up - 1) * near : null;
       const less = (height - rise - BAR) * slim;
       if (!slot) setShownX(x + away);
-      const clear = radius + (drop ? 24 : 12);
+      const clear = radius + 12;
       // Without a tip its shape stays the same, so it is not drawn again.
       const at =
-        tip || drop
+        tip || panel
           ? Math.min(Math.max(x + away - left, clear), width - clear)
           : width / 2;
       const path = (edge = 0) =>
@@ -215,7 +169,7 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
           at,
           tip,
           rise,
-          drop,
+          panel,
           edge
         );
       const outline = path();
@@ -265,7 +219,7 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
       stopSlim();
       observer.disconnect();
     };
-  }, [space, slot, isBar, hasDrop, rise]);
+  }, [space, slot, isBar, isBelow, rise]);
 
   return (
     <>

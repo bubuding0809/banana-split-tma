@@ -27,17 +27,27 @@ export const getSlot = () => slot;
 /** The same place, but for the pictures. The bar below is then a whole row. */
 let pictures: { left: number; top: number } | null = null;
 export const getPicturesSlot = () => pictures;
+/**
+ * How the bar belongs to the picked picture above it: it points at it, or that
+ * has a ring, or the glass is behind all of them.
+ */
+export type Tie = "point" | "ring" | "panel";
+let tie: Tie = "point";
+export const getTie = () => tie;
 export const setSlotFor = ({
   isOn,
   forPictures = false,
+  tiedBy = "point",
   safeTop,
   page,
 }: {
   isOn: boolean;
   forPictures?: boolean;
+  tiedBy?: Tie;
   safeTop: number;
   page: number;
 }) => {
+  tie = tiedBy;
   const width = page - 2 * BESIDE;
   const fits = isOn && safeTop >= 44 && width >= 180;
   pictures =
@@ -56,7 +66,7 @@ export const setSlotFor = ({
 
 /** How tall the row of pictures is there, and how wide each of them. */
 export const PICTURES = 42;
-/** Where the bar is then, a bit lower, so that the neck of the drop shows. */
+/** Where the bar is then, a bit lower, so that the pointer has room. */
 export const BAR_TOP = 104;
 
 /** How tall the bar is. */

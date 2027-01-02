@@ -27,6 +27,7 @@ import {
   getSlim,
   getPicturesSlot,
   getSlot,
+  getTie,
   PICTURES,
   onSlim,
   setOpenGroups,
@@ -266,6 +267,14 @@ const RowStrip = ({
           isLong ? "overflow-x-auto overscroll-x-contain" : "overflow-hidden"
         )}
       >
+        {inSlot && getTie() === "ring" && (
+          // Glides from one picture to the next.
+          <span
+            aria-hidden
+            data-slot="row-ring"
+            className="border-foreground group-data-up/row:opacity-100 group-data-up/row:scale-100 pointer-events-none absolute -left-5 top-px size-10 scale-75 rounded-full border-2 opacity-0 transition-[scale,opacity] duration-200"
+          />
+        )}
         <span
           aria-hidden
           data-slot="row-start"
