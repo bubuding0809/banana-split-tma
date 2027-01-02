@@ -62,9 +62,12 @@ const ListsMelt = ({ space }: { space: number }) => {
     const pager = dim?.parentElement;
     if (!dim || !holder || !pager) return;
 
+    let wasAway = !!dim.style.opacity;
     const follow = () => {
       const away = Math.min(1, Math.abs(getDeck(space).offset) * 1.5);
-      if (!away && !dim.style.opacity) return;
+      // A card that only stands still leaves the lists to melt.
+      if (!away && !wasAway) return;
+      wasAway = !!away;
       dim.style.transition = "none";
       dim.style.opacity = away ? String(away * DIM) : "";
     };

@@ -7,7 +7,6 @@ import { cn } from "@repo/ui/lib/utils";
 import { sumDecimals } from "@/utils/financial";
 import { balanceTone } from "../Chat/BalanceAmount";
 import SnapshotsLink, { SnapshotsPreview } from "../Snapshot/SnapshotsLink";
-import Amounts, { RollingAmount } from "./OpenAmounts";
 import CardShape from "./CardShape";
 import { ME } from "./deck";
 import SpacePicture from "./SpacePicture";
@@ -195,11 +194,7 @@ const SummaryCard = ({
             Could not load your total. Please try again later.
           </p>
         ) : (
-          <Amounts
-            space={space}
-            isPreview={!!preview}
-            isReady={totals !== undefined}
-          >
+          <>
             <div
               className="mt-1 flex h-[52px] origin-left items-baseline gap-2"
               style={{
@@ -211,14 +206,16 @@ const SummaryCard = ({
             >
               {totals ? (
                 <>
-                  <RollingAmount
-                    text={formatSigned(net)}
+                  <span
+                    data-testid="balance-net"
                     className={cn(
-                      "text-[46px] font-bold leading-[52px] tracking-tight",
-                      isBig ? "text-[32px] leading-[52px]" : "",
+                      "whitespace-nowrap text-[46px] font-bold leading-[52px] tracking-tight",
+                      isBig && "text-[32px] leading-[52px]",
                       balanceTone(net)
                     )}
-                  />
+                  >
+                    {formatSigned(net)}
+                  </span>
                   <span
                     className="text-callout text-muted-foreground font-semibold"
                     style={{ opacity: "calc(1 - 3 * var(--slim, 0))" }}
@@ -274,7 +271,7 @@ const SummaryCard = ({
                 )}
               </div>
             </div>
-          </Amounts>
+          </>
         )}
       </div>
     </Section>

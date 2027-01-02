@@ -49,3 +49,14 @@ it("shows the lists at once when the same group comes back", () => {
   page.rerender(<Lists key={2} space={-1} name="Alex" />);
   expect(slot("lists-before").textContent).toBe("");
 });
+
+it("is not cut short by a card that stands still", () => {
+  const page = render(<Lists key={1} space={-1} name="Alex" />);
+  at(-1, 1);
+  page.rerender(<Lists key={2} space={-2} name="Sam" />);
+  const melting = slot("lists-dim").style.transition;
+  expect(melting).toContain("opacity");
+  // A new page puts its card in place, which is a scroll as well.
+  at(-2, 0);
+  expect(slot("lists-dim").style.transition).toBe(melting);
+});
