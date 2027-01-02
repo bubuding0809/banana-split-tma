@@ -130,6 +130,10 @@ const SummaryCard = ({
             )}
             style={{
               opacity: FOLDS,
+              // It is drawn smaller than the room that it takes.
+              marginRight: getPicturesSlot()
+                ? "calc(-40px * var(--slim, 0))"
+                : undefined,
               translate:
                 "calc(32px * var(--slim, 0)) calc(-9px * var(--slim, 0))",
               scale: `calc(1 - ${1 - nameScale} * var(--slim, 0))`,
