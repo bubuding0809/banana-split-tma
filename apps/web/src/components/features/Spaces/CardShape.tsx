@@ -65,8 +65,15 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     let speed = 0;
     let frame = 0;
     let drawn = "";
+    let box = element.getBoundingClientRect();
+    let boxSlim = 0;
     const draw = () => {
-      const { left, width: full, height } = element.getBoundingClientRect();
+      // The cards beside a small bar can't be seen.
+      if (slot && getSlim() === 1 && boxSlim === 1 && getLess()) return;
+      // As a bar it stays where it is, and measuring it again costs time.
+      if (getSlim() < 1 || boxSlim < 1) box = element.getBoundingClientRect();
+      boxSlim = getSlim();
+      const { left, width: full, height } = box;
       const folded = getFold() * foldRange(innerWidth);
       const width = full - (getLess() + folded) * getSlim();
       const { x, seen } = getPointerTarget();
@@ -118,7 +125,10 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     if (away) frame = requestAnimationFrame(glide);
     const stop = onPointerTarget(draw);
     const stopSlim = onSlim(draw);
-    const observer = new ResizeObserver(draw);
+    const observer = new ResizeObserver(() => {
+      boxSlim = 0;
+      draw();
+    });
     observer.observe(element);
     return () => {
       cancelAnimationFrame(frame);

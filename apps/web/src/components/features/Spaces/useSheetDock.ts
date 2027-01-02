@@ -69,8 +69,9 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       );
       if (part === drawnFold) return;
       drawnFold = part;
-      deck.style.setProperty("--fold", String(part));
-      deck.style.setProperty("--folded", `${part * range}px`);
+      // Only on this page's own card, as the ones beside it can't be seen.
+      card?.style.setProperty("--fold", String(part));
+      card?.style.setProperty("--folded", `${part * range}px`);
       deck.toggleAttribute("data-fold", part > 0);
       setFold(part);
     };
