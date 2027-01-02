@@ -1,10 +1,4 @@
-import {
-  initData,
-  useLaunchParams,
-  useSignal,
-  viewport,
-} from "@telegram-apps/sdk-react";
-import { hasPicturesUp } from "./rollout";
+import { useLaunchParams, useSignal, viewport } from "@telegram-apps/sdk-react";
 import { setPicturesSlot } from "./topBar";
 
 const KEY = "safe-top";
@@ -23,7 +17,6 @@ const lastSafeTop = () => {
  * ask for it only once, so they start again when this changes.
  */
 const usePicturesSlot = () => {
-  const userId = useSignal(initData.user)?.id ?? 0;
   const isFull = useSignal(viewport.isFullscreen);
   const inset = useSignal(viewport.safeAreaInsetTop);
   const isIPhone = useLaunchParams().platform === "ios";
@@ -35,7 +28,7 @@ const usePicturesSlot = () => {
       // It is asked again the next time.
     }
   return !!setPicturesSlot({
-    isOn: isIPhone && hasPicturesUp(userId),
+    isOn: isIPhone,
     safeTop: known || lastSafeTop(),
     page: innerWidth,
   });
