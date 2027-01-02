@@ -25,7 +25,7 @@ import {
 import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
-import { knowsSwipe, onNudge, saveKnowsSwipe } from "./swipeHint";
+import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -45,7 +45,8 @@ const PAUSE = 80;
 /** So close to its place, the amounts on a card come into focus. */
 const THERE = 0.03;
 /** How far the card moves, and when, to show that it can be swiped. */
-const NUDGE = { cards: 0.13, wait: 1600, time: 1000 };
+/** In ms. After it, nothing else moves by itself for the time of `rest`. */
+const NUDGE = { cards: 0.13, wait: 1600, time: 1000, rest: 1500 };
 
 interface Picture {
   name: string;
@@ -427,7 +428,12 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         // The walkthrough showed it in the meantime.
         if (knowsSwipe()) return;
         const { top } = frame.getBoundingClientRect();
-        if (!at(1) || document.hidden || top < 0) {
+        if (
+          !at(1) ||
+          document.hidden ||
+          top < 0 ||
+          !takeTurn(NUDGE.time + NUDGE.rest)
+        ) {
           timer = window.setTimeout(show, NUDGE.wait);
           return;
         }
