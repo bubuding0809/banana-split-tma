@@ -25,7 +25,7 @@ import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { cn } from "@repo/ui/lib/utils";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
-import ChipRow, { CHIP, CHIP_LINE } from "./ChipRow";
+import ChipRow, { CHIP, CHIP_LINE, PinnedButton } from "./ChipRow";
 
 interface BalanceChipProps extends Omit<ComponentProps<"button">, "color"> {
   color: IconTileColor;
@@ -229,18 +229,20 @@ const BalanceChips = ({ children, isReady, note }: BalanceChipsProps) => {
             "group-not-has-data-[slot=balance-chip]/chips:justify-end"
           )}
         >
-          <button
-            type="button"
-            aria-label="All balance options"
-            aria-haspopup="dialog"
-            onClick={() => {
-              hapticFeedback.impactOccurred.ifAvailable("light");
-              setOpen(true);
-            }}
-            className={cn(CHIP.base, CHIP.raised, CHIP.icon)}
-          >
-            <SlidersHorizontal />
-          </button>
+          <PinnedButton>
+            <button
+              type="button"
+              aria-label="All balance options"
+              aria-haspopup="dialog"
+              onClick={() => {
+                hapticFeedback.impactOccurred.ifAvailable("light");
+                setOpen(true);
+              }}
+              className={cn(CHIP.base, CHIP.raised, CHIP.icon)}
+            >
+              <SlidersHorizontal />
+            </button>
+          </PinnedButton>
           {children}
         </div>
       </ChipRow>

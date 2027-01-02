@@ -14,6 +14,7 @@ import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import CardDeck from "../Spaces/CardDeck";
+import useSheetDock from "../Spaces/useSheetDock";
 import SummaryCard from "../Spaces/SummaryCard";
 import { useMyGroups } from "../Spaces/useMyGroups";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
@@ -92,6 +93,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   const topRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   useLastPlace(chatId, sheetRef);
+  useSheetDock(sheetRef);
 
   // Shared "which month is the user looking at" state. The ticker's
   // month picker and the list's scroll position both read/write here,
@@ -273,7 +275,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
         className={cn(
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.
-          "bg-card flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
+          "bg-card relative flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
           isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
         )}
       >

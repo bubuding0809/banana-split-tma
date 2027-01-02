@@ -13,7 +13,17 @@ export const CHIP = {
 
 /** Both rows are as high, and start in the same place. */
 export const CHIP_LINE =
-  "flex gap-2 overflow-x-auto px-4 pb-2.5 pt-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  "flex gap-2 overflow-x-auto scroll-pl-14 px-4 pb-2.5 pt-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+/**
+ * Around the button at the start, which stays there while the chips go under
+ * it. They fade out at its edge.
+ */
+export const PinnedButton = ({ children }: { children: ReactNode }) => (
+  <div className="group-data-slid/row:bg-background after:from-background after:bg-linear-to-r group-data-slid/row:after:opacity-100 sticky -left-4 z-10 -mb-2.5 -ml-4 -mt-px flex-none pb-2.5 pl-4 pt-px after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-5 after:to-transparent after:opacity-0 after:transition-opacity after:duration-150">
+    {children}
+  </div>
+);
 
 /**
  * Stays above the list of a tab. A line under it appears once the list goes
@@ -28,6 +38,7 @@ const ChipRow = ({
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [isOver, setIsOver] = useState(false);
+  const [isSlid, setIsSlid] = useState(false);
 
   useEffect(() => {
     const row = ref.current;
@@ -35,8 +46,9 @@ const ChipRow = ({
     if (!row || !pane) return;
     // In one tab the pane scrolls, and in the other a list inside of it.
     const onScroll = ({ target }: Event) => {
-      if (target instanceof Element && !row.contains(target))
-        setIsOver(target.scrollTop > 1);
+      if (!(target instanceof Element)) return;
+      if (row.contains(target)) setIsSlid(target.scrollLeft > 1);
+      else setIsOver(target.scrollTop > 1);
     };
     const options = { capture: true, passive: true };
     pane.addEventListener("scroll", onScroll, options);
@@ -46,7 +58,11 @@ const ChipRow = ({
   return (
     <div
       ref={ref}
-      className={cn("bg-background relative z-10 flex-none", className)}
+      data-slid={isSlid || undefined}
+      className={cn(
+        "group/row bg-background relative z-10 flex-none",
+        className
+      )}
     >
       {children}
       <Separator

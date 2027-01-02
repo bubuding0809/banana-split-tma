@@ -14,6 +14,7 @@ import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
+import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** The page below the tabs, so that they end up right under the small strip. */
@@ -27,16 +28,6 @@ const FADE = 44;
 
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
-
-/** How far the strip has to scroll for a picture to be in its middle. */
-const middleOf = (strip: HTMLElement, picture: HTMLElement) =>
-  Math.max(
-    0,
-    Math.min(
-      picture.offsetLeft + picture.offsetWidth / 2 - strip.clientWidth / 2,
-      strip.scrollWidth - strip.clientWidth
-    )
-  );
 
 const SpaceLink = ({
   space: { chatId, name, group },
@@ -93,6 +84,9 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
+  const smallStripRef = useRef<HTMLElement>(null);
+  useStripReturn(stripRef);
+  useStripReturn(smallStripRef);
   /** Where the strip was when the swipe began. */
   const swipeLeft = useRef<number | null>(null);
   /** The one whose card is in the middle. Its page opens a bit later. */
@@ -105,6 +99,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
   // * Who is in it ================================================================================
   const { spaces, groups, currency, isPending } = useSpaces(chatId, title);
+  const here = spaces.find((space) => space.chatId === chatId);
   const biggest = Math.max(0, ...groups.map(({ net }) => Math.abs(net)));
 
   // * Keeping the current one in view =============================================================
@@ -189,52 +184,90 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     };
   });
 
+  // * The light in the small strip ================================================================
+  // It begins behind the title, so each of the two shows its half of it.
+  const glow = here && (
+    <span
+      key={here.chatId ?? ME}
+      className="mask-[linear-gradient(transparent,black_60%,transparent)] starting:opacity-0 grid h-24 place-items-center overflow-hidden opacity-25 transition-opacity duration-500 dark:opacity-35"
+    >
+      <span className="block scale-x-[7.5] scale-y-[2] blur-sm saturate-150">
+        <SpacePicture
+          name={here.fullName ?? here.name}
+          photoUrl={here.photoUrl}
+          size={64}
+        />
+      </span>
+    </span>
+  );
+
   const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;
 
   return (
     <>
       {isMobile && (
         // Covers the status bar.
-        <div className="bg-background text-callout fixed inset-x-0 top-0 z-20 h-24 pt-[58px] text-center font-semibold">
+        <div className="bg-background text-callout fixed inset-x-0 top-0 isolate z-20 h-24 pt-[58px] text-center font-semibold">
+          <div
+            aria-hidden
+            data-slot="strip-light"
+            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-12 overflow-hidden opacity-0 will-change-[opacity]"
+          >
+            {glow}
+          </div>
           {chatId === undefined ? "🙂 You" : "👥 Group"}
         </div>
       )}
-      <nav
-        aria-label="You and your groups, small"
+      <div
+        data-slot="small-strip"
         inert={inView}
         className={cn(
-          "bg-background no-scrollbar px-(--page-x) fixed inset-x-0 z-10 flex h-12 items-center gap-2 overflow-x-auto pb-2 transition-[translate,opacity] duration-200",
+          "bg-background fixed inset-x-0 z-10 h-12 transition-[translate,opacity] duration-200",
           isMobile ? "top-24" : "top-0 pt-2",
           inView && "-translate-y-full opacity-0"
         )}
       >
-        {spaces.map((space) => {
-          const isHere = space.chatId === chatId;
-          return (
-            <SpaceLink
-              key={space.chatId ?? "me"}
-              space={space}
-              currency={currency}
-              isHere={isHere}
-              className={cn(
-                "flex h-10 flex-none items-center gap-2 rounded-full p-1",
-                isHere && "bg-card order-first pr-3"
-              )}
-            >
-              <SpacePicture
-                name={space.fullName ?? space.name}
-                photoUrl={space.photoUrl}
-                size={32}
-              />
-              {isHere && (
-                <span className="text-callout max-w-40 truncate font-semibold">
-                  {space.name}
-                </span>
-              )}
-            </SpaceLink>
-          );
-        })}
-      </nav>
+        {/* Shows once the sheet is near, and ends in the sheet's own colour. */}
+        <div
+          aria-hidden
+          data-slot="strip-light"
+          className="to-card from-background bg-linear-to-b pointer-events-none absolute inset-0 overflow-hidden opacity-0 will-change-[opacity]"
+        >
+          {glow && <div className="absolute inset-x-0 bottom-0">{glow}</div>}
+        </div>
+        <nav
+          ref={smallStripRef}
+          aria-label="You and your groups, small"
+          className="no-scrollbar px-(--page-x) relative flex h-full items-center gap-2 overflow-x-auto pb-2"
+        >
+          {spaces.map((space) => {
+            const isHere = space.chatId === chatId;
+            return (
+              <SpaceLink
+                key={space.chatId ?? "me"}
+                space={space}
+                currency={currency}
+                isHere={isHere}
+                className={cn(
+                  "flex h-10 flex-none items-center gap-2 rounded-full p-1",
+                  isHere && "bg-card order-first pr-3"
+                )}
+              >
+                <SpacePicture
+                  name={space.fullName ?? space.name}
+                  photoUrl={space.photoUrl}
+                  size={32}
+                />
+                {isHere && (
+                  <span className="text-callout max-w-40 truncate font-semibold">
+                    {space.name}
+                  </span>
+                )}
+              </SpaceLink>
+            );
+          })}
+        </nav>
+      </div>
 
       <div
         ref={sentinelRef}
