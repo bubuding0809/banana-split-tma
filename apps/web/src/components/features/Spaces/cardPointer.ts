@@ -4,6 +4,8 @@ export interface PointerTarget {
   x: number;
   /** From 1, in full view, to 0 when it scrolls out of the strip. */
   seen: number;
+  /** How far the pictures are on their way to the top, from 0 to 1. */
+  up?: number;
 }
 
 let target: PointerTarget = { x: 0, seen: 0 };

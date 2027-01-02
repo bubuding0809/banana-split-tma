@@ -330,7 +330,7 @@ const HomeTour = () => {
     <div
       ref={bubbleRef}
       role="status"
-      className="text-callout/5 before:left-(--tip) pointer-events-none fixed left-0 top-0 z-10 h-9 rounded-[14px] bg-[rgb(44_44_46/0.92)] text-white opacity-0 shadow-lg transition-opacity duration-200 before:absolute before:-top-1 before:size-3 before:-translate-x-1/2 before:rotate-45 before:rounded-[2px] before:bg-inherit dark:bg-[rgb(72_72_76/0.95)]"
+      className="text-callout/5 before:left-(--tip) pointer-events-none fixed left-0 top-0 z-30 h-9 rounded-[14px] bg-[rgb(44_44_46/0.92)] text-white opacity-0 shadow-lg transition-opacity duration-200 before:absolute before:-top-1 before:size-3 before:-translate-x-1/2 before:rotate-45 before:rounded-[2px] before:bg-inherit dark:bg-[rgb(72_72_76/0.95)]"
     >
       <div className="relative h-full overflow-hidden rounded-[14px]">
         <span

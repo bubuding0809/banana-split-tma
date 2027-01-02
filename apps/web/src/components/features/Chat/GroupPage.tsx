@@ -14,6 +14,7 @@ import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
+import { getPicturesSlot } from "../Spaces/topBar";
 import CardDeck from "../Spaces/CardDeck";
 import useSheetDock from "../Spaces/useSheetDock";
 import SummaryCard from "../Spaces/SummaryCard";
@@ -278,7 +279,9 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.
           "bg-card relative flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
-          TABS_AREA[isMobile ? "mobile" : "desktop"]
+          TABS_AREA[
+            !isMobile ? "desktop" : getPicturesSlot() ? "pictures" : "mobile"
+          ]
         )}
       >
         <ViewTabs

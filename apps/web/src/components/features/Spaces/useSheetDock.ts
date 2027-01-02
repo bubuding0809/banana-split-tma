@@ -4,11 +4,13 @@ import {
   BAR,
   BAR_GAP,
   foldRange,
+  getPicturesSlot,
   ROW_REST,
   rowWidth,
   setFold,
   setLess,
   setSlim,
+  WORD,
 } from "./topBar";
 
 /** Of the sheet's top corners, when it is not near the strip. */
@@ -48,6 +50,9 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
     const row = sheet.parentElement?.querySelector<HTMLElement>(
       "[data-slot=row-strip]"
     );
+    const shape = sheet.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=bar-shape]"
+    );
     const under = sheet.parentElement?.querySelector<HTMLElement>(
       "[data-slot=under-bar]"
     );
@@ -59,12 +64,15 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       if (frame?.clientHeight)
         sheet.style.maxHeight = `${frame.clientHeight - strip.offsetTop - strip.offsetHeight}px`;
       if (!card || !deck) return;
-      const width = rowWidth(innerWidth);
+      const width = Math.min(rowWidth(innerWidth), card.offsetWidth);
       const less = card.offsetWidth - width;
       setLess(less);
       for (const one of [deck, row])
         one?.style.setProperty("--less", `${less}px`);
-      deck.style.setProperty("--name", `${width - ROW_REST}px`);
+      deck.style.setProperty(
+        "--name",
+        `${width - ROW_REST - (getPicturesSlot() ? WORD - 32 : 0)}px`
+      );
       drawnSlim = -1;
     };
     /** The pictures beside the bar push its end away as they scroll. */
@@ -72,10 +80,8 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       if (!deck) return;
       const pictures = row?.querySelector("nav");
       const range = foldRange(innerWidth);
-      const part = Math.max(
-        0,
-        Math.min(1, (pictures?.scrollLeft ?? 0) / range)
-      );
+      const part =
+        range && Math.max(0, Math.min(1, (pictures?.scrollLeft ?? 0) / range));
       if (part === drawnFold) return;
       drawnFold = part;
       // Only on this page's own card, as the ones beside it can't be seen.
@@ -100,6 +106,23 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
         one?.style.setProperty("--slim", String(slim));
       row?.toggleAttribute("data-slim", slim > 0.5);
       deck.toggleAttribute("data-slim", slim > 0.5);
+      if (getPicturesSlot()) {
+        // Its box goes over the pictures above and the tabs below, and would
+        // take their taps.
+        const isDocked = slim === 1;
+        const below = deck.offsetHeight - 56 - BAR;
+        deck.style.clipPath = isDocked
+          ? `inset(56px var(--page-x) ${below}px round 24px)`
+          : slim
+            ? `inset(0 0 ${(below - 8) * slim}px)`
+            : "";
+        deck.style.setProperty("--docked", isDocked ? "1" : "0");
+        deck.toggleAttribute("data-docked", isDocked);
+        if (shape) {
+          shape.style.setProperty("--card", `${card.offsetHeight}px`);
+          shape.style.visibility = isDocked ? "visible" : "";
+        }
+      }
       setSlim(slim);
       return slim;
     };

@@ -6,7 +6,15 @@ import {
   setShownX,
 } from "./cardPointer";
 import { getDeck } from "./deck";
-import { BAR, foldRange, getFold, getLess, getSlim, onSlim } from "./topBar";
+import {
+  BAR,
+  foldRange,
+  getFold,
+  getLess,
+  getPicturesSlot,
+  getSlim,
+  onSlim,
+} from "./topBar";
 
 export const wantsCalm = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,27 +23,33 @@ export const wantsCalm = () =>
 const TIP = 13;
 const HALF = 20;
 
+/** The same for the small one below a ring, which it does not touch. */
+const SMALL = { tip: 7, half: 13 };
+
 const cardPath = (
   width: number,
   height: number,
   radius: number,
   x: number,
   tip: number,
+  /** Half of how wide the pointer is. */
+  half: number,
   /** Draws it this much smaller on each side. */
   edge = 0
 ) => {
   const r = Math.min(radius, height / 2) - edge;
   const start = edge + r;
   const end = width - start;
-  const left = Math.max(start, x - HALF);
-  const right = Math.min(end, x + HALF);
+  const left = Math.max(start, x - half);
+  const right = Math.min(end, x + half);
   const top = TIP + edge;
   const bottom = TIP + height - edge;
   const arc = `A${r} ${r} 0 0 1`;
+  const round = half * 0.3;
   return [
     `M${start} ${top}H${left}`,
-    `C${x - (x - left) * 0.45} ${top} ${x - 6} ${top - tip} ${x} ${top - tip}`,
-    `C${x + 6} ${top - tip} ${x + (right - x) * 0.45} ${top} ${right} ${top}`,
+    `C${x - (x - left) * 0.45} ${top} ${x - round} ${top - tip} ${x} ${top - tip}`,
+    `C${x + round} ${top - tip} ${x + (right - x) * 0.45} ${top} ${right} ${top}`,
     `H${end}${arc} ${width - edge} ${top + r}V${bottom - r}`,
     `${arc} ${end} ${bottom}H${start}${arc} ${edge} ${bottom - r}V${top + r}`,
     `${arc} ${start} ${top}Z`,
@@ -47,14 +61,17 @@ interface CardShapeProps {
   space: number;
   /** 1 for the card after that page's own, and -1 for the one before. */
   slot?: number;
+  /** Stays where it is, while what is in the bar goes past. */
+  isBar?: boolean;
 }
 
 /** The card's shape, with a pointer that glides to the picture above. */
-const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
+const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const rimRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
+  const isBelow = !!getPicturesSlot();
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -67,29 +84,43 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     let drawn = "";
     let box = element.getBoundingClientRect();
     let boxSlim = 0;
+    let measuredAt = getDeck(space).offset;
+    let isStale = false;
     const draw = () => {
       // The cards beside a small bar can't be seen.
       if (slot && getSlim() === 1 && boxSlim === 1 && getLess()) return;
+      // The bar takes over from the card, and looks the same.
+      if (isBelow && (getSlim() === 1) !== isBar && drawn) return;
       // As a bar it stays where it is, and measuring it again costs time.
-      if (getSlim() < 1 || boxSlim < 1) box = element.getBoundingClientRect();
+      // With the pictures above, it only moves sideways while it is swiped.
+      const moves = !isBelow || getDeck(space).offset !== measuredAt;
+      if (moves ? getSlim() < 1 || boxSlim < 1 : isStale)
+        box = element.getBoundingClientRect();
+      isStale = false;
+      measuredAt = getDeck(space).offset;
       boxSlim = getSlim();
       const { left, width: full, height } = box;
       const folded = getFold() * foldRange(innerWidth);
       const width = full - (getLess() + folded) * getSlim();
-      const { x, seen } = getPointerTarget();
+      const { x, seen, up = 0 } = getPointerTarget();
       // Half way to the next card, neither of the two points.
-      const beside = Math.abs(slot - getDeck(space).offset);
+      const beside = isBar ? 0 : Math.abs(slot - getDeck(space).offset);
       const slim = getSlim();
-      const tip =
-        TIP * seen * Math.max(0, 1 - 2 * beside) * Math.max(0, 1 - 3 * slim);
+      const near = isBar ? 1 : Math.max(0, 1 - 2 * beside);
+      // Below the pictures it stays. Beside them it is in the way.
+      const stays = isBelow ? 1 : Math.max(0, 1 - 3 * slim);
+      const small = isBelow ? up : 0;
+      const tip = (TIP + (SMALL.tip - TIP) * small) * seen * near * stays;
+      const half = HALF + (SMALL.half - HALF) * small;
       const less = (height - TIP - BAR) * slim;
       if (!slot) setShownX(x + away);
+      const clear = radius + 12;
       // Without a tip its shape stays the same, so it is not drawn again.
       const at = tip
-        ? Math.min(Math.max(x + away - left, radius + 12), width - radius - 12)
+        ? Math.min(Math.max(x + away - left, clear), width - clear)
         : width / 2;
       const path = (edge = 0) =>
-        cardPath(width, height - TIP - less, radius, at, tip, edge);
+        cardPath(width, height - TIP - less, radius, at, tip, half, edge);
       const outline = path();
       if (outline === drawn) return;
       drawn = outline;
@@ -108,7 +139,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
           current.style.clipPath = `path(evenodd, "${outline}${path(edge)}")`;
     };
     const shownX = getShownX();
-    if (!slot && shownX !== null && !wantsCalm())
+    if (!slot && shownX !== null && !wantsCalm() && getSlim() < 1)
       away = shownX - getPointerTarget().x;
     let time = performance.now();
     const glide = (now: number) => {
@@ -127,6 +158,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     const stopSlim = onSlim(draw);
     const observer = new ResizeObserver(() => {
       boxSlim = 0;
+      isStale = true;
       draw();
     });
     observer.observe(element);
@@ -136,7 +168,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       stopSlim();
       observer.disconnect();
     };
-  }, [space, slot]);
+  }, [space, slot, isBar, isBelow]);
 
   return (
     <>
@@ -149,18 +181,21 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       <div
         ref={ref}
         aria-hidden
-        className="glass-card rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0"
+        style={{ top: -TIP }}
+        className="glass-card rounded-card pointer-events-none absolute inset-x-0 bottom-0"
       />
       {/* The light that gathers in the edge of the glass, and its bright rim. */}
       <div
         ref={bandRef}
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-[13px] bottom-0 bg-white/25 dark:bg-white/5"
+        style={{ top: -TIP }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 bg-white/25 dark:bg-white/5"
       />
       <div
         ref={rimRef}
         aria-hidden
-        className="bg-linear-to-br pointer-events-none absolute inset-x-0 -top-[13px] bottom-0 from-white via-white/50 to-white dark:from-white/50 dark:via-white/10 dark:to-white/30"
+        style={{ top: -TIP }}
+        className="bg-linear-to-br pointer-events-none absolute inset-x-0 bottom-0 from-white via-white/50 to-white dark:from-white/50 dark:via-white/10 dark:to-white/30"
       />
     </>
   );

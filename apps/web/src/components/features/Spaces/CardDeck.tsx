@@ -11,7 +11,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@/utils/trpc";
 import useIsMobile from "@/hooks/useIsMobile";
 import { getShownX, onShownX } from "./cardPointer";
-import { wantsCalm } from "./CardShape";
+import CardShape, { wantsCalm } from "./CardShape";
 import {
   getDeck,
   getHeld,
@@ -27,7 +27,7 @@ import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
-import { getSlim } from "./topBar";
+import { getPicturesSlot, getSlim } from "./topBar";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -147,7 +147,8 @@ const CardGlow = ({
 const stepOf = (track: HTMLElement) => {
   const card = track.querySelector("section");
   // A rounded width would be far off after thirty cards.
-  return (card?.getBoundingClientRect().width || card?.offsetWidth || 0) + GAP;
+  const width = card?.getBoundingClientRect().width ?? 0;
+  return (width || card?.offsetWidth || 0) + GAP;
 };
 
 /** In pixels, for a finger whose page changed below it. */
@@ -569,6 +570,17 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
           }))}
         />
       </div>
+      {getPicturesSlot() && (
+        // The glass of the bar. Swiping moves only what is written on it.
+        <div
+          data-slot="bar-shape"
+          className="z-21 pointer-events-none invisible sticky top-[108px] h-0 flex-none"
+        >
+          <div className="inset-x-(--page-x) absolute top-0 h-[var(--card,160px)]">
+            <CardShape space={space} isBar />
+          </div>
+        </div>
+      )}
       <div
         ref={scrollerRef}
         data-slot="card-scroller"
@@ -578,9 +590,11 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         className={cn(
           "group/deck no-scrollbar sticky -mb-2.5 -mt-4 flex-none snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4",
           // As a bar it has the pictures beside it, and no next card.
-          "data-slim:overflow-x-hidden",
+          !getPicturesSlot() && "data-slim:overflow-x-hidden",
           // 4 px under Telegram's buttons, less the room for the pointer.
-          isMobile ? "top-[84px]" : "-top-3"
+          isMobile ? "top-[84px]" : "-top-3",
+          // Over the light of the header, which the pointer goes up to.
+          getPicturesSlot() && "z-21 top-[52px] -mt-14 pt-14"
         )}
       >
         <div ref={trackRef} className="relative">
@@ -608,7 +622,9 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
                   className="absolute top-0 w-full"
                   style={{
                     left: leftOf(index + slot),
-                    opacity: "calc(1 - 2 * var(--slim, 0))",
+                    opacity: getPicturesSlot()
+                      ? "max(1 - var(--slim, 0), var(--docked, 0))"
+                      : "calc(1 - 2 * var(--slim, 0))",
                   }}
                 >
                   <SummaryCard
