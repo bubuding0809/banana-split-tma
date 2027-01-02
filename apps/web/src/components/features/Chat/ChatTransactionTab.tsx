@@ -1,6 +1,5 @@
 import { hapticFeedback, initData, useSignal } from "@telegram-apps/sdk-react";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { Repeat } from "lucide-react";
 import {
   type Ref,
   useCallback,
@@ -12,21 +11,11 @@ import {
 } from "react";
 import { type ChatCategoryRow, resolveCategory } from "@repo/categories";
 import {
-  Cell,
-  CellAction,
-  CellChevron,
-  CellContent,
-  CellMedia,
-  CellTitle,
-} from "@repo/ui/components/cell";
-import {
   Empty,
   EmptyDescription,
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { IconTile } from "@repo/ui/components/icon-tile";
-import { Section, SectionContent } from "@repo/ui/components/section";
 import { useLastValue } from "@/hooks/useLastValue";
 import { useTransactionGrouping } from "@/hooks/useTransactionGrouping";
 import type { CombinedTransaction } from "@/types/transaction.types";
@@ -82,6 +71,7 @@ const ChatTransactionTab = ({
     sortBy = "date",
     sortOrder = "desc",
     categoryFilters = NO_FILTERS,
+    currencyFilters = NO_FILTERS,
   } = useSearch({ strict: false }) as {
     selectedTab?: string;
     selectedExpense?: string;
@@ -91,11 +81,13 @@ const ChatTransactionTab = ({
     sortBy?: TransactionSortBy;
     sortOrder?: TransactionSortOrder;
     categoryFilters?: string[];
+    currencyFilters?: string[];
   };
   const navigate = useNavigate();
   const router = useRouter();
   const tUserData = useSignal(initData.user);
   const userId = tUserData?.id ?? 0;
+  const isPersonal = chatId === userId;
 
   const listRef = useRef<TransactionListRef>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -134,6 +126,7 @@ const ChatTransactionTab = ({
   const { data: categoriesData } = trpc.category.listByChat.useQuery({
     chatId,
   });
+  const { data: supported } = trpc.currency.getSupportedCurrencies.useQuery({});
   const { data: recurringTemplates } = trpc.expense.recurring.list.useQuery({
     chatId,
   });
@@ -141,7 +134,6 @@ const ChatTransactionTab = ({
   // * Variables ===================================================================================
   const loading =
     isExpensesLoading || isSettlementsLoading || isTransfersLoading;
-  const recurringCount = recurringTemplates?.length ?? 0;
   const hasTransactions = [expenses, settlements, transfers].some(
     (list) => !!list?.length
   );
@@ -151,6 +143,7 @@ const ChatTransactionTab = ({
     sortBy,
     sortOrder,
     categoryFilters,
+    currencyFilters,
   };
 
   // "none" stands for expenses without a category.
@@ -165,6 +158,28 @@ const ChatTransactionTab = ({
     ].filter(({ id }) => used.has(id));
   }, [expenses, categoriesData, categoryFilters]);
 
+  // Most used first.
+  const usedCurrencies = useMemo(() => {
+    const counts = new Map(currencyFilters.map((code) => [code, 0]));
+    for (const { currency } of [
+      ...(expenses ?? []),
+      ...(settlements ?? []),
+      ...(transfers ?? []),
+    ])
+      counts.set(currency, (counts.get(currency) ?? 0) + 1);
+    return [...counts]
+      .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+      .map(
+        ([code]) =>
+          supported?.find((one) => one.code === code) ?? {
+            code,
+            name: code,
+            flagEmoji: "",
+            countryCode: "XX",
+          }
+      );
+  }, [expenses, settlements, transfers, supported, currencyFilters]);
+
   const chatRows = useMemo<ChatCategoryRow[]>(
     () =>
       (categoriesData?.items ?? [])
@@ -177,21 +192,24 @@ const ChatTransactionTab = ({
     [categoriesData]
   );
 
-  const filteredExpenses = useMemo(
-    () =>
-      categoryFilters.length === 0
-        ? expenses
-        : expenses?.filter(({ categoryId }) =>
-            categoryFilters.includes(categoryId ?? "none")
-          ),
-    [expenses, categoryFilters]
-  );
+  const filtered = useMemo(() => {
+    const isPicked = ({ currency }: { currency: string }) =>
+      currencyFilters.length === 0 || currencyFilters.includes(currency);
+    return {
+      expenses: expenses?.filter(
+        (one) =>
+          isPicked(one) &&
+          (categoryFilters.length === 0 ||
+            categoryFilters.includes(one.categoryId ?? "none"))
+      ),
+      settlements: settlements?.filter(isPicked),
+      transfers: transfers?.filter(isPicked),
+    };
+  }, [expenses, settlements, transfers, categoryFilters, currencyFilters]);
 
   const { groupedTransactions, sortedKeys, monthGroupedData } =
     useTransactionGrouping({
-      expenses: filteredExpenses,
-      settlements,
-      transfers,
+      ...filtered,
       showPayments,
       relatedOnly,
       userId,
@@ -300,44 +318,22 @@ const ChatTransactionTab = ({
     <div className="flex h-full flex-col">
       <TransactionFiltersBar
         filters={filters}
+        isPersonal={isPersonal}
+        hasCurrencies={usedCurrencies.length > 1}
+        recurringCount={recurringTemplates?.length ?? 0}
+        onOpenRecurring={() => {
+          hapticFeedback.impactOccurred.ifAvailable("light");
+          void navigate({
+            to: "/chat/$chatId/recurring-expenses",
+            params: { chatId: String(chatId) },
+          });
+        }}
         onFiltersChange={handleFiltersChange}
         onOpen={(view) => {
           setFiltersView(view);
           setFiltersOpen(true);
         }}
       />
-      {recurringCount > 0 && (
-        // Stays in reach above the list, which fades out under it.
-        <Section className="after:from-background after:bg-linear-to-b relative z-10 mb-0 flex-none pb-1 pt-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:to-transparent">
-          <SectionContent>
-            <Cell
-              render={
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticFeedback.impactOccurred.ifAvailable("light");
-                    void navigate({
-                      to: "/chat/$chatId/recurring-expenses",
-                      params: { chatId: String(chatId) },
-                    });
-                  }}
-                />
-              }
-            >
-              <CellMedia>
-                <IconTile color="purple">
-                  <Repeat />
-                </IconTile>
-              </CellMedia>
-              <CellContent>
-                <CellTitle>Recurring expenses</CellTitle>
-              </CellContent>
-              <CellAction>{recurringCount}</CellAction>
-              <CellChevron />
-            </Cell>
-          </SectionContent>
-        </Section>
-      )}
       <TransactionList
         ref={listRef}
         chatId={chatId}
@@ -376,6 +372,8 @@ const ChatTransactionTab = ({
         view={filtersView}
         onViewChange={setFiltersView}
         categories={usedCategories}
+        currencies={usedCurrencies}
+        isPersonal={isPersonal}
         months={monthGroupedData}
         onDateSelect={handleDateSelect}
       />

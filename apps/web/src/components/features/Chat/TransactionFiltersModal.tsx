@@ -4,6 +4,7 @@ import {
   ArrowDownUp,
   ArrowLeft,
   ArrowUp,
+  Banknote,
   Calendar,
   CalendarArrowUp,
   Clock,
@@ -27,6 +28,7 @@ import {
   CellChevron,
   CellContent,
   CellControl,
+  CellDescription,
   CellMedia,
   CellTitle,
 } from "@repo/ui/components/cell";
@@ -41,6 +43,7 @@ import {
 } from "@repo/ui/components/section";
 import { Switch } from "@repo/ui/components/switch";
 import TelegramDrawer from "@/components/telegram/TelegramDrawer";
+import CurrencyFlag from "@/components/ui/CurrencyFlag";
 import { useBackButton } from "@/hooks/useBackButton";
 import type { FiltersView, TransactionFilters } from "./TransactionFiltersBar";
 
@@ -49,6 +52,7 @@ const TITLES: Record<FiltersView, string> = {
   date: "Jump to date",
   sort: "Sort options",
   category: "Categories",
+  currency: "Currencies",
 };
 
 const FilterSwitch = ({
@@ -139,6 +143,14 @@ interface TransactionFiltersModalProps {
   onViewChange: (view: FiltersView) => void;
   /** The ones that have expenses. */
   categories: { id: string; emoji: string; title: string }[];
+  /** The ones in use. */
+  currencies: {
+    code: string;
+    name: string;
+    flagEmoji: string;
+    countryCode: string;
+  }[];
+  isPersonal: boolean;
   filters: TransactionFilters;
   onFiltersChange: (changes: Partial<TransactionFilters>) => void;
   months: TransactionMonth[];
@@ -152,7 +164,16 @@ const TransactionFiltersModal = ({
   view,
   onViewChange,
   categories,
-  filters: { showPayments, relatedOnly, sortBy, sortOrder, categoryFilters },
+  currencies,
+  isPersonal,
+  filters: {
+    showPayments,
+    relatedOnly,
+    sortBy,
+    sortOrder,
+    categoryFilters,
+    currencyFilters,
+  },
   onFiltersChange,
   months,
   onDateSelect,
@@ -205,22 +226,30 @@ const TransactionFiltersModal = ({
                   <CellTitle>Jump to date</CellTitle>
                 </CellContent>
               </Cell>
-              <FilterSwitch
-                color="green"
-                icon={<DollarSign />}
-                title="Include Payments"
-                description="Include payments in the transaction list"
-                checked={showPayments}
-                onCheckedChange={(checked) => change({ showPayments: checked })}
-              />
-              <FilterSwitch
-                color="blue"
-                icon={<LinkIcon />}
-                title="Show Related Only"
-                description="Show only transactions that involve you"
-                checked={relatedOnly}
-                onCheckedChange={(checked) => change({ relatedOnly: checked })}
-              />
+              {!isPersonal && (
+                <>
+                  <FilterSwitch
+                    color="blue"
+                    icon={<LinkIcon />}
+                    title="Involves me"
+                    description="Only what you paid for or have a part in"
+                    checked={relatedOnly}
+                    onCheckedChange={(checked) =>
+                      change({ relatedOnly: checked })
+                    }
+                  />
+                  <FilterSwitch
+                    color="green"
+                    icon={<DollarSign />}
+                    title="Show payments"
+                    description="What people paid each other, next to the expenses"
+                    checked={showPayments}
+                    onCheckedChange={(checked) =>
+                      change({ showPayments: checked })
+                    }
+                  />
+                </>
+              )}
               <Cell
                 render={
                   <button type="button" onClick={() => goTo("category")} />
@@ -237,6 +266,24 @@ const TransactionFiltersModal = ({
                 <CellAction>{categoryFilters.length || "All"}</CellAction>
                 <CellChevron />
               </Cell>
+              {currencies.length > 1 && (
+                <Cell
+                  render={
+                    <button type="button" onClick={() => goTo("currency")} />
+                  }
+                >
+                  <CellMedia>
+                    <IconTile color="cyan">
+                      <Banknote />
+                    </IconTile>
+                  </CellMedia>
+                  <CellContent>
+                    <CellTitle>Currencies</CellTitle>
+                  </CellContent>
+                  <CellAction>{currencyFilters.length || "All"}</CellAction>
+                  <CellChevron />
+                </Cell>
+              )}
               <Cell
                 render={<button type="button" onClick={() => goTo("sort")} />}
               >
@@ -284,6 +331,40 @@ const TransactionFiltersModal = ({
                   <CellMedia variant="emoji">{emoji}</CellMedia>
                   <CellContent>
                     <CellTitle className="capitalize">{title}</CellTitle>
+                  </CellContent>
+                </Cell>
+              ))}
+            </SectionContent>
+          </Section>
+        )}
+
+        {view === "currency" && (
+          <Section>
+            <SectionContent>
+              {currencies.map(({ code, name, flagEmoji, countryCode }) => (
+                <Cell key={code} render={<label />}>
+                  <CellControl>
+                    <Checkbox
+                      aria-label={name}
+                      checked={currencyFilters.includes(code)}
+                      onCheckedChange={(checked) =>
+                        change({
+                          currencyFilters: checked
+                            ? [...currencyFilters, code]
+                            : currencyFilters.filter((other) => other !== code),
+                        })
+                      }
+                    />
+                  </CellControl>
+                  <CellMedia variant="avatar">
+                    <CurrencyFlag
+                      countryCode={countryCode}
+                      flagEmoji={flagEmoji}
+                    />
+                  </CellMedia>
+                  <CellContent>
+                    <CellTitle>{name}</CellTitle>
+                    <CellDescription>{code}</CellDescription>
                   </CellContent>
                 </Cell>
               ))}

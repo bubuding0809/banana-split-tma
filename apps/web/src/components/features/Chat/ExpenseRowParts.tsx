@@ -11,16 +11,16 @@ import Swap from "../Moments/Swap";
 export const RowDate = ({
   date,
   under,
-  repeated = false,
+  hidden = false,
 }: {
   date: Date;
   /** The month, unless a heading already says it. */
   under: "weekday" | "month";
-  /** The row above has the same date. Hides it, but not for screen readers. */
-  repeated?: boolean;
+  /** It is somewhere else already. Screen readers still get it. */
+  hidden?: boolean;
 }) => (
   <CellControl
-    className={cn("flex-col self-start pr-3 pt-px", repeated && "opacity-0")}
+    className={cn("flex-col self-start pr-3 pt-px", hidden && "opacity-0")}
   >
     <span className="text-heading/6 font-medium tabular-nums">
       {format(date, "d")}

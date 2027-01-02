@@ -37,6 +37,7 @@ interface CategoryAggregationTickerProps {
   chatId: number;
   userId: number;
   categoryFilters: string[];
+  currencyFilters: string[];
   categories: { id: string; emoji: string; title: string }[];
   /** Shared with the transaction list. */
   pickedMonthKey: string | null;
@@ -50,6 +51,7 @@ const CategoryAggregationTicker = ({
   chatId,
   userId,
   categoryFilters,
+  currencyFilters,
   categories,
   pickedMonthKey,
   onPickedMonthChange,
@@ -75,8 +77,16 @@ const CategoryAggregationTicker = ({
     () => new Map((categoriesData?.items ?? []).map((c) => [c.id, c])),
     [categoriesData]
   );
+  const filteredExpenses = useMemo(
+    () =>
+      (expenses ?? []).filter(
+        ({ currency }) =>
+          currencyFilters.length === 0 || currencyFilters.includes(currency)
+      ),
+    [expenses, currencyFilters]
+  );
   const input = {
-    expenses: expenses ?? [],
+    expenses: filteredExpenses,
     userId,
     baseCurrency,
     categoriesIndex,
@@ -102,7 +112,7 @@ const CategoryAggregationTicker = ({
       ratesReady: targetCurrencies.length === 0 || ratesStatus === "success",
     });
 
-  // Ignores the category filter. Otherwise a filter without matches would hide
+  // Ignores the filters. Otherwise a filter without matches would hide
   // the bar, and with it the only way to clear that filter.
   const months = useMemo(
     () =>

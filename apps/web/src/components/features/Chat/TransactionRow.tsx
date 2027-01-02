@@ -17,8 +17,8 @@ import { RowDate, RowDetails } from "./ExpenseRowParts";
 /** What the list passes to every kind of row. */
 export interface TransactionRowState {
   sortBy: "date" | "createdAt";
-  /** The row above is from the same day. */
-  sameDay: boolean;
+  /** The day is beside it already. */
+  hidesDate: boolean;
   /** False for the first row of a month. */
   separator: boolean;
   /** Its details are open. */
@@ -46,7 +46,7 @@ interface TransactionRowProps extends TransactionRowState {
 const TransactionRow = ({
   transaction,
   sortBy,
-  sameDay,
+  hidesDate,
   separator,
   selected,
   flash,
@@ -82,7 +82,7 @@ const TransactionRow = ({
     <RowDate
       date={new Date(transaction[sortBy])}
       under="weekday"
-      repeated={sameDay}
+      hidden={hidesDate}
     />
     <CellMedia variant="avatar">{media}</CellMedia>
     <CellContent className="gap-0.5">
