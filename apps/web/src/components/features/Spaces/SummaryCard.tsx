@@ -11,7 +11,7 @@ import Amounts, { RollingAmount } from "./OpenAmounts";
 import CardShape from "./CardShape";
 import { ME } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { showAllGroups } from "./topBar";
+import { getPicturesSlot, showAllGroups } from "./topBar";
 
 export interface BalanceTotals {
   owe: number;
@@ -121,6 +121,8 @@ const SummaryCard = ({
             className={cn(
               "wrap-break-word line-clamp-2 min-w-0 font-bold",
               "group-data-slim/deck:line-clamp-1 origin-left",
+              // Cut anywhere, to use all of its room.
+              getPicturesSlot() && "group-data-slim/deck:break-all",
               // A long one gets two smaller lines.
               title.length > 14
                 ? "text-body"
@@ -144,7 +146,21 @@ const SummaryCard = ({
               translate: "calc((9px - var(--less, 0px)) * var(--slim, 0))",
             }}
           >
-            {preview ? <SnapshotsPreview /> : <SnapshotsLink chatId={chatId} />}
+            <span
+              className="contents"
+              // With a whole row for the bar, the word stays.
+              style={
+                getPicturesSlot()
+                  ? ({ "--slim": 0 } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              {preview ? (
+                <SnapshotsPreview />
+              ) : (
+                <SnapshotsLink chatId={chatId} />
+              )}
+            </span>
             <button
               type="button"
               aria-label={settingsLabel}

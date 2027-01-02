@@ -4,12 +4,14 @@ import {
   BAR,
   BAR_GAP,
   foldRange,
+  getPicturesSlot,
   getSlot,
   ROW_REST,
   rowWidth,
   setFold,
   setLess,
   setSlim,
+  WORD,
   SLOT_GAIN,
   scaleAt,
 } from "./topBar";
@@ -65,12 +67,15 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       if (frame?.clientHeight)
         sheet.style.maxHeight = `${frame.clientHeight - strip.offsetTop - strip.offsetHeight}px`;
       if (!card || !deck) return;
-      const width = rowWidth(innerWidth);
+      const width = Math.min(rowWidth(innerWidth), card.offsetWidth);
       const less = card.offsetWidth - width;
       setLess(less);
       for (const one of [deck, row])
         one?.style.setProperty("--less", `${less}px`);
-      deck.style.setProperty("--name", `${width - ROW_REST}px`);
+      deck.style.setProperty(
+        "--name",
+        `${width - ROW_REST - (getPicturesSlot() ? WORD : 0)}px`
+      );
       drawnSlim = -1;
     };
     /** The pictures beside the bar push its end away as they scroll. */

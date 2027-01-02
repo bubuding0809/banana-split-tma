@@ -27,7 +27,7 @@ import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
-import { getSlim, getSlot, scaleAt } from "./topBar";
+import { getPicturesSlot, getSlim, getSlot, scaleAt } from "./topBar";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -579,7 +579,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         className={cn(
           "group/deck no-scrollbar sticky -mb-2.5 -mt-4 flex-none snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4",
           // As a bar it has the pictures beside it, and no next card.
-          "data-slim:overflow-x-hidden",
+          !getPicturesSlot() && "data-slim:overflow-x-hidden",
           // 4 px under Telegram's buttons, less the room for the pointer.
           isMobile ? "top-[84px]" : "-top-3",
           getSlot() && "z-21 origin-[16px_16px]"
@@ -610,7 +610,9 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
                   className="absolute top-0 w-full"
                   style={{
                     left: leftOf(index + slot),
-                    opacity: "calc(1 - 2 * var(--slim, 0))",
+                    opacity: getPicturesSlot()
+                      ? undefined
+                      : "calc(1 - 2 * var(--slim, 0))",
                   }}
                 >
                   <SummaryCard

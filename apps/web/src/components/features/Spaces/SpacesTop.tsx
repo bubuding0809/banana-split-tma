@@ -24,7 +24,9 @@ import {
   BAR,
   foldRange,
   getSlim,
+  getPicturesSlot,
   getSlot,
+  PICTURES,
   onSlim,
   setOpenGroups,
 } from "./topBar";
@@ -113,12 +115,14 @@ const RowStrip = ({
   top: number;
 }) => {
   const ref = useRef<HTMLElement>(null);
-  useStripReturn(ref, true);
+  const inSlot = getPicturesSlot();
+  useStripReturn(ref, !inSlot);
   const range = foldRange(innerWidth);
-  const isWhole = !!getSlot();
+  const isWhole = !range;
   /** With only a few of them, there is nothing to scroll to. */
-  const isLong =
-    spaces.length * 50 + 12 > innerWidth - 16 - (isWhole ? 0 : BAR + range);
+  const isLong = inSlot
+    ? (spaces.length + 0.5) * PICTURES > innerWidth - 2 * inSlot.left
+    : spaces.length * 50 + 12 > innerWidth - 16 - (isWhole ? 0 : BAR + range);
 
   const onClick = (event: React.MouseEvent<HTMLElement>) => {
     const strip = event.currentTarget;
@@ -159,7 +163,7 @@ const RowStrip = ({
       const range = foldRange(innerWidth);
       const moved = left - from;
       from = left;
-      if (left <= 0 || left >= range || getSlot()) return;
+      if (left <= 0 || left >= range) return;
       // A short swipe is enough, either way.
       const isClosing = Math.abs(moved) > 16 ? moved > 0 : left > range / 2;
       from = isClosing ? range : 0;
@@ -184,7 +188,7 @@ const RowStrip = ({
     let wasSlim = getSlim() === 1;
     const stop = onSlim(() => {
       const isSlim = getSlim() === 1;
-      if (wasSlim && !isSlim && strip.scrollLeft)
+      if (wasSlim && !isSlim && strip.scrollLeft && !getPicturesSlot())
         strip.scrollTo({ left: 0, behavior: wantsCalm() ? "auto" : "smooth" });
       wasSlim = isSlim;
     });
@@ -200,19 +204,22 @@ const RowStrip = ({
     if (ref.current) ref.current.scrollLeft = rowLeft;
   }, []);
   useEffect(() => {
-    ref.current?.scrollTo({
-      left: 0,
+    const strip = ref.current;
+    const here = strip?.querySelector<HTMLElement>("[data-here]");
+    strip?.scrollTo({
+      left: here ? middleOf(strip, here) : 0,
       behavior: wantsCalm() ? "auto" : "smooth",
     });
-  }, [chatId]);
+  }, [chatId, spaces.length]);
 
   return (
     // In the page and not fixed, so that the page still scrolls from here.
     <div
       data-slot="row-strip"
-      className="group/row sticky z-10 h-0 flex-none"
+      className={cn("group/row sticky h-0 flex-none", inSlot ? "z-21" : "z-10")}
       style={{
-        top,
+        top: inSlot?.top ?? top,
+        marginInline: inSlot?.left,
         opacity: "calc(3 * var(--slim, 0) - 2)",
         // Right behind the edge of the bar, as that gets narrower.
         translate: isWhole
@@ -232,7 +239,10 @@ const RowStrip = ({
           // iPhone would not scroll it, even from a picture that has them.
           "group-data-slim/row:translate-y-0 no-scrollbar flex h-12 -translate-y-[300px]",
           isWhole
-            ? "scroll-pl-(--page-x) h-10"
+            ? inSlot
+              ? // The first and the last one are clear of it at the ends.
+                "h-10.5 mask-[linear-gradient(to_right,transparent,black_18px,black_calc(100%-18px),transparent)] relative"
+              : "scroll-pl-(--page-x) h-10"
             : "mask-[linear-gradient(to_right,transparent_calc(var(--page-x)+48px),black_calc(var(--page-x)+58px))] scroll-pl-[calc(var(--page-x)+56px)]",
           isLong ? "overflow-x-auto overscroll-x-contain" : "overflow-hidden"
         )}
@@ -242,15 +252,19 @@ const RowStrip = ({
           data-slot="row-start"
           className="flex-none"
           style={{
-            width: isWhole
-              ? "calc(var(--page-x) - 12px)"
-              : `calc(var(--page-x) + ${BAR + range}px)`,
+            width: inSlot
+              ? 12
+              : isWhole
+                ? "calc(var(--page-x) - 12px)"
+                : `calc(var(--page-x) + ${BAR + range}px)`,
           }}
         />
         <div
           className={cn(
-            "flex flex-none items-center gap-2 pl-2 pr-3",
-            isLong && "min-w-[calc(100%-var(--page-x)-48px)]"
+            inSlot
+              ? "flex flex-none items-center pr-3"
+              : "flex flex-none items-center gap-2 pl-2 pr-3",
+            isLong && !inSlot && "min-w-[calc(100%-var(--page-x)-48px)]"
           )}
         >
           {spaces.map((space) => (
@@ -258,9 +272,13 @@ const RowStrip = ({
               key={space.chatId ?? "me"}
               space={space}
               currency={currency}
-              isHere={false}
+              isHere={space.chatId === chatId}
               stays
-              className="flex-none rounded-full p-1 active:opacity-70"
+              className={cn(
+                "flex-none rounded-full p-1 active:opacity-70",
+                space.chatId === chatId &&
+                  "ring-foreground/80 ring-2 ring-inset"
+              )}
             >
               <SpacePicture
                 name={space.fullName ?? space.name}
@@ -407,7 +425,11 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   return (
     <>
       <RowStrip
-        spaces={spaces.filter((space) => space.chatId !== chatId)}
+        spaces={
+          getPicturesSlot()
+            ? spaces
+            : spaces.filter((space) => space.chatId !== chatId)
+        }
         currency={currency}
         chatId={chatId}
         top={isMobile ? 100 : 4}
@@ -425,7 +447,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           <span
             data-slot="top-title"
             style={
-              getSlot()
+              !foldRange(innerWidth)
                 ? { opacity: "calc(1 - 3 * var(--slim, 0))" }
                 : undefined
             }

@@ -24,18 +24,28 @@ const CARD_TOP = 100;
  */
 let slot: (Slot & { width: number }) | null = null;
 export const getSlot = () => slot;
+/** The same place, but for the pictures. The bar below is then a whole row. */
+let pictures: { left: number; top: number } | null = null;
+export const getPicturesSlot = () => pictures;
 export const setSlotFor = ({
   isOn,
+  forPictures = false,
   safeTop,
   page,
 }: {
   isOn: boolean;
+  forPictures?: boolean;
   safeTop: number;
   page: number;
 }) => {
   const width = page - 2 * BESIDE;
+  const fits = isOn && safeTop >= 44 && width >= 180;
+  pictures =
+    fits && forPictures
+      ? { left: BESIDE, top: safeTop + BUTTONS - PICTURES / 2 }
+      : null;
   slot =
-    isOn && safeTop >= 44 && width >= 180
+    fits && !forPictures
       ? {
           x: BESIDE - 16,
           y: safeTop + BUTTONS - (BAR * SLOT_SCALE) / 2 - CARD_TOP,
@@ -43,6 +53,9 @@ export const setSlotFor = ({
         }
       : null;
 };
+
+/** How tall the row of pictures is there. */
+export const PICTURES = 42;
 
 /** How tall the bar is. */
 export const BAR = 48;
@@ -53,11 +66,15 @@ export const BAR_GAP = 8;
 
 /** As a bar. The pictures of the other groups get the rest of the row. */
 export const rowWidth = (page: number) =>
-  slot
-    ? Math.round(slot.width / SLOT_SCALE)
-    : Math.round(Math.max(200, Math.min(216, page * 0.5)));
+  pictures
+    ? Infinity
+    : slot
+      ? Math.round(slot.width / SLOT_SCALE)
+      : Math.round(Math.max(200, Math.min(216, page * 0.5)));
 /** What is beside the name in it: the picture, two buttons and the edges. */
 export const ROW_REST = 117;
+/** And the word on the one for the snapshots, where there is room for it. */
+export const WORD = 80;
 /** How much narrower than the card the bar is. */
 let less = 0;
 export const getLess = () => less;
@@ -89,7 +106,8 @@ export const setFold = (next: number) => {
   listeners.forEach((listener) => listener());
 };
 /** How far the pictures scroll until only its picture is left. */
-export const foldRange = (page: number) => (slot ? 0 : rowWidth(page) - BAR);
+export const foldRange = (page: number) =>
+  slot || pictures ? 0 : rowWidth(page) - BAR;
 
 /** How big the card is drawn, next to the size that it has in the page. */
 export const scaleAt = (slim: number) =>
