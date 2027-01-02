@@ -89,14 +89,20 @@ const SummaryCard = ({
     formatAmount(owe) === "0.00" && formatAmount(owed) === "0.00";
 
   return (
-    <Section className="relative mb-3 [--green:var(--success)] [--red:var(--destructive)]">
+    <Section
+      className={cn(
+        "relative mb-3 [--green:var(--success)] [--red:var(--destructive)]",
+        // The picture above it belongs to it, so it has none of its own.
+        getPicturesSlot() && "[--beside:2px]"
+      )}
+    >
       <CardShape space={space} slot={preview?.slot} />
       <div
         // Stronger colours on glass, because light shines through it.
         className="rounded-card group-data-fold/deck:[clip-path:inset(0_calc((var(--less,0px)_+_var(--folded,0px))_*_var(--slim,0))_0_0)] relative px-4 pb-3.5 pt-3 tabular-nums [--destructive:color-mix(in_oklab,var(--red),var(--foreground)_22%)] [--muted-foreground:color-mix(in_srgb,var(--foreground)_66%,transparent)] [--success:color-mix(in_oklab,var(--green),var(--foreground)_30%)] dark:[--destructive:color-mix(in_oklab,var(--red),white_10%)] dark:[--success:var(--green)]"
         aria-busy={!totals && !hasError}
       >
-        {picture && (
+        {picture && !getPicturesSlot() && (
           <button
             type="button"
             aria-label="Choose another group"
@@ -135,7 +141,7 @@ const SummaryCard = ({
                 ? "calc(-40px * var(--slim, 0))"
                 : undefined,
               translate:
-                "calc(32px * var(--slim, 0)) calc(-9px * var(--slim, 0))",
+                "calc(var(--beside, 32px) * var(--slim, 0)) calc(-9px * var(--slim, 0))",
               scale: `calc(1 - ${1 - nameScale} * var(--slim, 0))`,
               maxWidth: `calc(100% * (1 - var(--slim, 0)) + var(--name, 0px) / ${nameScale} * var(--slim, 0))`,
             }}
@@ -197,7 +203,7 @@ const SummaryCard = ({
               style={{
                 opacity: FOLDS,
                 translate:
-                  "calc(32px * var(--slim, 0)) calc(-41px * var(--slim, 0))",
+                  "calc(var(--beside, 32px) * var(--slim, 0)) calc(-41px * var(--slim, 0))",
                 scale: `calc(1 - ${isBig ? 0.6 : 0.69} * var(--slim, 0))`,
               }}
             >

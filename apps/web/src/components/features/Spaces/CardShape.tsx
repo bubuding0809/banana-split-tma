@@ -11,6 +11,7 @@ import {
   foldRange,
   getFold,
   getLess,
+  getPicturesSlot,
   getSlim,
   onSlim,
   scaleAt,
@@ -23,12 +24,67 @@ export const wantsCalm = () =>
 const TIP = 13;
 const HALF = 20;
 
+/** As a bar, its glass rises this far and goes around the picture above it. */
+export const BUBBLE = 44;
+
+type Point = [x: number, y: number];
+/** The left half of the pointer and of the bubble: from the card to the top. */
+const POINTER: Point[] = [
+  [-HALF, 0],
+  [-14.5, 0],
+  [-11, 3.25],
+  [-8.1, 6.5],
+  [-5.3, 9.75],
+  [-3, TIP],
+  [0, TIP],
+];
+const AROUND: Point[] = [
+  [-31, 0],
+  [-24, 0],
+  [-21, 4],
+  [-21, BUBBLE - 21],
+  [-21, BUBBLE - 9.4],
+  [-11.6, BUBBLE],
+  [0, BUBBLE],
+];
+
+/** What sticks out of the top, around `x`. */
+const bumpPath = (
+  x: number,
+  top: number,
+  /** From 0, for a pointer, to 1 for a bubble. */
+  grown: number,
+  /** From 1 to 0, when it is flat. */
+  part: number,
+  edge: number
+) => {
+  const half = POINTER.map(([fromX, fromY], i): Point => {
+    const [toX, toY] = AROUND[i];
+    const away = fromX + (toX - fromX) * grown;
+    return [
+      away && Math.min(0, away + edge * grown),
+      (fromY + (toY - fromY) * grown) * part,
+    ];
+  });
+  const at = (side: number) => (i: number) =>
+    `${x + side * half[i][0]} ${top - half[i][1]}`;
+  const [left, right] = [at(1), at(-1)];
+  return [
+    `H${x + half[0][0]}`,
+    `C${left(1)} ${left(2)} ${left(3)}C${left(4)} ${left(5)} ${left(6)}`,
+    `C${right(5)} ${right(4)} ${right(3)}C${right(2)} ${right(1)} ${right(0)}`,
+  ].join("");
+};
+
 const cardPath = (
   width: number,
   height: number,
   radius: number,
   x: number,
   tip: number,
+  /** Above the card, in the element that this cuts out. */
+  rise: number,
+  grown: number,
   /** Draws it this much smaller on each side. */
   edge = 0
 ) => {
@@ -37,13 +93,18 @@ const cardPath = (
   const end = width - start;
   const left = Math.max(start, x - HALF);
   const right = Math.min(end, x + HALF);
-  const top = TIP + edge;
-  const bottom = TIP + height - edge;
+  const top = rise + edge;
+  const bottom = rise + height - edge;
   const arc = `A${r} ${r} 0 0 1`;
+  const bump = grown
+    ? bumpPath(x, top, grown, tip / TIP, edge)
+    : [
+        `H${left}`,
+        `C${x - (x - left) * 0.45} ${top} ${x - 6} ${top - tip} ${x} ${top - tip}`,
+        `C${x + 6} ${top - tip} ${x + (right - x) * 0.45} ${top} ${right} ${top}`,
+      ].join("");
   return [
-    `M${start} ${top}H${left}`,
-    `C${x - (x - left) * 0.45} ${top} ${x - 6} ${top - tip} ${x} ${top - tip}`,
-    `C${x + 6} ${top - tip} ${x + (right - x) * 0.45} ${top} ${right} ${top}`,
+    `M${start} ${top}${bump}`,
     `H${end}${arc} ${width - edge} ${top + r}V${bottom - r}`,
     `${arc} ${end} ${bottom}H${start}${arc} ${edge} ${bottom - r}V${top + r}`,
     `${arc} ${start} ${top}Z`,
@@ -63,6 +124,8 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
   const rimRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
+  const hasBubble = !!getPicturesSlot();
+  const rise = hasBubble ? BUBBLE : TIP;
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -75,11 +138,16 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     let drawn = "";
     let box = element.getBoundingClientRect();
     let boxSlim = 0;
+    let wasMoving = false;
     const draw = () => {
       // The cards beside a small bar can't be seen.
       if (slot && getSlim() === 1 && boxSlim === 1 && getLess()) return;
       // As a bar it stays where it is, and measuring it again costs time.
-      if (getSlim() < 1 || boxSlim < 1) box = element.getBoundingClientRect();
+      // With a bubble it still moves, as people swipe it.
+      const isMoving = hasBubble && getDeck(space).offset !== 0;
+      if (getSlim() < 1 || boxSlim < 1 || isMoving || wasMoving)
+        box = element.getBoundingClientRect();
+      wasMoving = isMoving;
       boxSlim = getSlim();
       // The whole card is a bit smaller between Telegram's buttons.
       const scale = scaleAt(boxSlim);
@@ -92,15 +160,31 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       const beside = Math.abs(slot - getDeck(space).offset);
       const slim = getSlim();
       const tip =
-        TIP * seen * Math.max(0, 1 - 2 * beside) * Math.max(0, 1 - 3 * slim);
-      const less = (height - TIP - BAR) * slim;
+        TIP *
+        seen *
+        Math.max(0, 1 - 2 * beside) *
+        (hasBubble ? 1 : Math.max(0, 1 - 3 * slim));
+      const late = Math.max(0, 2 * slim - 1);
+      // It goes down as a pointer, and comes up at the next picture as one.
+      const grown = hasBubble ? (late * late * (3 - 2 * late) * tip) / TIP : 0;
+      const less = (height - rise - BAR) * slim;
       if (!slot) setShownX(x + away);
+      const clear = radius + 12 + 22 * grown;
       // Without a tip its shape stays the same, so it is not drawn again.
       const at = tip
-        ? Math.min(Math.max(x + away - left, radius + 12), width - radius - 12)
+        ? Math.min(Math.max(x + away - left, clear), width - clear)
         : width / 2;
       const path = (edge = 0) =>
-        cardPath(width, height - TIP - less, radius, at, tip, edge);
+        cardPath(
+          width,
+          height - rise - less,
+          radius,
+          at,
+          tip,
+          rise,
+          grown,
+          edge
+        );
       const outline = path();
       if (outline === drawn) return;
       drawn = outline;
@@ -147,7 +231,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       stopSlim();
       observer.disconnect();
     };
-  }, [space, slot]);
+  }, [space, slot, hasBubble, rise]);
 
   return (
     <>
@@ -160,18 +244,21 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       <div
         ref={ref}
         aria-hidden
-        className="glass-card rounded-card pointer-events-none absolute inset-x-0 -top-[13px] bottom-0"
+        style={{ top: -rise }}
+        className="glass-card rounded-card pointer-events-none absolute inset-x-0 bottom-0"
       />
       {/* The light that gathers in the edge of the glass, and its bright rim. */}
       <div
         ref={bandRef}
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-[13px] bottom-0 bg-white/25 dark:bg-white/5"
+        style={{ top: -rise }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 bg-white/25 dark:bg-white/5"
       />
       <div
         ref={rimRef}
         aria-hidden
-        className="bg-linear-to-br pointer-events-none absolute inset-x-0 -top-[13px] bottom-0 from-white via-white/50 to-white dark:from-white/50 dark:via-white/10 dark:to-white/30"
+        style={{ top: -rise }}
+        className="bg-linear-to-br pointer-events-none absolute inset-x-0 bottom-0 from-white via-white/50 to-white dark:from-white/50 dark:via-white/10 dark:to-white/30"
       />
     </>
   );

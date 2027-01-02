@@ -74,7 +74,7 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
         one?.style.setProperty("--less", `${less}px`);
       deck.style.setProperty(
         "--name",
-        `${width - ROW_REST - (getPicturesSlot() ? WORD : 0)}px`
+        `${width - ROW_REST - (getPicturesSlot() ? WORD - 32 : 0)}px`
       );
       drawnSlim = -1;
     };
@@ -110,6 +110,12 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
         one?.style.setProperty("--slim", String(slim));
       row?.toggleAttribute("data-slim", slim > 0.5);
       deck.toggleAttribute("data-slim", slim > 0.5);
+      if (getPicturesSlot()) {
+        // Its box goes over the pictures above and the tabs below, and would
+        // take their taps.
+        const below = (deck.offsetHeight - 48 - BAR - 8) * slim;
+        deck.style.clipPath = `inset(${slim ? 0 : 32}px 0 ${below}px)`;
+      }
       const slot = getSlot();
       if (slot) {
         // Up at the end, when it is narrow enough to pass the buttons.

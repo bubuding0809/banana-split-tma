@@ -582,6 +582,8 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
           !getPicturesSlot() && "data-slim:overflow-x-hidden",
           // 4 px under Telegram's buttons, less the room for the pointer.
           isMobile ? "top-[84px]" : "-top-3",
+          // More room above, for the bubble around the picture.
+          getPicturesSlot() && "z-21 top-[52px] -mt-12 pt-12",
           getSlot() && "z-21 origin-[16px_16px]"
         )}
       >

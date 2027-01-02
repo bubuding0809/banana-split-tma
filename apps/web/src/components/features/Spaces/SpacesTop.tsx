@@ -1,5 +1,6 @@
 import {
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -29,6 +30,7 @@ import {
   PICTURES,
   onSlim,
   setOpenGroups,
+  showAllGroups,
 } from "./topBar";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
@@ -108,13 +110,19 @@ const RowStrip = ({
   currency,
   chatId,
   top,
+  near,
+  navRef: ref,
+  onMove,
 }: {
   spaces: Space[];
   currency: string;
   chatId?: number;
   top: number;
+  /** The one whose card is in the middle. */
+  near: number;
+  navRef: RefObject<HTMLElement | null>;
+  onMove: () => void;
 }) => {
-  const ref = useRef<HTMLElement>(null);
   const inSlot = getPicturesSlot();
   useStripReturn(ref, !inSlot);
   const range = foldRange(innerWidth);
@@ -127,6 +135,12 @@ const RowStrip = ({
   const onClick = (event: React.MouseEvent<HTMLElement>) => {
     const strip = event.currentTarget;
     const { clientX, clientY, detail, target } = event;
+    if (inSlot && target instanceof Element && target.closest("[data-here]")) {
+      hapticFeedback.impactOccurred.ifAvailable("light");
+      event.preventDefault();
+      event.stopPropagation();
+      return showAllGroups();
+    }
     if (isWhole) return;
     const isOnBar =
       (target instanceof Element && target.closest("[data-slot=row-start]")) ||
@@ -216,7 +230,7 @@ const RowStrip = ({
     // In the page and not fixed, so that the page still scrolls from here.
     <div
       data-slot="row-strip"
-      className={cn("group/row sticky h-0 flex-none", inSlot ? "z-21" : "z-10")}
+      className={cn("group/row sticky h-0 flex-none", inSlot ? "z-22" : "z-10")}
       style={{
         top: inSlot?.top ?? top,
         marginInline: inSlot?.left,
@@ -233,6 +247,7 @@ const RowStrip = ({
         onClickCapture={onClick}
         onScroll={(event) => {
           rowLeft = event.currentTarget.scrollLeft;
+          if (inSlot) onMove();
         }}
         className={cn(
           // Moved away while it is not needed. Without pointer events instead, an
@@ -276,8 +291,11 @@ const RowStrip = ({
               stays
               className={cn(
                 "flex-none rounded-full p-1 active:opacity-70",
-                space.chatId === chatId &&
-                  "ring-foreground/80 ring-2 ring-inset"
+                // The bubble is around it, and the others stay back.
+                inSlot && "transition-[scale,opacity] duration-300",
+                inSlot &&
+                  (space.chatId ?? ME) !== near &&
+                  "scale-[.78] opacity-75"
               )}
             >
               <SpacePicture
@@ -311,6 +329,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   }, []);
   const stripRef = useRef<HTMLElement>(null);
   useStripReturn(stripRef);
+  const rowRef = useRef<HTMLElement>(null);
   /** Where the strip was when the swipe began. */
   const swipeLeft = useRef<number | null>(null);
   /** The one whose card is in the middle. Its page opens a bit later. */
@@ -332,6 +351,26 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
     // The card below points at the current one, while that can be seen.
     const at = (space: number) => {
+      const big = inStrip(space);
+      const row = rowRef.current;
+      // On its way up, it goes from the big picture to the small one.
+      const part = Math.max(0, Math.min(1, 2 * getSlim() - 0.4));
+      if (!big || !row || !part || !getPicturesSlot()) return big;
+      const small = row.querySelector<HTMLElement>(`[data-space="${space}"]`);
+      if (!small) return big;
+      const inRow = small.offsetLeft + small.offsetWidth / 2 - row.scrollLeft;
+      const room = Math.min(inRow, row.clientWidth - inRow) - 6;
+      const x =
+        row.getBoundingClientRect().left -
+        strip.getBoundingClientRect().left +
+        inRow;
+      return {
+        x: big.x + (x - big.x) * part,
+        seen:
+          big.seen + (Math.max(0, Math.min(1, room / 16)) - big.seen) * part,
+      };
+    };
+    const inStrip = (space: number) => {
       const picture = strip.querySelector<HTMLElement>(
         `[data-space="${space}"]`
       );
@@ -344,7 +383,10 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     const here = at(between?.spaces[0] ?? chatId ?? ME);
     const next = at(between?.spaces[1] ?? chatId ?? ME);
     if (!here || !next) return;
-    const part = between?.part ?? 0;
+    const swiped = between?.part ?? 0;
+    // The bubble goes from one picture to the next only while it is flat.
+    const part =
+      getPicturesSlot() && getSlim() === 1 ? Math.round(swiped) : swiped;
     setPointerTarget({
       x: strip.getBoundingClientRect().left + here.x + (next.x - here.x) * part,
       seen: here.seen + (next.seen - here.seen) * part,
@@ -397,9 +439,11 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   useLayoutEffect(() => {
     addEventListener("resize", followStrip);
     const stop = onDeck(followDeck);
+    const stopSlim = getPicturesSlot() ? onSlim(followStrip) : undefined;
     return () => {
       removeEventListener("resize", followStrip);
       stop();
+      stopSlim?.();
     };
   });
 
@@ -432,6 +476,9 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         }
         currency={currency}
         chatId={chatId}
+        near={near}
+        navRef={rowRef}
+        onMove={followStrip}
         top={isMobile ? 100 : 4}
       />
       {isMobile && (
