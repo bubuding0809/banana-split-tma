@@ -10,30 +10,18 @@ interface DeckState {
   offset: number;
   /** The two spaces that it is between, and how far it is to the second. */
   between?: { spaces: [number | undefined, number | undefined]; part: number };
-  /** Where it is going on its own, and how fast, in cards per second. */
+  /** The card that it came to rest at, whose page opens in a moment. */
   target: number;
-  speed: number;
-}
-
-/** A finger on the card. It can stay down while the page below it changes. */
-export interface Hold {
-  x: number;
-  y: number;
-  /** Where the card was. */
-  offset: number;
-  /** The card that it was at, or on its way to. */
-  base: number;
-  isSwipe: boolean;
-  last: { x: number; time: number; speed: number };
 }
 
 /** Your own page, in the order of the pictures. Groups have their chat's ID. */
 export const ME = 0;
 
-let state: DeckState = { from: ME, offset: 0, target: 0, speed: 0 };
+let state: DeckState = { from: ME, offset: 0, target: 0 };
 /** The page that is about to open, and how many cards away that is. */
 let opening: { from: number; space: number; away: number } | null = null;
-let hold: Hold | null = null;
+/** Whether a finger is on the card. */
+let isHeld = false;
 const listeners = new Set<() => void>();
 
 /** The page before swiped to this one, which has not taken over yet. */
@@ -46,7 +34,7 @@ export const wasSwipedIn = (space: number) =>
 export const getDeck = (space: number): DeckState => {
   if (state.from === space) return state;
   if (!opening || !wasSwipedIn(space))
-    return { from: space, offset: 0, target: 0, speed: 0 };
+    return { from: space, offset: 0, target: 0 };
   return {
     ...state,
     from: space,
@@ -69,20 +57,14 @@ export const openFrom = (from: number, space: number, away: number) => {
 export const takeOver = (space: number) => {
   const wasSwiped = wasSwipedIn(space);
   const next = getDeck(space);
-  if (wasSwiped && opening && hold)
-    hold = {
-      ...hold,
-      offset: hold.offset - opening.away,
-      base: hold.base - opening.away,
-    };
   opening = null;
   state = next;
   return wasSwiped;
 };
 
-export const getHold = () => hold;
-export const setHold = (next: Hold | null) => {
-  hold = next;
+export const getHeld = () => isHeld;
+export const setHeld = (next: boolean) => {
+  isHeld = next;
 };
 
 export const onDeck = (listener: () => void) => {

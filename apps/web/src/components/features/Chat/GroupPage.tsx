@@ -37,6 +37,41 @@ interface GroupPageProps {
   chatData?: RouterOutputs["chat"]["getChat"];
 }
 
+/** Stays there from group to group, so that a swipe can go on meanwhile. */
+const GroupCard = ({ chatId, chatData }: GroupPageProps) => {
+  const { selectedTab } = routeApi.useSearch();
+  const navigate = routeApi.useNavigate();
+  const { data: myGroups, isError: hasGroupsError } = useMyGroups();
+  const mine = myGroups?.groups.find((group) => group.chatId === chatId);
+  const title = chatData?.title ?? mine?.title ?? "Group";
+  const memberCount = chatData?.members.length ?? mine?.memberCount ?? 0;
+
+  const handleSettingsClick = () => {
+    hapticFeedback.impactOccurred("light");
+    navigate({
+      to: `settings`,
+      search: {
+        prevTab: selectedTab,
+        title: "⚙️ Group Settings",
+      },
+    });
+  };
+
+  return (
+    <CardDeck chatId={chatId} title={title}>
+      <SummaryCard
+        chatId={chatId}
+        title={title}
+        totals={mine}
+        hasError={hasGroupsError && !mine}
+        currency={myGroups?.baseCurrency ?? "SGD"}
+        settingsLabel={`${memberCount} ${memberCount === 1 ? "member" : "members"}, open group settings`}
+        onSettings={handleSettingsClick}
+      />
+    </CardDeck>
+  );
+};
+
 const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   // * Hooks =======================================================================================
   const { selectedTab } = routeApi.useSearch();
@@ -92,8 +127,6 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   }, [selectedTab]);
 
   // * Queries =====================================================================================
-  const { data: myGroups, isError: hasGroupsError } = useMyGroups();
-  const mine = myGroups?.groups.find((group) => group.chatId === chatId);
   const { data: debtors } = trpc.chat.getDebtorsMultiCurrency.useQuery(
     { userId, chatId },
     { enabled: userId !== 0 && chatId !== 0 }
@@ -178,17 +211,6 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
     });
   };
 
-  const handleSettingsClick = () => {
-    hapticFeedback.impactOccurred("light");
-    navigate({
-      to: `settings`,
-      search: {
-        prevTab: selectedTab,
-        title: "⚙️ Group Settings",
-      },
-    });
-  };
-
   const handleScrollToScreenTop = () => {
     hapticFeedback.impactOccurred("light");
     topRef.current?.scrollIntoView({
@@ -239,25 +261,10 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
     });
   };
 
-  const title = chatData?.title ?? mine?.title ?? "Group";
-  const memberCount = chatData?.members.length ?? mine?.memberCount ?? 0;
-
   return (
     <>
       {/* Used to scroll screen to top */}
       <div ref={topRef} className="absolute top-0 scroll-mt-24" />
-
-      <CardDeck chatId={chatId} title={title}>
-        <SummaryCard
-          chatId={chatId}
-          title={title}
-          totals={mine}
-          hasError={hasGroupsError && !mine}
-          currency={myGroups?.baseCurrency ?? "SGD"}
-          settingsLabel={`${memberCount} ${memberCount === 1 ? "member" : "members"}, open group settings`}
-          onSettings={handleSettingsClick}
-        />
-      </CardDeck>
 
       {!!debtors?.length && <PayNowRow />}
 
@@ -331,6 +338,7 @@ const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
       className="no-scrollbar relative isolate flex flex-col py-0"
     >
       <SpacesTop chatId={chatId} title={chatData?.title} />
+      <GroupCard chatId={chatId} chatData={chatData} />
       <GroupContent key={chatId} chatId={chatId} chatData={chatData} />
     </TelegramScreen>
   );

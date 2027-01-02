@@ -13,12 +13,12 @@ import { getShownX, onShownX } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
 import {
   getDeck,
-  getHold,
+  getHeld,
   ME,
   onDeck,
   openFrom,
   setDeck,
-  setHold,
+  setHeld,
   takeOver,
   wasSwipedIn,
 } from "./deck";
@@ -30,22 +30,20 @@ import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
 const GAP = 6;
-/** A finger that moves this far sideways, and less up or down, is a swipe. */
+/** A mouse that moves this far is a drag, and not a click. */
 const SLOP = 8;
-/** In pixels per second. Faster than this, a short swipe is enough. */
+/** In pixels per second. Faster than this, a short drag is enough. */
 const FLICK = 300;
 /** Or this much of a card, when slower. */
 const ENOUGH = 0.35;
-/** Swipes from here go back, on an iPhone. */
-const EDGE = 20;
-/** How hard a card is pulled to its place. It stops there without a bounce. */
-const PULL = 30;
 /** The page opens after this pause, so quick swipes can follow each other. */
 const PAUSE = 80;
 /** So close to its place, the amounts on a card come into focus. */
 const THERE = 0.03;
-/** How far the card moves, and when, to show that it can be swiped. */
-/** In ms. After it, nothing else moves by itself for the time of `rest`. */
+/**
+ * How far the card moves, and when, to show that it can be swiped. In ms. After
+ * it, nothing else moves by itself for the time of `rest`.
+ */
 const NUDGE = { cards: 0.13, wait: 1600, time: 1000, rest: 1500 };
 
 interface Picture {
@@ -135,12 +133,17 @@ const CardGlow = ({
   );
 };
 
-/** Of the page that is there now. It takes the fingers of the last one too. */
-let live: {
-  onStart: (x: number, y: number, time: number) => void;
-  onMove: (x: number, y: number, time: number) => boolean;
-  onEnd: (time: number, isCancelled?: boolean) => boolean;
-} | null = null;
+/** From one card to the next, in pixels. */
+const stepOf = (track: HTMLElement) =>
+  (track.querySelector("section")?.offsetWidth ?? 0) + GAP;
+
+/** In pixels, for a finger whose page changed below it. */
+const SWIPED = 30;
+/** Goes so many cards on, on the page that is there now. */
+let goOn: ((cards: number) => void) | null = null;
+
+/** Out quickly and back slowly, for a part of the time from 0 to 1. */
+const nudgeAt = (part: number) => Math.sin(Math.PI * part ** 0.6) ** 2;
 
 interface CardDeckProps {
   /** The group this page is about. Left out on your own page. */
@@ -153,7 +156,9 @@ interface CardDeckProps {
 
 /**
  * The card of this page, with a bit of the ones beside it. Swiping it goes to
- * their pages, in the order of the pictures above.
+ * their pages, in the order of the pictures above. The phone itself scrolls
+ * them. It does that at the full speed of its screen, where an iPhone holds
+ * everything that a script moves to half of that.
  */
 const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   const space = chatId ?? ME;
@@ -165,7 +170,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   const around = [...new Set([0, middle - 1, middle, middle + 1])]
     .filter((slot) => spaces[index + slot])
     .map((slot) => ({ slot, one: spaces[index + slot] }));
-  const frameRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
   // The same as on your own page, for its card.
@@ -190,232 +195,237 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   useLayoutEffect(() => {
     latest.current = { spaces, index, go };
   });
+  /** How far this page's own card is from its place, to keep it there. */
+  const keep = useRef({ space, offset: 0 });
+
+  // The place of a card changes when the list of groups loads, and its size
+  // with the window. This puts it back, without touching a swipe if it can.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const track = trackRef.current;
+    if (!scroller || !track || index < 0) return;
+    // Only now does `getDeck` know whether someone swiped to this page.
+    const offset =
+      keep.current.space === space
+        ? keep.current.offset
+        : getDeck(space).offset;
+    keep.current = { space, offset };
+    const put = () => {
+      const left = (index + keep.current.offset) * stepOf(track);
+      // Or it would jump to the nearest card.
+      if (keep.current.offset) scroller.style.scrollSnapType = "none";
+      if (Math.abs(scroller.scrollLeft - left) > 1) scroller.scrollLeft = left;
+    };
+    put();
+    const observer = new ResizeObserver(() => {
+      if (!getHeld()) put();
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [space, index, spaces.length]);
 
   useLayoutEffect(() => {
-    const frame = frameRef.current;
+    const scroller = scrollerRef.current;
     const track = trackRef.current;
-    if (!frame || !track) return;
+    if (!scroller || !track) return;
     const at = (slot: number) =>
       latest.current.spaces[latest.current.index + slot];
     const idAt = (slot: number) => {
       const one = at(slot);
       return one && (one.chatId ?? ME);
     };
-    const step = () =>
-      (track.querySelector<HTMLElement>(":scope > section")?.offsetWidth ?? 0) +
-      GAP;
-    let ticket = 0;
     let timer = 0;
+    let nudged = 0;
+    let isOpening = false;
 
-    const place = (offset: number, target = 0, speed = 0) => {
+    /** The page of the card that it stopped at. */
+    const open = (slot: number) => {
+      const to = at(slot);
+      if (!to || getHeld()) return;
+      isOpening = true;
+      openFrom(space, to.chatId ?? ME, slot);
+      latest.current.go(to);
+    };
+
+    const place = (offset: number) => {
       const left = Math.floor(offset);
-      track.style.transform = offset ? `translateX(${-offset * step()}px)` : "";
-      setMiddle(Math.round(offset));
+      const near = Math.round(offset);
+      setMiddle((last) => (last === near ? last : near));
+      const isThere = Math.abs(offset - near) * stepOf(track) < 1;
+      const target = isThere && !getHeld() && at(near) ? near : 0;
       setDeck({
         from: space,
-        offset,
+        offset: isThere ? near : offset,
         // Over the ends there is only one.
         between: {
           spaces: [idAt(left) ?? idAt(left + 1), idAt(left + 1) ?? idAt(left)],
           part: offset - left,
         },
         target,
-        speed,
       });
-    };
-
-    /** The page of the card that it stopped at. */
-    const open = (slot: number) => {
-      const to = at(slot);
-      if (!slot || !to) return;
-      openFrom(space, to.chatId ?? ME, slot);
-      latest.current.go(to);
-    };
-
-    const settle = (target: number, start = 0) => {
-      cancelAnimationFrame(ticket);
-      clearTimeout(timer);
-      if (wantsCalm()) {
-        place(target, target);
-        return open(target);
-      }
-      let { offset } = getDeck(space);
-      // Any faster, and it would shoot past where it should stop.
-      const most = PULL * Math.abs(offset - target);
-      let speed = Math.max(-most, Math.min(most, start));
-      let time = performance.now();
-      const move = (now: number) => {
-        const seconds = Math.min(Math.max(now - time, 0) / 1000, 1 / 30);
-        time = now;
-        speed +=
-          (-(PULL ** 2) * (offset - target) - 2 * PULL * speed) * seconds;
-        offset += speed * seconds;
-        const isDone =
-          Math.abs(offset - target) < 0.005 && Math.abs(speed) < 0.2;
-        place(isDone ? target : offset, target, isDone ? 0 : speed);
-        const next = target ? idAt(target) : undefined;
-        if (next !== undefined && Math.abs(offset - target) < THERE)
+      const next = idAt(near);
+      if (near && next !== undefined && !getHeld())
+        if (Math.abs(offset - near) < THERE)
           revealNext(
-            track.querySelector(`[data-card="${target}"] [data-amounts]`),
+            track.querySelector(`[data-card="${near}"] [data-amounts]`),
             next
           );
-        // The next page only once the card is there: opening it takes a moment,
-        // and that would make the card stutter.
-        if (!isDone) ticket = requestAnimationFrame(move);
-        else if (target) timer = window.setTimeout(() => open(target), PAUSE);
+      // Opening a page takes a moment, so that is for when it stands still.
+      if (!target) {
+        clearTimeout(timer);
+        timer = 0;
+      } else if (!isOpening)
+        timer ||= window.setTimeout(() => open(target), PAUSE);
+    };
+
+    const follow = () => {
+      const { index } = latest.current;
+      if (index < 0) return;
+      const offset = scroller.scrollLeft / stepOf(track) - index;
+      keep.current.offset = offset;
+      place(offset + nudged);
+    };
+    /** Glides to a card, from wherever a finger or a mouse left it. */
+    const glide = (place: number) => {
+      const { index, spaces } = latest.current;
+      const last = Math.max(0, spaces.length - 1);
+      const left = Math.max(0, Math.min(last, place)) * stepOf(track);
+      if (index < 0) return;
+      const arrive = () => {
+        follow();
+        if (Math.abs(scroller.scrollLeft - left) > 1) return;
+        scroller.removeEventListener("scroll", arrive);
+        scroller.style.scrollSnapType = "";
       };
-      ticket = requestAnimationFrame(move);
+      scroller.style.scrollSnapType = "none";
+      scroller.addEventListener("scroll", arrive);
+      scroller.scrollTo({ left, behavior: wantsCalm() ? "auto" : "smooth" });
+      arrive();
     };
+    const goOnFromHere = (cards: number) => glide(latest.current.index + cards);
 
-    const onStart = (x: number, y: number, time: number) => {
-      if (x < EDGE) return;
-      clearTimeout(timer);
-      cancelAnimationFrame(ticket);
-      const { offset, target } = getDeck(space);
-      setHold({
-        x,
-        y,
-        offset,
-        base: target,
-        isSwipe: false,
-        last: { x, time, speed: 0 },
-      });
-    };
-    /** Whether the finger moves the card. */
-    const onMove = (x: number, y: number, time: number) => {
-      const hold = getHold();
-      if (!hold) return false;
-      const moved = x - hold.x;
-      if (!hold.isSwipe) {
-        const down = Math.abs(y - hold.y);
-        // Scrolling up or down stays scrolling.
-        if (down > SLOP && down >= Math.abs(moved)) {
-          setHold(null);
-          settle(hold.base);
-          return false;
-        }
-        if (Math.abs(moved) < SLOP || Math.abs(moved) <= down) return false;
-        hold.isSwipe = true;
-        finishReveal();
-        // From here on, so that it does not jump.
-        hold.x += Math.sign(moved) * SLOP;
-      }
-      const seconds = Math.max(1, time - hold.last.time) / 1000;
-      hold.last = { x, time, speed: (x - hold.last.x) / seconds };
-      // One card at a time.
-      const next = Math.max(
-        hold.base - 1,
-        Math.min(hold.base + 1, hold.offset - (x - hold.x) / step())
-      );
-      // No card there, so it gives a little and no more.
-      const { spaces, index } = latest.current;
-      const end = Math.max(-index, Math.min(spaces.length - 1 - index, next));
-      place(end + (next - end) * 0.2, hold.base);
-      return true;
-    };
-    /** Whether that was a swipe, and not a tap. */
-    const onEnd = (time: number, isCancelled = false) => {
-      const hold = getHold();
-      if (!hold) return false;
-      setHold(null);
-      // A finger that stopped before it let go is not a flick.
-      const fast = time - hold.last.time > 80 ? 0 : -hold.last.speed;
-      const moved = getDeck(space).offset - hold.offset;
-      const isEnough =
-        Math.abs(fast) > FLICK
-          ? Math.sign(fast) === Math.sign(moved)
-          : Math.abs(moved) > ENOUGH;
-      let target = hold.base;
-      if (hold.isSwipe && !isCancelled && isEnough) {
-        const next = target + Math.sign(moved);
-        if (at(next)) target = next;
-      }
-      if (target !== hold.base) {
-        saveKnowsSwipe();
-        hapticFeedback.selectionChanged.ifAvailable();
-      }
-      settle(target, fast / step());
-      return hold.isSwipe;
-    };
-
-    // From the page before, this one takes over where the card is by now.
-    const wasSwiped = takeOver(space);
-    const { offset, target, speed } = getDeck(space);
-    place(offset, target, speed);
-    if (!getHold() && (offset || target)) settle(target, speed);
-    const mine = { onStart, onMove, onEnd };
-    live = mine;
-
-    const onTouchStart = (event: TouchEvent) => {
-      if (event.touches.length > 1)
-        return void live?.onEnd(event.timeStamp, true);
-      const [{ clientX, clientY }] = event.touches;
-      live?.onStart(clientX, clientY, event.timeStamp);
-    };
-    const onTouchMove = (event: TouchEvent) => {
-      const [{ clientX, clientY }] = event.touches;
-      if (live?.onMove(clientX, clientY, event.timeStamp))
-        event.preventDefault();
-    };
-    const onTouchEnd = (event: TouchEvent) => {
-      // Not also a tap on what is below the finger.
-      if (live?.onEnd(event.timeStamp)) event.preventDefault();
-    };
-    const onTouchCancel = (event: TouchEvent) =>
-      void live?.onEnd(event.timeStamp, true);
-
-    // With a mouse, in Telegram on a computer.
-    const onMouseMove = (event: MouseEvent) => {
-      if (live?.onMove(event.clientX, event.clientY, event.timeStamp))
-        getSelection()?.removeAllRanges();
-    };
-    const onMouseUp = (event: MouseEvent) => {
-      removeEventListener("mousemove", onMouseMove);
-      removeEventListener("mouseup", onMouseUp);
-      if (!live?.onEnd(event.timeStamp)) return;
-      const stopClick = (click: MouseEvent) => {
-        click.preventDefault();
-        click.stopPropagation();
-      };
-      frame.addEventListener("click", stopClick, { capture: true });
-      setTimeout(() =>
-        frame.removeEventListener("click", stopClick, { capture: true })
-      );
-    };
-    const onMouseDown = (event: MouseEvent) => {
-      if (event.button !== 0) return;
-      live?.onStart(event.clientX, event.clientY, event.timeStamp);
-      addEventListener("mousemove", onMouseMove);
-      addEventListener("mouseup", onMouseUp);
-    };
-    const noDrag = (event: DragEvent) => event.preventDefault();
+    takeOver(space);
+    follow();
+    const { offset: begun } = getDeck(space);
+    // The next swipe began while this page opened.
+    if (begun && !getHeld() && scroller.style.scrollSnapType === "none")
+      goOnFromHere(Math.sign(begun));
 
     const listening = new AbortController();
     const { signal } = listening;
-    const active = { passive: false, signal };
-    frame.addEventListener("touchstart", onTouchStart, {
+    scroller.addEventListener("scroll", follow, { passive: true, signal });
+
+    // * With a finger, the browser does the rest ==================================================
+    const onTouchStart = ({ target, touches: [{ clientX }] }: TouchEvent) => {
+      setHeld(true);
+      follow();
+      const onTouchEnd = (event: Event) => {
+        const { touches, changedTouches } = event as TouchEvent;
+        if (touches.length) return;
+        setHeld(false);
+        target?.removeEventListener("touchend", onTouchEnd);
+        target?.removeEventListener("touchcancel", onTouchEnd);
+        if (scroller.isConnected) return follow();
+        // Another page opened below the finger, and its cards did not move yet.
+        const moved = clientX - changedTouches[0].clientX;
+        goOn?.(Math.abs(moved) > SWIPED ? Math.sign(moved) : 0);
+      };
+      // On what it touched, because that can be gone from the page by then.
+      target?.addEventListener("touchend", onTouchEnd);
+      target?.addEventListener("touchcancel", onTouchEnd);
+    };
+    scroller.addEventListener("touchstart", onTouchStart, {
       passive: true,
       signal,
     });
-    frame.addEventListener("touchmove", onTouchMove, active);
-    frame.addEventListener("touchend", onTouchEnd, active);
-    frame.addEventListener("touchcancel", onTouchCancel, { signal });
-    frame.addEventListener("mousedown", onMouseDown, { signal });
-    frame.addEventListener("dragstart", noDrag, { signal });
 
+    goOn = goOnFromHere;
+
+    // * With a mouse, in Telegram on a computer ===================================================
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+      const { clientX: startX, clientY: startY } = event;
+      const startLeft = scroller.scrollLeft;
+      const base = Math.round(startLeft / stepOf(track));
+      let isDrag = false;
+      let last = { x: startX, time: event.timeStamp, speed: 0 };
+      const onMouseMove = ({ clientX, clientY, timeStamp }: MouseEvent) => {
+        const moved = clientX - startX;
+        if (!isDrag) {
+          const down = Math.abs(clientY - startY);
+          if (Math.abs(moved) < SLOP || Math.abs(moved) <= down) return;
+          isDrag = true;
+          setHeld(true);
+          scroller.style.scrollSnapType = "none";
+        }
+        const seconds = Math.max(1, timeStamp - last.time) / 1000;
+        last = {
+          x: clientX,
+          time: timeStamp,
+          speed: (clientX - last.x) / seconds,
+        };
+        // One card at a time.
+        const step = stepOf(track);
+        scroller.scrollLeft = Math.max(
+          (base - 1) * step,
+          Math.min((base + 1) * step, startLeft - moved)
+        );
+        getSelection()?.removeAllRanges();
+      };
+      const onMouseUp = ({ timeStamp }: MouseEvent) => {
+        removeEventListener("mousemove", onMouseMove);
+        removeEventListener("mouseup", onMouseUp);
+        if (!isDrag) return;
+        setHeld(false);
+        const step = stepOf(track);
+        const moved = scroller.scrollLeft / step - base;
+        // A mouse that stopped before it let go is not a flick.
+        const fast = timeStamp - last.time > 80 ? 0 : -last.speed;
+        const isEnough =
+          Math.abs(fast) > FLICK
+            ? Math.sign(fast) === Math.sign(moved)
+            : Math.abs(moved) > ENOUGH;
+        glide(base + (isEnough ? Math.sign(moved) : 0));
+        const stopClick = (click: MouseEvent) => {
+          click.preventDefault();
+          click.stopPropagation();
+        };
+        scroller.addEventListener("click", stopClick, { capture: true });
+        setTimeout(() =>
+          scroller.removeEventListener("click", stopClick, { capture: true })
+        );
+      };
+      addEventListener("mousemove", onMouseMove);
+      addEventListener("mouseup", onMouseUp);
+    };
+    scroller.addEventListener("mousedown", onMouseDown, { signal });
+    scroller.addEventListener("dragstart", (event) => event.preventDefault(), {
+      signal,
+    });
+
+    // * To show that it can be swiped =============================================================
+    let ticket = 0;
+    let hint = 0;
+    let nudging: Animation | undefined;
     /** Shows a part of the next card, or the last one, and lets go again. */
     const nudge = (cards: number) => {
       // Not while it is on its way to another one.
-      if (getHold() || getDeck(space).offset) return false;
+      if (getHeld() || getDeck(space).offset || nudged) return false;
       if (!at(Math.sign(cards)) || wantsCalm()) return false;
-      cancelAnimationFrame(ticket);
+      const far = -cards * stepOf(track);
+      nudging = track.animate?.(
+        Array.from({ length: 41 }, (_, frame) => ({
+          transform: `translateX(${far * nudgeAt(frame / 40)}px)`,
+        })),
+        NUDGE.time
+      );
       const from = performance.now();
+      // The pictures and the light go along.
       const move = (now: number) => {
         const part = Math.min(1, Math.max(0, (now - from) / NUDGE.time));
-        // Out quickly and back slowly.
-        place(cards * Math.sin(Math.PI * part ** 0.6) ** 2);
+        nudged = part < 1 ? cards * nudgeAt(part) : 0;
+        follow();
         if (part < 1) ticket = requestAnimationFrame(move);
-        else place(0);
       };
       ticket = requestAnimationFrame(move);
       return true;
@@ -423,18 +433,18 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
     const stopNudges = onNudge(nudge);
 
     // Once, for people who have not swiped it yet.
-    if (!wasSwiped && !knowsSwipe() && !wantsCalm())
-      timer = window.setTimeout(function show() {
+    if (!knowsSwipe() && !wantsCalm())
+      hint = window.setTimeout(function show() {
         // The walkthrough showed it in the meantime.
         if (knowsSwipe()) return;
-        const { top } = frame.getBoundingClientRect();
+        const { top } = scroller.getBoundingClientRect();
         if (
           !at(1) ||
           document.hidden ||
           top < 0 ||
           !takeTurn(NUDGE.time + NUDGE.rest)
         ) {
-          timer = window.setTimeout(show, NUDGE.wait);
+          hint = window.setTimeout(show, NUDGE.wait);
           return;
         }
         saveKnowsSwipe();
@@ -443,50 +453,34 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
 
     return () => {
       stopNudges();
+      if (goOn === goOnFromHere) goOn = null;
+      listening.abort();
       cancelAnimationFrame(ticket);
+      nudging?.cancel();
       clearTimeout(timer);
-      if (live === mine) live = null;
-      // A finger that is still on this card only tells this one, also when it
-      // is not on the page anymore. So then it goes on to the next page's.
-      if (!getHold()) listening.abort();
-      // A page without cards opened, so there is nothing left to hold.
-      queueMicrotask(() => {
-        if (!live) setHold(null);
-      });
+      clearTimeout(hint);
     };
   }, [space]);
 
-  const preview = (one: Space, slot: number) => (
-    <div
-      key={slot}
-      data-card={slot}
-      inert
-      className="absolute inset-x-0 top-0"
-      style={{
-        transform: `translateX(calc(${slot} * (100% - 2 * var(--page-x) + ${GAP}px)))`,
-      }}
-    >
-      <SummaryCard
-        chatId={one.chatId ?? 1}
-        title={one.chatId === undefined ? "All groups" : one.name}
-        totals={
-          one.chatId === undefined
-            ? balances &&
-              computeBalanceTotals(
-                balances.counterparties.map((c) => c.totalBaseNet)
-              )
-            : one.group
-        }
-        currency={currency}
-        preview={{ space, slot }}
-      />
-    </div>
-  );
+  // A card that someone brought to the middle themselves.
+  const felt = useRef({ space, middle });
+  useEffect(() => {
+    const last = felt.current;
+    felt.current = { space, middle };
+    if (last.space !== space || last.middle === middle) return;
+    hapticFeedback.selectionChanged.ifAvailable();
+    finishReveal();
+    saveKnowsSwipe();
+  }, [space, middle]);
+
+  /** Where a card is, counted from your own page's. */
+  const leftOf = (place: number) =>
+    `calc(${place} * (100% - 2 * var(--page-x) + ${GAP}px))`;
 
   return (
     // Cuts off the cards beside it, but not the light above and below.
-    <div className="relative touch-pan-y overflow-x-clip">
-      <div ref={frameRef} data-tour="swipe" className="relative">
+    <div className="relative overflow-x-clip">
+      <div data-tour="swipe" className="relative">
         <CardGlow
           space={space}
           pictures={around.map(({ slot, one }) => ({
@@ -494,9 +488,56 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
             picture: pictureOf(one),
           }))}
         />
-        <div ref={trackRef} className="relative will-change-transform">
-          {children}
-          {around.map(({ slot, one }) => slot !== 0 && preview(one, slot))}
+        <div
+          ref={scrollerRef}
+          data-slot="card-scroller"
+          // The room above and below is for the pointer and the shadow, which a
+          // scroller would cut off.
+          className="no-scrollbar relative -mb-2.5 -mt-4 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4"
+        >
+          <div ref={trackRef} className="relative">
+            {spaces.map((one, place) => (
+              <span
+                key={one.chatId ?? ME}
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 w-full snap-center snap-always"
+                style={{ left: leftOf(place) }}
+              />
+            ))}
+            <div
+              className="relative"
+              style={{ left: leftOf(Math.max(0, index)) }}
+            >
+              {children}
+            </div>
+            {around.map(
+              ({ slot, one }) =>
+                slot !== 0 && (
+                  <div
+                    key={one.chatId ?? ME}
+                    data-card={slot}
+                    inert
+                    className="absolute top-0 w-full"
+                    style={{ left: leftOf(index + slot) }}
+                  >
+                    <SummaryCard
+                      chatId={one.chatId ?? 1}
+                      title={one.chatId === undefined ? "All groups" : one.name}
+                      totals={
+                        one.chatId === undefined
+                          ? balances &&
+                            computeBalanceTotals(
+                              balances.counterparties.map((c) => c.totalBaseNet)
+                            )
+                          : one.group
+                      }
+                      currency={currency}
+                      preview={{ space, slot }}
+                    />
+                  </div>
+                )
+            )}
+          </div>
         </div>
       </div>
     </div>
