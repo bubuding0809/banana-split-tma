@@ -34,6 +34,8 @@ interface BalanceChipProps extends Omit<ComponentProps<"button">, "color"> {
   name: string;
   /** What it makes of what, like 4 payments and 3. Only before it is done. */
   change?: [from: ReactNode, to: ReactNode];
+  /** In place of `change`, for one that stays on or off: how it is now. */
+  state?: string;
   /** What a tap does once it is done, when that is not clear. */
   action?: string;
   done?: boolean;
@@ -45,6 +47,7 @@ const BalanceChip = ({
   icon,
   name,
   change,
+  state,
   action,
   done = false,
   busy = false,
@@ -77,6 +80,9 @@ const BalanceChip = ({
         {change[1]}
       </span>
     )}
+    {!done && !change && state && (
+      <span className="text-muted-foreground">{state}</span>
+    )}
     {done && action && <span className="text-primary">{action}</span>}
   </button>
 );
@@ -100,8 +106,11 @@ interface BalanceOptionProps {
   busy?: boolean;
   /** What it does right away. Most options open their own drawer. */
   onSelect: () => void;
-  /** Left out while it would not change anything. */
-  chip?: Pick<BalanceChipProps, "name" | "change" | "done"> & {
+  /**
+   * Left out while it would not change anything. One that stays on or off is
+   * always there, or nobody would know that it exists.
+   */
+  chip?: Pick<BalanceChipProps, "name" | "change" | "state" | "done"> & {
     /** So that the walkthrough can point at it. */
     "data-tour"?: string;
   };
@@ -109,7 +118,7 @@ interface BalanceOptionProps {
 
 /**
  * One thing to do with the balances. In `BalanceChips` it is a row in the
- * drawer, and a chip while it is of use. Elsewhere it is only the row.
+ * drawer, and can be a chip. Elsewhere it is only the row.
  */
 export const BalanceOption = ({
   color,

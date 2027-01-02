@@ -6,7 +6,17 @@ import {
   useState,
 } from "react";
 import { cn } from "@repo/ui/lib/utils";
+import { wantsCalm } from "../Spaces/CardShape";
+import { getHold } from "../Spaces/deck";
 import ListsMelt from "../Spaces/ListsMelt";
+import {
+  needsListsHint,
+  saveKnowsListsSwipe,
+  saveListsHint,
+  skipListsHint,
+  takeTurn,
+} from "../Spaces/swipeHint";
+import { isTouring } from "../Spaces/tour/tour";
 
 type Side = "left" | "right";
 
@@ -16,6 +26,26 @@ const SLOP = 8;
 const FLICK = 0.3;
 /** A bit longer than the slide, so that both are there until it ends. */
 const SETTLE_MS = 400;
+/** The card's own nudge goes first, so this waits for longer. */
+const HINT_WAIT = 3600;
+/** When something else is going on, to look again. */
+const HINT_AGAIN = 1200;
+/** Two hops of the lists, so that the other one peeks in. In px and ms. */
+const HOPS = [
+  { far: 56, time: 560 },
+  { far: 14, time: 300 },
+];
+const HINT_TIME = HOPS.reduce((sum, { time }) => sum + time, 0);
+
+/** How far it is from its place, so many ms after it began. */
+const hopAt = (time: number) => {
+  let left = time;
+  for (const hop of HOPS) {
+    if (left < hop.time) return hop.far * Math.sin((Math.PI * left) / hop.time);
+    left -= hop.time;
+  }
+  return 0;
+};
 
 /** Something that scrolls sideways itself, like the filters, keeps its swipes. */
 const scrollsSideways = (target: EventTarget | null, until: Element) => {
@@ -59,9 +89,59 @@ const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
     return () => clearTimeout(timer);
   }, [isMoving, isHeld, side]);
 
-  const latest = useRef({ side, onSwipe });
+  const [isHinting, setIsHinting] = useState(false);
+  const isTouched = useRef(false);
+
+  // For people who only ever tap the tabs. Not with a mouse, which can't swipe.
+  useEffect(() => {
+    if (!needsListsHint() || wantsCalm()) return;
+    if (!window.matchMedia?.("(pointer: coarse)").matches) return;
+    // That shows them around already, so this is for another day.
+    if (isTouring()) return skipListsHint();
+    let timer = setTimeout(function show() {
+      if (!needsListsHint()) return;
+      if (isTouring()) return skipListsHint();
+      const isBusy =
+        document.hidden ||
+        isTouched.current ||
+        getHold() ||
+        document.querySelector('[role="dialog"]') ||
+        !takeTurn(HINT_TIME);
+      if (isBusy) {
+        timer = setTimeout(show, HINT_AGAIN);
+        return;
+      }
+      saveListsHint();
+      setIsHinting(true);
+    }, HINT_WAIT);
+    return () => clearTimeout(timer);
+  }, [space, side]);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!isHinting || !track) return;
+    const rest = side === "right" ? -track.clientWidth / 2 : 0;
+    const way = side === "right" ? 1 : -1;
+    let began = 0;
+    let ticket = requestAnimationFrame(function move(now) {
+      began ||= now;
+      const time = now - began;
+      if (time >= HINT_TIME) return setIsHinting(false);
+      track.style.transition = "none";
+      track.style.transform = `translateX(${rest + way * hopAt(time)}px)`;
+      ticket = requestAnimationFrame(move);
+    });
+    return () => {
+      cancelAnimationFrame(ticket);
+      // Without a finger on it, it glides back from wherever it was.
+      track.style.transform = "";
+      track.style.transition = "";
+    };
+  }, [isHinting, side, space]);
+
+  const latest = useRef({ side, onSwipe, isHinting });
   useLayoutEffect(() => {
-    latest.current = { side, onSwipe };
+    latest.current = { side, onSwipe, isHinting };
   });
 
   useEffect(() => {
@@ -83,13 +163,18 @@ const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
     };
 
     const onStart = (event: TouchEvent) => {
+      isTouched.current = true;
       if (event.touches.length > 1) return end();
-      if (scrollsSideways(event.target, frame)) return;
       const { clientX: x, clientY: y } = event.touches[0];
       // It can be caught while it still slides.
       const { left } = track.getBoundingClientRect();
-      start = { x, y, left: left - frame.getBoundingClientRect().left };
+      if (!scrollsSideways(event.target, frame))
+        start = { x, y, left: left - frame.getBoundingClientRect().left };
       last = { x, time: event.timeStamp, speed: 0 };
+      if (!latest.current.isHinting) return;
+      // The finger has it now.
+      setIsMoving(true);
+      setIsHinting(false);
     };
 
     const onMove = (event: TouchEvent) => {
@@ -121,6 +206,7 @@ const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
     };
 
     const onEnd = (event: TouchEvent) => {
+      isTouched.current = false;
       if (!isSwipe || !start) return end();
       // Not also a tap on the row below the finger.
       event.preventDefault();
@@ -137,18 +223,24 @@ const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
             ? "right"
             : "left";
       end();
-      if (target !== latest.current.side) latest.current.onSwipe(target);
+      if (target === latest.current.side) return;
+      saveKnowsListsSwipe();
+      latest.current.onSwipe(target);
     };
 
     frame.addEventListener("touchstart", onStart, { passive: true });
     frame.addEventListener("touchmove", onMove, { passive: false });
     frame.addEventListener("touchend", onEnd, { passive: false });
-    frame.addEventListener("touchcancel", end);
+    const onCancel = () => {
+      isTouched.current = false;
+      end();
+    };
+    frame.addEventListener("touchcancel", onCancel);
     return () => {
       frame.removeEventListener("touchstart", onStart);
       frame.removeEventListener("touchmove", onMove);
       frame.removeEventListener("touchend", onEnd);
-      frame.removeEventListener("touchcancel", end);
+      frame.removeEventListener("touchcancel", onCancel);
     };
   }, []);
 
@@ -169,7 +261,8 @@ const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
             inert={pane !== side}
             className="inner-scroller no-scrollbar relative h-full w-1/2 overflow-y-auto overflow-x-hidden"
           >
-            {(pane === side || isMoving) && (pane === "left" ? left : right)}
+            {(pane === side || isMoving || isHinting) &&
+              (pane === "left" ? left : right)}
           </div>
         ))}
       </div>

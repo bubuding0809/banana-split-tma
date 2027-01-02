@@ -195,10 +195,20 @@ describe("BalanceOptions", () => {
       expect(await screen.findByText(/Every JPY amount/)).toBeDefined();
     });
 
-    it("leaves only the button for all options when neither changes anything", async () => {
+    it("stays when there is nothing to simplify, and says that it is off", async () => {
+      given([], 0);
+      show();
+      expect(simplify().textContent).toBe("SimplifyOff");
+      fireEvent.click(simplify());
+      expect(
+        await screen.findByText(/It changes nothing right now/)
+      ).toBeDefined();
+    });
+
+    it("has no chip to convert when it is all in one currency", async () => {
       given([debt(ME, 2, 30)], 1);
       show();
-      expect(screen.getAllByRole("button")).toHaveLength(1);
+      expect(screen.getAllByRole("button")).toHaveLength(2);
       fireEvent.click(
         screen.getByRole("button", { name: "All balance options" })
       );
