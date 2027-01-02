@@ -27,7 +27,7 @@ import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
-import { useIsBar } from "./topBar";
+import { getSlim, useIsBar, useIsRow } from "./topBar";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -165,6 +165,7 @@ interface CardDeckProps {
 const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   const space = chatId ?? ME;
   const isBar = useIsBar();
+  const isRow = useIsRow();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const { spaces, currency } = useSpaces(chatId, title);
@@ -415,6 +416,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
     const nudge = (cards: number) => {
       // Not while it is on its way to another one.
       if (getHeld() || getDeck(space).offset || nudged) return false;
+      if (getSlim()) return false;
       if (!at(Math.sign(cards)) || wantsCalm()) return false;
       const far = -cards * stepOf(track);
       nudging = track.animate?.(
@@ -516,7 +518,12 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
             "group/deck no-scrollbar -mb-2.5 -mt-4 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4",
             // 4 px under Telegram's buttons, less the room for the pointer.
             isBar
-              ? cn("sticky flex-none", isMobile ? "top-[84px]" : "-top-3")
+              ? cn(
+                  "sticky flex-none",
+                  // The pictures are beside it, so there is no next card.
+                  isRow && "data-slim:overflow-x-hidden",
+                  isMobile ? "top-[84px]" : "-top-3"
+                )
               : "relative"
           )}
         >
@@ -543,7 +550,12 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
                     data-card={slot}
                     inert
                     className="absolute top-0 w-full"
-                    style={{ left: leftOf(index + slot) }}
+                    style={{
+                      left: leftOf(index + slot),
+                      opacity: isRow
+                        ? "calc(1 - 2 * var(--slim, 0))"
+                        : undefined,
+                    }}
                   >
                     <SummaryCard
                       chatId={one.chatId ?? 1}

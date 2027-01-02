@@ -1,5 +1,14 @@
 import { type RefObject, useLayoutEffect } from "react";
-import { BAR, BAR_GAP, setSlim, useIsBar } from "./topBar";
+import {
+  BAR,
+  BAR_GAP,
+  ROW_REST,
+  rowWidth,
+  setLess,
+  setSlim,
+  useIsBar,
+  useIsRow,
+} from "./topBar";
 
 /** So many pixels before the sheet arrives, it starts to join the strip. */
 const REACH = 64;
@@ -12,6 +21,7 @@ const RADIUS = 28;
  */
 const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
   const isBar = useIsBar();
+  const isRow = useIsRow();
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
     const strip = sheet?.parentElement?.querySelector<HTMLElement>(
@@ -32,6 +42,20 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
     const stripLight = strip.querySelector<HTMLElement>(
       "[data-slot=strip-light]"
     );
+    const row = sheet.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=row-strip]"
+    );
+    /** How wide the bar gets, and the name in it. */
+    const measure = () => {
+      if (!card || !deck) return;
+      const width = rowWidth(innerWidth);
+      const less = isRow ? card.offsetWidth - width : 0;
+      setLess(less);
+      for (const one of [deck, row])
+        one?.style.setProperty("--less", `${less}px`);
+      deck.style.setProperty("--name", `${width - ROW_REST}px`);
+      drawnSlim = -1;
+    };
     let drawn = -1;
     let drawnSlim = -1;
     /** The card gives up as much of its height as the page scrolls. */
@@ -42,8 +66,9 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       const slim = isBar ? Math.max(0, Math.min(1, 1 - left / range)) : 0;
       if (slim === drawnSlim) return slim;
       drawnSlim = slim;
-      for (const one of [deck, light])
+      for (const one of [deck, light, row])
         one?.style.setProperty("--slim", String(slim));
+      row?.toggleAttribute("data-slim", slim > 0.5);
       deck.toggleAttribute("data-slim", slim > 0.5);
       setSlim(slim);
       return slim;
@@ -69,19 +94,24 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       sheet.style.borderTopRightRadius = radius;
       for (const light of lights ?? []) light.style.opacity = String(part);
     };
+    measure();
     follow();
+    const onResize = () => {
+      measure();
+      follow();
+    };
     // Whatever the page scrolls in. What scrolls in the sheet does not move it.
     const onScroll = ({ target }: Event) => {
       if (target instanceof Node && target.contains(sheet)) follow();
     };
     const options = { capture: true, passive: true };
     document.addEventListener("scroll", onScroll, options);
-    addEventListener("resize", follow);
+    addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("scroll", onScroll, options);
-      removeEventListener("resize", follow);
+      removeEventListener("resize", onResize);
     };
-  }, [sheetRef, isBar]);
+  }, [sheetRef, isBar, isRow]);
 };
 
 export default useSheetDock;

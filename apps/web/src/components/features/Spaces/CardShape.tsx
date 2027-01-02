@@ -6,7 +6,7 @@ import {
   setShownX,
 } from "./cardPointer";
 import { getDeck } from "./deck";
-import { BAR, getSlim, onSlim } from "./topBar";
+import { BAR, getLess, getSlim, onSlim } from "./topBar";
 
 export const wantsCalm = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -66,7 +66,8 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     let frame = 0;
     let drawn = "";
     const draw = () => {
-      const { left, width, height } = element.getBoundingClientRect();
+      const { left, width: full, height } = element.getBoundingClientRect();
+      const width = full - getLess() * getSlim();
       const { x, seen } = getPointerTarget();
       // Half way to the next card, neither of the two points.
       const beside = Math.abs(slot - getDeck(space).offset);
@@ -86,6 +87,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       drawn = outline;
       if (shadowRef.current) {
         shadowRef.current.style.bottom = `${less}px`;
+        shadowRef.current.style.right = `${full - width}px`;
         shadowRef.current.style.opacity = String(1 - 0.7 * slim);
       }
       element.style.clipPath = `path("${outline}")`;

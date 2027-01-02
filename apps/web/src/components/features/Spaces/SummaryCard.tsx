@@ -11,7 +11,7 @@ import Amounts, { RollingAmount } from "./OpenAmounts";
 import CardShape from "./CardShape";
 import { ME } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { showAllGroups, useIsBar } from "./topBar";
+import { showAllGroups, useIsBar, useIsRow } from "./topBar";
 
 export interface BalanceTotals {
   owe: number;
@@ -78,6 +78,9 @@ const SummaryCard = ({
   preview,
 }: SummaryCardProps) => {
   const isBar = useIsBar();
+  const isRow = useIsRow();
+  /** How big the name is in the bar, next to how big it is in the card. */
+  const nameScale = title.length > 14 ? 0.86 : 0.7;
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
   const space = preview?.space ?? (chatId > 0 ? ME : chatId);
   const isBig = net > 99999.99 || net < -99999.99;
@@ -129,14 +132,28 @@ const SummaryCard = ({
                 ? {
                     translate:
                       "calc(32px * var(--slim, 0)) calc(-9px * var(--slim, 0))",
-                    scale: `calc(1 - ${title.length > 14 ? 0.14 : 0.3} * var(--slim, 0))`,
+                    scale: `calc(1 - ${1 - nameScale} * var(--slim, 0))`,
+                    maxWidth: isRow
+                      ? `calc(100% * (1 - var(--slim, 0)) + var(--name, 0px) / ${nameScale} * var(--slim, 0))`
+                      : undefined,
                   }
                 : undefined
             }
           >
             {title}
           </h1>
-          <span className="*:bg-card/55 ml-auto flex flex-none gap-2">
+          <span
+            className="*:bg-card/55 ml-auto flex flex-none gap-2"
+            style={
+              isRow
+                ? {
+                    gap: "calc(8px - 4px * var(--slim, 0))",
+                    translate:
+                      "calc((8px - var(--less, 0px)) * var(--slim, 0))",
+                  }
+                : undefined
+            }
+          >
             {preview ? <SnapshotsPreview /> : <SnapshotsLink chatId={chatId} />}
             <button
               type="button"
@@ -169,7 +186,7 @@ const SummaryCard = ({
                   ? {
                       translate:
                         "calc(32px * var(--slim, 0)) calc(-41px * var(--slim, 0))",
-                      scale: `calc(1 - ${isBig ? 0.56 : 0.69} * var(--slim, 0))`,
+                      scale: `calc(1 - ${isBig ? (isRow ? 0.6 : 0.56) : 0.69} * var(--slim, 0))`,
                     }
                   : undefined
               }

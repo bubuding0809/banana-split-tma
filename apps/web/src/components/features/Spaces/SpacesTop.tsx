@@ -14,7 +14,7 @@ import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { setOpenGroups, useIsBar } from "./topBar";
+import { rowWidth, setOpenGroups, useIsBar, useIsRow } from "./topBar";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
@@ -39,12 +39,15 @@ const SpaceLink = ({
   space: { chatId, name, group },
   currency,
   isHere,
+  stays = false,
   className,
   children,
 }: {
   space: Space;
   currency: string;
   isHere: boolean;
+  /** Does not go back to the top of the page. */
+  stays?: boolean;
   className: string;
   children: ReactNode;
 }) => {
@@ -66,7 +69,7 @@ const SpaceLink = ({
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
       hapticFeedback.selectionChanged.ifAvailable();
       if (isHere) event.preventDefault();
-      scrollToTop(event.currentTarget);
+      if (!stays) scrollToTop(event.currentTarget);
     },
     children,
   };
@@ -88,6 +91,7 @@ interface SpacesTopProps {
 const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const isMobile = useIsMobile();
   const isBar = useIsBar();
+  const isRow = useIsRow();
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   useLayoutEffect(() => {
@@ -285,6 +289,43 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           })}
         </nav>
       </div>
+      {isRow && (
+        <div
+          data-slot="row-strip"
+          className="data-slim:pointer-events-auto mask-[linear-gradient(to_right,transparent,black_10px)] pointer-events-none fixed right-0 z-10 h-12"
+          style={{
+            top: isMobile ? 100 : 4,
+            left: `calc(var(--page-x) + ${rowWidth(innerWidth)}px)`,
+            opacity: "calc(3 * var(--slim, 0) - 2)",
+            // Right behind the edge of the bar, as that gets narrower.
+            translate: "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
+          }}
+        >
+          <nav
+            aria-label="Your other groups"
+            className="no-scrollbar flex h-full items-center gap-1 overflow-x-auto pl-2 pr-3"
+          >
+            {spaces
+              .filter((space) => space.chatId !== chatId)
+              .map((space) => (
+                <SpaceLink
+                  key={space.chatId ?? "me"}
+                  space={space}
+                  currency={currency}
+                  isHere={false}
+                  stays
+                  className="flex-none rounded-full p-1 active:opacity-70"
+                >
+                  <SpacePicture
+                    name={space.fullName ?? space.name}
+                    photoUrl={space.photoUrl}
+                    size={34}
+                  />
+                </SpaceLink>
+              ))}
+          </nav>
+        </div>
+      )}
 
       <div
         ref={sentinelRef}
