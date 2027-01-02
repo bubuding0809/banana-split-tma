@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   createEvent,
   fireEvent,
@@ -13,6 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -44,6 +46,43 @@ const setup = () => {
 };
 
 describe("TabPager", () => {
+  // First and in this order, because it only shows once while the app is open.
+  describe("the hint", () => {
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.clear();
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("coarse"),
+      }));
+    });
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it("lets the other side peek in, and stops under a finger", () => {
+      const { queryByText, touch, onSwipe } = setup();
+      wait(3000);
+      expect(queryByText("List")).toBeNull();
+      wait(700);
+      wait(200);
+      expect(queryByText("List")).not.toBeNull();
+      const track = queryByText("List")?.parentElement as HTMLElement;
+      expect(track.style.transform).toMatch(/translateX\(-\d/);
+      act(() => touch("touchStart", 300, 10, 0));
+      expect(track.style.transform).toBe("");
+      touch("touchEnd", 300, 10, 20);
+      wait(10_000);
+      expect(queryByText("List")).toBeNull();
+      expect(onSwipe).not.toHaveBeenCalled();
+      expect(localStorage.getItem("lists-swipe-hints")).toBe("1");
+    });
+
+    it("does not come back during the same visit", () => {
+      const { queryByText } = setup();
+      wait(20_000);
+      expect(queryByText("List")).toBeNull();
+    });
+  });
+
   it("only has the other side while it moves", () => {
     const { queryByText, touch } = setup();
     expect(queryByText("List")).toBeNull();
