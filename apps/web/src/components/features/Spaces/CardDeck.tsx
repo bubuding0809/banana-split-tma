@@ -27,7 +27,7 @@ import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
-import { getSlim } from "./topBar";
+import { getSlim, getSlot, scaleAt } from "./topBar";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -147,7 +147,8 @@ const CardGlow = ({
 const stepOf = (track: HTMLElement) => {
   const card = track.querySelector("section");
   // A rounded width would be far off after thirty cards.
-  return (card?.getBoundingClientRect().width || card?.offsetWidth || 0) + GAP;
+  const width = (card?.getBoundingClientRect().width ?? 0) / scaleAt(getSlim());
+  return (width || card?.offsetWidth || 0) + GAP;
 };
 
 /** In pixels, for a finger whose page changed below it. */
@@ -580,7 +581,8 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
           // As a bar it has the pictures beside it, and no next card.
           "data-slim:overflow-x-hidden",
           // 4 px under Telegram's buttons, less the room for the pointer.
-          isMobile ? "top-[84px]" : "-top-3"
+          isMobile ? "top-[84px]" : "-top-3",
+          getSlot() && "z-21 origin-[16px_16px]"
         )}
       >
         <div ref={trackRef} className="relative">

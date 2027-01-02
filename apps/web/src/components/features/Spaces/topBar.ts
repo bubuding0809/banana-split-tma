@@ -3,14 +3,59 @@
  * of the other groups beside it.
  */
 
+/** Telegram's own buttons at the top, on an iPhone: their middle, from the top. */
+const BUTTONS = 15;
+/** Room for them on each side, with some space between. */
+const BESIDE = 96;
+/** How much smaller the bar is between them. */
+export const SLOT_SCALE = 0.875;
+/** In pixels, from the card's own corner. */
+export interface Slot {
+  x: number;
+  y: number;
+}
+/** Where the card is when it starts to get smaller. */
+const CARD_TOP = 100;
+
+/**
+ * Where the bar goes between Telegram's buttons, in the place of the title.
+ * Null where that place is not ours or too small: on Android, on a computer,
+ * without the whole screen, and on iPhones without a notch.
+ */
+let slot: (Slot & { width: number }) | null = null;
+export const getSlot = () => slot;
+export const setSlotFor = ({
+  isOn,
+  safeTop,
+  page,
+}: {
+  isOn: boolean;
+  safeTop: number;
+  page: number;
+}) => {
+  const width = page - 2 * BESIDE;
+  slot =
+    isOn && safeTop >= 44 && width >= 180
+      ? {
+          x: BESIDE - 16,
+          y: safeTop + BUTTONS - (BAR * SLOT_SCALE) / 2 - CARD_TOP,
+          width,
+        }
+      : null;
+};
+
 /** How tall the bar is. */
 export const BAR = 48;
+/** With the bar between the buttons, the row of pictures is this much lower. */
+export const SLOT_GAIN = 12;
 /** Below it, before the sheet. */
 export const BAR_GAP = 8;
 
 /** As a bar. The pictures of the other groups get the rest of the row. */
 export const rowWidth = (page: number) =>
-  Math.round(Math.max(200, Math.min(216, page * 0.5)));
+  slot
+    ? Math.round(slot.width / SLOT_SCALE)
+    : Math.round(Math.max(200, Math.min(216, page * 0.5)));
 /** What is beside the name in it: the picture, two buttons and the edges. */
 export const ROW_REST = 117;
 /** How much narrower than the card the bar is. */
@@ -44,7 +89,11 @@ export const setFold = (next: number) => {
   listeners.forEach((listener) => listener());
 };
 /** How far the pictures scroll until only its picture is left. */
-export const foldRange = (page: number) => rowWidth(page) - BAR;
+export const foldRange = (page: number) => (slot ? 0 : rowWidth(page) - BAR);
+
+/** How big the card is drawn, next to the size that it has in the page. */
+export const scaleAt = (slim: number) =>
+  slot ? 1 - (1 - SLOT_SCALE) * slim : 1;
 
 /** The list of all groups is at the strip, and the bar opens it too. */
 let openGroups: (() => void) | null = null;

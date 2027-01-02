@@ -20,13 +20,21 @@ import { setPointerTarget } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { BAR, foldRange, getSlim, onSlim, setOpenGroups } from "./topBar";
+import {
+  BAR,
+  foldRange,
+  getSlim,
+  getSlot,
+  onSlim,
+  setOpenGroups,
+} from "./topBar";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** The page below the tabs, so that they end up right under the card as a bar. */
 export const TABS_AREA = {
   mobile: "h-[calc(100vh-156px)]",
+  slot: "h-[calc(100vh-144px)]",
   desktop: "h-[calc(100vh-60px)]",
 };
 
@@ -107,12 +115,15 @@ const RowStrip = ({
   const ref = useRef<HTMLElement>(null);
   useStripReturn(ref, true);
   const range = foldRange(innerWidth);
+  const isWhole = !!getSlot();
   /** With only a few of them, there is nothing to scroll to. */
-  const isLong = spaces.length * 50 + 12 > innerWidth - 16 - BAR - range;
+  const isLong =
+    spaces.length * 50 + 12 > innerWidth - 16 - (isWhole ? 0 : BAR + range);
 
   const onClick = (event: React.MouseEvent<HTMLElement>) => {
     const strip = event.currentTarget;
     const { clientX, clientY, detail, target } = event;
+    if (isWhole) return;
     const isOnBar =
       (target instanceof Element && target.closest("[data-slot=row-start]")) ||
       // A picture that is behind the bar's own can't be seen.
@@ -148,7 +159,7 @@ const RowStrip = ({
       const range = foldRange(innerWidth);
       const moved = left - from;
       from = left;
-      if (left <= 0 || left >= range) return;
+      if (left <= 0 || left >= range || getSlot()) return;
       // A short swipe is enough, either way.
       const isClosing = Math.abs(moved) > 16 ? moved > 0 : left > range / 2;
       from = isClosing ? range : 0;
@@ -204,7 +215,9 @@ const RowStrip = ({
         top,
         opacity: "calc(3 * var(--slim, 0) - 2)",
         // Right behind the edge of the bar, as that gets narrower.
-        translate: "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
+        translate: isWhole
+          ? "0 calc(20px * (1 - var(--slim, 0)))"
+          : "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
       }}
     >
       <nav
@@ -218,7 +231,9 @@ const RowStrip = ({
           // Moved away while it is not needed. Without pointer events instead, an
           // iPhone would not scroll it, even from a picture that has them.
           "group-data-slim/row:translate-y-0 no-scrollbar flex h-12 -translate-y-[300px]",
-          "mask-[linear-gradient(to_right,transparent_calc(var(--page-x)+48px),black_calc(var(--page-x)+58px))] scroll-pl-[calc(var(--page-x)+56px)]",
+          isWhole
+            ? "scroll-pl-(--page-x) h-10"
+            : "mask-[linear-gradient(to_right,transparent_calc(var(--page-x)+48px),black_calc(var(--page-x)+58px))] scroll-pl-[calc(var(--page-x)+56px)]",
           isLong ? "overflow-x-auto overscroll-x-contain" : "overflow-hidden"
         )}
       >
@@ -226,7 +241,11 @@ const RowStrip = ({
           aria-hidden
           data-slot="row-start"
           className="flex-none"
-          style={{ width: `calc(var(--page-x) + ${BAR + range}px)` }}
+          style={{
+            width: isWhole
+              ? "calc(var(--page-x) - 12px)"
+              : `calc(var(--page-x) + ${BAR + range}px)`,
+          }}
         />
         <div
           className={cn(
@@ -403,14 +422,24 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           >
             {glow}
           </div>
-          {chatId === undefined ? "🙂 You" : "👥 Group"}
+          <span
+            data-slot="top-title"
+            style={
+              getSlot()
+                ? { opacity: "calc(1 - 3 * var(--slim, 0))" }
+                : undefined
+            }
+          >
+            {chatId === undefined ? "🙂 You" : "👥 Group"}
+          </span>
         </div>
       )}
       <div
         data-slot="bar-light"
         aria-hidden
         className={cn(
-          "pointer-events-none fixed inset-x-0 h-[60px]",
+          "pointer-events-none fixed inset-x-0",
+          getSlot() ? "h-12" : "h-[60px]",
           isMobile ? "top-24" : "top-0"
         )}
       >

@@ -6,7 +6,15 @@ import {
   setShownX,
 } from "./cardPointer";
 import { getDeck } from "./deck";
-import { BAR, foldRange, getFold, getLess, getSlim, onSlim } from "./topBar";
+import {
+  BAR,
+  foldRange,
+  getFold,
+  getLess,
+  getSlim,
+  onSlim,
+  scaleAt,
+} from "./topBar";
 
 export const wantsCalm = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -73,7 +81,10 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       // As a bar it stays where it is, and measuring it again costs time.
       if (getSlim() < 1 || boxSlim < 1) box = element.getBoundingClientRect();
       boxSlim = getSlim();
-      const { left, width: full, height } = box;
+      // The whole card is a bit smaller between Telegram's buttons.
+      const scale = scaleAt(boxSlim);
+      const { left } = box;
+      const [full, height] = [box.width / scale, box.height / scale];
       const folded = getFold() * foldRange(innerWidth);
       const width = full - (getLess() + folded) * getSlim();
       const { x, seen } = getPointerTarget();

@@ -4,11 +4,14 @@ import {
   BAR,
   BAR_GAP,
   foldRange,
+  getSlot,
   ROW_REST,
   rowWidth,
   setFold,
   setLess,
   setSlim,
+  SLOT_GAIN,
+  scaleAt,
 } from "./topBar";
 
 /** Of the sheet's top corners, when it is not near the strip. */
@@ -48,6 +51,9 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
     const row = sheet.parentElement?.querySelector<HTMLElement>(
       "[data-slot=row-strip]"
     );
+    const heading = sheet.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=top-title]"
+    );
     const under = sheet.parentElement?.querySelector<HTMLElement>(
       "[data-slot=under-bar]"
     );
@@ -72,10 +78,8 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       if (!deck) return;
       const pictures = row?.querySelector("nav");
       const range = foldRange(innerWidth);
-      const part = Math.max(
-        0,
-        Math.min(1, (pictures?.scrollLeft ?? 0) / range)
-      );
+      const part =
+        range && Math.max(0, Math.min(1, (pictures?.scrollLeft ?? 0) / range));
       if (part === drawnFold) return;
       drawnFold = part;
       // Only on this page's own card, as the ones beside it can't be seen.
@@ -91,15 +95,25 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
     /** The card gives up as much of its height as the page scrolls. */
     const shrink = (edge: number) => {
       if (!deck || !end || !card) return 0;
-      const range = card.offsetHeight - BAR + BAR_GAP / 2;
+      const range =
+        card.offsetHeight - BAR + BAR_GAP / 2 + (getSlot() ? SLOT_GAIN : 0);
       const left = end.getBoundingClientRect().top - edge;
       const slim = Math.max(0, Math.min(1, 1 - left / range));
       if (slim === drawnSlim) return slim;
       drawnSlim = slim;
-      for (const one of [deck, light, row])
+      for (const one of [deck, light, row, heading])
         one?.style.setProperty("--slim", String(slim));
       row?.toggleAttribute("data-slim", slim > 0.5);
       deck.toggleAttribute("data-slim", slim > 0.5);
+      const slot = getSlot();
+      if (slot) {
+        // Up at the end, when it is narrow enough to pass the buttons.
+        deck.style.translate = `${slot.x * slim}px ${slot.y * slim ** 3}px`;
+        deck.style.scale = String(scaleAt(slim));
+        // What is below the bar would take the taps of the pictures.
+        const below = (deck.offsetHeight - 16 - BAR - 8) * slim;
+        deck.style.clipPath = slim ? `inset(0 0 ${below}px)` : "";
+      }
       setSlim(slim);
       return slim;
     };
