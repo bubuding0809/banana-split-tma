@@ -10,6 +10,7 @@ import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import CardDeck from "../Spaces/CardDeck";
 import { ME } from "../Spaces/deck";
+import useSheetDock from "../Spaces/useSheetDock";
 import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
 import { ViewTabs } from "./ChatPageParts";
@@ -44,6 +45,7 @@ const UserPage = () => {
   const topRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   useLastPlace(undefined, sheetRef);
+  useSheetDock(sheetRef);
 
   // Ticker/list shared state — see GroupPage for the same pattern.
   const chatTransactionTabRef = useRef<ChatTransactionTabRef>(null);
@@ -233,7 +235,7 @@ const UserPage = () => {
         className={cn(
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.
-          "bg-card flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
+          "bg-card relative flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
           isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
         )}
       >
