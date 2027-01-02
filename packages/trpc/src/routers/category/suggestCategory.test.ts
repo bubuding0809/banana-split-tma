@@ -3,7 +3,7 @@ import type { Db } from "../../trpc.js";
 import { suggestCategoryHandler } from "./suggestCategory.js";
 
 const input = { chatId: -100n, description: "ayam penyet" };
-const log = { warn: vi.fn() };
+const log = { info: vi.fn(), warn: vi.fn() };
 
 const db = ({
   expenses = [] as { description: string; categoryId: string }[],
@@ -110,5 +110,6 @@ describe("suggesting a category", () => {
       categoryId: null,
     });
     expect(fetch).not.toHaveBeenCalled();
+    expect(log.warn).toHaveBeenCalledWith({}, "category.suggest.notSetUp");
   });
 });

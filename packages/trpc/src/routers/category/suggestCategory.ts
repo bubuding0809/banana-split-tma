@@ -60,9 +60,17 @@ const recentExamples = async (
 export const suggestCategoryHandler = async (
   input: z.infer<typeof inputSchema>,
   db: Db,
-  log: { warn: (fields: Record<string, unknown>, message: string) => void }
+  log: Record<
+    "info" | "warn",
+    (fields: Record<string, unknown>, message: string) => void
+  >
 ): Promise<z.infer<typeof outputSchema>> => {
-  if (!hasWorkersAi()) return { categoryId: null };
+  // The form stays empty either way, so the logs are where to see why.
+  if (!hasWorkersAi()) {
+    log.warn({}, "category.suggest.notSetUp");
+    return { categoryId: null };
+  }
+  const start = Date.now();
 
   const { items } = await listByChatHandler({ chatId: input.chatId }, db);
   const options = items.filter(({ hidden }) => !hidden);
@@ -75,7 +83,12 @@ export const suggestCategoryHandler = async (
     const answers = await Promise.all(
       MODELS.map(({ id, options }) => askWorkersAi(id, prompt, options))
     );
-    return { categoryId: agreedCategory(answers, options) };
+    const categoryId = agreedCategory(answers, options);
+    log.info(
+      { matched: categoryId !== null, duration_ms: Date.now() - start },
+      "category.suggest.end"
+    );
+    return { categoryId };
   } catch (err) {
     // Nobody asked for a suggestion, so nobody needs to hear that it failed.
     log.warn({ err }, "category.suggest.failed");
