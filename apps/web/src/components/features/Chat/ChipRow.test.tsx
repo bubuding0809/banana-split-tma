@@ -33,4 +33,25 @@ describe("ChipRow", () => {
       expect(isLineHidden()).toBe(true);
     }
   );
+
+  it("fades the chips at the pinned button only once they go under it", () => {
+    render(
+      <div data-slot="tab-pane">
+        <ChipRow>
+          <div data-testid="chips" />
+        </ChipRow>
+      </div>
+    );
+    const chips = screen.getByTestId("chips");
+    const isSlid = () => !!chips.closest("[data-slid]");
+    const slide = (left: number) => {
+      chips.scrollLeft = left;
+      fireEvent.scroll(chips);
+    };
+    expect(isSlid()).toBe(false);
+    slide(40);
+    expect(isSlid()).toBe(true);
+    slide(0);
+    expect(isSlid()).toBe(false);
+  });
 });

@@ -1,8 +1,13 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { LayoutGrid } from "lucide-react";
-import { useInView } from "react-intersection-observer";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { scrollToTop } from "@repo/ui/telegram";
@@ -12,14 +17,17 @@ import WrappedStory, { useWrappedStory } from "../Wrapped/WrappedStory";
 import AllGroupsDrawer from "./AllGroupsDrawer";
 import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
+import { wantsCalm } from "./CardShape";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
+import { BAR, foldRange, getSlim, onSlim, setOpenGroups } from "./topBar";
+import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
-/** The page below the tabs, so that they end up right under the small strip. */
+/** The page below the tabs, so that they end up right under the card as a bar. */
 export const TABS_AREA = {
-  mobile: "h-[calc(100vh-144px)]",
-  desktop: "h-[calc(100vh-48px)]",
+  mobile: "h-[calc(100vh-156px)]",
+  desktop: "h-[calc(100vh-60px)]",
 };
 
 /** Over this many pixels the strip fades out before the All button. */
@@ -28,26 +36,19 @@ const FADE = 44;
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
 
-/** How far the strip has to scroll for a picture to be in its middle. */
-const middleOf = (strip: HTMLElement, picture: HTMLElement) =>
-  Math.max(
-    0,
-    Math.min(
-      picture.offsetLeft + picture.offsetWidth / 2 - strip.clientWidth / 2,
-      strip.scrollWidth - strip.clientWidth
-    )
-  );
-
 const SpaceLink = ({
   space: { chatId, name, group },
   currency,
   isHere,
+  stays = false,
   className,
   children,
 }: {
   space: Space;
   currency: string;
   isHere: boolean;
+  /** Does not go back to the top of the page. */
+  stays?: boolean;
   className: string;
   children: ReactNode;
 }) => {
@@ -69,7 +70,7 @@ const SpaceLink = ({
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
       hapticFeedback.selectionChanged.ifAvailable();
       if (isHere) event.preventDefault();
-      scrollToTop(event.currentTarget);
+      if (!stays) scrollToTop(event.currentTarget);
     },
     children,
   };
@@ -77,6 +78,181 @@ const SpaceLink = ({
     <Link to="/chat" {...shared} />
   ) : (
     <Link to="/chat/$chatId" params={{ chatId: String(chatId) }} {...shared} />
+  );
+};
+
+/** Where the pictures beside the bar were, for the next page. */
+let rowLeft = 0;
+
+/** Where the first picture is, once the bar is only a picture itself. */
+const startOf = (strip: HTMLElement) =>
+  parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
+
+/**
+ * The other groups, beside the bar. They push its end away as they scroll, so
+ * that they have nearly the whole row, and only then go on behind its picture.
+ * The bar is below its empty start, so that a swipe can begin there as well.
+ */
+const RowStrip = ({
+  spaces,
+  currency,
+  chatId,
+  top,
+}: {
+  spaces: Space[];
+  currency: string;
+  chatId?: number;
+  top: number;
+}) => {
+  const ref = useRef<HTMLElement>(null);
+  useStripReturn(ref, true);
+  const range = foldRange(innerWidth);
+  /** With only a few of them, there is nothing to scroll to. */
+  const isLong = spaces.length * 50 + 12 > innerWidth - 16 - BAR - range;
+
+  const onClick = (event: React.MouseEvent<HTMLElement>) => {
+    const strip = event.currentTarget;
+    const { clientX, clientY, detail, target } = event;
+    const isOnBar =
+      (target instanceof Element && target.closest("[data-slot=row-start]")) ||
+      // A picture that is behind the bar's own can't be seen.
+      clientX < strip.getBoundingClientRect().left + startOf(strip) - 8;
+    // Not a key on a picture.
+    if (!detail || !isOnBar) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (strip.scrollLeft)
+      return strip.scrollTo({
+        left: 0,
+        behavior: wantsCalm() ? "auto" : "smooth",
+      });
+    document
+      .elementsFromPoint(clientX, clientY)
+      .find((element) => !strip.contains(element))
+      ?.closest<HTMLElement>("a, button")
+      ?.click();
+  };
+
+  // The bar never stays half open.
+  useEffect(() => {
+    const strip = ref.current;
+    if (!strip) return;
+    const controller = new AbortController();
+    const options = { passive: true, signal: controller.signal };
+    let timer: ReturnType<typeof setTimeout>;
+    let isHeld = false;
+    /** Where it last came to rest. */
+    let from = 0;
+    const settle = () => {
+      const left = strip.scrollLeft;
+      const range = foldRange(innerWidth);
+      const moved = left - from;
+      from = left;
+      if (left <= 0 || left >= range) return;
+      // A short swipe is enough, either way.
+      const isClosing = Math.abs(moved) > 16 ? moved > 0 : left > range / 2;
+      from = isClosing ? range : 0;
+      strip.scrollTo({
+        left: from,
+        behavior: wantsCalm() ? "auto" : "smooth",
+      });
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      if (!isHeld) timer = setTimeout(settle, 90);
+    };
+    const onTouch = ({ touches }: TouchEvent) => {
+      isHeld = touches.length > 0;
+      if (isHeld) clearTimeout(timer);
+      else wait();
+    };
+    for (const type of ["touchstart", "touchend", "touchcancel"] as const)
+      strip.addEventListener(type, onTouch, options);
+    strip.addEventListener("scroll", wait, options);
+    // Nor does it stay closed when the page goes back to the whole card.
+    let wasSlim = getSlim() === 1;
+    const stop = onSlim(() => {
+      const isSlim = getSlim() === 1;
+      if (wasSlim && !isSlim && strip.scrollLeft)
+        strip.scrollTo({ left: 0, behavior: wantsCalm() ? "auto" : "smooth" });
+      wasSlim = isSlim;
+    });
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      stop();
+    };
+  }, []);
+
+  // The bar of the group you picked opens from where the last one was.
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollLeft = rowLeft;
+  }, []);
+  useEffect(() => {
+    ref.current?.scrollTo({
+      left: 0,
+      behavior: wantsCalm() ? "auto" : "smooth",
+    });
+  }, [chatId]);
+
+  return (
+    // In the page and not fixed, so that the page still scrolls from here.
+    <div
+      data-slot="row-strip"
+      className="group/row sticky z-10 h-0 flex-none"
+      style={{
+        top,
+        opacity: "calc(3 * var(--slim, 0) - 2)",
+        // Right behind the edge of the bar, as that gets narrower.
+        translate: "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
+      }}
+    >
+      <nav
+        ref={ref}
+        aria-label="Your other groups"
+        onClickCapture={onClick}
+        onScroll={(event) => {
+          rowLeft = event.currentTarget.scrollLeft;
+        }}
+        className={cn(
+          // Moved away while it is not needed. Without pointer events instead, an
+          // iPhone would not scroll it, even from a picture that has them.
+          "group-data-slim/row:translate-y-0 no-scrollbar flex h-12 -translate-y-[300px]",
+          "mask-[linear-gradient(to_right,transparent_calc(var(--page-x)+48px),black_calc(var(--page-x)+58px))] scroll-pl-[calc(var(--page-x)+56px)]",
+          isLong ? "overflow-x-auto overscroll-x-contain" : "overflow-hidden"
+        )}
+      >
+        <span
+          aria-hidden
+          data-slot="row-start"
+          className="flex-none"
+          style={{ width: `calc(var(--page-x) + ${BAR + range}px)` }}
+        />
+        <div
+          className={cn(
+            "flex flex-none items-center gap-2 pl-2 pr-3",
+            isLong && "min-w-[calc(100%-var(--page-x)-48px)]"
+          )}
+        >
+          {spaces.map((space) => (
+            <SpaceLink
+              key={space.chatId ?? "me"}
+              space={space}
+              currency={currency}
+              isHere={false}
+              stays
+              className="flex-none rounded-full p-1 active:opacity-70"
+            >
+              <SpacePicture
+                name={space.fullName ?? space.name}
+                photoUrl={space.photoUrl}
+                size={34}
+              />
+            </SpaceLink>
+          ))}
+        </div>
+      </nav>
+    </div>
   );
 };
 
@@ -92,19 +268,20 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const isMobile = useIsMobile();
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
+  useLayoutEffect(() => {
+    setOpenGroups(() => setShowsAll(true));
+    return () => setOpenGroups(null);
+  }, []);
   const stripRef = useRef<HTMLElement>(null);
+  useStripReturn(stripRef);
   /** Where the strip was when the swipe began. */
   const swipeLeft = useRef<number | null>(null);
   /** The one whose card is in the middle. Its page opens a bit later. */
   const [near, setNear] = useState(chatId ?? ME);
-  const { ref: sentinelRef, inView } = useInView({
-    initialInView: true,
-    // Telegram's buttons cover this much of the page.
-    rootMargin: isMobile ? "-96px 0px 0px 0px" : "0px",
-  });
 
   // * Who is in it ================================================================================
   const { spaces, groups, currency, isPending } = useSpaces(chatId, title);
+  const here = spaces.find((space) => space.chatId === chatId);
   const biggest = Math.max(0, ...groups.map(({ net }) => Math.abs(net)));
 
   // * Keeping the current one in view =============================================================
@@ -189,55 +366,64 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     };
   });
 
+  // * The light behind the bar ===================================================================
+  // It begins behind the title, so each of the two shows its half of it.
+  const glow = here && (
+    <span
+      key={here.chatId ?? ME}
+      className="mask-[linear-gradient(transparent,black_60%,transparent)] starting:opacity-0 grid h-24 place-items-center overflow-hidden opacity-25 transition-opacity duration-500 dark:opacity-35"
+    >
+      <span className="block scale-x-[7.5] scale-y-[2] blur-sm saturate-150">
+        <SpacePicture
+          name={here.fullName ?? here.name}
+          photoUrl={here.photoUrl}
+          size={64}
+        />
+      </span>
+    </span>
+  );
+
   const story = wrapped && <WrappedStory key="wrapped" {...wrapped} />;
 
   return (
     <>
+      <RowStrip
+        spaces={spaces.filter((space) => space.chatId !== chatId)}
+        currency={currency}
+        chatId={chatId}
+        top={isMobile ? 100 : 4}
+      />
       {isMobile && (
         // Covers the status bar.
-        <div className="bg-background text-callout fixed inset-x-0 top-0 z-20 h-24 pt-[58px] text-center font-semibold">
+        <div className="bg-background text-callout fixed inset-x-0 top-0 isolate z-20 h-24 pt-[58px] text-center font-semibold">
+          <div
+            aria-hidden
+            data-slot="strip-light"
+            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-12 overflow-hidden opacity-0 will-change-[opacity]"
+          >
+            {glow}
+          </div>
           {chatId === undefined ? "🙂 You" : "👥 Group"}
         </div>
       )}
-      <nav
-        aria-label="You and your groups, small"
-        inert={inView}
+      <div
+        data-slot="bar-light"
+        aria-hidden
         className={cn(
-          "bg-background no-scrollbar px-(--page-x) fixed inset-x-0 z-10 flex h-12 items-center gap-2 overflow-x-auto pb-2 transition-[translate,opacity] duration-200",
-          isMobile ? "top-24" : "top-0 pt-2",
-          inView && "-translate-y-full opacity-0"
+          "pointer-events-none fixed inset-x-0 h-[60px]",
+          isMobile ? "top-24" : "top-0"
         )}
       >
-        {spaces.map((space) => {
-          const isHere = space.chatId === chatId;
-          return (
-            <SpaceLink
-              key={space.chatId ?? "me"}
-              space={space}
-              currency={currency}
-              isHere={isHere}
-              className={cn(
-                "flex h-10 flex-none items-center gap-2 rounded-full p-1",
-                isHere && "bg-card order-first pr-3"
-              )}
-            >
-              <SpacePicture
-                name={space.fullName ?? space.name}
-                photoUrl={space.photoUrl}
-                size={32}
-              />
-              {isHere && (
-                <span className="text-callout max-w-40 truncate font-semibold">
-                  {space.name}
-                </span>
-              )}
-            </SpaceLink>
-          );
-        })}
-      </nav>
+        {/* Shows once the sheet is near, and ends in the sheet's own colour. */}
+        <div
+          data-slot="strip-light"
+          className="to-card from-background bg-linear-to-b pointer-events-none absolute inset-0 overflow-hidden opacity-0 will-change-[opacity]"
+        >
+          {glow && <div className="absolute inset-x-0 -top-12">{glow}</div>}
+        </div>
+      </div>
 
       <div
-        ref={sentinelRef}
         data-tour="groups"
         className={cn("relative flex items-start", isMobile ? "pt-1" : "pt-3")}
       >

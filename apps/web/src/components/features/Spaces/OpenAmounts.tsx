@@ -56,7 +56,13 @@ const Amounts = ({ space, isPreview, isReady, children }: AmountsProps) => {
     <div
       ref={ref}
       data-amounts
-      className={isPreview ? "blur-[14px] motion-reduce:blur-none" : undefined}
+      // On its own layer, or the blur is drawn again in each frame of a swipe,
+      // along with the pointer of the card.
+      className={cn(
+        "will-change-transform",
+        isPreview &&
+          "blur-[calc(14px-9px*var(--slim,0))] motion-reduce:blur-none"
+      )}
     >
       {children}
     </div>

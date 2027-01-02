@@ -14,7 +14,7 @@ const Lists = ({ space, name }: { space: number; name?: string }) => (
 const slot = (name: string) =>
   document.querySelector<HTMLElement>(`[data-slot=${name}]`)!;
 const at = (from: number, offset: number) =>
-  act(() => setDeck({ from, offset, target: 0, speed: 0 }));
+  act(() => setDeck({ from, offset, target: 0 }));
 
 afterEach(cleanup);
 

@@ -213,11 +213,11 @@ describe("the hint on the home screen", () => {
   it("is done with the swipe as soon as they let go of the card", () => {
     start({ combine: false });
     act(() => {
-      setDeck({ from: 0, offset: 0.4, target: 1, speed: 2 });
+      setDeck({ from: 0, offset: 0.4, target: 1 });
       vi.advanceTimersByTime(50);
     });
     expect(words()).toBe("");
-    act(() => setDeck({ from: 0, offset: 0, target: 0, speed: 0 }));
+    act(() => setDeck({ from: 0, offset: 0, target: 0 }));
   });
 
   it("goes on when there is nothing to simplify with", () => {

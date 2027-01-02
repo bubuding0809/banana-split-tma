@@ -10,10 +10,12 @@ import { trpc } from "@utils/trpc";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
+import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import CardDeck from "../Spaces/CardDeck";
+import useSheetDock from "../Spaces/useSheetDock";
 import SummaryCard from "../Spaces/SummaryCard";
 import { useMyGroups } from "../Spaces/useMyGroups";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
@@ -37,6 +39,42 @@ interface GroupPageProps {
   chatData?: RouterOutputs["chat"]["getChat"];
 }
 
+/** Stays there from group to group, so that a swipe can go on meanwhile. */
+const GroupCard = ({ chatId, chatData }: GroupPageProps) => {
+  const { selectedTab } = routeApi.useSearch();
+  const navigate = routeApi.useNavigate();
+  const { data: myGroups, isError: hasGroupsError } = useMyGroups();
+  const mine = myGroups?.groups.find((group) => group.chatId === chatId);
+  const title = chatData?.title ?? mine?.title ?? "Group";
+  const memberCount = chatData?.members.length ?? mine?.memberCount ?? 0;
+
+  const handleSettingsClick = () => {
+    hapticFeedback.impactOccurred("light");
+    navigate({
+      to: `settings`,
+      search: {
+        prevTab: selectedTab,
+        title: "⚙️ Group Settings",
+      },
+    });
+  };
+
+  return (
+    <CardDeck chatId={chatId} title={title}>
+      <SummaryCard
+        chatId={chatId}
+        title={title}
+        picture={{ name: title, photoUrl: getChatPhotoUrl(chatId) }}
+        totals={mine}
+        hasError={hasGroupsError && !mine}
+        currency={myGroups?.baseCurrency ?? "SGD"}
+        settingsLabel={`${memberCount} ${memberCount === 1 ? "member" : "members"}, open group settings`}
+        onSettings={handleSettingsClick}
+      />
+    </CardDeck>
+  );
+};
+
 const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   // * Hooks =======================================================================================
   const { selectedTab } = routeApi.useSearch();
@@ -57,6 +95,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   const topRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   useLastPlace(chatId, sheetRef);
+  useSheetDock(sheetRef);
 
   // Shared "which month is the user looking at" state. The ticker's
   // month picker and the list's scroll position both read/write here,
@@ -92,8 +131,6 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   }, [selectedTab]);
 
   // * Queries =====================================================================================
-  const { data: myGroups, isError: hasGroupsError } = useMyGroups();
-  const mine = myGroups?.groups.find((group) => group.chatId === chatId);
   const { data: debtors } = trpc.chat.getDebtorsMultiCurrency.useQuery(
     { userId, chatId },
     { enabled: userId !== 0 && chatId !== 0 }
@@ -178,17 +215,6 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
     });
   };
 
-  const handleSettingsClick = () => {
-    hapticFeedback.impactOccurred("light");
-    navigate({
-      to: `settings`,
-      search: {
-        prevTab: selectedTab,
-        title: "⚙️ Group Settings",
-      },
-    });
-  };
-
   const handleScrollToScreenTop = () => {
     hapticFeedback.impactOccurred("light");
     topRef.current?.scrollIntoView({
@@ -239,35 +265,20 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
     });
   };
 
-  const title = chatData?.title ?? mine?.title ?? "Group";
-  const memberCount = chatData?.members.length ?? mine?.memberCount ?? 0;
-
   return (
     <>
       {/* Used to scroll screen to top */}
       <div ref={topRef} className="absolute top-0 scroll-mt-24" />
 
-      <CardDeck chatId={chatId} title={title}>
-        <SummaryCard
-          chatId={chatId}
-          title={title}
-          totals={mine}
-          hasError={hasGroupsError && !mine}
-          currency={myGroups?.baseCurrency ?? "SGD"}
-          settingsLabel={`${memberCount} ${memberCount === 1 ? "member" : "members"}, open group settings`}
-          onSettings={handleSettingsClick}
-        />
-      </CardDeck>
-
-      {!!debtors?.length && <PayNowRow />}
+      <div data-slot="under-bar">{!!debtors?.length && <PayNowRow />}</div>
 
       <section
         ref={sheetRef}
         className={cn(
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.
-          "bg-card flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
-          isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
+          "bg-card relative flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
+          TABS_AREA[isMobile ? "mobile" : "desktop"]
         )}
       >
         <ViewTabs
@@ -331,6 +342,7 @@ const GroupPage = ({ chatId, chatData }: GroupPageProps) => {
       className="no-scrollbar relative isolate flex flex-col py-0"
     >
       <SpacesTop chatId={chatId} title={chatData?.title} />
+      <GroupCard chatId={chatId} chatData={chatData} />
       <GroupContent key={chatId} chatId={chatId} chatData={chatData} />
     </TelegramScreen>
   );

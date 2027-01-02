@@ -15,7 +15,7 @@ import type {
   TransactionSortBy,
   TransactionSortOrder,
 } from "@/utils/transactionHelpers";
-import ChipRow, { CHIP, CHIP_LINE } from "./ChipRow";
+import ChipRow, { CHIP, CHIP_LINE, PinnedButton } from "./ChipRow";
 
 const CHIP_LOOK = cn(CHIP.base, CHIP.raised);
 const TOGGLE_LOOK = cn(
@@ -96,14 +96,16 @@ const TransactionFiltersBar = ({
           });
         }}
       >
-        <ChipButton
-          aria-label="All filters"
-          data-tour="filters"
-          {...opens("filters")}
-          className={cn(CHIP_LOOK, CHIP.icon)}
-        >
-          <SlidersHorizontal />
-        </ChipButton>
+        <PinnedButton>
+          <ChipButton
+            aria-label="All filters"
+            data-tour="filters"
+            {...opens("filters")}
+            className={cn(CHIP_LOOK, CHIP.icon)}
+          >
+            <SlidersHorizontal />
+          </ChipButton>
+        </PinnedButton>
         {recurringCount > 0 && (
           // Not a filter. It opens a page, so it has an icon and points there.
           <ChipButton

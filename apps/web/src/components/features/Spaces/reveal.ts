@@ -1,5 +1,4 @@
 import { wantsCalm } from "./CardShape";
-import { getHold } from "./deck";
 
 /** How long until the amounts are sharp, and until the last digit stands. */
 const FOCUS = 320;
@@ -63,6 +62,6 @@ export const revealHere = (amounts: HTMLElement | null, space: number) => {
   const isFirst = !shown;
   if (shown?.space !== space) shown = { space, at: now };
   const after = now - shown.at;
-  if (!amounts || isFirst || getHold()?.isSwipe) return;
+  if (!amounts || isFirst) return;
   if (after < FOCUS) play(amounts, after);
 };

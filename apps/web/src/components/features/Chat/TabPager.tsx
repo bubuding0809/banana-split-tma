@@ -7,7 +7,7 @@ import {
 } from "react";
 import { cn } from "@repo/ui/lib/utils";
 import { wantsCalm } from "../Spaces/CardShape";
-import { getHold } from "../Spaces/deck";
+import { getHeld } from "../Spaces/deck";
 import ListsMelt from "../Spaces/ListsMelt";
 import {
   needsListsHint,
@@ -104,7 +104,7 @@ const TabPager = ({ space, side, onSwipe, left, right }: TabPagerProps) => {
       const isBusy =
         document.hidden ||
         isTouched.current ||
-        getHold() ||
+        getHeld() ||
         document.querySelector('[role="dialog"]') ||
         !takeTurn(HINT_TIME);
       if (isBusy) {
