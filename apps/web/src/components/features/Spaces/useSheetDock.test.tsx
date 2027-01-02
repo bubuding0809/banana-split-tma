@@ -83,3 +83,36 @@ it("folds the bar as far as the pictures beside it scrolled", () => {
   expect(swipeTo(range * 3)).toBe(1);
   expect(swipeTo(0)).toBe(0);
 });
+
+it("is never seen over the bar when it is pulled past its place", () => {
+  render(<Page />);
+  const { style } = screen.getByTestId("sheet");
+  scrollTo(130);
+  expect(style.clipPath).toBe("inset(30px 0 0)");
+  scrollTo(160);
+  expect(style.clipPath).toBe("");
+});
+
+it("rests only as a whole card or as a bar", () => {
+  vi.useFakeTimers();
+  render(<Page />);
+  const page = screen.getByTestId("page");
+  const goTo = vi.fn();
+  page.scrollTo = goTo;
+  /** Where it goes from there. The bar is there after 140 px. */
+  const restAt = (scrolled: number) => {
+    goTo.mockClear();
+    page.scrollTop = scrolled;
+    scrollTo(300 - scrolled);
+    vi.advanceTimersByTime(200);
+    return goTo.mock.calls.map(([{ top }]) => top);
+  };
+  expect(restAt(60)).toEqual([140]);
+  expect(restAt(140)).toEqual([]);
+  expect(restAt(100)).toEqual([0]);
+  expect(restAt(0)).toEqual([]);
+
+  fireEvent.touchStart(page, { touches: [{}] });
+  expect(restAt(60)).toEqual([]);
+  vi.useRealTimers();
+});

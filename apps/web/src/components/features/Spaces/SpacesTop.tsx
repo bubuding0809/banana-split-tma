@@ -162,7 +162,7 @@ const RowStrip = ({
       if (!isHeld) timer = setTimeout(settle, 90);
     };
     const onTouch = ({ touches }: TouchEvent) => {
-      isHeld = touches.length > 0;
+      isHeld = [...touches].some((one) => strip.contains(one.target as Node));
       if (isHeld) clearTimeout(timer);
       else wait();
     };

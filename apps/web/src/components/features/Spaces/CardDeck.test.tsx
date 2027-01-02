@@ -121,4 +121,61 @@ describe("CardDeck", () => {
     wait();
     expect(wentTo()).toEqual(["-1", "-2"]);
   });
+
+  it("never stays between two cards", () => {
+    const moveTo = vi.fn(function (
+      this: HTMLElement,
+      { left }: ScrollToOptions
+    ) {
+      this.scrollLeft = left!;
+      fireEvent.scroll(this);
+    });
+    HTMLElement.prototype.scrollTo =
+      moveTo as typeof Element.prototype.scrollTo;
+    render(show(-1));
+    // As if the phone had let the card go without a snap point.
+    scroller().style.scrollSnapType = "none";
+    scrollTo(1.65);
+    wait();
+    wait();
+    expect(scroller().scrollLeft).toBe(2 * 306);
+    expect(scroller().style.scrollSnapType).toBe("");
+    wait();
+    expect(wentTo()).toEqual(["-2"]);
+  });
+
+  it("keeps its snap points when its size changes halfway a swipe", () => {
+    const { rerender } = render(show(-1));
+    fireEvent.touchStart(screen.getByText("Mine"), { touches: [{}] });
+    scrollTo(1.4);
+    rerender(show(-1));
+    expect(scroller().style.scrollSnapType).toBe("");
+  });
+
+  it("runs on through more cards only after a long and fast swipe", () => {
+    render(show(-1));
+    vi.spyOn(scroller(), "clientWidth", "get").mockReturnValue(300);
+    const card = screen.getByText("Mine");
+    const at = (type: string, clientX: number, timeStamp: number) => {
+      const event = new Event(type, { bubbles: true });
+      const touches = type === "touchend" ? [] : [{ clientX, target: card }];
+      Object.defineProperties(event, {
+        timeStamp: { value: timeStamp },
+        touches: { value: touches },
+        changedTouches: { value: [{ clientX, target: card }] },
+      });
+      fireEvent(card, event);
+    };
+    const swipe = (length: number, ms: number) => {
+      at("touchstart", 290, 0);
+      for (let k = 1; k <= 8; k++)
+        at("touchmove", 290 - (length * k) / 8, (ms * k) / 8);
+      const runs = scroller().hasAttribute("data-runs");
+      at("touchend", 290 - length, ms);
+      return runs;
+    };
+    expect(swipe(250, 100)).toBe(true);
+    expect(swipe(250, 500)).toBe(false);
+    expect(swipe(80, 40)).toBe(false);
+  });
 });

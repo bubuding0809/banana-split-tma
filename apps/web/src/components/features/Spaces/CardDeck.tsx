@@ -40,6 +40,14 @@ const FLICK = 300;
 const ENOUGH = 0.35;
 /** The page opens after this pause, so quick swipes can follow each other. */
 const PAUSE = 80;
+/** In ms. After this long without a scroll or a finger, it stands still. */
+const REST = 140;
+/**
+ * A swipe this long, as a part of the page, and this fast, in pixels per ms,
+ * runs on through more cards. Any other goes to the next one.
+ */
+const LONG = 0.4;
+const HARD = 1.1;
 /** So close to its place, the amounts on a card come into focus. */
 const THERE = 0.03;
 /**
@@ -136,13 +144,19 @@ const CardGlow = ({
 };
 
 /** From one card to the next, in pixels. */
-const stepOf = (track: HTMLElement) =>
-  (track.querySelector("section")?.offsetWidth ?? 0) + GAP;
+const stepOf = (track: HTMLElement) => {
+  const card = track.querySelector("section");
+  // A rounded width would be far off after thirty cards.
+  return (card?.getBoundingClientRect().width || card?.offsetWidth || 0) + GAP;
+};
 
 /** In pixels, for a finger whose page changed below it. */
 const SWIPED = 30;
-/** Goes so many cards on, on the page that is there now. */
-let goOn: ((cards: number) => void) | null = null;
+/** The page that is there now, for a finger that began on the one before. */
+let live: {
+  /** The finger let go, after moving so many pixels to the next card. */
+  letGo: (moved: number) => void;
+} | null = null;
 
 /** Out quickly and back slowly, for a part of the time from 0 to 1. */
 const nudgeAt = (part: number) => Math.sin(Math.PI * part ** 0.6) ** 2;
@@ -215,9 +229,14 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
     keep.current = { space, offset };
     const put = () => {
       const left = (index + keep.current.offset) * stepOf(track);
+      // Most often it is there. Without snap points now, a swipe on an iPhone
+      // would stop anywhere.
+      if (Math.abs(scroller.scrollLeft - left) <= 1) return;
+      const { offset } = keep.current;
       // Or it would jump to the nearest card.
-      if (keep.current.offset) scroller.style.scrollSnapType = "none";
-      if (Math.abs(scroller.scrollLeft - left) > 1) scroller.scrollLeft = left;
+      if (Math.abs(offset - Math.round(offset)) * stepOf(track) > 1)
+        scroller.style.scrollSnapType = "none";
+      scroller.scrollLeft = left;
     };
     put();
     const observer = new ResizeObserver(() => {
@@ -287,62 +306,114 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
       const offset = scroller.scrollLeft / stepOf(track) - index;
       keep.current.offset = offset;
       place(offset + nudged);
+      clearTimeout(resting);
+      if (!getHeld()) resting = window.setTimeout(settle, REST);
+    };
+    let resting = 0;
+    /** Where it glides to. */
+    let goal: number | null = null;
+    /** How often it was sent to a card without getting there. */
+    let tries = 0;
+    /** Whatever happened before, it never stays between two cards. */
+    const settle = () => {
+      const { index } = latest.current;
+      if (getHeld() || index < 0 || nudged) return;
+      const at = scroller.scrollLeft / stepOf(track);
+      const near = Math.round(at);
+      if (Math.abs(at - near) * stepOf(track) <= 1) {
+        goal = null;
+        tries = 0;
+        scroller.style.scrollSnapType = "";
+        return;
+      }
+      tries += 1;
+      glide(goal ?? near, tries > 2);
     };
     /** Glides to a card, from wherever a finger or a mouse left it. */
-    const glide = (place: number) => {
+    const glide = (place: number, isAtOnce = wantsCalm()) => {
       const { index, spaces } = latest.current;
       const last = Math.max(0, spaces.length - 1);
-      const left = Math.max(0, Math.min(last, place)) * stepOf(track);
       if (index < 0) return;
-      const arrive = () => {
-        follow();
-        if (Math.abs(scroller.scrollLeft - left) > 1) return;
-        scroller.removeEventListener("scroll", arrive);
-        scroller.style.scrollSnapType = "";
-      };
+      goal = Math.max(0, Math.min(last, place));
+      // Until it is there. See `settle`.
       scroller.style.scrollSnapType = "none";
-      scroller.addEventListener("scroll", arrive);
-      scroller.scrollTo({ left, behavior: wantsCalm() ? "auto" : "smooth" });
-      arrive();
+      scroller.scrollTo({
+        left: goal * stepOf(track),
+        behavior: isAtOnce ? "auto" : "smooth",
+      });
+      follow();
     };
-    const goOnFromHere = (cards: number) => glide(latest.current.index + cards);
 
     takeOver(space);
     follow();
     const { offset: begun } = getDeck(space);
     // The next swipe began while this page opened.
     if (begun && !getHeld() && scroller.style.scrollSnapType === "none")
-      goOnFromHere(Math.sign(begun));
+      glide(latest.current.index + Math.sign(begun));
 
     const listening = new AbortController();
     const { signal } = listening;
     scroller.addEventListener("scroll", follow, { passive: true, signal });
 
     // * With a finger, the browser does the rest ==================================================
-    const onTouchStart = ({ target, touches: [{ clientX }] }: TouchEvent) => {
+    /** The card it was at, or on its way to, when the finger came. */
+    let base = 0;
+    const letGo = (moved: number) => {
+      // With its snap points, it goes on by itself.
+      if (scroller.style.scrollSnapType === "none")
+        glide(base + (Math.abs(moved) > SWIPED ? Math.sign(moved) : 0));
+      else follow();
+    };
+    const onTouchStart = (event: TouchEvent) => {
+      const { target, touches, timeStamp } = event;
+      const { clientX: startX } = touches[0];
+      let last = { x: startX, time: timeStamp, speed: 0 };
       setHeld(true);
+      base = goal ?? Math.round(scroller.scrollLeft / stepOf(track));
+      goal = null;
+      tries = 0;
+      scroller.removeAttribute("data-runs");
       follow();
+      const onTouchMove = (event: Event) => {
+        const { clientX: x } = (event as TouchEvent).touches[0];
+        // When the finger moved, also if the page was too busy to hear of it.
+        const time = event.timeStamp;
+        // Of the last few moments, because a single one says little.
+        const part = Math.min(1, (time - last.time) / 40);
+        const now = (last.x - x) / Math.max(1, time - last.time);
+        last = { x, time, speed: last.speed + (now - last.speed) * part };
+        const moved = startX - x;
+        // Before it lets go, as the phone decides then where it will stop.
+        scroller.toggleAttribute(
+          "data-runs",
+          Math.abs(moved) > LONG * scroller.clientWidth &&
+            last.speed * Math.sign(moved) > HARD
+        );
+      };
       const onTouchEnd = (event: Event) => {
         const { touches, changedTouches } = event as TouchEvent;
-        if (touches.length) return;
+        // Another finger on it goes on. One that is elsewhere does not count.
+        if ([...touches].some((one) => scroller.contains(one.target as Node)))
+          return;
         setHeld(false);
-        target?.removeEventListener("touchend", onTouchEnd);
-        target?.removeEventListener("touchcancel", onTouchEnd);
-        if (scroller.isConnected) return follow();
-        // Another page opened below the finger, and its cards did not move yet.
-        const moved = clientX - changedTouches[0].clientX;
-        goOn?.(Math.abs(moved) > SWIPED ? Math.sign(moved) : 0);
+        ended.abort();
+        // The page can be another one by now, and so can its cards.
+        live?.letGo(startX - changedTouches[0].clientX);
       };
       // On what it touched, because that can be gone from the page by then.
-      target?.addEventListener("touchend", onTouchEnd);
-      target?.addEventListener("touchcancel", onTouchEnd);
+      const ended = new AbortController();
+      const options = { passive: true, signal: ended.signal };
+      target?.addEventListener("touchmove", onTouchMove, options);
+      target?.addEventListener("touchend", onTouchEnd, options);
+      target?.addEventListener("touchcancel", onTouchEnd, options);
     };
     scroller.addEventListener("touchstart", onTouchStart, {
       passive: true,
       signal,
     });
 
-    goOn = goOnFromHere;
+    const mine = { letGo };
+    live = mine;
 
     // * With a mouse, in Telegram on a computer ===================================================
     const onMouseDown = (event: MouseEvent) => {
@@ -457,7 +528,8 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
 
     return () => {
       stopNudges();
-      if (goOn === goOnFromHere) goOn = null;
+      if (live === mine) live = null;
+      clearTimeout(resting);
       listening.abort();
       cancelAnimationFrame(ticket);
       nudging?.cancel();
@@ -516,7 +588,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
             <span
               key={one.chatId ?? ME}
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 w-full snap-center snap-always"
+              className="group-data-runs/deck:snap-normal pointer-events-none absolute inset-y-0 w-full snap-center snap-always"
               style={{ left: leftOf(place) }}
             />
           ))}
