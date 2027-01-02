@@ -6,6 +6,7 @@ import {
   setShownX,
 } from "./cardPointer";
 import { getDeck } from "./deck";
+import { BAR, getSlim, onSlim } from "./topBar";
 
 export const wantsCalm = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -53,6 +54,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const rimRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -68,17 +70,24 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
       const { x, seen } = getPointerTarget();
       // Half way to the next card, neither of the two points.
       const beside = Math.abs(slot - getDeck(space).offset);
-      const tip = TIP * seen * Math.max(0, 1 - 2 * beside);
+      const slim = getSlim();
+      const tip =
+        TIP * seen * Math.max(0, 1 - 2 * beside) * Math.max(0, 1 - 3 * slim);
+      const less = (height - TIP - BAR) * slim;
       if (!slot) setShownX(x + away);
       // Without a tip its shape stays the same, so it is not drawn again.
       const at = tip
         ? Math.min(Math.max(x + away - left, radius + 12), width - radius - 12)
         : width / 2;
       const path = (edge = 0) =>
-        cardPath(width, height - TIP, radius, at, tip, edge);
+        cardPath(width, height - TIP - less, radius, at, tip, edge);
       const outline = path();
       if (outline === drawn) return;
       drawn = outline;
+      if (shadowRef.current) {
+        shadowRef.current.style.bottom = `${less}px`;
+        shadowRef.current.style.opacity = String(1 - 0.7 * slim);
+      }
       element.style.clipPath = `path("${outline}")`;
       // Only the outline, or you would see the rest of it through the glass.
       for (const [{ current }, edge] of [
@@ -105,11 +114,13 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     draw();
     if (away) frame = requestAnimationFrame(glide);
     const stop = onPointerTarget(draw);
+    const stopSlim = onSlim(draw);
     const observer = new ResizeObserver(draw);
     observer.observe(element);
     return () => {
       cancelAnimationFrame(frame);
       stop();
+      stopSlim();
       observer.disconnect();
     };
   }, [space, slot]);
@@ -118,6 +129,7 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     <>
       {/* On its own, because the card's shape would cut it off. */}
       <div
+        ref={shadowRef}
         aria-hidden
         className="rounded-card pointer-events-none absolute inset-0 shadow-[0_14px_28px_-12px_rgb(0_0_0/0.22)] dark:shadow-[0_14px_28px_-10px_rgb(0_0_0/0.7)]"
       />

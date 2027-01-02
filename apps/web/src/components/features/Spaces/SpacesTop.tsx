@@ -14,6 +14,7 @@ import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
+import { setOpenGroups, useIsBar } from "./topBar";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
@@ -21,6 +22,11 @@ import useSpaces, { type Space } from "./useSpaces";
 export const TABS_AREA = {
   mobile: "h-[calc(100vh-144px)]",
   desktop: "h-[calc(100vh-48px)]",
+};
+/** The same, under the card as a bar. */
+export const BAR_AREA = {
+  mobile: "h-[calc(100vh-156px)]",
+  desktop: "h-[calc(100vh-60px)]",
 };
 
 /** Over this many pixels the strip fades out before the All button. */
@@ -81,8 +87,13 @@ interface SpacesTopProps {
 /** You and your groups, as pictures to switch between. Shrinks on scroll. */
 const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const isMobile = useIsMobile();
+  const isBar = useIsBar();
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
+  useLayoutEffect(() => {
+    setOpenGroups(() => setShowsAll(true));
+    return () => setOpenGroups(null);
+  }, []);
   const stripRef = useRef<HTMLElement>(null);
   const smallStripRef = useRef<HTMLElement>(null);
   useStripReturn(stripRef);
@@ -222,9 +233,12 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         data-slot="small-strip"
         inert={inView}
         className={cn(
-          "bg-background fixed inset-x-0 z-10 h-12 transition-[translate,opacity] duration-200",
+          "fixed inset-x-0",
+          isBar
+            ? "pointer-events-none h-[60px]"
+            : "bg-background z-10 h-12 transition-[translate,opacity] duration-200",
           isMobile ? "top-24" : "top-0 pt-2",
-          inView && "-translate-y-full opacity-0"
+          inView && !isBar && "-translate-y-full opacity-0"
         )}
       >
         {/* Shows once the sheet is near, and ends in the sheet's own colour. */}
@@ -233,12 +247,15 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           data-slot="strip-light"
           className="to-card from-background bg-linear-to-b pointer-events-none absolute inset-0 overflow-hidden opacity-0 will-change-[opacity]"
         >
-          {glow && <div className="absolute inset-x-0 bottom-0">{glow}</div>}
+          {glow && <div className="absolute inset-x-0 -top-12">{glow}</div>}
         </div>
         <nav
           ref={smallStripRef}
           aria-label="You and your groups, small"
-          className="no-scrollbar px-(--page-x) relative flex h-full items-center gap-2 overflow-x-auto pb-2"
+          className={cn(
+            "no-scrollbar px-(--page-x) relative flex h-full items-center gap-2 overflow-x-auto pb-2",
+            isBar && "invisible"
+          )}
         >
           {spaces.map((space) => {
             const isHere = space.chatId === chatId;

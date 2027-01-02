@@ -9,6 +9,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { cn } from "@repo/ui/lib/utils";
 import { trpc } from "@/utils/trpc";
+import useIsMobile from "@/hooks/useIsMobile";
 import { getShownX, onShownX } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
 import {
@@ -26,6 +27,7 @@ import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
+import { useIsBar } from "./topBar";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -162,6 +164,8 @@ interface CardDeckProps {
  */
 const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   const space = chatId ?? ME;
+  const isBar = useIsBar();
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const { spaces, currency } = useSpaces(chatId, title);
   const index = spaces.findIndex((one) => (one.chatId ?? ME) === space);
@@ -479,21 +483,42 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
 
   return (
     // Cuts off the cards beside it, but not the light above and below.
-    <div className="relative overflow-x-clip">
-      <div data-tour="swipe" className="relative">
-        <CardGlow
-          space={space}
-          pictures={around.map(({ slot, one }) => ({
-            slot,
-            picture: pictureOf(one),
-          }))}
-        />
+    <div className={isBar ? "contents" : "relative overflow-x-clip"}>
+      <div
+        data-tour={isBar ? undefined : "swipe"}
+        className={isBar ? "contents" : "relative"}
+      >
+        {/* As a bar, the card stays at the top, and its light does not. */}
+        <div
+          data-slot="card-glow"
+          className={isBar ? "h-41 -mb-41 relative flex-none" : "contents"}
+          style={
+            isBar
+              ? { opacity: "calc(1 - 1.5 * var(--slim, 0))", zIndex: -10 }
+              : undefined
+          }
+        >
+          <CardGlow
+            space={space}
+            pictures={around.map(({ slot, one }) => ({
+              slot,
+              picture: pictureOf(one),
+            }))}
+          />
+        </div>
         <div
           ref={scrollerRef}
           data-slot="card-scroller"
+          data-tour={isBar ? "swipe" : undefined}
           // The room above and below is for the pointer and the shadow, which a
           // scroller would cut off.
-          className="no-scrollbar relative -mb-2.5 -mt-4 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4"
+          className={cn(
+            "group/deck no-scrollbar -mb-2.5 -mt-4 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4",
+            // 4 px under Telegram's buttons, less the room for the pointer.
+            isBar
+              ? cn("sticky flex-none", isMobile ? "top-[84px]" : "-top-3")
+              : "relative"
+          )}
         >
           <div ref={trackRef} className="relative">
             {spaces.map((one, place) => (
@@ -532,6 +557,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
                           : one.group
                       }
                       currency={currency}
+                      picture={pictureOf(one)}
                       preview={{ space, slot }}
                     />
                   </div>
@@ -539,6 +565,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
             )}
           </div>
         </div>
+        <div data-slot="card-end" />
       </div>
     </div>
   );

@@ -10,10 +10,12 @@ import { trpc } from "@utils/trpc";
 import LoadingScreen from "@/components/telegram/LoadingScreen";
 import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
+import { getChatPhotoUrl } from "@/utils/chatPhoto";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
-import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
+import SpacesTop, { BAR_AREA, TABS_AREA } from "../Spaces/SpacesTop";
 import CardDeck from "../Spaces/CardDeck";
+import { useIsBar } from "../Spaces/topBar";
 import useSheetDock from "../Spaces/useSheetDock";
 import SummaryCard from "../Spaces/SummaryCard";
 import { useMyGroups } from "../Spaces/useMyGroups";
@@ -63,6 +65,7 @@ const GroupCard = ({ chatId, chatData }: GroupPageProps) => {
       <SummaryCard
         chatId={chatId}
         title={title}
+        picture={{ name: title, photoUrl: getChatPhotoUrl(chatId) }}
         totals={mine}
         hasError={hasGroupsError && !mine}
         currency={myGroups?.baseCurrency ?? "SGD"}
@@ -94,6 +97,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   const sheetRef = useRef<HTMLElement>(null);
   useLastPlace(chatId, sheetRef);
   useSheetDock(sheetRef);
+  const isBar = useIsBar();
 
   // Shared "which month is the user looking at" state. The ticker's
   // month picker and the list's scroll position both read/write here,
@@ -276,7 +280,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.
           "bg-card relative flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
-          isMobile ? TABS_AREA.mobile : TABS_AREA.desktop
+          (isBar ? BAR_AREA : TABS_AREA)[isMobile ? "mobile" : "desktop"]
         )}
       >
         <ViewTabs

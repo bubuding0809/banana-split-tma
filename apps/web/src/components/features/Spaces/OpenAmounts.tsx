@@ -60,7 +60,8 @@ const Amounts = ({ space, isPreview, isReady, children }: AmountsProps) => {
       // along with the pointer of the card.
       className={cn(
         "will-change-transform",
-        isPreview && "blur-[14px] motion-reduce:blur-none"
+        isPreview &&
+          "blur-[calc(14px-9px*var(--slim,0))] motion-reduce:blur-none"
       )}
     >
       {children}

@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect } from "react";
+import { BAR, BAR_GAP, setSlim, useIsBar } from "./topBar";
 
 /** So many pixels before the sheet arrives, it starts to join the strip. */
 const REACH = 64;
@@ -10,6 +11,7 @@ const RADIUS = 28;
  * it: its corners get flat, and the strip turns into the sheet's colour.
  */
 const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
+  const isBar = useIsBar();
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
     const strip = sheet?.parentElement?.querySelector<HTMLElement>(
@@ -19,12 +21,46 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
     const lights = sheet.parentElement?.querySelectorAll<HTMLElement>(
       "[data-slot=strip-light]"
     );
+    const deck = sheet.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=card-scroller]"
+    );
+    const end = sheet.parentElement?.querySelector("[data-slot=card-end]");
+    const card = deck?.querySelector("section");
+    const light = sheet.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=card-glow]"
+    );
+    const stripLight = strip.querySelector<HTMLElement>(
+      "[data-slot=strip-light]"
+    );
     let drawn = -1;
+    let drawnSlim = -1;
+    /** The card gives up as much of its height as the page scrolls. */
+    const shrink = (edge: number) => {
+      if (!deck || !end || !card) return 0;
+      const range = card.offsetHeight - BAR + BAR_GAP / 2;
+      const left = end.getBoundingClientRect().top - edge;
+      const slim = isBar ? Math.max(0, Math.min(1, 1 - left / range)) : 0;
+      if (slim === drawnSlim) return slim;
+      drawnSlim = slim;
+      for (const one of [deck, light])
+        one?.style.setProperty("--slim", String(slim));
+      deck.toggleAttribute("data-slim", slim > 0.5);
+      setSlim(slim);
+      return slim;
+    };
     const follow = () => {
       // Not where the strip looks to be, because it slides in and out.
       const edge = strip.offsetTop + strip.offsetHeight;
       const left = sheet.getBoundingClientRect().top - edge;
-      const part = Math.max(0, Math.min(1, 1 - left / REACH));
+      const slim = shrink(edge);
+      // Down to the sheet, wherever that is, so that there is no line between.
+      if (stripLight)
+        stripLight.style.height = isBar
+          ? `${Math.min(left, sheet.offsetHeight) + strip.offsetHeight}px`
+          : "";
+      const part = isBar
+        ? Math.min(1, 1.5 * slim)
+        : Math.max(0, Math.min(1, 1 - left / REACH));
       // Nothing is drawn again on the rest of the way.
       if (part === drawn) return;
       drawn = part;
@@ -45,7 +81,7 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       document.removeEventListener("scroll", onScroll, options);
       removeEventListener("resize", follow);
     };
-  }, [sheetRef]);
+  }, [sheetRef, isBar]);
 };
 
 export default useSheetDock;
