@@ -1,6 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
+import { Badge } from "@repo/ui/components/badge";
 import {
+  CellAction,
   CellChevron,
   CellContent,
   CellMedia,
@@ -17,6 +19,8 @@ import { markPickerForReopen } from "./categoryPickerReopen";
 interface CategoryRowProps {
   chatId: number;
   categoryId: string | null;
+  /** The app chose it from the description. */
+  byApp: boolean;
   onPick: (categoryId: string | null) => void;
   pickerOpen: boolean;
   onPickerOpenChange: (open: boolean) => void;
@@ -26,6 +30,7 @@ interface CategoryRowProps {
 const CategoryRow = ({
   chatId,
   categoryId,
+  byApp,
   onPick,
   pickerOpen,
   onPickerOpenChange,
@@ -66,6 +71,14 @@ const CategoryRow = ({
         <CellContent>
           <CellTitle>{picked?.title ?? "Pick a category"}</CellTitle>
         </CellContent>
+        {picked && byApp && (
+          <CellAction>
+            <Badge variant="purple" size="label">
+              <Sparkles aria-hidden className="size-[13px]" />
+              Auto
+            </Badge>
+          </CellAction>
+        )}
         {!picked && <CellChevron />}
       </ClearableCell>
       <CategoryPickerSheet

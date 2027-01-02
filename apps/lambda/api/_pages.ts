@@ -2,7 +2,7 @@ import { Router } from "express";
 
 const SUPPORT = `<a href="https://t.me/BananaSplitzSupport">Banana Splitz Support</a>`;
 const EMAIL = `<a href="mailto:bananasplitzsg@gmail.com">bananasplitzsg@gmail.com</a>`;
-const UPDATED = "28 December 2026";
+const UPDATED = "2 January 2027";
 
 // The same look as the homepage, apps/web/src/components/features/Home
 const HOMEPAGE = "https://banana-split-tma-web.vercel.app/";
@@ -61,9 +61,14 @@ const PRIVACY = `<p class="muted">Last updated ${UPDATED}</p>
 <li>Vercel runs our servers.</li>
 <li>Amazon Web Services runs reminders and repeating expenses on time.</li>
 <li>Axiom stores our logs.</li>
+<li>Cloudflare runs the AI models that suggest a category for a new expense.</li>
 </ul>
 <p>The app also loads some pictures from Supabase, GitHub and xelene.me, which can see your IP address when it does. These companies may handle data outside your country.</p>
 <p>Other members of a group can see what is recorded in that group.</p>
+
+<h2>Category suggestions</h2>
+<p>When you type a description for a new expense, the app can suggest a category. To do that, we send Cloudflare the description, the names of your group's categories, and the descriptions and categories of up to 12 recent expenses in the group. We do not send amounts, who paid, or anyone's Telegram name or ID. A description can still hold a name if somebody typed one in it.</p>
+<p>The models run on Cloudflare's servers. Cloudflare says it <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/">does not train AI models on it, or keep it</a> after answering. You can always change or clear the category.</p>
 
 <h2>If you connect Claude or another AI app</h2>
 <p>A connected app can act as you in all your Banana Splitz groups. When you ask it something, it can fetch your groups, members' names and usernames, expenses, payments and balances, and it can add, change or delete records. It only reaches groups you belong to. We receive the requests the app makes, but not your conversation with it.</p>

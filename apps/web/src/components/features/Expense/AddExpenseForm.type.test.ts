@@ -36,6 +36,7 @@ function build(
     splitMode: "EQUAL" as const,
     participants: ["u1"],
     categoryId: null,
+    categoryBy: null,
     customSplits: [],
     recurrence:
       preset === "NONE"

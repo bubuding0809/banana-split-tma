@@ -26,6 +26,10 @@ export const env = createEnv({
     TELEGRAM_LOGIN_CLIENT_SECRET: z.string().min(1).optional(),
     // This server's own address, e.g. https://example.com
     PUBLIC_API_URL: z.string().url().optional(),
+    // Optional, both together. They let the app pick a category from the
+    // description. The token needs only the "Workers AI" permission.
+    CLOUDFLARE_ACCOUNT_ID: z.string().min(1).optional(),
+    CLOUDFLARE_AI_TOKEN: z.string().min(1).optional(),
     API_KEY: z
       .string()
       .min(1, "API_KEY is required for API key authentication"),
