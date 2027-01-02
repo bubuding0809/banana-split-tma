@@ -33,6 +33,7 @@ const SnapshotsLink = ({ chatId }: SnapshotsLinkProps) => {
 
   return (
     <Link
+      data-tour="snapshots"
       aria-label={`Snapshots, ${snapshots?.length ?? 0}`}
       className={cn(PILL, "before:absolute before:-inset-1 active:opacity-60")}
       onClick={() => hapticFeedback.impactOccurred("light")}

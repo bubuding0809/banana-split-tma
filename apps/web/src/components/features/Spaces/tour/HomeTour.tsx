@@ -7,40 +7,54 @@ import { trpc } from "@/utils/trpc";
 import { wantsCalm } from "../CardShape";
 import { nudgeCard, saveKnowsSwipe } from "../swipeHint";
 import { useMyGroups } from "../useMyGroups";
+import { groupOf, isMe } from "./pages";
+import { saveSeen } from "./seen";
 import { endTour, setHint, type HintId } from "./tour";
 
-/** The group beside the one that is open, or else the one before it. */
-const neighbour = () => {
-  const all = [
-    ...document.querySelectorAll('[data-tour="groups"] [data-space]'),
-  ].filter((one) => one.getAttribute("data-space") !== "0");
-  const here = all.findIndex((one) => one.hasAttribute("data-here"));
-  return all[here + 1] ?? all[here - 1];
-};
+interface Hint {
+  id: HintId;
+  words: string;
+  /** It goes on by itself after this many ms. The others wait for a hand. */
+  stays?: number;
+  /** It goes on without it when it is not there, like in the other tab. */
+  canMiss?: boolean;
+}
 
-const isInGroup = () =>
-  document.querySelector(
-    '[data-tour="groups"] [data-here]:not([data-space="0"])'
+/**
+ * First what is new, and then where the things they know are, from the top of
+ * the page down.
+ */
+const HINTS: Hint[] = [
+  { id: "combine", words: "One debt per friend" },
+  { id: "swipe", words: "Swipe for your groups" },
+  { id: "snapshots", words: "Snapshots are here", stays: 2200 },
+  { id: "settings", words: "And settings", stays: 2000 },
+  { id: "simplify", words: "Simplify debts here", stays: 2400, canMiss: true },
+  { id: "transactions", words: "Tap for transactions" },
+  { id: "filters", words: "Filter them here", stays: 3500 },
+];
+const after = (hint: HintId | null) =>
+  HINTS[HINTS.findIndex(({ id }) => id === hint) + 1]?.id;
+
+/**
+ * What it points at. Not in a card, a tab or a list that is only passing by,
+ * nor in a page that is still behind Banana at the door.
+ */
+const find = (hint: HintId) =>
+  [...document.querySelectorAll(`[data-tour="${hint}"]`)].find(
+    (one) => !one.closest("[inert]")
   );
 
-/** Each one is right above the last, so the hint only ever goes up. */
-const HINTS: Record<
-  HintId,
-  { words: string; find: () => Element | null | undefined }
-> = {
-  combine: {
-    words: "One debt per friend",
-    find: () => document.querySelector('[data-tour="combine"]'),
-  },
-  swipe: {
-    words: "Swipe for your groups",
-    find: () => document.querySelector('[data-tour="card"]'),
-  },
-  tap: { words: "Or just tap", find: neighbour },
-};
+/** Whether the page of this address is there already. */
+const isShown = (path: string) =>
+  document
+    .querySelector('[data-tour="groups"] [data-here]')
+    ?.getAttribute("data-space") === (groupOf(path) ?? "0");
 
 /** So that the page can come to rest before the first one. */
 const REST = 700;
+/** How long something can take to load before it goes on without it. */
+const MISSED = 1200;
 /** How often the card moves a little by itself. */
 const NUDGE = { wait: 900, every: 3200 };
 const FADE = 200;
@@ -53,9 +67,6 @@ const DRAWER = '[role="dialog"]:not([data-slot="snackbar"])';
 const EDGE = 12;
 const GAP = 8;
 
-const isMe = (path: string) => /\/chat\/?$/.test(path);
-const groupOf = (path: string) => /\/chat\/(-\d+)\/?$/.exec(path)?.[1];
-
 interface Place {
   x: number;
   y: number;
@@ -66,7 +77,7 @@ interface Place {
 /** Where the hint goes, if someone can see and touch what it points at. */
 const placeOf = (hint: HintId, width: number): Place | null => {
   if (document.querySelector(DRAWER)) return null;
-  const rect = HINTS[hint].find()?.getBoundingClientRect();
+  const rect = find(hint)?.getBoundingClientRect();
   if (!rect?.width || rect.top < TOP || rect.bottom > innerHeight) return null;
   const middle = Math.max(
     EDGE * 2,
@@ -80,8 +91,8 @@ const placeOf = (hint: HintId, width: number): Place | null => {
 };
 
 /**
- * One small hint that leads from the page of your own into your groups, and
- * never back. Nothing is covered or blocked. It goes on once they did it.
+ * One small hint that leads from your own page into a group and down that page,
+ * and never back. Nothing is covered or blocked.
  */
 const HomeTour = () => {
   const { pathname } = useLocation();
@@ -100,15 +111,17 @@ const HomeTour = () => {
   const wordsRef = useRef<HTMLSpanElement>(null);
   /** Where it is on the screen, for the next one to start from. */
   const place = useRef<Place | null>(null);
-  const didTap = useRef(false);
   const from = useRef(pathname);
+  const isSaved = useRef(false);
 
   // The card's own small nudge would come in between.
   useEffect(saveKnowsSwipe, []);
   useEffect(() => {
-    setHint(hint);
+    // Somewhere else it points at nothing.
+    const isHere = isMe(pathname) || !!groupOf(pathname);
+    setHint(isHere ? hint : null);
     return () => setHint(null);
-  }, [hint]);
+  }, [hint, pathname]);
 
   useEffect(() => {
     if (!isOver) return;
@@ -121,43 +134,47 @@ const HomeTour = () => {
     if (!isReady) return;
     const timer = setTimeout(
       () =>
-        setShown((now) => now ?? (HINTS.combine.find() ? "combine" : "swipe")),
+        setShown(
+          (now) =>
+            now ??
+            (isMe(from.current) && find("combine")
+              ? "combine"
+              : isMe(from.current) || hasMore
+                ? "swipe"
+                : "snapshots")
+        ),
       REST
     );
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady]);
 
   useEffect(() => {
     const onClick = ({ target }: MouseEvent) => {
-      const closest = (what: string) => (target as Element).closest?.(what);
-      didTap.current = !!closest("[data-space]");
       // Its drawer is open by then, so it glides on once that is closed.
-      if (closest('[data-tour="combine"]'))
+      if ((target as Element).closest?.('[data-tour="combine"]'))
         timer = setTimeout(
           () => setShown((now) => (now === "combine" ? "swipe" : now)),
           REST
         );
     };
     let timer: ReturnType<typeof setTimeout>;
-    // Before the link opens the page.
-    document.addEventListener("click", onClick, true);
+    document.addEventListener("click", onClick);
     return () => {
       clearTimeout(timer);
-      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("click", onClick);
     };
   }, []);
 
   useEffect(() => {
-    const before = from.current;
-    const group = groupOf(pathname);
     // Other pages are in between. It waits there.
-    if (before === pathname || !(group || isMe(pathname))) return;
+    if (!isMe(pathname) && !groupOf(pathname)) return;
+    const isNext = from.current !== pathname && !!groupOf(pathname);
     from.current = pathname;
-    // They got into a group one way. The other way is the last thing to show.
-    if (isMe(before) && group && (didTap.current || hasMore))
-      setShown(didTap.current ? "swipe" : "tap");
-    else setOver(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (isNext)
+      setShown((now) =>
+        now === "combine" || now === "swipe" ? "snapshots" : now
+      );
   }, [pathname]);
 
   // * Showing it ==================================================================================
@@ -168,15 +185,49 @@ const HomeTour = () => {
     const start = place.current;
     let began = 0;
     let way: Place | null = null;
+    let aimed: Place | null = null;
     let ticket = 0;
+    /** In ms, and only while it can be seen. */
+    let shownFor = 0;
+    let last = 0;
+    let missedFor = 0;
+    const { stays = Infinity, canMiss = false } =
+      HINTS.find(({ id }) => id === hint) ?? {};
+    const goOn = () => {
+      const next = after(hint);
+      if (next) setShown(next);
+      else setOver(true);
+    };
     const follow = () => {
       ticket = requestAnimationFrame(follow);
-      // The pictures of the new page are not there yet.
-      if (hint === "tap" && !way && !isInGroup()) return;
-      const to = isOver ? null : placeOf(hint, words.offsetWidth);
+      // The next page is not there yet.
+      if ((isMe(pathname) || groupOf(pathname)) && !isShown(pathname)) return;
+      const aim = isOver ? null : placeOf(hint, words.offsetWidth);
+      // A page or a tab that still slides in would drag it along.
+      const isSliding = !began && (aim?.x !== aimed?.x || aim?.y !== aimed?.y);
+      aimed = aim;
+      const to = isSliding ? null : aim;
       bubble.style.opacity = to ? "1" : "0";
       bubble.inert = !to;
-      if (!to) return;
+      const time = performance.now();
+      const passed = time - last;
+      last = time;
+      // Not the time that the app was away.
+      const seen = Math.min(passed, 100);
+      if (!to) {
+        if (canMiss && !isOver && groupOf(pathname) && !find(hint))
+          missedFor += seen;
+        return missedFor > MISSED ? goOn() : undefined;
+      }
+      shownFor += seen;
+      // They can also have gone there by themselves.
+      const isThere =
+        hint === "transactions" &&
+        find(hint)?.getAttribute("aria-selected") === "true";
+      if (isThere || shownFor > stays) return goOn();
+      // Once it was there, it does not come by itself anymore.
+      if (!isSaved.current) saveSeen();
+      isSaved.current = true;
       // What is left of the way from the last place gets less and less.
       began ||= performance.now();
       way ??=
@@ -203,7 +254,7 @@ const HomeTour = () => {
     };
     follow();
     return () => cancelAnimationFrame(ticket);
-  }, [hint, isOver]);
+  }, [hint, isOver, pathname]);
 
   useEffect(() => {
     if (hint !== "swipe" || wantsCalm()) return;
@@ -231,7 +282,7 @@ const HomeTour = () => {
           ref={wordsRef}
           className="starting:opacity-0 absolute left-0 top-0 whitespace-nowrap py-2 pl-3.5 pr-9 transition-opacity duration-300"
         >
-          {HINTS[hint].words}
+          {HINTS.find(({ id }) => id === hint)?.words}
         </span>
         <button
           type="button"

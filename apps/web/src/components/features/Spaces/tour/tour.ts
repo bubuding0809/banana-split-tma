@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from "react";
 
-export type HintId = "combine" | "swipe" | "tap";
+export type HintId =
+  | "combine"
+  | "swipe"
+  | "snapshots"
+  | "settings"
+  | "simplify"
+  | "transactions"
+  | "filters";
 
 /** It goes on while someone opens other pages, so it is not in the address. */
 let isOn = false;

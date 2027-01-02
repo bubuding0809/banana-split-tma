@@ -6,6 +6,7 @@ import ConfirmDialog from "@/components/telegram/ConfirmDialog";
 import { formatCurrencyWithCode } from "@/utils/financial";
 import { trpc } from "@/utils/trpc";
 import { BalanceOption } from "./BalanceChips";
+import { getHint } from "../Spaces/tour/tour";
 import ConvertCurrenciesDrawer, {
   type ConversionHandlers,
 } from "./ConvertCurrenciesDrawer";
@@ -36,6 +37,8 @@ const BalanceOptions = ({
   const [open, setOpen] = useState<"simplify" | "undo" | "convert" | null>(
     null
   );
+  // The walkthrough brought them here: to see it, not to change the group.
+  const [onlyLooks, setOnlyLooks] = useState(false);
   const closes = (isOpen: boolean) => !isOpen && setOpen(null);
 
   // * Queries =====================================================================================
@@ -105,11 +108,16 @@ const BalanceOptions = ({
         }
         isOn={isSimplified}
         // It changes for the whole group, so both ways ask first.
-        onSelect={() => setOpen(isSimplified ? "undo" : "simplify")}
+        onSelect={() => {
+          const isHint = getHint() === "simplify";
+          setOnlyLooks(isHint);
+          setOpen(isSimplified && !isHint ? "undo" : "simplify");
+        }}
         chip={
           isSimplified
-            ? { name: "Simplified", done: true }
+            ? { name: "Simplified", done: true, "data-tour": "simplify" }
             : {
+                "data-tour": "simplify",
                 name: "Simplify",
                 state: "Off",
                 change:
@@ -154,6 +162,7 @@ const BalanceOptions = ({
 
       <SimplifyDebtsDrawer
         open={open === "simplify"}
+        onlyLooks={onlyLooks}
         payments={fewer > 0 ? payments : undefined}
         isForLater={!!payments && fewer <= 0}
         onOpenChange={closes}
