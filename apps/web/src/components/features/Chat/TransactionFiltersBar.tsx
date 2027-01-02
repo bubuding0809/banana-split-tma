@@ -82,6 +82,7 @@ const TransactionFiltersBar = ({
         scroll
         multiple
         aria-label="Filters"
+        data-tour-use="filters"
         className={CHIP_LINE}
         value={[
           ...(relatedOnly ? ["mine"] : []),
