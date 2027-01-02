@@ -22,6 +22,14 @@
   overflow-y: auto;
 }
 
+/*
+ * With a bar at the top, an iPhone must not pull the page past its end: the
+ * sheet would slide over the bar.
+ */
+.mobile-wrap:has([data-slot="bar-light"]) {
+  overscroll-behavior-y: none;
+}
+
 /* A list that scrolls inside the page would show a second scroll bar. */
 .mobile-wrap:has(.inner-scroller) {
   scrollbar-width: none;

@@ -62,6 +62,9 @@ const useStripReturn = (
       }, WAIT);
     };
 
+    /** Another finger is on it. One that is elsewhere does not count. */
+    const isStillOn = (touches?: TouchList) =>
+      [...(touches ?? [])].some((one) => strip.contains(one.target as Node));
     const onDown = ({ target }: Event) => {
       if (!(target instanceof Node) || !strip.contains(target)) return goBack();
       isHeld = true;
@@ -69,7 +72,7 @@ const useStripReturn = (
     };
     // The browser takes a pointer away once the strip scrolls, but not a touch.
     const onUp = ({ type, touches }: Event & { touches?: TouchList }) => {
-      if (!isHeld || (type === "pointerup" && isTouch) || touches?.length)
+      if (!isHeld || (type === "pointerup" && isTouch) || isStillOn(touches))
         return;
       isHeld = false;
       wait();
