@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   expenses: [] as unknown[],
   settlements: [] as unknown[],
   transfers: [] as unknown[],
+  recurring: [] as unknown[],
   telegramMember: undefined as unknown,
 }));
 
@@ -78,7 +79,7 @@ vi.mock("@/utils/trpc", () => {
       useUtils: () => utils,
       expense: {
         getAllExpensesByChat: query(() => mocks.expenses),
-        recurring: { list: query(() => []) },
+        recurring: { list: query(() => mocks.recurring) },
         createExpense: mutation(vi.fn()),
         updateExpense: mutation(vi.fn()),
         deleteExpense: mutation(mocks.deleteExpense),
@@ -93,7 +94,9 @@ vi.mock("@/utils/trpc", () => {
       },
       category: { listByChat: query(() => ({ items: [] })) },
       currency: {
-        getSupportedCurrencies: query(() => [{ code: "JPY", flagEmoji: "🇯🇵" }]),
+        getSupportedCurrencies: query(() => [
+          { code: "JPY", name: "Yen", flagEmoji: "🇯🇵", countryCode: "JP" },
+        ]),
       },
       telegram: { getChatMember: query(() => mocks.telegramMember) },
       chat: {
@@ -147,10 +150,10 @@ const transfer = {
   ...dates,
 };
 
-const tab = () =>
+const tab = (chatId = -1) =>
   render(
     <SnackbarProvider>
-      <ChatTransactionTab chatId={-1} />
+      <ChatTransactionTab chatId={chatId} />
     </SnackbarProvider>
   );
 /** What the last search update does to the URL. */
@@ -181,6 +184,7 @@ describe("ChatTransactionTab", () => {
     mocks.expenses = [ramen];
     mocks.settlements = [];
     mocks.transfers = [];
+    mocks.recurring = [];
     mocks.telegramMember = undefined;
     mocks.deleteExpense.mockResolvedValue(undefined);
   });
@@ -303,15 +307,17 @@ describe("ChatTransactionTab", () => {
       { ...ramen, id: "taxi", date: next, createdAt: next },
     ];
     tab();
-    const hidden = screen
+    // The ones in the rows are only for screen readers.
+    const shown = screen
       .getAllByText(/^(Sat|Fri)$/)
-      .map((day) => day.parentElement!.className.includes("opacity-0"));
-    expect(hidden).toEqual([false, true, false]);
+      .filter((day) => !day.parentElement!.className.includes("opacity-0"))
+      .map((day) => day.textContent);
+    expect(shown).toEqual(["Sat", "Fri"]);
   });
 
   it("filters from the bar above the list", async () => {
     tab();
-    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    fireEvent.click(screen.getByRole("button", { name: "Involves me" }));
     expect(lastSearch()).toEqual({ relatedOnly: false, showPayments: true });
     fireEvent.click(screen.getByRole("button", { name: "Category" }));
     fireEvent.click(
@@ -322,6 +328,49 @@ describe("ChatTransactionTab", () => {
       categoryFilters: ["none"],
       showPayments: false,
     });
+  });
+
+  it("leaves out what does nothing on your own page", () => {
+    const names = ["Involves me", "Show payments"];
+    const chips = () =>
+      names.filter((name) => screen.queryByRole("button", { name }));
+    tab();
+    expect(chips()).toEqual(names);
+    cleanup();
+    tab(ME);
+    expect(chips()).toEqual([]);
+  });
+
+  it("filters everything by currency, next to the other filters", async () => {
+    mocks.settlements = [payment];
+    mocks.transfers = [transfer];
+    mocks.search = { currencyFilters: ["JPY"], relatedOnly: false };
+    tab();
+    expect(screen.getByText("Ramen")).toBeTruthy();
+    expect(document.querySelectorAll("[data-transaction-id]")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Currency · JPY" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "SGD" }));
+    expect(lastSearch()).toEqual({ currencyFilters: ["JPY", "SGD"] });
+  });
+
+  it("opens the recurring expenses from the bar, if there are any", () => {
+    tab();
+    expect(screen.queryByRole("button", { name: /^Recurring/ })).toBeNull();
+    cleanup();
+    mocks.recurring = [{ id: "a" }, { id: "b" }];
+    tab();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Recurring expenses: 2" })
+    );
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: "/chat/$chatId/recurring-expenses",
+      params: { chatId: "-1" },
+    });
+  });
+
+  it("has no currency filter when there is only one", () => {
+    tab();
+    expect(screen.queryByRole("button", { name: /^Currency/ })).toBeNull();
   });
 
   it("shows payments and transfers", () => {
@@ -358,7 +407,7 @@ describe("ChatTransactionTab", () => {
     tab();
     fireEvent.click(screen.getByRole("button", { name: "All filters" }));
     fireEvent.click(
-      await screen.findByRole("switch", { name: "Include Payments" })
+      await screen.findByRole("switch", { name: "Show payments" })
     );
     expect(lastSearch()).toEqual({ showPayments: false });
 

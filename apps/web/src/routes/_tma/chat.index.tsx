@@ -34,6 +34,7 @@ export const searchSchema = z.object({
   // Consumed by the aggregation ticker inside ChatTransactionTab. Declared
   // here so the zod validator doesn't strip it on navigate.
   categoryFilters: z.array(z.string()).catch([]),
+  currencyFilters: z.array(z.string()).catch([]),
 });
 
 export const Route = createFileRoute("/_tma/chat/")({
