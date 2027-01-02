@@ -20,6 +20,7 @@ import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
 import { getDeck, ME, onDeck } from "./deck";
+import SpaceLights, { spacesAround } from "./SpaceLights";
 import SpacePicture from "./SpacePicture";
 import {
   BAR,
@@ -352,7 +353,6 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
   // * Who is in it ================================================================================
   const { spaces, groups, currency, isPending } = useSpaces(chatId, title);
-  const here = spaces.find((space) => space.chatId === chatId);
   const biggest = Math.max(0, ...groups.map(({ net }) => Math.abs(net)));
 
   // * Keeping the current one in view =============================================================
@@ -453,18 +453,15 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
   // * The light behind the bar ===================================================================
   // It begins behind the title, so each of the two shows its half of it.
-  const glow = here && (
-    <span
-      key={here.chatId ?? ME}
-      className="mask-[linear-gradient(transparent,black_60%,transparent)] starting:opacity-0 grid h-24 place-items-center overflow-hidden opacity-25 transition-opacity duration-500 dark:opacity-35"
-    >
-      <span className="block scale-x-[7.5] scale-y-[2] blur-sm saturate-150">
-        <SpacePicture
-          name={here.fullName ?? here.name}
-          photoUrl={here.photoUrl}
-          size={64}
-        />
-      </span>
+  const index = spaces.findIndex((one) => one.chatId === chatId);
+  const middle = spaces.findIndex((one) => (one.chatId ?? ME) === near) - index;
+  const glow = index >= 0 && (
+    <span className="mask-[linear-gradient(transparent,black_60%,transparent)] relative block h-24 overflow-hidden opacity-25 dark:opacity-35">
+      <SpaceLights
+        space={chatId ?? ME}
+        around={spacesAround(spaces, index, middle)}
+        className="scale-x-[7.5] scale-y-[2]"
+      />
     </span>
   );
 

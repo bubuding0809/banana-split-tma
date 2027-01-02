@@ -16,15 +16,12 @@ import {
   getDeck,
   getHeld,
   ME,
-  onDeck,
   openFrom,
   setDeck,
   setHeld,
   takeOver,
-  wasSwipedIn,
 } from "./deck";
-import { finishReveal, revealNext } from "./reveal";
-import SpacePicture from "./SpacePicture";
+import SpaceLights, { pictureOf, spacesAround } from "./SpaceLights";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
 import { getPicturesSlot, getSlim } from "./topBar";
@@ -48,41 +45,21 @@ const REST = 140;
  */
 const LONG = 0.4;
 const HARD = 1.1;
-/** So close to its place, the amounts on a card come into focus. */
-const THERE = 0.03;
 /**
  * How far the card moves, and when, to show that it can be swiped. In ms. After
  * it, nothing else moves by itself for the time of `rest`.
  */
 const NUDGE = { cards: 0.13, wait: 1600, time: 1000, rest: 1500 };
 
-interface Picture {
-  name: string;
-  photoUrl?: string;
-}
-let lastPicture: Picture | null = null;
-
-const pictureOf = ({ name, fullName, photoUrl }: Space): Picture => ({
-  name: fullName ?? name,
-  photoUrl,
-});
-
 /** A soft light behind the card, in the colours of the picture it points at. */
 const CardGlow = ({
   space,
-  pictures,
+  around,
 }: {
   space: number;
-  /** By how far their cards are from this page's own, which is at 0. */
-  pictures: { slot: number; picture: Picture }[];
+  around: { slot: number; one: Space }[];
 }) => {
   const ref = useRef<HTMLDivElement>(null);
-  // Swiping has mixed the two already. Otherwise the last one fades out.
-  const [before] = useState(() => (wasSwipedIn(space) ? null : lastPicture));
-  const here = pictures.find(({ slot }) => !slot)?.picture;
-  useEffect(() => {
-    if (here) lastPicture = here;
-  });
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -93,31 +70,9 @@ const CardGlow = ({
       const x = Math.min(Math.max((getShownX() ?? 0) - left, 54), width - 54);
       element.style.transform = `translateX(${x - width / 2}px)`;
     };
-    const mix = () => {
-      const { offset } = getDeck(space);
-      for (const light of element.querySelectorAll<HTMLElement>("[data-slot]"))
-        light.style.opacity = String(
-          Math.max(0, 1 - Math.abs(Number(light.dataset.slot) - offset))
-        );
-    };
     move();
-    mix();
-    const stops = [onShownX(move), onDeck(mix)];
-    return () => stops.forEach((stop) => stop());
+    return onShownX(move);
   });
-
-  const light = (picture: Picture, className?: string) => (
-    <span
-      className={cn(
-        "absolute inset-0 grid scale-x-[7.5] scale-y-[3.4] place-items-center transition-opacity duration-500",
-        className
-      )}
-    >
-      <span className="block blur-sm saturate-150">
-        <SpacePicture {...picture} size={64} />
-      </span>
-    </span>
-  );
 
   return (
     <div
@@ -128,16 +83,11 @@ const CardGlow = ({
         ref={ref}
         className="absolute inset-0 opacity-[0.42] will-change-transform dark:opacity-50"
       >
-        {before && light(before, "starting:opacity-100 opacity-0")}
-        {pictures.map(({ slot, picture }) => (
-          <div
-            key={slot}
-            data-slot={slot}
-            className="absolute inset-0 will-change-[opacity]"
-          >
-            {light(picture, !slot && before ? "starting:opacity-0" : undefined)}
-          </div>
-        ))}
+        <SpaceLights
+          space={space}
+          around={around}
+          className="scale-x-[7.5] scale-y-[3.4]"
+        />
       </div>
     </div>
   );
@@ -185,9 +135,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   const index = spaces.findIndex((one) => (one.chatId ?? ME) === space);
   /** The card in the middle, counted from this page's own. */
   const [middle, setMiddle] = useState(() => Math.round(getDeck(space).offset));
-  const around = [...new Set([0, middle - 1, middle, middle + 1])]
-    .filter((slot) => spaces[index + slot])
-    .map((slot) => ({ slot, one: spaces[index + slot] }));
+  const around = spacesAround(spaces, index, middle);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -286,13 +234,6 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         },
         target,
       });
-      const next = idAt(near);
-      if (near && next !== undefined && !getHeld())
-        if (Math.abs(offset - near) < THERE)
-          revealNext(
-            track.querySelector(`[data-card="${near}"] [data-amounts]`),
-            next
-          );
       // Opening a page takes a moment, so that is for when it stands still.
       if (!target) {
         clearTimeout(timer);
@@ -546,7 +487,6 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
     felt.current = { space, middle };
     if (last.space !== space || last.middle === middle) return;
     hapticFeedback.selectionChanged.ifAvailable();
-    finishReveal();
     saveKnowsSwipe();
   }, [space, middle]);
 
@@ -562,13 +502,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
         className="h-41 -mb-41 relative -z-10 flex-none"
         style={{ opacity: "calc(1 - 1.5 * var(--slim, 0))" }}
       >
-        <CardGlow
-          space={space}
-          pictures={around.map(({ slot, one }) => ({
-            slot,
-            picture: pictureOf(one),
-          }))}
-        />
+        <CardGlow space={space} around={around} />
       </div>
       {getPicturesSlot() && (
         // The glass of the bar. Swiping moves only what is written on it.
@@ -617,7 +551,6 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
               slot !== 0 && (
                 <div
                   key={one.chatId ?? ME}
-                  data-card={slot}
                   inert
                   className="absolute top-0 w-full"
                   style={{
