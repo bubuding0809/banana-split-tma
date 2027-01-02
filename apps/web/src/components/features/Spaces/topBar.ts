@@ -35,7 +35,7 @@ export const BAR_GAP = 8;
 export const rowWidth = (page: number) =>
   Math.round(Math.max(200, Math.min(216, page * 0.5)));
 /** What is beside the name in it: the picture, two buttons and the edges. */
-export const ROW_REST = 122;
+export const ROW_REST = 117;
 /** How much narrower than the card the bar is. Nothing in B. */
 let less = 0;
 export const getLess = () => less;

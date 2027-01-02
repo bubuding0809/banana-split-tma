@@ -84,7 +84,8 @@ const SummaryCard = ({
   const isBar = useIsBar();
   const isRow = useIsRow();
   /** How big the name is in the bar, next to how big it is in the card. */
-  const nameScale = title.length > 14 ? 0.86 : 0.7;
+  const nameScale =
+    title.length > 14 ? (isRow ? 0.82 : 0.86) : isRow ? 0.64 : 0.7;
   /** Then a tap on its picture only opens the bar again. */
   const wasFolded = useRef(false);
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
