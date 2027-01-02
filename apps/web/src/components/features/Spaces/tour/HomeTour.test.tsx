@@ -6,6 +6,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setDeck } from "../deck";
 import HomeTour from "./HomeTour";
 import { getHint, isTouring, startTour } from "./tour";
 
@@ -80,7 +81,11 @@ const page = (has: Has) => (
     <HomeTour />
   </>
 );
-const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const wait = (ms: number) => {
+  act(() => vi.advanceTimersByTime(ms));
+  // What changed by then also has to show.
+  act(() => vi.advanceTimersByTime(50));
+};
 /** Opens the walkthrough, and gives a way to get to other pages. */
 const start = (has: Has = {}) => {
   mocks.groups = has.groups ?? [-1, -2];
@@ -92,7 +97,11 @@ const start = (has: Has = {}) => {
     wait(1000);
   };
 };
-const words = () => screen.queryByRole("status")?.textContent;
+/** What it says, if it can be seen. */
+const words = () => {
+  const bubble = screen.queryByRole("status", { hidden: true });
+  return bubble?.style.opacity === "1" ? bubble.textContent : "";
+};
 const tap = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
@@ -148,7 +157,7 @@ describe("the hint on the home screen", () => {
   it("waits until that is known", () => {
     mocks.isPlanning = true;
     start({ combine: false });
-    expect(words()).toBeUndefined();
+    expect(words()).toBe("");
   });
 
   it("starts at the card in a group too, if there are more", () => {
@@ -165,12 +174,50 @@ describe("the hint on the home screen", () => {
     expect(words()).toBe("Snapshots are here");
   });
 
-  it("waits while they are at another page", () => {
-    const open = start({ combine: false });
-    open("/chat/-1");
-    open("/chat/-1/snapshots");
+  it("skips what they opened by themselves", () => {
+    mocks.path = "/chat/-1";
+    const open = start({ groups: [-1] });
+    open("/chat/-1/settings");
     wait(20_000);
+    expect(words()).toBe("");
+    open("/chat/-1");
+    expect(words()).toBe("Simplify debts here");
+  });
+
+  it("goes on from the tab they are in, and comes back for the rest", () => {
+    mocks.path = "/chat/-1";
+    mocks.isSelected = true;
+    const open = start({ groups: [-1] });
+    wait(500);
+    expect(words()).toBe("Filter them here");
+    mocks.isSelected = false;
+    open("/chat/-1");
+    wait(600);
     expect(words()).toBe("Snapshots are here");
+  });
+
+  it("does not wait once they have read it and go on", () => {
+    mocks.path = "/chat/-1";
+    start({ groups: [-1] });
+    expect(words()).toBe("Snapshots are here");
+    wait(800);
+    fireEvent.click(document.body);
+    wait(50);
+    expect(words()).toBe("And settings");
+    // Too soon to have read this one.
+    fireEvent.click(document.body);
+    wait(50);
+    expect(words()).toBe("And settings");
+  });
+
+  it("is done with the swipe as soon as they let go of the card", () => {
+    start({ combine: false });
+    act(() => {
+      setDeck({ from: 0, offset: 0.4, target: 1, speed: 2 });
+      vi.advanceTimersByTime(50);
+    });
+    expect(words()).toBe("");
+    act(() => setDeck({ from: 0, offset: 0, target: 0, speed: 0 }));
   });
 
   it("goes on when there is nothing to simplify with", () => {

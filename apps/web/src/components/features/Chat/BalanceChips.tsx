@@ -149,6 +149,7 @@ export const BalanceOption = ({
           <label />
         )
       }
+      data-tour-use={chip?.["data-tour"]}
     >
       <CellMedia>
         <IconTile color={color}>{icon}</IconTile>
