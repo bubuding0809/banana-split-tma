@@ -7,10 +7,9 @@ import TelegramScreen from "@/components/telegram/TelegramScreen";
 import useIsMobile from "@/hooks/useIsMobile";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
-import SpacesTop, { BAR_AREA, TABS_AREA } from "../Spaces/SpacesTop";
+import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
 import CardDeck from "../Spaces/CardDeck";
 import { ME } from "../Spaces/deck";
-import { useIsBar } from "../Spaces/topBar";
 import useSheetDock from "../Spaces/useSheetDock";
 import SummaryCard, { computeBalanceTotals } from "../Spaces/SummaryCard";
 import CategoryAggregationTicker from "./CategoryAggregationTicker";
@@ -47,7 +46,6 @@ const UserPage = () => {
   const sheetRef = useRef<HTMLElement>(null);
   useLastPlace(undefined, sheetRef);
   useSheetDock(sheetRef);
-  const isBar = useIsBar();
 
   // Ticker/list shared state — see GroupPage for the same pattern.
   const chatTransactionTabRef = useRef<ChatTransactionTabRef>(null);
@@ -233,7 +231,7 @@ const UserPage = () => {
           onSettings={handleSettingsClick}
         />
       </CardDeck>
-      {addNumber && <PayNowRow wasAsked />}
+      <div data-slot="under-bar">{addNumber && <PayNowRow wasAsked />}</div>
 
       {/* Fills the screen under the small strip, so the tabs can stick there. */}
       <section
@@ -242,7 +240,7 @@ const UserPage = () => {
           // One sheet for everything below the total. What is a card elsewhere
           // lies flat on it.
           "bg-card relative flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
-          (isBar ? BAR_AREA : TABS_AREA)[isMobile ? "mobile" : "desktop"]
+          TABS_AREA[isMobile ? "mobile" : "desktop"]
         )}
       >
         <ViewTabs

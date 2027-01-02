@@ -8,7 +8,6 @@ import {
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { LayoutGrid } from "lucide-react";
-import { useInView } from "react-intersection-observer";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { scrollToTop } from "@repo/ui/telegram";
@@ -21,25 +20,12 @@ import { setPointerTarget } from "./cardPointer";
 import { wantsCalm } from "./CardShape";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
-import {
-  BAR,
-  foldRange,
-  getSlim,
-  onSlim,
-  setOpenGroups,
-  useIsBar,
-  useIsRow,
-} from "./topBar";
+import { BAR, foldRange, getSlim, onSlim, setOpenGroups } from "./topBar";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
-/** The page below the tabs, so that they end up right under the small strip. */
+/** The page below the tabs, so that they end up right under the card as a bar. */
 export const TABS_AREA = {
-  mobile: "h-[calc(100vh-144px)]",
-  desktop: "h-[calc(100vh-48px)]",
-};
-/** The same, under the card as a bar. */
-export const BAR_AREA = {
   mobile: "h-[calc(100vh-156px)]",
   desktop: "h-[calc(100vh-60px)]",
 };
@@ -280,8 +266,6 @@ interface SpacesTopProps {
 /** You and your groups, as pictures to switch between. Shrinks on scroll. */
 const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const isMobile = useIsMobile();
-  const isBar = useIsBar();
-  const isRow = useIsRow();
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   useLayoutEffect(() => {
@@ -289,18 +273,11 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     return () => setOpenGroups(null);
   }, []);
   const stripRef = useRef<HTMLElement>(null);
-  const smallStripRef = useRef<HTMLElement>(null);
   useStripReturn(stripRef);
-  useStripReturn(smallStripRef);
   /** Where the strip was when the swipe began. */
   const swipeLeft = useRef<number | null>(null);
   /** The one whose card is in the middle. Its page opens a bit later. */
   const [near, setNear] = useState(chatId ?? ME);
-  const { ref: sentinelRef, inView } = useInView({
-    initialInView: true,
-    // Telegram's buttons cover this much of the page.
-    rootMargin: isMobile ? "-96px 0px 0px 0px" : "0px",
-  });
 
   // * Who is in it ================================================================================
   const { spaces, groups, currency, isPending } = useSpaces(chatId, title);
@@ -389,7 +366,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
     };
   });
 
-  // * The light in the small strip ================================================================
+  // * The light behind the bar ===================================================================
   // It begins behind the title, so each of the two shows its half of it.
   const glow = here && (
     <span
@@ -410,14 +387,12 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
 
   return (
     <>
-      {isRow && (
-        <RowStrip
-          spaces={spaces.filter((space) => space.chatId !== chatId)}
-          currency={currency}
-          chatId={chatId}
-          top={isMobile ? 100 : 4}
-        />
-      )}
+      <RowStrip
+        spaces={spaces.filter((space) => space.chatId !== chatId)}
+        currency={currency}
+        chatId={chatId}
+        top={isMobile ? 100 : 4}
+      />
       {isMobile && (
         // Covers the status bar.
         <div className="bg-background text-callout fixed inset-x-0 top-0 isolate z-20 h-24 pt-[58px] text-center font-semibold">
@@ -432,64 +407,23 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         </div>
       )}
       <div
-        data-slot="small-strip"
-        inert={inView}
+        data-slot="bar-light"
+        aria-hidden
         className={cn(
-          "fixed inset-x-0",
-          isBar
-            ? "pointer-events-none h-[60px]"
-            : "bg-background z-10 h-12 transition-[translate,opacity] duration-200",
-          isMobile ? "top-24" : "top-0 pt-2",
-          inView && !isBar && "-translate-y-full opacity-0"
+          "pointer-events-none fixed inset-x-0 h-[60px]",
+          isMobile ? "top-24" : "top-0"
         )}
       >
         {/* Shows once the sheet is near, and ends in the sheet's own colour. */}
         <div
-          aria-hidden
           data-slot="strip-light"
           className="to-card from-background bg-linear-to-b pointer-events-none absolute inset-0 overflow-hidden opacity-0 will-change-[opacity]"
         >
           {glow && <div className="absolute inset-x-0 -top-12">{glow}</div>}
         </div>
-        <nav
-          ref={smallStripRef}
-          aria-label="You and your groups, small"
-          className={cn(
-            "no-scrollbar px-(--page-x) relative flex h-full items-center gap-2 overflow-x-auto pb-2",
-            isBar && "invisible"
-          )}
-        >
-          {spaces.map((space) => {
-            const isHere = space.chatId === chatId;
-            return (
-              <SpaceLink
-                key={space.chatId ?? "me"}
-                space={space}
-                currency={currency}
-                isHere={isHere}
-                className={cn(
-                  "flex h-10 flex-none items-center gap-2 rounded-full p-1",
-                  isHere && "bg-card order-first pr-3"
-                )}
-              >
-                <SpacePicture
-                  name={space.fullName ?? space.name}
-                  photoUrl={space.photoUrl}
-                  size={32}
-                />
-                {isHere && (
-                  <span className="text-callout max-w-40 truncate font-semibold">
-                    {space.name}
-                  </span>
-                )}
-              </SpaceLink>
-            );
-          })}
-        </nav>
       </div>
 
       <div
-        ref={sentinelRef}
         data-tour="groups"
         className={cn("relative flex items-start", isMobile ? "pt-1" : "pt-3")}
       >

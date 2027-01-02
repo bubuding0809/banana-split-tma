@@ -11,7 +11,7 @@ import Amounts, { RollingAmount } from "./OpenAmounts";
 import CardShape from "./CardShape";
 import { ME } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { showAllGroups, useIsBar, useIsRow } from "./topBar";
+import { showAllGroups } from "./topBar";
 
 export interface BalanceTotals {
   owe: number;
@@ -45,7 +45,7 @@ const formatSigned = (n: number) => {
 /** What the bar has no room for is gone before the rest arrives there. */
 const FADES = "calc(1 - 7 * var(--slim, 0))";
 
-/** In C, before the pictures beside the bar get to it. */
+/** Before the pictures beside the bar get to it. */
 const FOLDS = "calc(1 - 1.5 * var(--fold, 0) * var(--slim, 0))";
 
 interface SummaryCardProps {
@@ -80,11 +80,8 @@ const SummaryCard = ({
   picture,
   preview,
 }: SummaryCardProps) => {
-  const isBar = useIsBar();
-  const isRow = useIsRow();
   /** How big the name is in the bar, next to how big it is in the card. */
-  const nameScale =
-    title.length > 14 ? (isRow ? 0.82 : 0.86) : isRow ? 0.64 : 0.7;
+  const nameScale = title.length > 14 ? 0.82 : 0.64;
   const { owe, owed, net } = totals ?? { owe: 0, owed: 0, net: 0 };
   const space = preview?.space ?? (chatId > 0 ? ME : chatId);
   const isBig = net > 99999.99 || net < -99999.99;
@@ -99,7 +96,7 @@ const SummaryCard = ({
         className="rounded-card group-data-fold/deck:[clip-path:inset(0_calc((var(--less,0px)_+_var(--folded,0px))_*_var(--slim,0))_0_0)] relative px-4 pb-3.5 pt-3 tabular-nums [--destructive:color-mix(in_oklab,var(--red),var(--foreground)_22%)] [--muted-foreground:color-mix(in_srgb,var(--foreground)_66%,transparent)] [--success:color-mix(in_oklab,var(--green),var(--foreground)_30%)] dark:[--destructive:color-mix(in_oklab,var(--red),white_10%)] dark:[--success:var(--green)]"
         aria-busy={!totals && !hasError}
       >
-        {isBar && picture && (
+        {picture && (
           <button
             type="button"
             aria-label="Choose another group"
@@ -118,47 +115,34 @@ const SummaryCard = ({
         )}
         <div
           className="flex min-h-8 items-center justify-between gap-3"
-          style={
-            isBar ? { translate: "0 calc(-4px * var(--slim, 0))" } : undefined
-          }
+          style={{ translate: "0 calc(-4px * var(--slim, 0))" }}
         >
           <h1
             className={cn(
               "wrap-break-word line-clamp-2 min-w-0 font-bold",
-              isBar && "group-data-slim/deck:line-clamp-1 origin-left",
+              "group-data-slim/deck:line-clamp-1 origin-left",
               // A long one gets two smaller lines.
               title.length > 14
                 ? "text-body"
                 : "text-heading max-[350px]:text-body"
             )}
-            style={
-              isBar
-                ? {
-                    opacity: isRow ? FOLDS : undefined,
-                    translate:
-                      "calc(32px * var(--slim, 0)) calc(-9px * var(--slim, 0))",
-                    scale: `calc(1 - ${1 - nameScale} * var(--slim, 0))`,
-                    maxWidth: isRow
-                      ? `calc(100% * (1 - var(--slim, 0)) + var(--name, 0px) / ${nameScale} * var(--slim, 0))`
-                      : undefined,
-                  }
-                : undefined
-            }
+            style={{
+              opacity: FOLDS,
+              translate:
+                "calc(32px * var(--slim, 0)) calc(-9px * var(--slim, 0))",
+              scale: `calc(1 - ${1 - nameScale} * var(--slim, 0))`,
+              maxWidth: `calc(100% * (1 - var(--slim, 0)) + var(--name, 0px) / ${nameScale} * var(--slim, 0))`,
+            }}
           >
             {title}
           </h1>
           <span
             className="*:bg-card/55 ml-auto flex flex-none gap-2"
-            style={
-              isRow
-                ? {
-                    opacity: FOLDS,
-                    gap: "calc(8px - 6px * var(--slim, 0))",
-                    translate:
-                      "calc((9px - var(--less, 0px)) * var(--slim, 0))",
-                  }
-                : undefined
-            }
+            style={{
+              opacity: FOLDS,
+              gap: "calc(8px - 6px * var(--slim, 0))",
+              translate: "calc((9px - var(--less, 0px)) * var(--slim, 0))",
+            }}
           >
             {preview ? <SnapshotsPreview /> : <SnapshotsLink chatId={chatId} />}
             <button
@@ -176,7 +160,10 @@ const SummaryCard = ({
           </span>
         </div>
         {hasError ? (
-          <p className="text-callout text-muted-foreground py-3">
+          <p
+            className="text-callout text-muted-foreground py-3"
+            style={{ opacity: FADES }}
+          >
             Could not load your total. Please try again later.
           </p>
         ) : (
@@ -187,16 +174,12 @@ const SummaryCard = ({
           >
             <div
               className="mt-1 flex h-[52px] origin-left items-baseline gap-2"
-              style={
-                isBar
-                  ? {
-                      opacity: isRow ? FOLDS : undefined,
-                      translate:
-                        "calc(32px * var(--slim, 0)) calc(-41px * var(--slim, 0))",
-                      scale: `calc(1 - ${isBig ? (isRow ? 0.6 : 0.56) : 0.69} * var(--slim, 0))`,
-                    }
-                  : undefined
-              }
+              style={{
+                opacity: FOLDS,
+                translate:
+                  "calc(32px * var(--slim, 0)) calc(-41px * var(--slim, 0))",
+                scale: `calc(1 - ${isBig ? 0.6 : 0.69} * var(--slim, 0))`,
+              }}
             >
               {totals ? (
                 <>
@@ -210,11 +193,7 @@ const SummaryCard = ({
                   />
                   <span
                     className="text-callout text-muted-foreground font-semibold"
-                    style={
-                      isBar
-                        ? { opacity: "calc(1 - 3 * var(--slim, 0))" }
-                        : undefined
-                    }
+                    style={{ opacity: "calc(1 - 3 * var(--slim, 0))" }}
                   >
                     {currency}
                   </span>
@@ -223,7 +202,7 @@ const SummaryCard = ({
                 <Skeleton className="h-9 w-40 self-center" />
               )}
             </div>
-            <div style={isBar ? { opacity: FADES } : undefined}>
+            <div style={{ opacity: FADES }}>
               <SplitBar
                 className="mt-2.5 h-2.5"
                 aria-label={`You owe ${formatAmount(owe)}, you are owed ${formatAmount(owed)}`}

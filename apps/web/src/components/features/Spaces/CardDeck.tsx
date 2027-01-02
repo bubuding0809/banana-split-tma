@@ -27,7 +27,7 @@ import { finishReveal, revealNext } from "./reveal";
 import SpacePicture from "./SpacePicture";
 import SummaryCard, { computeBalanceTotals } from "./SummaryCard";
 import { knowsSwipe, onNudge, saveKnowsSwipe, takeTurn } from "./swipeHint";
-import { getSlim, useIsBar, useIsRow } from "./topBar";
+import { getSlim } from "./topBar";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** Between two cards. The rest of the page's margin shows the next one. */
@@ -164,8 +164,6 @@ interface CardDeckProps {
  */
 const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   const space = chatId ?? ME;
-  const isBar = useIsBar();
-  const isRow = useIsRow();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const { spaces, currency } = useSpaces(chatId, title);
@@ -484,102 +482,85 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
     `calc(${place} * (100% - 2 * var(--page-x) + ${GAP}px))`;
 
   return (
-    // Cuts off the cards beside it, but not the light above and below.
-    <div className={isBar ? "contents" : "relative overflow-x-clip"}>
+    <>
+      {/* As a bar, the card stays at the top, and its light does not. */}
       <div
-        data-tour={isBar ? undefined : "swipe"}
-        className={isBar ? "contents" : "relative"}
+        data-slot="card-glow"
+        className="h-41 -mb-41 relative -z-10 flex-none"
+        style={{ opacity: "calc(1 - 1.5 * var(--slim, 0))" }}
       >
-        {/* As a bar, the card stays at the top, and its light does not. */}
-        <div
-          data-slot="card-glow"
-          className={isBar ? "h-41 -mb-41 relative flex-none" : "contents"}
-          style={
-            isBar
-              ? { opacity: "calc(1 - 1.5 * var(--slim, 0))", zIndex: -10 }
-              : undefined
-          }
-        >
-          <CardGlow
-            space={space}
-            pictures={around.map(({ slot, one }) => ({
-              slot,
-              picture: pictureOf(one),
-            }))}
-          />
-        </div>
-        <div
-          ref={scrollerRef}
-          data-slot="card-scroller"
-          data-tour={isBar ? "swipe" : undefined}
-          // The room above and below is for the pointer and the shadow, which a
-          // scroller would cut off.
-          className={cn(
-            "group/deck no-scrollbar -mb-2.5 -mt-4 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4",
-            // 4 px under Telegram's buttons, less the room for the pointer.
-            isBar
-              ? cn(
-                  "sticky flex-none",
-                  // The pictures are beside it, so there is no next card.
-                  isRow && "data-slim:overflow-x-hidden",
-                  isMobile ? "top-[84px]" : "-top-3"
-                )
-              : "relative"
-          )}
-        >
-          <div ref={trackRef} className="relative">
-            {spaces.map((one, place) => (
-              <span
-                key={one.chatId ?? ME}
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 w-full snap-center snap-always"
-                style={{ left: leftOf(place) }}
-              />
-            ))}
-            <div
-              className="relative"
-              style={{ left: leftOf(Math.max(0, index)) }}
-            >
-              {children}
-            </div>
-            {around.map(
-              ({ slot, one }) =>
-                slot !== 0 && (
-                  <div
-                    key={one.chatId ?? ME}
-                    data-card={slot}
-                    inert
-                    className="absolute top-0 w-full"
-                    style={{
-                      left: leftOf(index + slot),
-                      opacity: isRow
-                        ? "calc(1 - 2 * var(--slim, 0))"
-                        : undefined,
-                    }}
-                  >
-                    <SummaryCard
-                      chatId={one.chatId ?? 1}
-                      title={one.chatId === undefined ? "All groups" : one.name}
-                      totals={
-                        one.chatId === undefined
-                          ? balances &&
-                            computeBalanceTotals(
-                              balances.counterparties.map((c) => c.totalBaseNet)
-                            )
-                          : one.group
-                      }
-                      currency={currency}
-                      picture={pictureOf(one)}
-                      preview={{ space, slot }}
-                    />
-                  </div>
-                )
-            )}
-          </div>
-        </div>
-        <div data-slot="card-end" />
+        <CardGlow
+          space={space}
+          pictures={around.map(({ slot, one }) => ({
+            slot,
+            picture: pictureOf(one),
+          }))}
+        />
       </div>
-    </div>
+      <div
+        ref={scrollerRef}
+        data-slot="card-scroller"
+        data-tour="swipe"
+        // The room above and below is for the pointer and the shadow, which a
+        // scroller would cut off.
+        className={cn(
+          "group/deck no-scrollbar sticky -mb-2.5 -mt-4 flex-none snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2.5 pt-4",
+          // As a bar it has the pictures beside it, and no next card.
+          "data-slim:overflow-x-hidden",
+          // 4 px under Telegram's buttons, less the room for the pointer.
+          isMobile ? "top-[84px]" : "-top-3"
+        )}
+      >
+        <div ref={trackRef} className="relative">
+          {spaces.map((one, place) => (
+            <span
+              key={one.chatId ?? ME}
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 w-full snap-center snap-always"
+              style={{ left: leftOf(place) }}
+            />
+          ))}
+          <div
+            className="relative"
+            style={{ left: leftOf(Math.max(0, index)) }}
+          >
+            {children}
+          </div>
+          {around.map(
+            ({ slot, one }) =>
+              slot !== 0 && (
+                <div
+                  key={one.chatId ?? ME}
+                  data-card={slot}
+                  inert
+                  className="absolute top-0 w-full"
+                  style={{
+                    left: leftOf(index + slot),
+                    opacity: "calc(1 - 2 * var(--slim, 0))",
+                  }}
+                >
+                  <SummaryCard
+                    chatId={one.chatId ?? 1}
+                    title={one.chatId === undefined ? "All groups" : one.name}
+                    totals={
+                      one.chatId === undefined
+                        ? balances &&
+                          computeBalanceTotals(
+                            balances.counterparties.map((c) => c.totalBaseNet)
+                          )
+                        : one.group
+                    }
+                    currency={currency}
+                    picture={pictureOf(one)}
+                    preview={{ space, slot }}
+                  />
+                </div>
+              )
+          )}
+        </div>
+      </div>
+      <div data-slot="card-end" />
+    </>
   );
 };
 

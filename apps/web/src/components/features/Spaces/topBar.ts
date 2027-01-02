@@ -1,42 +1,19 @@
-import { useSyncExternalStore } from "react";
-
 /**
- * Only for comparing the tops in the try-it page. A is the strip of small
- * pictures, B is the card that shrinks into a bar, and C is a smaller bar with
- * the pictures beside it.
+ * The card turns into a bar at the top as the page scrolls, with the pictures
+ * of the other groups beside it.
  */
-let top = new URLSearchParams(location.search).get("top") ?? "a";
-const flips = new Set<() => void>();
-addEventListener("message", ({ data }: MessageEvent<{ top?: string }>) => {
-  if (!data?.top || data.top === top) return;
-  top = data.top;
-  flips.forEach((flip) => flip());
-});
-const useTop = () =>
-  useSyncExternalStore(
-    (flip) => {
-      flips.add(flip);
-      return () => void flips.delete(flip);
-    },
-    () => top
-  );
-/** In B and C. */
-export const useIsBar = () => useTop() !== "a";
-/** In C. */
-export const useIsRow = () => useTop() === "c";
 
-/** How tall the card is as a bar, and from the top of the page to its place. */
+/** How tall the bar is. */
 export const BAR = 48;
-export const BAR_TOP = 4;
 /** Below it, before the sheet. */
 export const BAR_GAP = 8;
 
-/** In C. The pictures of the other groups get the rest of the row. */
+/** As a bar. The pictures of the other groups get the rest of the row. */
 export const rowWidth = (page: number) =>
   Math.round(Math.max(200, Math.min(216, page * 0.5)));
 /** What is beside the name in it: the picture, two buttons and the edges. */
 export const ROW_REST = 117;
-/** How much narrower than the card the bar is. Nothing in B. */
+/** How much narrower than the card the bar is. */
 let less = 0;
 export const getLess = () => less;
 export const setLess = (next: number) => {
@@ -57,7 +34,7 @@ export const onSlim = (listener: () => void) => {
 };
 
 /**
- * In C. From 0, for the whole bar, to 1 for only its picture, as the pictures
+ * From 0, for the whole bar, to 1 for only its picture, as the pictures
  * beside it scroll and push its end away.
  */
 let fold = 0;

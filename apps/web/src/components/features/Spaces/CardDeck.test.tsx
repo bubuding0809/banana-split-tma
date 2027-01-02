@@ -12,6 +12,7 @@ import { setDeck } from "./deck";
 const mocks = vi.hoisted(() => ({ navigate: vi.fn() }));
 
 vi.mock("@telegram-apps/sdk-react", () => import("@/test/telegramSdk"));
+vi.mock("@/hooks/useIsMobile", () => ({ default: () => true }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
 }));

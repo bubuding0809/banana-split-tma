@@ -8,26 +8,20 @@ import {
   setFold,
   setLess,
   setSlim,
-  useIsBar,
-  useIsRow,
 } from "./topBar";
 
-/** So many pixels before the sheet arrives, it starts to join the strip. */
-const REACH = 64;
 /** Of the sheet's top corners, when it is not near the strip. */
 const RADIUS = 28;
 
 /**
- * Lets the white sheet join the small strip of pictures, as it scrolls up to
- * it: its corners get flat, and the strip turns into the sheet's colour.
+ * Turns the card into a bar as the page scrolls, and lets the white sheet join
+ * it: its corners get flat, and what is behind the bar gets the sheet's colour.
  */
 const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
-  const isBar = useIsBar();
-  const isRow = useIsRow();
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
     const strip = sheet?.parentElement?.querySelector<HTMLElement>(
-      "[data-slot=small-strip]"
+      "[data-slot=bar-light]"
     );
     if (!sheet || !strip) return;
     const lights = sheet.parentElement?.querySelectorAll<HTMLElement>(
@@ -47,11 +41,14 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
     const row = sheet.parentElement?.querySelector<HTMLElement>(
       "[data-slot=row-strip]"
     );
+    const under = sheet.parentElement?.querySelector<HTMLElement>(
+      "[data-slot=under-bar]"
+    );
     /** How wide the bar gets, and the name in it. */
     const measure = () => {
       if (!card || !deck) return;
       const width = rowWidth(innerWidth);
-      const less = isRow ? card.offsetWidth - width : 0;
+      const less = card.offsetWidth - width;
       setLess(less);
       for (const one of [deck, row])
         one?.style.setProperty("--less", `${less}px`);
@@ -83,7 +80,7 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       if (!deck || !end || !card) return 0;
       const range = card.offsetHeight - BAR + BAR_GAP / 2;
       const left = end.getBoundingClientRect().top - edge;
-      const slim = isBar ? Math.max(0, Math.min(1, 1 - left / range)) : 0;
+      const slim = Math.max(0, Math.min(1, 1 - left / range));
       if (slim === drawnSlim) return slim;
       drawnSlim = slim;
       for (const one of [deck, light, row])
@@ -98,14 +95,18 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       const edge = strip.offsetTop + strip.offsetHeight;
       const left = sheet.getBoundingClientRect().top - edge;
       const slim = shrink(edge);
+      // What is between the card and the sheet would show through the glass.
+      if (under?.offsetHeight) {
+        const covered = edge - BAR_GAP / 2 - under.getBoundingClientRect().top;
+        under.style.maskImage =
+          covered > 0
+            ? `linear-gradient(transparent ${covered}px, black ${covered + 12}px)`
+            : "";
+      }
       // Down to the sheet, wherever that is, so that there is no line between.
       if (stripLight)
-        stripLight.style.height = isBar
-          ? `${Math.min(left, sheet.offsetHeight) + strip.offsetHeight}px`
-          : "";
-      const part = isBar
-        ? Math.min(1, 1.5 * slim)
-        : Math.max(0, Math.min(1, 1 - left / REACH));
+        stripLight.style.height = `${Math.min(left, sheet.offsetHeight) + strip.offsetHeight}px`;
+      const part = Math.min(1, 1.5 * slim);
       // Nothing is drawn again on the rest of the way.
       if (part === drawn) return;
       drawn = part;
@@ -141,7 +142,7 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       document.removeEventListener("scroll", onScroll, options);
       removeEventListener("resize", onResize);
     };
-  }, [sheetRef, isBar, isRow]);
+  }, [sheetRef]);
 };
 
 export default useSheetDock;
