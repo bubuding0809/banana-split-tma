@@ -13,6 +13,9 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: object) => ({ options }),
   Outlet: () => <p>the app</p>,
 }));
+vi.mock("@/components/features/Spaces/tour/Tour", () => ({
+  default: () => null,
+}));
 vi.mock("@/hooks", () => ({ useStartParams: () => null }));
 vi.mock("@/components/features/Onboarding/Door", () => ({
   default: ({ isNew }: { isNew: boolean }) => (

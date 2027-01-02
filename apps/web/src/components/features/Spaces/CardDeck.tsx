@@ -486,7 +486,7 @@ const CardDeck = ({ chatId, title, children }: CardDeckProps) => {
   return (
     // Cuts off the cards beside it, but not the light above and below.
     <div className="relative touch-pan-y overflow-x-clip">
-      <div ref={frameRef} data-tour="card" className="relative">
+      <div ref={frameRef} data-tour="swipe" className="relative">
         <CardGlow
           space={space}
           pictures={around.map(({ slot, one }) => ({

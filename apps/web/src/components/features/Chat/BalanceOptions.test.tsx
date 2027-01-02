@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SnackbarProvider } from "@repo/ui/components/snackbar";
 import { trpcMock } from "@/test/trpcMock";
+import { setHint } from "../Spaces/tour/tour";
 import BalanceChips from "./BalanceChips";
 import BalanceOptions from "./BalanceOptions";
 
@@ -69,6 +70,16 @@ describe("BalanceOptions", () => {
     cleanup();
     trpcMock.reset();
     vi.clearAllMocks();
+  });
+
+  it("only shows what simplifying is while the walkthrough points at it", async () => {
+    const mutation = trpcMock.onMutation("chat.updateChat", {});
+    setHint("simplify");
+    show(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Simplified" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Got it" }));
+    setHint(null);
+    expect(mutation).not.toHaveBeenCalled();
   });
 
   it("says what it does, does it, and closes itself", async () => {

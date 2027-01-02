@@ -41,6 +41,7 @@ export const ViewTabs = <Value extends string>({
           <TabsTrigger
             key={tab.value}
             value={tab.value}
+            data-tour={tab.value === "transaction" ? "transactions" : undefined}
             className="flex-1"
             onClick={() => onSelect(tab.value)}
           >

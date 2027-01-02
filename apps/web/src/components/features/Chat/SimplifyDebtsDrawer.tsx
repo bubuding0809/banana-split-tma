@@ -14,6 +14,8 @@ interface SimplifyDebtsDrawerProps {
   payments?: { all: number; simplified: number };
   /** It changes nothing yet, but can once there are more debts. */
   isForLater?: boolean;
+  /** Only to see what it is: nothing is turned on. */
+  onlyLooks?: boolean;
 }
 
 /** Shows what simplifying means, before it is turned on for the group. */
@@ -23,6 +25,7 @@ const SimplifyDebtsDrawer = ({
   onConfirm,
   payments,
   isForLater = false,
+  onlyLooks = false,
 }: SimplifyDebtsDrawerProps) => {
   useEffect(() => {
     if (open) preloadBanana("loving-it");
@@ -52,11 +55,11 @@ const SimplifyDebtsDrawer = ({
       <DrawerFooter>
         <Button
           onClick={() => {
-            onConfirm();
+            if (!onlyLooks) onConfirm();
             onOpenChange(false);
           }}
         >
-          Simplify debts
+          {onlyLooks ? "Got it" : "Simplify debts"}
         </Button>
       </DrawerFooter>
     </TelegramDrawer>

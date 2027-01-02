@@ -97,6 +97,7 @@ const TransactionFiltersBar = ({
       >
         <ChipButton
           aria-label="All filters"
+          data-tour="filters"
           {...opens("filters")}
           className={cn(CHIP_LOOK, CHIP.icon)}
         >

@@ -12,8 +12,10 @@ import { getHint, isTouring, startTour } from "./tour";
 const mocks = vi.hoisted(() => ({
   path: "/chat",
   isPlanning: false,
+  isSelected: false,
   groups: [] as number[],
   show: vi.fn(),
+  saveSeen: vi.fn(),
 }));
 vi.mock("../useMyGroups", () => ({
   useMyGroups: () => ({ data: { groups: mocks.groups }, isPending: false }),
@@ -28,6 +30,7 @@ vi.mock("@/utils/trpc", () => ({
 vi.mock("@repo/ui/components/snackbar", () => ({
   useSnackbar: () => ({ show: mocks.show }),
 }));
+vi.mock("./seen", () => ({ saveSeen: mocks.saveSeen }));
 vi.mock("../CardShape", () => ({ wantsCalm: () => true }));
 vi.mock("@tanstack/react-router", () => ({
   useLocation: () => ({ pathname: mocks.path }),
@@ -36,35 +39,57 @@ vi.mock("@tanstack/react-router", () => ({
 interface Has {
   groups?: number[];
   combine?: boolean;
+  simplify?: boolean;
 }
-const page = ({ groups = [-1, -2], combine = true }: Has) => (
+const targets = ({
+  groups = [-1, -2],
+  combine = true,
+  simplify = true,
+}: Has) => {
+  const here = /-\d+$/.exec(mocks.path)?.[0] ?? "0";
+  return (
+    <>
+      <div data-tour="groups">
+        {[0, ...groups].map((id) => (
+          <i
+            key={id}
+            data-space={id}
+            data-here={here === `${id}` || undefined}
+          />
+        ))}
+      </div>
+      <div data-tour="swipe" />
+      <i data-tour="snapshots" />
+      <i data-tour="settings" />
+      {here === "0" ? (
+        combine && <button data-tour="combine">Combine</button>
+      ) : (
+        <>
+          <i data-tour="transactions" aria-selected={mocks.isSelected} />
+          {simplify && !mocks.isSelected && <i data-tour="simplify" />}
+          {mocks.isSelected && <i data-tour="filters" />}
+        </>
+      )}
+    </>
+  );
+};
+const page = (has: Has) => (
   <>
-    <div data-tour="groups">
-      {[0, ...groups].map((id) => (
-        <button
-          key={id}
-          data-space={id}
-          data-here={mocks.path.endsWith(`/${id}`) || undefined}
-        >
-          {id}
-        </button>
-      ))}
-    </div>
-    <div data-tour="card" />
-    {combine && <button data-tour="combine">Combine</button>}
+    {/* Other pages have none of this. */}
+    {/^\/chat(\/-\d+)?$/.test(mocks.path) && targets(has)}
     <HomeTour />
   </>
 );
+const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 /** Opens the walkthrough, and gives a way to get to other pages. */
 const start = (has: Has = {}) => {
   mocks.groups = has.groups ?? [-1, -2];
   const view = render(page(has));
-  const wait = () => act(() => vi.advanceTimersByTime(1000));
-  wait();
+  wait(1000);
   return (path: string) => {
     mocks.path = path;
     view.rerender(page(has));
-    wait();
+    wait(1000);
   };
 };
 const words = () => screen.queryByRole("status")?.textContent;
@@ -74,25 +99,44 @@ const tap = (name: string) =>
 describe("the hint on the home screen", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(10, 100, 100, 50)
+    );
     mocks.path = "/chat";
     mocks.isPlanning = false;
+    mocks.isSelected = false;
     startTour();
   });
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
-  it("leads from combining into the groups", () => {
+  it("leads into a group and down its page", () => {
     const open = start();
     expect(words()).toBe("One debt per friend");
     expect(getHint()).toBe("combine");
     tap("Combine");
-    act(() => vi.advanceTimersByTime(1000));
+    wait(1000);
+    expect(words()).toBe("Swipe for your groups");
+    wait(20_000);
     expect(words()).toBe("Swipe for your groups");
     open("/chat/-1");
-    expect(words()).toBe("Or just tap");
-    open("/chat/-2");
+    expect(words()).toBe("Snapshots are here");
+    wait(2000);
+    expect(words()).toBe("And settings");
+    wait(2200);
+    expect(words()).toBe("Simplify debts here");
+    wait(2600);
+    expect(words()).toBe("Tap for transactions");
+    wait(20_000);
+    expect(words()).toBe("Tap for transactions");
+    mocks.isSelected = true;
+    open("/chat/-1");
+    expect(words()).toBe("Filter them here");
+    wait(4000);
+    wait(1000);
     expect(isTouring()).toBe(false);
   });
 
@@ -107,23 +151,41 @@ describe("the hint on the home screen", () => {
     expect(words()).toBeUndefined();
   });
 
-  it("is over after the swipe for who has one group", () => {
-    const open = start({ groups: [-1], combine: false });
-    open("/chat/-1");
-    expect(isTouring()).toBe(false);
+  it("starts at the card in a group too, if there are more", () => {
+    mocks.path = "/chat/-1";
+    const open = start();
+    expect(words()).toBe("Swipe for your groups");
+    open("/chat/-2");
+    expect(words()).toBe("Snapshots are here");
   });
 
-  it("shows swiping to who tapped", () => {
+  it("starts with snapshots in the only group", () => {
+    mocks.path = "/chat/-1";
+    start({ groups: [-1] });
+    expect(words()).toBe("Snapshots are here");
+  });
+
+  it("waits while they are at another page", () => {
     const open = start({ combine: false });
-    tap("-1");
     open("/chat/-1");
-    expect(words()).toBe("Swipe for your groups");
+    open("/chat/-1/snapshots");
+    wait(20_000);
+    expect(words()).toBe("Snapshots are here");
+  });
+
+  it("goes on when there is nothing to simplify with", () => {
+    mocks.path = "/chat/-1";
+    start({ groups: [-1], simplify: false });
+    wait(2500);
+    wait(2500);
+    wait(1500);
+    expect(words()).toBe("Tap for transactions");
   });
 
   it("says where it went when it is put away", () => {
     start();
     tap("Hide hints");
-    act(() => vi.advanceTimersByTime(1000));
+    wait(1000);
     expect(isTouring()).toBe(false);
     expect(mocks.show).toHaveBeenCalledOnce();
   });

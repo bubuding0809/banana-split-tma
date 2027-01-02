@@ -31,10 +31,13 @@ export const preloadApp = (): Plugin => ({
         chunk.imports.forEach(add);
       };
       for (const route of ROUTES) {
+        // It can share its file with code that other pages use too.
         const page = Object.values(bundle).find(
           (chunk) =>
             chunk.type === "chunk" &&
-            chunk.facadeModuleId?.includes(`/src/routes/${route}.tsx?`)
+            chunk.moduleIds.some((id) =>
+              id.includes(`/src/routes/${route}.tsx?`)
+            )
         );
         // Otherwise a renamed page would only be noticed as a slower app.
         if (!page) throw new Error(`No code found to preload for ${route}`);
