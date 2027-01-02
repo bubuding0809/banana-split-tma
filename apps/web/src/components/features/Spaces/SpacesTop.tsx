@@ -14,6 +14,7 @@ import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
+import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
 /** The page below the tabs, so that they end up right under the small strip. */
@@ -27,16 +28,6 @@ const FADE = 44;
 
 /** Where the strip was, for the next page that shows it. */
 let stripLeft = 0;
-
-/** How far the strip has to scroll for a picture to be in its middle. */
-const middleOf = (strip: HTMLElement, picture: HTMLElement) =>
-  Math.max(
-    0,
-    Math.min(
-      picture.offsetLeft + picture.offsetWidth / 2 - strip.clientWidth / 2,
-      strip.scrollWidth - strip.clientWidth
-    )
-  );
 
 const SpaceLink = ({
   space: { chatId, name, group },
@@ -93,6 +84,9 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
   const wrapped = useWrappedStory();
   const [showsAll, setShowsAll] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
+  const smallStripRef = useRef<HTMLElement>(null);
+  useStripReturn(stripRef);
+  useStripReturn(smallStripRef);
   /** Where the strip was when the swipe began. */
   const swipeLeft = useRef<number | null>(null);
   /** The one whose card is in the middle. Its page opens a bit later. */
@@ -200,6 +194,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         </div>
       )}
       <nav
+        ref={smallStripRef}
         aria-label="You and your groups, small"
         inert={inView}
         className={cn(
