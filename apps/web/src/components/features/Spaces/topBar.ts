@@ -33,9 +33,9 @@ export const BAR_GAP = 8;
 
 /** In C. The pictures of the other groups get the rest of the row. */
 export const rowWidth = (page: number) =>
-  Math.round(Math.max(208, Math.min(236, page * 0.54)));
+  Math.round(Math.max(200, Math.min(216, page * 0.5)));
 /** What is beside the name in it: the picture, two buttons and the edges. */
-export const ROW_REST = 126;
+export const ROW_REST = 122;
 /** How much narrower than the card the bar is. Nothing in B. */
 let less = 0;
 export const getLess = () => less;
@@ -55,6 +55,19 @@ export const onSlim = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
+
+/**
+ * In C. From 0, for the whole bar, to 1 for only its picture, as the pictures
+ * beside it scroll and push its end away.
+ */
+let fold = 0;
+export const getFold = () => fold;
+export const setFold = (next: number) => {
+  fold = next;
+  listeners.forEach((listener) => listener());
+};
+/** How far the pictures scroll until only its picture is left. */
+export const foldRange = (page: number) => rowWidth(page) - BAR;
 
 /** The list of all groups is at the strip, and the bar opens it too. */
 let openGroups: (() => void) | null = null;

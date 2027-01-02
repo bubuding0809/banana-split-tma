@@ -21,7 +21,11 @@ export const middleOf = (strip: HTMLElement, picture: HTMLElement) =>
  * looked through the strip and left it somewhere else. Right away when they
  * touch something else. Nothing moves while the picture can still be seen.
  */
-const useStripReturn = (ref: RefObject<HTMLElement | null>) => {
+const useStripReturn = (
+  ref: RefObject<HTMLElement | null>,
+  /** Its place is at the start, because the current picture is not in it. */
+  isFromStart = false
+) => {
   useEffect(() => {
     const strip = ref.current;
     if (!strip) return;
@@ -30,6 +34,11 @@ const useStripReturn = (ref: RefObject<HTMLElement | null>) => {
 
     const goBack = () => {
       clearTimeout(timer);
+      if (isFromStart && !isHeld && strip.scrollLeft)
+        strip.scrollTo({
+          left: 0,
+          behavior: wantsCalm() ? "auto" : "smooth",
+        });
       const here = strip.querySelector<HTMLElement>("[data-here]");
       if (!here || isHeld) return;
       const view = strip.getBoundingClientRect();
@@ -86,7 +95,7 @@ const useStripReturn = (ref: RefObject<HTMLElement | null>) => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [ref]);
+  }, [ref, isFromStart]);
 };
 
 export default useStripReturn;

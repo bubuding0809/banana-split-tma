@@ -1,4 +1,10 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { hapticFeedback } from "@telegram-apps/sdk-react";
 import { LayoutGrid } from "lucide-react";
@@ -12,9 +18,10 @@ import WrappedStory, { useWrappedStory } from "../Wrapped/WrappedStory";
 import AllGroupsDrawer from "./AllGroupsDrawer";
 import { ringWidth, shortAmount } from "./amounts";
 import { setPointerTarget } from "./cardPointer";
+import { wantsCalm } from "./CardShape";
 import { getDeck, ME, onDeck } from "./deck";
 import SpacePicture from "./SpacePicture";
-import { rowWidth, setOpenGroups, useIsBar, useIsRow } from "./topBar";
+import { BAR, foldRange, setOpenGroups, useIsBar, useIsRow } from "./topBar";
 import useStripReturn, { middleOf } from "./useStripReturn";
 import useSpaces, { type Space } from "./useSpaces";
 
@@ -77,6 +84,98 @@ const SpaceLink = ({
     <Link to="/chat" {...shared} />
   ) : (
     <Link to="/chat/$chatId" params={{ chatId: String(chatId) }} {...shared} />
+  );
+};
+
+/** Where the pictures beside the bar were, for the next page. */
+let rowLeft = 0;
+
+/**
+ * The other groups, beside the bar. They push its end away as they scroll, so
+ * that they have nearly the whole row, and only then go on behind its picture.
+ */
+const RowStrip = ({
+  spaces,
+  currency,
+  chatId,
+  top,
+}: {
+  spaces: Space[];
+  currency: string;
+  chatId?: number;
+  top: number;
+}) => {
+  const ref = useRef<HTMLElement>(null);
+  useStripReturn(ref, true);
+  const range = foldRange(innerWidth);
+  /** With only a few of them, there is nothing to scroll to. */
+  const isLong = spaces.length * 50 + 12 > innerWidth - 16 - BAR - range;
+
+  // The bar of the group you picked opens from where the last one was.
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollLeft = rowLeft;
+  }, []);
+  useEffect(() => {
+    ref.current?.scrollTo({
+      left: 0,
+      behavior: wantsCalm() ? "auto" : "smooth",
+    });
+  }, [chatId]);
+
+  return (
+    <div
+      data-slot="row-strip"
+      className="mask-[linear-gradient(to_right,transparent,black_10px)] group/row pointer-events-none fixed right-0 z-10 h-12"
+      style={{
+        top,
+        left: `calc(var(--page-x) + ${BAR}px)`,
+        opacity: "calc(3 * var(--slim, 0) - 2)",
+        // Right behind the edge of the bar, as that gets narrower.
+        translate: "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
+      }}
+    >
+      {/* The bar is under the empty part, so only the pictures take a touch. */}
+      <nav
+        ref={ref}
+        aria-label="Your other groups"
+        onScroll={(event) => {
+          rowLeft = event.currentTarget.scrollLeft;
+        }}
+        className={cn(
+          "no-scrollbar flex h-full snap-x snap-mandatory",
+          isLong ? "overflow-x-auto overscroll-x-contain" : "overflow-hidden"
+        )}
+      >
+        <span
+          aria-hidden
+          className="flex-none snap-start"
+          style={{ width: range }}
+        />
+        <div
+          className={cn(
+            "group-data-slim/row:pointer-events-auto flex flex-none snap-start items-center gap-2 pl-2 pr-3",
+            isLong && "min-w-full"
+          )}
+        >
+          {spaces.map((space) => (
+            <SpaceLink
+              key={space.chatId ?? "me"}
+              space={space}
+              currency={currency}
+              isHere={false}
+              stays
+              className="flex-none rounded-full p-1 active:opacity-70"
+            >
+              <SpacePicture
+                name={space.fullName ?? space.name}
+                photoUrl={space.photoUrl}
+                size={34}
+              />
+            </SpaceLink>
+          ))}
+        </div>
+      </nav>
+    </div>
   );
 };
 
@@ -290,41 +389,12 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         </nav>
       </div>
       {isRow && (
-        <div
-          data-slot="row-strip"
-          className="data-slim:pointer-events-auto mask-[linear-gradient(to_right,transparent,black_10px)] pointer-events-none fixed right-0 z-10 h-12"
-          style={{
-            top: isMobile ? 100 : 4,
-            left: `calc(var(--page-x) + ${rowWidth(innerWidth)}px)`,
-            opacity: "calc(3 * var(--slim, 0) - 2)",
-            // Right behind the edge of the bar, as that gets narrower.
-            translate: "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
-          }}
-        >
-          <nav
-            aria-label="Your other groups"
-            className="no-scrollbar flex h-full items-center gap-1 overflow-x-auto pl-2 pr-3"
-          >
-            {spaces
-              .filter((space) => space.chatId !== chatId)
-              .map((space) => (
-                <SpaceLink
-                  key={space.chatId ?? "me"}
-                  space={space}
-                  currency={currency}
-                  isHere={false}
-                  stays
-                  className="flex-none rounded-full p-1 active:opacity-70"
-                >
-                  <SpacePicture
-                    name={space.fullName ?? space.name}
-                    photoUrl={space.photoUrl}
-                    size={34}
-                  />
-                </SpaceLink>
-              ))}
-          </nav>
-        </div>
+        <RowStrip
+          spaces={spaces.filter((space) => space.chatId !== chatId)}
+          currency={currency}
+          chatId={chatId}
+          top={isMobile ? 100 : 4}
+        />
       )}
 
       <div

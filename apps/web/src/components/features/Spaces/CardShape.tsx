@@ -6,7 +6,7 @@ import {
   setShownX,
 } from "./cardPointer";
 import { getDeck } from "./deck";
-import { BAR, getLess, getSlim, onSlim } from "./topBar";
+import { BAR, foldRange, getFold, getLess, getSlim, onSlim } from "./topBar";
 
 export const wantsCalm = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -67,7 +67,8 @@ const CardShape = ({ space, slot = 0 }: CardShapeProps) => {
     let drawn = "";
     const draw = () => {
       const { left, width: full, height } = element.getBoundingClientRect();
-      const width = full - getLess() * getSlim();
+      const folded = getFold() * foldRange(innerWidth);
+      const width = full - (getLess() + folded) * getSlim();
       const { x, seen } = getPointerTarget();
       // Half way to the next card, neither of the two points.
       const beside = Math.abs(slot - getDeck(space).offset);

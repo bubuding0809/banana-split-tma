@@ -2,8 +2,10 @@ import { type RefObject, useLayoutEffect } from "react";
 import {
   BAR,
   BAR_GAP,
+  foldRange,
   ROW_REST,
   rowWidth,
+  setFold,
   setLess,
   setSlim,
   useIsBar,
@@ -56,6 +58,23 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       deck.style.setProperty("--name", `${width - ROW_REST}px`);
       drawnSlim = -1;
     };
+    /** The pictures beside the bar push its end away as they scroll. */
+    const fold = () => {
+      if (!deck) return;
+      const pictures = row?.querySelector("nav");
+      const range = foldRange(innerWidth);
+      const part = Math.max(
+        0,
+        Math.min(1, (pictures?.scrollLeft ?? 0) / range)
+      );
+      if (part === drawnFold) return;
+      drawnFold = part;
+      deck.style.setProperty("--fold", String(part));
+      deck.style.setProperty("--folded", `${part * range}px`);
+      deck.toggleAttribute("data-fold", part > 0);
+      setFold(part);
+    };
+    let drawnFold = -1;
     let drawn = -1;
     let drawnSlim = -1;
     /** The card gives up as much of its height as the page scrolls. */
@@ -95,19 +114,29 @@ const useSheetDock = (sheetRef: RefObject<HTMLElement | null>) => {
       for (const light of lights ?? []) light.style.opacity = String(part);
     };
     measure();
+    fold();
     follow();
     const onResize = () => {
       measure();
+      drawnFold = -1;
+      fold();
       follow();
     };
     // Whatever the page scrolls in. What scrolls in the sheet does not move it.
     const onScroll = ({ target }: Event) => {
-      if (target instanceof Node && target.contains(sheet)) follow();
+      if (!(target instanceof Node)) return;
+      if (target.contains(sheet)) follow();
+      else if (row?.contains(target)) fold();
     };
     const options = { capture: true, passive: true };
     document.addEventListener("scroll", onScroll, options);
     addEventListener("resize", onResize);
+    // What loads later, above the sheet or in it, moves it without a scroll.
+    const observer = new ResizeObserver(onResize);
+    for (const part of sheet.parentElement?.children ?? [])
+      observer.observe(part);
     return () => {
+      observer.disconnect();
       document.removeEventListener("scroll", onScroll, options);
       removeEventListener("resize", onResize);
     };
