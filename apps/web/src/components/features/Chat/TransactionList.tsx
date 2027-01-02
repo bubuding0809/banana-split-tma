@@ -30,6 +30,7 @@ import type { RowMoment } from "../Moments/rowMoment";
 import ChatExpenseCell from "./ChatExpenseCell";
 import ChatSettlementCell from "./ChatSettlementCell";
 import ChatTransferCell from "./ChatTransferCell";
+import { RowDate } from "./ExpenseRowParts";
 import { TransactionRowSkeleton } from "./TransactionRow";
 
 export interface TransactionListRef {
@@ -54,9 +55,26 @@ type ListItem =
       transaction: CombinedTransaction;
       first: boolean;
       last: boolean;
-      sameDay: boolean;
     };
 
+/** The rows of a month with its heading, or those of one day. */
+interface Stretch {
+  from: number;
+  /** The first item after it. */
+  to: number;
+  monthKey: string;
+  /** Left out for a month. */
+  day?: Date;
+}
+
+/** Above the first month. */
+const PADDING = 12;
+/** What the month has above it, once it stays at the top. */
+const MONTH_GAP = 8;
+/** How much the month covers there. */
+const MONTH_HEIGHT = 39;
+/** The day stays right below that. Its own space above goes under the month. */
+const DAY_TOP = MONTH_HEIGHT - 6;
 /** What the spending bar and a snackbar cover at the bottom of the screen. */
 const COVERED = 140;
 /** First guesses. Every row is measured once it is on the page. */
@@ -119,15 +137,34 @@ const TransactionList = ({
             transaction,
             first: index === 0,
             last: index === transactions.length - 1,
-            sameDay:
-              index > 0 &&
-              isSameDay(transaction[sortBy], transactions[index - 1][sortBy]),
           })),
         ];
       }),
       { type: "end", key: "end" },
     ];
-  }, [loading, sortedKeys, groupedTransactions, sortBy]);
+  }, [loading, sortedKeys, groupedTransactions]);
+
+  const stretches = useMemo(() => {
+    const all: Stretch[] = [];
+    let month: Stretch | undefined;
+    let day: Stretch | undefined;
+    items.forEach((item, index) => {
+      if (item.type === "header") {
+        day = undefined;
+        month = { from: index, to: index + 1, monthKey: item.monthKey };
+        all.push(month);
+      }
+      if (item.type !== "transaction") return;
+      if (month) month.to = index + 1;
+      const date = new Date(item.transaction[sortBy]);
+      if (!day?.day || !isSameDay(day.day, date)) {
+        day = { from: index, to: index, monthKey: item.monthKey, day: date };
+        all.push(day);
+      }
+      day.to = index + 1;
+    });
+    return all;
+  }, [items, sortBy]);
 
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -135,6 +172,7 @@ const TransactionList = ({
     estimateSize: (index) =>
       SIZES[getLook()][items[index]?.type ?? "transaction"],
     overscan: 5,
+    paddingStart: PADDING,
     getItemKey: (index) => items[index]?.key ?? index,
     // React 19 warns about flushSync when the scroll observer reports during a
     // commit, which happens when the spending bar scrolls the list.
@@ -161,7 +199,7 @@ const TransactionList = ({
         const isCovered = () =>
           list.getBoundingClientRect().top + row.end - list.scrollTop >
           window.innerHeight - COVERED;
-        if (row.start < list.scrollTop || isCovered())
+        if (row.start < list.scrollTop + MONTH_HEIGHT || isCovered())
           scrollTo(index, "center");
         // The list itself goes on below the screen when the page is at its top.
         if (isCovered())
@@ -181,8 +219,8 @@ const TransactionList = ({
     };
   }, [virtualizer, items]);
 
-  // Reports the month that fills most of the screen. At the end of the list it
-  // is the last month, which can be too short to ever fill most of it.
+  // Reports the month that is at the top, so that the spending bar never says
+  // another one than the list.
   const reportedMonth = useRef<string | null>(null);
   useEffect(() => {
     const element = parentRef.current;
@@ -191,23 +229,16 @@ const TransactionList = ({
     let frame = 0;
     const detect = () => {
       frame = 0;
-      const start = virtualizer.scrollOffset ?? 0;
-      const end = start + element.clientHeight;
-      const visible = virtualizer.getVirtualItems().flatMap((row) => {
-        const item = items[row.index];
-        const height = Math.min(row.end, end) - Math.max(row.start, start);
-        return item && "monthKey" in item && height > 0
-          ? [{ monthKey: item.monthKey, height }]
-          : [];
-      });
-
-      let month = visible.at(-1)?.monthKey;
-      if (start === 0 || end < element.scrollHeight - 1) {
-        const heights = new Map<string, number>();
-        for (const { monthKey, height } of visible)
-          heights.set(monthKey, (heights.get(monthKey) ?? 0) + height);
-        month = [...heights].sort((a, b) => b[1] - a[1])[0]?.[0];
-      }
+      const top = element.scrollTop + MONTH_GAP;
+      const months = stretches.filter(({ day }) => !day);
+      const month = (
+        months
+          .filter(
+            ({ from }) =>
+              (virtualizer.measurementsCache[from]?.start ?? 0) <= top
+          )
+          .at(-1) ?? months[0]
+      )?.monthKey;
       if (!month || month === reportedMonth.current) return;
       reportedMonth.current = month;
       onVisibleMonthChange(month);
@@ -222,7 +253,7 @@ const TransactionList = ({
       element.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [virtualizer, items, onVisibleMonthChange]);
+  }, [virtualizer, stretches, onVisibleMonthChange]);
 
   const momentIndex = moment
     ? items.findIndex(
@@ -251,11 +282,13 @@ const TransactionList = ({
       if (gap <= 0) continue;
       // Not `transform`, which is where the list puts a row.
       parentRef.current
-        ?.querySelector(`[data-index="${index}"]`)
-        ?.animate?.([{ translate: `0 ${gap}px` }, { translate: "0 0" }], {
-          duration: 260,
-          easing: "cubic-bezier(0.32, 0.72, 0, 1)",
-        });
+        ?.querySelectorAll(`[data-index="${index}"], [data-from="${index}"]`)
+        .forEach((element) =>
+          element.animate?.(
+            [{ translate: `0 ${gap}px` }, { translate: "0 0" }],
+            { duration: 260, easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
+          )
+        );
     }
   });
 
@@ -275,19 +308,9 @@ const TransactionList = ({
         return empty;
       case "header":
         return (
-          <SectionHeader
-            variant="title"
-            className={cn(
-              "mx-(--page-x)",
-              // Goes with the only row of its month.
-              isLeaving &&
-                groupedTransactions[item.monthKey].every(
-                  ({ id }) => id === moment.id
-                ) &&
-                "animate-toss-calm"
-            )}
-          >
-            {formatMonthKey(item.monthKey)}
+          // Only its place. What you see is in `renderStretch`, and stays there.
+          <SectionHeader aria-hidden variant="title">
+            &nbsp;
           </SectionHeader>
         );
       case "transaction":
@@ -297,7 +320,6 @@ const TransactionList = ({
             transaction={item.transaction}
             first={item.first}
             last={item.last}
-            sameDay={item.sameDay}
             sortBy={sortBy}
             chatRows={chatRows}
             selected={item.transaction.id === selectedId}
@@ -316,17 +338,45 @@ const TransactionList = ({
     }
   };
 
+  const rows = virtualizer.getVirtualItems();
+  const firstRow = rows[0]?.index ?? 0;
+  const lastRow = rows.at(-1)?.index ?? -1;
+
+  const renderStretch = ({ from, to, monthKey, day }: Stretch) => {
+    const first = virtualizer.measurementsCache[from];
+    const last = virtualizer.measurementsCache[to - 1];
+    if (!first || !last) return null;
+    return (
+      <StretchLabel
+        key={`${day ? "day" : "month"}-${items[from].key}`}
+        from={from}
+        monthKey={monthKey}
+        day={day}
+        top={first.start}
+        height={last.end - first.start}
+        makesRoom={isNew && momentIndex !== -1 && from > momentIndex}
+        // Goes with the only row it has.
+        isGoing={
+          isLeaving &&
+          from <= momentIndex &&
+          momentIndex < to &&
+          to - from === (day ? 1 : 2)
+        }
+      />
+    );
+  };
+
   return (
     <div
       ref={parentRef}
       data-slot="transaction-list"
-      className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 contain-strict"
+      className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain contain-strict"
     >
       <div
         className="relative w-full"
         style={{ height: virtualizer.getTotalSize() }}
       >
-        {virtualizer.getVirtualItems().map((row) => {
+        {rows.map((row) => {
           const item = items[row.index];
           if (!item) return null;
           return (
@@ -376,17 +426,75 @@ const TransactionList = ({
             </div>
           );
         })}
+        {stretches
+          .filter(({ from, to }) => from <= lastRow && to > firstRow)
+          .map(renderStretch)}
       </div>
     </div>
   );
 };
+
+interface StretchLabelProps extends Omit<Stretch, "to"> {
+  top: number;
+  height: number;
+  makesRoom: boolean;
+  isGoing: boolean;
+}
+
+/** Lies over its rows. What it says stays in view for as long as they do. */
+const StretchLabel = memo(
+  ({
+    from,
+    monthKey,
+    day,
+    top,
+    height,
+    makesRoom,
+    isGoing,
+  }: StretchLabelProps) => (
+    <div
+      data-from={from}
+      className={cn(
+        "pointer-events-none absolute inset-x-0",
+        day ? "z-10" : "z-20",
+        makesRoom && "motion-safe:animate-make-room"
+      )}
+      style={{ top: day ? top : top - MONTH_GAP, height }}
+    >
+      {day ? (
+        <div
+          // Every row has it too, for screen readers.
+          aria-hidden
+          className={cn(
+            "mx-(--page-x) sticky flex w-fit px-4 pt-3",
+            isGoing && "animate-toss-calm"
+          )}
+          style={{ top: DAY_TOP }}
+        >
+          <RowDate date={day} under="weekday" />
+        </div>
+      ) : (
+        <div
+          className={cn(
+            "bg-background after:from-background after:bg-linear-to-b sticky top-0 pt-2 after:absolute after:inset-x-0 after:top-full after:h-2 after:to-transparent",
+            isGoing && "animate-toss-calm"
+          )}
+        >
+          <SectionHeader variant="title" className="mx-(--page-x)">
+            {formatMonthKey(monthKey)}
+          </SectionHeader>
+        </div>
+      )}
+    </div>
+  )
+);
+StretchLabel.displayName = "StretchLabel";
 
 interface TransactionItemProps {
   chatId: number;
   transaction: CombinedTransaction;
   first: boolean;
   last: boolean;
-  sameDay: boolean;
   sortBy: "date" | "createdAt";
   chatRows: ChatCategoryRow[];
   selected: boolean;
@@ -410,6 +518,7 @@ const TransactionItem = memo(
     const row = {
       ...state,
       separator: !first,
+      hidesDate: true,
       onOpen: () => onOpen(transaction),
     };
     const { kind, before } = moment ?? {};

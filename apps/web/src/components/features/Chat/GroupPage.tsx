@@ -27,6 +27,8 @@ import ChatTransactionTab, {
   type ChatTransactionTabRef,
 } from "./ChatTransactionTab";
 
+const NO_FILTERS: string[] = [];
+
 const routeApi = getRouteApi("/_tma/chat/$chatId");
 
 interface GroupPageProps {
@@ -38,8 +40,11 @@ interface GroupPageProps {
 const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
   // * Hooks =======================================================================================
   const { selectedTab } = routeApi.useSearch();
-  const { categoryFilters = [] } = useSearch({ strict: false }) as {
+  const { categoryFilters = [], currencyFilters = NO_FILTERS } = useSearch({
+    strict: false,
+  }) as {
     categoryFilters?: string[];
+    currencyFilters?: string[];
   };
   const navigate = routeApi.useNavigate();
   const tUserData = useSignal(initData.user);
@@ -298,6 +303,7 @@ const GroupContent = ({ chatId, chatData }: GroupPageProps) => {
           chatId={chatId}
           userId={userId}
           categoryFilters={categoryFilters}
+          currencyFilters={currencyFilters}
           categories={allCategories}
           pickedMonthKey={pickedMonthKey}
           onPickedMonthChange={handlePickedMonthChange}

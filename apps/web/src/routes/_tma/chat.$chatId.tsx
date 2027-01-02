@@ -24,6 +24,7 @@ const searchSchema = z.object({
   // synthetic "none" for Uncategorized. URL-backed so a filtered view
   // survives tab switches, deep links, and refresh.
   categoryFilters: z.array(z.string()).catch([]),
+  currencyFilters: z.array(z.string()).catch([]),
 });
 
 export const Route = createFileRoute("/_tma/chat/$chatId")({

@@ -21,6 +21,8 @@ import ChatTransactionTab, {
 } from "./ChatTransactionTab";
 import UserBalancesTab from "./UserBalancesTab";
 
+const NO_FILTERS: string[] = [];
+
 const routeApi = getRouteApi("/_tma/chat/");
 
 const UserPage = () => {
@@ -28,6 +30,7 @@ const UserPage = () => {
   const {
     selectedTab,
     categoryFilters = [],
+    currencyFilters = NO_FILTERS,
     openCounterpartyId,
     addNumber,
   } = routeApi.useSearch();
@@ -274,6 +277,7 @@ const UserPage = () => {
           chatId={userId}
           userId={userId}
           categoryFilters={categoryFilters}
+          currencyFilters={currencyFilters}
           categories={allCategories}
           pickedMonthKey={pickedMonthKey}
           onPickedMonthChange={handlePickedMonthChange}

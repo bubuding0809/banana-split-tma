@@ -252,7 +252,7 @@ const EntryRow = ({
 }) => (
   <TransactionRow
     sortBy="date"
-    sameDay={sameDay}
+    hidesDate={sameDay}
     separator={separator}
     selected={false}
     flash={flash}
