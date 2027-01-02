@@ -88,7 +88,11 @@ export const themeParams = {
   sectionBackgroundColor: () => "#ffffff",
   secondaryBackgroundColor: () => "#efeff4",
 };
-export const viewport = { isFullscreen: () => false };
+export const viewport = {
+  isFullscreen: () => false,
+  safeAreaInsetTop: () => 0,
+};
 export const initData = { user: () => me };
 export const initDataRaw = () => undefined;
 export const useSignal = <T>(signal: () => T) => signal();
+export const useLaunchParams = () => ({ platform: "ios" });

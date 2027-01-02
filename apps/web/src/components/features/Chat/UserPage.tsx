@@ -8,7 +8,7 @@ import useIsMobile from "@/hooks/useIsMobile";
 import PayNowRow from "../Onboarding/PayNowRow";
 import PageActions from "../Spaces/PageActions";
 import SpacesTop, { TABS_AREA } from "../Spaces/SpacesTop";
-import { getPicturesSlot, getSlot } from "../Spaces/topBar";
+import { getPicturesSlot } from "../Spaces/topBar";
 import CardDeck from "../Spaces/CardDeck";
 import { ME } from "../Spaces/deck";
 import useSheetDock from "../Spaces/useSheetDock";
@@ -242,13 +242,7 @@ const UserPage = () => {
           // lies flat on it.
           "bg-card relative flex flex-col rounded-t-[28px] pt-2.5 [--background:var(--card)] [--page-x:0px]",
           TABS_AREA[
-            !isMobile
-              ? "desktop"
-              : getPicturesSlot()
-                ? "pictures"
-                : getSlot()
-                  ? "slot"
-                  : "mobile"
+            !isMobile ? "desktop" : getPicturesSlot() ? "pictures" : "mobile"
           ]
         )}
       >

@@ -13,9 +13,7 @@ import {
   getLess,
   getPicturesSlot,
   getSlim,
-  getTie,
   onSlim,
-  scaleAt,
 } from "./topBar";
 
 export const wantsCalm = () =>
@@ -34,8 +32,6 @@ const cardPath = (
   radius: number,
   x: number,
   tip: number,
-  /** Above the card, in the element that this cuts out. */
-  rise: number,
   /** Half of how wide the pointer is. */
   half: number,
   /** Draws it this much smaller on each side. */
@@ -46,17 +42,14 @@ const cardPath = (
   const end = width - start;
   const left = Math.max(start, x - half);
   const right = Math.min(end, x + half);
-  const top = rise + edge;
-  const bottom = rise + height - edge;
+  const top = TIP + edge;
+  const bottom = TIP + height - edge;
   const arc = `A${r} ${r} 0 0 1`;
   const round = half * 0.3;
-  const bump = [
-    `H${left}`,
+  return [
+    `M${start} ${top}H${left}`,
     `C${x - (x - left) * 0.45} ${top} ${x - round} ${top - tip} ${x} ${top - tip}`,
     `C${x + round} ${top - tip} ${x + (right - x) * 0.45} ${top} ${right} ${top}`,
-  ].join("");
-  return [
-    `M${start} ${top}${bump}`,
     `H${end}${arc} ${width - edge} ${top + r}V${bottom - r}`,
     `${arc} ${end} ${bottom}H${start}${arc} ${edge} ${bottom - r}V${top + r}`,
     `${arc} ${start} ${top}Z`,
@@ -106,25 +99,17 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
       isStale = false;
       measuredAt = getDeck(space).offset;
       boxSlim = getSlim();
-      // The whole card is a bit smaller between Telegram's buttons.
-      const scale = scaleAt(boxSlim);
-      const { left } = box;
-      const [full, height] = [box.width / scale, box.height / scale];
+      const { left, width: full, height } = box;
       const folded = getFold() * foldRange(innerWidth);
       const width = full - (getLess() + folded) * getSlim();
-      const { x, seen } = getPointerTarget();
+      const { x, seen, up = 0 } = getPointerTarget();
       // Half way to the next card, neither of the two points.
       const beside = isBar ? 0 : Math.abs(slot - getDeck(space).offset);
       const slim = getSlim();
-      const { up = 0 } = getPointerTarget();
       const near = isBar ? 1 : Math.max(0, 1 - 2 * beside);
-      // Above the bar it stays, or sinks as the others take over.
-      const stays = !isBelow
-        ? Math.max(0, 1 - 3 * slim)
-        : getTie() === "ring"
-          ? Math.max(0, 1 - 2 * up)
-          : 1;
-      const small = isBelow && getTie() === "both" ? up : 0;
+      // Below the pictures it stays. Beside them it is in the way.
+      const stays = isBelow ? 1 : Math.max(0, 1 - 3 * slim);
+      const small = isBelow ? up : 0;
       const tip = (TIP + (SMALL.tip - TIP) * small) * seen * near * stays;
       const half = HALF + (SMALL.half - HALF) * small;
       const less = (height - TIP - BAR) * slim;
@@ -135,7 +120,7 @@ const CardShape = ({ space, slot = 0, isBar = false }: CardShapeProps) => {
         ? Math.min(Math.max(x + away - left, clear), width - clear)
         : width / 2;
       const path = (edge = 0) =>
-        cardPath(width, height - TIP - less, radius, at, tip, TIP, half, edge);
+        cardPath(width, height - TIP - less, radius, at, tip, half, edge);
       const outline = path();
       if (outline === drawn) return;
       drawn = outline;

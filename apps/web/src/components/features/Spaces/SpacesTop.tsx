@@ -26,8 +26,6 @@ import {
   foldRange,
   getSlim,
   getPicturesSlot,
-  getSlot,
-  getTie,
   PICTURES,
   onSlim,
   setOpenGroups,
@@ -41,7 +39,6 @@ import useSpaces, { type Space } from "./useSpaces";
 export const TABS_AREA = {
   mobile: "h-[calc(100vh-156px)]",
   pictures: "h-[calc(100vh-164px)]",
-  slot: "h-[calc(100vh-144px)]",
   desktop: "h-[calc(100vh-60px)]",
 };
 
@@ -244,7 +241,7 @@ const RowStrip = ({
             : "calc(var(--less, 0px) * (1 - var(--slim, 0)))",
       }}
     >
-      {inSlot && getTie() !== "point" && (
+      {inSlot && (
         // Until then it goes up with the picture. See `usePicturesUp`.
         <span
           aria-hidden
@@ -275,7 +272,7 @@ const RowStrip = ({
           isLong ? "overflow-x-auto overscroll-x-contain" : "overflow-hidden"
         )}
       >
-        {inSlot && getTie() !== "point" && (
+        {inSlot && (
           // Glides from one picture to the next.
           <span
             aria-hidden
@@ -505,15 +502,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
           >
             {glow}
           </div>
-          <span
-            ref={titleRef}
-            data-slot="top-title"
-            style={
-              getSlot()
-                ? { opacity: "calc(1 - 3 * var(--slim, 0))" }
-                : undefined
-            }
-          >
+          <span ref={titleRef} data-slot="top-title">
             {chatId === undefined ? "🙂 You" : "👥 Group"}
           </span>
         </div>
@@ -523,7 +512,7 @@ const SpacesTop = ({ chatId, title }: SpacesTopProps) => {
         aria-hidden
         className={cn(
           "pointer-events-none fixed inset-x-0",
-          getPicturesSlot() ? "h-17" : getSlot() ? "h-12" : "h-[60px]",
+          getPicturesSlot() ? "h-17" : "h-[60px]",
           isMobile ? "top-24" : "top-0"
         )}
       >
